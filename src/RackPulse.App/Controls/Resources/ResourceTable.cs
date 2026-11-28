@@ -1,0 +1,520 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using RackPulse.App.Controls.FloorPlan;
+
+namespace RackPulse.App.Controls.Resources;
+
+/// <summary>Forma de pintar una celda de <see cref="ResourceTable"/>.</summary>
+public enum ResourceCellKind
+{
+    /// <summary>Texto normal (<c>RpBodyTextStyle</c>).</summary>
+    Text,
+
+    /// <summary>Código, ID o puerto (<c>RpMonoFontFamily</c>).</summary>
+    Mono,
+
+    /// <summary>Pill de estado coloreada según <see cref="ResourceTone"/>.</summary>
+    Badge,
+
+    /// <summary>Barra de ocupación con texto monoespaciado.</summary>
+    Usage,
+}
+
+/// <summary>Tono semántico de una pill o barra; se traduce a un token <c>Rp*Brush</c>.</summary>
+public enum ResourceTone
+{
+    /// <summary><c>RpTextSecondaryBrush</c>.</summary>
+    Neutral,
+
+    /// <summary><c>RpLinkUpBrush</c>.</summary>
+    Positive,
+
+    /// <summary><c>RpPoeBrush</c>.</summary>
+    Warning,
+
+    /// <summary><c>RpLinkDownBrush</c>.</summary>
+    Negative,
+
+    /// <summary><c>RpAccentBrush</c>.</summary>
+    Accent,
+
+    /// <summary><c>RpPortFreeBrush</c>.</summary>
+    Muted,
+}
+
+/// <summary>Columna de <see cref="ResourceTable"/>: cabecera, ancho y cómo sacar el valor de la fila.</summary>
+public sealed class ResourceColumn
+{
+    private ResourceColumn(
+        string header,
+        GridLength width,
+        ResourceCellKind kind,
+        Func<object, string> text,
+        Func<object, ResourceTone>? tone,
+        Func<object, double>? ratio)
+    {
+        Header = header;
+        Width = width;
+        Kind = kind;
+        Text = text;
+        Tone = tone;
+        Ratio = ratio;
+    }
+
+    /// <summary>Texto de la cabecera.</summary>
+    public string Header { get; }
+
+    /// <summary>Ancho de la columna (fijo o proporcional).</summary>
+    public GridLength Width { get; }
+
+    /// <summary>Tipo de celda.</summary>
+    public ResourceCellKind Kind { get; }
+
+    /// <summary>Texto de la celda para una fila.</summary>
+    public Func<object, string> Text { get; }
+
+    /// <summary>Tono de la pill o la barra, o nulo (neutro).</summary>
+    public Func<object, ResourceTone>? Tone { get; }
+
+    /// <summary>Ocupación de 0 a 1 (solo <see cref="ResourceCellKind.Usage"/>).</summary>
+    public Func<object, double>? Ratio { get; }
+
+    /// <summary>Crea una columna tipada. Si la fila no es <typeparamref name="T"/>, la celda queda vacía.</summary>
+    public static ResourceColumn For<T>(
+        string header,
+        GridLength width,
+        Func<T, string?> text,
+        ResourceCellKind kind = ResourceCellKind.Text,
+        Func<T, ResourceTone>? tone = null,
+        Func<T, double>? ratio = null)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return new ResourceColumn(
+            header,
+            width,
+            kind,
+            row => row is T typed ? text(typed) ?? string.Empty : string.Empty,
+            tone is null ? null : (Func<object, ResourceTone>)(row => row is T typed ? tone(typed) : ResourceTone.Neutral),
+            ratio is null ? null : (Func<object, double>)(row => row is T typed ? Math.Clamp(ratio(typed), 0, 1) : 0));
+    }
+
+    /// <summary>Ancho fijo en píxeles.</summary>
+    public static GridLength Px(double value) => new(value, GridUnitType.Pixel);
+
+    /// <summary>Ancho proporcional.</summary>
+    public static GridLength Star(double value = 1) => new(value, GridUnitType.Star);
+}
+
+/// <summary>
+/// Tabla UniFi ligera sin <c>DataGrid</c> (ORC-189, D19/D20): cabecera de 36 px, filas virtualizadas de 40 px
+/// con separador de 1 px <c>RpBorderBrush</c> y hover <c>RpElevatedBrush</c>. Las celdas se pintan en código en
+/// <see cref="ListViewBase.ContainerContentChanging"/>, sin bindings, y se reutilizan al reciclar contenedores.
+/// </summary>
+public sealed partial class ResourceTable : Grid
+{
+    /// <summary>Alto de la cabecera.</summary>
+    public const double HeaderHeight = 36;
+
+    /// <summary>Alto de cada fila.</summary>
+    public const double RowHeight = 40;
+
+    private const double CellSpacing = 16;
+    private const double UsageBarWidth = 56;
+
+    public static readonly DependencyProperty ColumnsProperty = DependencyProperty.Register(
+        nameof(Columns),
+        typeof(IReadOnlyList<ResourceColumn>),
+        typeof(ResourceTable),
+        new PropertyMetadata(null, (d, _) => ((ResourceTable)d).OnColumnsChanged()));
+
+    public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
+        nameof(ItemsSource),
+        typeof(object),
+        typeof(ResourceTable),
+        new PropertyMetadata(null, (d, e) => ((ResourceTable)d)._list.ItemsSource = e.NewValue));
+
+    public static readonly DependencyProperty TableNameProperty = DependencyProperty.Register(
+        nameof(TableName),
+        typeof(string),
+        typeof(ResourceTable),
+        new PropertyMetadata(string.Empty, (d, e) =>
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(((ResourceTable)d)._list, e.NewValue as string ?? string.Empty)));
+
+    private static readonly Lazy<DataTemplate> RowTemplate = new(() => (DataTemplate)XamlReader.Load(
+        "<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Grid /></DataTemplate>"));
+
+    private readonly Grid _header;
+    private readonly ListView _list;
+    private int _layoutVersion;
+    private Palette? _palette;
+
+    public ResourceTable()
+    {
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeaderHeight) });
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        _header = new Grid
+        {
+            Padding = new Thickness(CellSpacing, 0, CellSpacing, 0),
+            ColumnSpacing = CellSpacing,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+        };
+        Children.Add(_header);
+
+        _list = new ListView
+        {
+            SelectionMode = ListViewSelectionMode.None,
+            IsItemClickEnabled = false,
+            ItemTemplate = RowTemplate.Value,
+            ItemContainerStyle = BuildContainerStyle(),
+            ItemContainerTransitions = new TransitionCollection(),
+            Padding = new Thickness(0),
+        };
+
+        // El hover lo pinta la propia fila (RpElevatedBrush, sensible al tema): el presentador queda neutro.
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        foreach (var key in new[]
+                 {
+                     "ListViewItemBackgroundPointerOver", "ListViewItemBackgroundPressed",
+                     "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver",
+                     "ListViewItemBackgroundSelectedPressed",
+                 })
+        {
+            _list.Resources[key] = transparent;
+        }
+
+        _list.ContainerContentChanging += OnContainerContentChanging;
+        SetRow(_list, 1);
+        Children.Add(_list);
+
+        Loaded += (_, _) => ApplyTheme();
+        ActualThemeChanged += (_, _) => ApplyTheme();
+    }
+
+    /// <summary>Columnas visibles. Al cambiar se reconstruyen la cabecera y las filas realizadas.</summary>
+    public IReadOnlyList<ResourceColumn>? Columns
+    {
+        get => (IReadOnlyList<ResourceColumn>?)GetValue(ColumnsProperty);
+        set => SetValue(ColumnsProperty, value);
+    }
+
+    /// <summary>Filas (DTOs) a mostrar.</summary>
+    public object? ItemsSource
+    {
+        get => GetValue(ItemsSourceProperty);
+        set => SetValue(ItemsSourceProperty, value);
+    }
+
+    /// <summary>Nombre accesible de la lista de filas.</summary>
+    public string TableName
+    {
+        get => (string)GetValue(TableNameProperty);
+        set => SetValue(TableNameProperty, value);
+    }
+
+    private static Style BuildContainerStyle()
+    {
+        var style = new Style(typeof(ListViewItem));
+        style.Setters.Add(new Setter(MinHeightProperty, RowHeight));
+        style.Setters.Add(new Setter(HeightProperty, RowHeight));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(MarginProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(0)));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Stretch));
+        return style;
+    }
+
+    private static Style? AppStyle(string key) =>
+        Application.Current?.Resources.TryGetValue(key, out var value) == true ? value as Style : null;
+
+    private void ApplyTheme()
+    {
+        _palette = Palette.Resolve(this);
+        _header.BorderBrush = _palette.Border;
+        RefreshRealizedRows();
+    }
+
+    private void OnColumnsChanged()
+    {
+        _layoutVersion++;
+        BuildHeader();
+        RefreshRealizedRows();
+    }
+
+    private void BuildHeader()
+    {
+        _header.Children.Clear();
+        _header.ColumnDefinitions.Clear();
+        var columns = Columns;
+        if (columns is null)
+        {
+            return;
+        }
+
+        var captionStyle = AppStyle("RpCaptionTextStyle");
+        for (var i = 0; i < columns.Count; i++)
+        {
+            _header.ColumnDefinitions.Add(new ColumnDefinition { Width = columns[i].Width });
+            var text = new TextBlock
+            {
+                Text = columns[i].Header,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            if (captionStyle is not null)
+            {
+                text.Style = captionStyle;
+            }
+
+            SetColumn(text, i);
+            _header.Children.Add(text);
+        }
+    }
+
+    private void RefreshRealizedRows()
+    {
+        if (_list.ItemsPanelRoot is not Panel panel)
+        {
+            return;
+        }
+
+        foreach (var child in panel.Children)
+        {
+            if (child is ListViewItem { ContentTemplateRoot: Grid root } container && container.Content is { } item)
+            {
+                RenderRow(root, item);
+            }
+        }
+    }
+
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && args.ItemContainer?.ContentTemplateRoot is Grid root && args.Item is { } item)
+        {
+            RenderRow(root, item);
+        }
+
+        args.Handled = true;
+    }
+
+    private void RenderRow(Grid root, object item)
+    {
+        var columns = Columns;
+        var palette = _palette ??= Palette.Resolve(this);
+        if (root.Tag is not RowState state || state.Version != _layoutVersion)
+        {
+            state = BuildRow(root, columns);
+        }
+
+        root.BorderBrush = palette.Border;
+        root.Background = state.Hovered ? palette.Elevated : palette.Transparent;
+        if (columns is null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < columns.Count && i < state.Cells.Length; i++)
+        {
+            var column = columns[i];
+            var text = column.Text(item);
+            switch (state.Cells[i])
+            {
+                case TextBlock block:
+                    block.Text = text;
+                    break;
+                case Border { Child: TextBlock badgeText } badge:
+                    var badgeBrush = palette.ForTone(column.Tone?.Invoke(item) ?? ResourceTone.Neutral);
+                    badge.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+                    badge.BorderBrush = badgeBrush;
+                    badge.Background = palette.Elevated;
+                    badgeText.Foreground = badgeBrush;
+                    badgeText.Text = text;
+                    break;
+                case Grid { Tag: UsageParts parts }:
+                    var ratio = column.Ratio?.Invoke(item) ?? 0;
+                    parts.Track.Background = palette.Border;
+                    parts.Fill.Background = palette.ForTone(column.Tone?.Invoke(item) ?? ResourceTone.Positive);
+                    parts.Fill.Width = UsageBarWidth * ratio;
+                    parts.Label.Text = text;
+                    break;
+            }
+        }
+    }
+
+    private RowState BuildRow(Grid root, IReadOnlyList<ResourceColumn>? columns)
+    {
+        var hovered = root.Tag is RowState previous && previous.Hovered;
+        if (root.Tag is null)
+        {
+            root.Padding = new Thickness(CellSpacing, 0, CellSpacing, 0);
+            root.ColumnSpacing = CellSpacing;
+            root.BorderThickness = new Thickness(0, 0, 0, 1);
+            root.PointerEntered += (_, _) => SetHover(root, true);
+            root.PointerExited += (_, _) => SetHover(root, false);
+            root.PointerCanceled += (_, _) => SetHover(root, false);
+            root.PointerCaptureLost += (_, _) => SetHover(root, false);
+        }
+
+        root.Children.Clear();
+        root.ColumnDefinitions.Clear();
+        var count = columns?.Count ?? 0;
+        var cells = new FrameworkElement[count];
+        var bodyStyle = AppStyle("RpBodyTextStyle");
+        var monoStyle = AppStyle("RpMonoTextStyle");
+        var captionStyle = AppStyle("RpCaptionTextStyle");
+
+        for (var i = 0; i < count; i++)
+        {
+            var column = columns![i];
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = column.Width });
+            FrameworkElement cell = column.Kind switch
+            {
+                ResourceCellKind.Mono => CreateText(monoStyle),
+                ResourceCellKind.Badge => CreateBadge(captionStyle),
+                ResourceCellKind.Usage => CreateUsage(monoStyle),
+                _ => CreateText(bodyStyle),
+            };
+            SetColumn(cell, i);
+            root.Children.Add(cell);
+            cells[i] = cell;
+        }
+
+        var state = new RowState(_layoutVersion, cells) { Hovered = hovered };
+        root.Tag = state;
+        return state;
+    }
+
+    private void SetHover(Grid root, bool on)
+    {
+        if (root.Tag is RowState state)
+        {
+            state.Hovered = on;
+        }
+
+        var palette = _palette ??= Palette.Resolve(this);
+        root.Background = on ? palette.Elevated : palette.Transparent;
+    }
+
+    private static TextBlock CreateText(Style? style)
+    {
+        var block = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+        };
+        if (style is not null)
+        {
+            block.Style = style;
+        }
+
+        return block;
+    }
+
+    private static Border CreateBadge(Style? captionStyle)
+    {
+        var text = CreateText(captionStyle);
+        text.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        return new Border
+        {
+            Padding = new Thickness(8, 1, 8, 2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Child = text,
+        };
+    }
+
+    private static Grid CreateUsage(Style? monoStyle)
+    {
+        var track = new Border
+        {
+            Width = UsageBarWidth,
+            Height = 4,
+            CornerRadius = new CornerRadius(2),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var fill = new Border
+        {
+            Height = 4,
+            Width = 0,
+            CornerRadius = new CornerRadius(2),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var label = CreateText(monoStyle);
+        var grid = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(UsageBarWidth) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(track);
+        grid.Children.Add(fill);
+        SetColumn(label, 1);
+        grid.Children.Add(label);
+        grid.Tag = new UsageParts(track, fill, label);
+        return grid;
+    }
+
+    private sealed class RowState(int version, FrameworkElement[] cells)
+    {
+        public int Version { get; } = version;
+
+        public FrameworkElement[] Cells { get; } = cells;
+
+        public bool Hovered { get; set; }
+    }
+
+    private sealed record UsageParts(Border Track, Border Fill, TextBlock Label);
+
+    /// <summary>Pinceles de los tokens resueltos para el tema real del control.</summary>
+    private sealed class Palette
+    {
+        private Palette(FrameworkElement scope)
+        {
+            Border = NetworkTokenBrushes.Resolve("RpBorderBrush", scope);
+            Elevated = NetworkTokenBrushes.Resolve("RpElevatedBrush", scope);
+            Neutral = NetworkTokenBrushes.Resolve("RpTextSecondaryBrush", scope);
+            Positive = NetworkTokenBrushes.Resolve("RpLinkUpBrush", scope);
+            Warning = NetworkTokenBrushes.Resolve("RpPoeBrush", scope);
+            Negative = NetworkTokenBrushes.Resolve("RpLinkDownBrush", scope);
+            Accent = NetworkTokenBrushes.Resolve("RpAccentBrush", scope);
+            Muted = NetworkTokenBrushes.Resolve("RpPortFreeBrush", scope);
+        }
+
+        public Brush Border { get; }
+
+        public Brush Elevated { get; }
+
+        public Brush Neutral { get; }
+
+        public Brush Positive { get; }
+
+        public Brush Warning { get; }
+
+        public Brush Negative { get; }
+
+        public Brush Accent { get; }
+
+        public Brush Muted { get; }
+
+        public Brush Transparent { get; } = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+
+        public static Palette Resolve(FrameworkElement scope) => new(scope);
+
+        public Brush ForTone(ResourceTone tone) => tone switch
+        {
+            ResourceTone.Positive => Positive,
+            ResourceTone.Warning => Warning,
+            ResourceTone.Negative => Negative,
+            ResourceTone.Accent => Accent,
+            ResourceTone.Muted => Muted,
+            _ => Neutral,
+        };
+    }
+}

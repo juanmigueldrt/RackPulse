@@ -1,8 +1,422 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.ViewModels.Resources;
 
-/// <summary>ViewModel de «Recursos» (esqueleto C2; ADR-002 §11.4).</summary>
+/// <summary>Pestaña de Recursos con su contador (tab strip estilo UniFi).</summary>
+public sealed class ResourceTabItem : ObservableObject
+{
+    private int _count;
+    private bool _isSelected;
+    private bool _hasCount;
+
+    public ResourceTabItem(ResourceTab tab, string title)
+    {
+        Tab = tab;
+        Title = title;
+    }
+
+    public ResourceTab Tab { get; }
+
+    public string Title { get; }
+
+    /// <summary>Número de filas de la pestaña (sin filtrar).</summary>
+    public int Count
+    {
+        get => _count;
+        set
+        {
+            if (SetProperty(ref _count, value))
+            {
+                OnPropertyChanged(nameof(CountText));
+            }
+        }
+    }
+
+    /// <summary>Indica si ya se conoce el contador.</summary>
+    public bool HasCount
+    {
+        get => _hasCount;
+        set => SetProperty(ref _hasCount, value);
+    }
+
+    public string CountText => _count.ToString(CultureInfo.CurrentCulture);
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (SetProperty(ref _isSelected, value))
+            {
+                OnPropertyChanged(nameof(TitleOpacity));
+            }
+        }
+    }
+
+    /// <summary>Opacidad del título: plena en la pestaña activa.</summary>
+    public double TitleOpacity => _isSelected ? 1.0 : 0.68;
+}
+
+/// <summary>
+/// ViewModel de «Recursos» (ORC-189, D19/D20): seis pestañas (Locales, Pisos, Habitaciones, Dispositivos,
+/// Puertos y Conexiones) con contadores y búsqueda instantánea sobre la pestaña activa.
+/// </summary>
 public sealed partial class ResourcesViewModel : ObservableObject
 {
+    private static readonly IReadOnlyList<object> NoRows = Array.Empty<object>();
+
+    private readonly IResourceQueryService _resourceService;
+    private readonly ISiteQueryService _siteService;
+    private readonly Dictionary<ResourceTab, TabData> _data = new();
+
+    private ResourceTab _activeTab = ResourceTab.Devices;
+    private string _searchQuery = string.Empty;
+    private IReadOnlyList<object> _visibleRows = NoRows;
+    private bool _isLoading;
+    private bool _hasLoaded;
+    private string? _errorMessage;
+    private int _loadVersion;
+
+    public ResourcesViewModel(IResourceQueryService resourceService, ISiteQueryService siteService)
+    {
+        _resourceService = resourceService ?? throw new ArgumentNullException(nameof(resourceService));
+        _siteService = siteService ?? throw new ArgumentNullException(nameof(siteService));
+
+        Tabs = new[]
+        {
+            new ResourceTabItem(ResourceTab.Sites, "Locales"),
+            new ResourceTabItem(ResourceTab.Floors, "Pisos"),
+            new ResourceTabItem(ResourceTab.Rooms, "Habitaciones"),
+            new ResourceTabItem(ResourceTab.Devices, "Dispositivos"),
+            new ResourceTabItem(ResourceTab.Ports, "Puertos"),
+            new ResourceTabItem(ResourceTab.Connections, "Conexiones"),
+        };
+        UpdateTabSelection();
+    }
+
+    /// <summary>Las seis pestañas, en el orden de D19.</summary>
+    public IReadOnlyList<ResourceTabItem> Tabs { get; }
+
+    /// <summary>Pestaña activa.</summary>
+    public ResourceTab ActiveTab
+    {
+        get => _activeTab;
+        set
+        {
+            if (SetProperty(ref _activeTab, value))
+            {
+                UpdateTabSelection();
+                OnPropertyChanged(nameof(ActiveTitle));
+                OnPropertyChanged(nameof(BreadcrumbText));
+                OnPropertyChanged(nameof(SearchPlaceholder));
+                ApplyFilter();
+            }
+        }
+    }
+
+    public string ActiveTitle => Tabs.First(t => t.Tab == _activeTab).Title;
+
+    public string BreadcrumbText => $"Recursos  ›  {ActiveTitle}";
+
+    public string SearchPlaceholder => _activeTab switch
+    {
+        ResourceTab.Sites => "Buscar por nombre, dirección o ciudad",
+        ResourceTab.Floors => "Buscar por local o planta",
+        ResourceTab.Rooms => "Buscar por local, planta, habitación o categoría",
+        ResourceTab.Devices => "Buscar por ID, nombre, modelo o rack",
+        ResourceTab.Ports => "Buscar por equipo, puerto, VLAN o destino",
+        ResourceTab.Connections => "Buscar por origen, panel, roseta o destino",
+        _ => "Buscar",
+    };
+
+    /// <summary>Texto de búsqueda; filtra la pestaña activa al teclear.</summary>
+    public string SearchQuery
+    {
+        get => _searchQuery;
+        set
+        {
+            if (SetProperty(ref _searchQuery, value ?? string.Empty))
+            {
+                ApplyFilter();
+            }
+        }
+    }
+
+    /// <summary>Filas visibles de la pestaña activa (DTOs de Contracts).</summary>
+    public IReadOnlyList<object> VisibleRows
+    {
+        get => _visibleRows;
+        private set
+        {
+            if (SetProperty(ref _visibleRows, value))
+            {
+                RaiseStateChanged();
+            }
+        }
+    }
+
+    public bool IsLoading
+    {
+        get => _isLoading;
+        private set
+        {
+            if (SetProperty(ref _isLoading, value))
+            {
+                RaiseStateChanged();
+            }
+        }
+    }
+
+    public string? ErrorMessage
+    {
+        get => _errorMessage;
+        set
+        {
+            if (SetProperty(ref _errorMessage, value))
+            {
+                OnPropertyChanged(nameof(HasError));
+            }
+        }
+    }
+
+    public bool HasError
+    {
+        get => _errorMessage is not null;
+        set
+        {
+            if (!value)
+            {
+                ErrorMessage = null;
+            }
+        }
+    }
+
+    public bool IsEmpty => _hasLoaded && !_isLoading && _visibleRows.Count == 0;
+
+    public string EmptyText => ActiveTotal == 0
+        ? $"No hay {ActiveTitle.ToLower(CultureInfo.CurrentCulture)} que mostrar"
+        : "Ningún resultado coincide con la búsqueda";
+
+    /// <summary>Pie de tabla: «13 de 97 dispositivos».</summary>
+    public string CountText
+    {
+        get
+        {
+            var total = ActiveTotal;
+            var noun = Noun(_activeTab, total);
+            return _visibleRows.Count == total
+                ? string.Create(CultureInfo.CurrentCulture, $"{total} {noun}")
+                : string.Create(CultureInfo.CurrentCulture, $"{_visibleRows.Count} de {total} {noun}");
+        }
+    }
+
+    private int ActiveTotal => _data.TryGetValue(_activeTab, out var data) ? data.Rows.Count : 0;
+
+    /// <summary>Activa una pestaña.</summary>
+    [RelayCommand]
+    private void SelectTab(ResourceTab tab) => ActiveTab = tab;
+
+    /// <summary>Carga las seis pestañas en paralelo (los contadores se muestran todos a la vez).</summary>
+    [RelayCommand]
+    private async Task LoadAsync()
+    {
+        var version = ++_loadVersion;
+        IsLoading = true;
+        try
+        {
+            var sitesTask = _siteService.GetSitesAsync();
+            var floorsTask = _resourceService.GetFloorRowsAsync();
+            var roomsTask = _resourceService.GetRoomRowsAsync();
+            var devicesTask = _resourceService.GetDeviceRowsAsync();
+            var portsTask = _resourceService.GetPortRowsAsync();
+            var connectionsTask = _resourceService.GetConnectionRowsAsync();
+            await Task.WhenAll(sitesTask, floorsTask, roomsTask, devicesTask, portsTask, connectionsTask).ConfigureAwait(true);
+            if (version != _loadVersion)
+            {
+                return;
+            }
+
+            Store(ResourceTab.Sites, sitesTask.Result.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase), SearchText);
+            Store(ResourceTab.Floors, floorsTask.Result.OrderBy(f => f.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(f => f.Level), SearchText);
+            Store(ResourceTab.Rooms, roomsTask.Result.OrderBy(r => r.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.FloorName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase), SearchText);
+            Store(ResourceTab.Devices, devicesTask.Result, SearchText);
+            Store(ResourceTab.Ports, portsTask.Result, SearchText);
+            Store(ResourceTab.Connections, connectionsTask.Result, SearchText);
+            ErrorMessage = null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                _hasLoaded = true;
+                IsLoading = false;
+                ApplyFilter();
+            }
+        }
+    }
+
+    // ---- Formato compartido con la vista (textos de celda) ----
+
+    public static string KindText(DeviceKind kind) => kind switch
+    {
+        DeviceKind.Switch => "Switch",
+        DeviceKind.PatchPanel => "Patch Panel",
+        DeviceKind.Router => "Router",
+        DeviceKind.Server => "Servidor",
+        DeviceKind.Ups => "SAI",
+        DeviceKind.Firewall => "Firewall",
+        DeviceKind.Accessory => "Accesorio",
+        _ => kind.ToString(),
+    };
+
+    public static string MediumText(PortMedium medium) => medium switch
+    {
+        PortMedium.Rj45 => "RJ45",
+        PortMedium.SfpPlus => "SFP+",
+        _ => medium.ToString(),
+    };
+
+    public static string PortStateText(PortLinkState state) => state switch
+    {
+        PortLinkState.Up => "Conectado",
+        PortLinkState.Down => "Caído",
+        PortLinkState.Free => "Libre",
+        PortLinkState.Disabled => "Deshabilitado",
+        _ => state.ToString(),
+    };
+
+    public static string PortText(int number) => string.Create(CultureInfo.InvariantCulture, $"p{number}");
+
+    public static string Num(int value) => value.ToString(CultureInfo.CurrentCulture);
+
+    public static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value!;
+
+    public static string AreaText(double areaM2) =>
+        areaM2 > 0 ? string.Create(CultureInfo.CurrentCulture, $"{areaM2:0.#} m²") : "—";
+
+    public static string PositionText(DeviceRowDto d) => d.HeightU > 1
+        ? string.Create(CultureInfo.InvariantCulture, $"U{d.PositionU}–U{d.PositionU + d.HeightU - 1}")
+        : string.Create(CultureInfo.InvariantCulture, $"U{d.PositionU}");
+
+    public static string UsageText(DeviceRowDto d) =>
+        string.Create(CultureInfo.CurrentCulture, $"{d.UsedPorts} / {d.PortCount}");
+
+    public static double UsageRatio(DeviceRowDto d) => d.PortCount <= 0 ? 0 : (double)d.UsedPorts / d.PortCount;
+
+    /// <summary>Medio de la cadena física: velocidad y tramo (directo, panel o panel + roseta).</summary>
+    public static string ConnectionMediumText(ConnectionRowDto c)
+    {
+        var path = (c.PatchPanel, c.Outlet) switch
+        {
+            (not null, not null) => "Panel + roseta",
+            (not null, null) => "Panel",
+            (null, not null) => "Roseta",
+            _ => "Directo",
+        };
+        return string.IsNullOrWhiteSpace(c.Speed) ? path : $"{c.Speed} · {path}";
+    }
+
+    /// <summary>Etiqueta del cable: panel y roseta que recorre.</summary>
+    public static string ConnectionLabelText(ConnectionRowDto c)
+    {
+        var parts = new[] { c.PatchPanel, c.Outlet }.Where(p => !string.IsNullOrWhiteSpace(p)).ToArray();
+        return parts.Length == 0 ? "—" : string.Join(" / ", parts);
+    }
+
+    private static string Noun(ResourceTab tab, int count) => (tab, count == 1) switch
+    {
+        (ResourceTab.Sites, true) => "local",
+        (ResourceTab.Sites, false) => "locales",
+        (ResourceTab.Floors, true) => "planta",
+        (ResourceTab.Floors, false) => "plantas",
+        (ResourceTab.Rooms, true) => "habitación",
+        (ResourceTab.Rooms, false) => "habitaciones",
+        (ResourceTab.Devices, true) => "dispositivo",
+        (ResourceTab.Devices, false) => "dispositivos",
+        (ResourceTab.Ports, true) => "puerto",
+        (ResourceTab.Ports, false) => "puertos",
+        (ResourceTab.Connections, true) => "conexión",
+        _ => "conexiones",
+    };
+
+    private static string SearchText(SiteDto s) => Join(s.Name, s.Address, s.City, s.Status);
+
+    private static string SearchText(FloorRowDto f) => Join(f.SiteName, f.Name, f.Level.ToString(CultureInfo.InvariantCulture));
+
+    private static string SearchText(RoomRowDto r) => Join(r.SiteName, r.FloorName, r.Name, r.Category);
+
+    private static string SearchText(DeviceRowDto d) =>
+        Join(d.Code, d.Name, KindText(d.Kind), d.Model, d.SiteName, d.FloorName, d.RoomName, d.RackName);
+
+    private static string SearchText(PortRowDto p) =>
+        Join(p.DeviceName, p.RackName, PortText(p.Number), MediumText(p.Medium), PortStateText(p.State), p.SpeedLabel, p.VlanLabel, p.ConnectedTo, p.PoE ? "PoE" : null);
+
+    private static string SearchText(ConnectionRowDto c) =>
+        Join(c.Origin, c.PatchPanel, c.Outlet, c.Destination, c.StatusLabel, c.Vlan, c.Speed);
+
+    private static string Join(params string?[] parts) =>
+        string.Join('\u001F', parts.Where(p => !string.IsNullOrEmpty(p)));
+
+    private void Store<T>(ResourceTab tab, IEnumerable<T> rows, Func<T, string> search)
+        where T : class
+    {
+        var list = rows.ToList();
+        _data[tab] = new TabData(list.Cast<object>().ToList(), list.Select(search).ToList());
+        var item = Tabs.First(t => t.Tab == tab);
+        item.Count = list.Count;
+        item.HasCount = true;
+    }
+
+    private void ApplyFilter()
+    {
+        if (!_data.TryGetValue(_activeTab, out var data))
+        {
+            VisibleRows = NoRows;
+            return;
+        }
+
+        var query = _searchQuery.Trim();
+        if (query.Length == 0)
+        {
+            VisibleRows = data.Rows;
+            return;
+        }
+
+        var visible = new List<object>();
+        for (var i = 0; i < data.Rows.Count; i++)
+        {
+            if (data.Search[i].Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            {
+                visible.Add(data.Rows[i]);
+            }
+        }
+
+        VisibleRows = visible;
+    }
+
+    private void UpdateTabSelection()
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.IsSelected = tab.Tab == _activeTab;
+        }
+    }
+
+    private void RaiseStateChanged()
+    {
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(CountText));
+    }
+
+    private sealed record TabData(IReadOnlyList<object> Rows, IReadOnlyList<string> Search);
 }
