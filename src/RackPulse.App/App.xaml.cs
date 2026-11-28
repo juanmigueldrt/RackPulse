@@ -2,6 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.App.ViewModels.Activity;
+using RackPulse.App.ViewModels.Billing;
+using RackPulse.App.ViewModels.Library;
+using RackPulse.App.ViewModels.Networks;
+using RackPulse.App.ViewModels.Projects;
+using RackPulse.App.ViewModels.Racks;
+using RackPulse.App.ViewModels.Resources;
+using RackPulse.App.ViewModels.Settings;
+using RackPulse.App.ViewModels.Sites;
+using RackPulse.App.ViewModels.Users;
 using RackPulse.Mock;
 
 namespace RackPulse.App;
@@ -44,6 +54,25 @@ public partial class App : Application
         services.AddTransient<RackDetailViewModel>();
         services.AddTransient<OutletsViewModel>();
         services.AddTransient<EndpointsViewModel>();
+
+        // Módulos de la Fase 1 UI (bloque C2, ADR-002 §11.4).
+        services.AddTransient<SitesMapViewModel>();          // ORC-186
+        services.AddTransient<FloorPlanViewModel>();         // ORC-186
+        services.AddTransient<RackOnPlanViewModel>();        // ORC-187
+        services.AddTransient<FloorPlanEditorViewModel>();   // ORC-187
+        services.AddTransient<RackEditorViewModel>();        // ORC-187
+        services.AddTransient<NetworksViewModel>();          // ORC-188
+        services.AddTransient<WlanViewModel>();              // ORC-188
+        services.AddTransient<PortAssignmentViewModel>();    // ORC-188
+        services.AddTransient<ResourcesViewModel>();         // ORC-189
+        services.AddTransient<ActivityViewModel>();          // ORC-189
+        services.AddTransient<DeviceLibraryViewModel>();     // ORC-190
+        services.AddTransient<DeviceTemplateEditorViewModel>(); // ORC-190
+        services.AddTransient<ProjectsViewModel>();          // ORC-191
+        services.AddTransient<ProjectDetailViewModel>();     // ORC-191
+        services.AddTransient<UsersViewModel>();             // ORC-191
+        services.AddTransient<SettingsViewModel>();          // ORC-191
+        services.AddTransient<BillingViewModel>();           // ORC-191
 
         return services.BuildServiceProvider();
     }

@@ -1,6 +1,18 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Views;
+using RackPulse.App.Views.Activity;
+using RackPulse.App.Views.Billing;
+using RackPulse.App.Views.Dev;
+using RackPulse.App.Views.Library;
+using RackPulse.App.Views.Networks;
+using RackPulse.App.Views.Projects;
+using RackPulse.App.Views.Racks;
+using RackPulse.App.Views.Resources;
+using RackPulse.App.Views.Settings;
+using RackPulse.App.Views.Sites;
+using RackPulse.App.Views.Users;
 
 namespace RackPulse.App.Services;
 
@@ -13,13 +25,55 @@ public sealed class NavigationService : INavigationService
         [PageKeys.Outlets] = typeof(OutletsPage),
         [PageKeys.Endpoints] = typeof(EndpointsPage),
         [PageKeys.RackDetail] = typeof(RackDetailPage),
+
+        // ORC-186
+        [PageKeys.Sites] = typeof(SitesMapPage),
+        [PageKeys.FloorPlan] = typeof(FloorPlanPage),
+        // ORC-187
+        [PageKeys.RackOnPlan] = typeof(RackOnPlanPage),
+        [PageKeys.FloorPlanEditor] = typeof(FloorPlanEditorPage),
+        [PageKeys.RackEditor] = typeof(RackEditorPage),
+        // ORC-188
+        [PageKeys.Networks] = typeof(NetworksPage),
+        [PageKeys.Wlan] = typeof(WlanPage),
+        [PageKeys.PortAssignment] = typeof(PortAssignmentPage),
+        // ORC-189
+        [PageKeys.Resources] = typeof(ResourcesPage),
+        [PageKeys.Activity] = typeof(ActivityPage),
+        // ORC-190
+        [PageKeys.Library] = typeof(DeviceLibraryPage),
+        // ORC-191
+        [PageKeys.Projects] = typeof(ProjectsPage),
+        [PageKeys.ProjectDetail] = typeof(ProjectDetailPage),
+        [PageKeys.Users] = typeof(UsersPage),
+        [PageKeys.Settings] = typeof(SettingsPage),
+        [PageKeys.Billing] = typeof(BillingPage),
+
+        // Desarrollo (GATE-01)
+        [PageKeys.TooltipGallery] = typeof(TooltipGalleryPage),
     };
+
+    private static readonly Dictionary<Type, string> KeysByPage =
+        Pages.ToDictionary(pair => pair.Value, pair => pair.Key);
 
     private Frame? _frame;
 
     public bool CanGoBack => _frame?.CanGoBack ?? false;
 
-    public void Initialize(Frame frame) => _frame = frame;
+    public string? CurrentPageKey { get; private set; }
+
+    public event EventHandler<string>? Navigated;
+
+    public void Initialize(Frame frame)
+    {
+        if (_frame is not null)
+        {
+            _frame.Navigated -= Frame_Navigated;
+        }
+
+        _frame = frame;
+        _frame.Navigated += Frame_Navigated;
+    }
 
     public bool NavigateTo(string pageKey, object? parameter = null)
     {
@@ -40,5 +94,14 @@ public sealed class NavigationService : INavigationService
 
         _frame.GoBack();
         return true;
+    }
+
+    private void Frame_Navigated(object sender, NavigationEventArgs e)
+    {
+        if (e.SourcePageType is not null && KeysByPage.TryGetValue(e.SourcePageType, out var key))
+        {
+            CurrentPageKey = key;
+            Navigated?.Invoke(this, key);
+        }
     }
 }

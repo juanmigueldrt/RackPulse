@@ -45,4 +45,7 @@
     <!-- Varios dispositivos: monitor con pie y movil a la derecha -->
     <x:String x:Key="RpIconDevices">F0 M1,2 H13 V11 H1 Z M2.5,3.5 H11.5 V9.5 H2.5 Z M6,11 H8 V13 H6 Z M4,13 H10 V14.5 H4 Z M14,7 H19 V18 H14 Z M15.5,8.5 H17.5 V16.5 H15.5 Z</x:String>
 
+    <!-- Chincheta de mapa (Locales): gota con hueco circular -->
+    <x:String x:Key="RpIconPin">F0 M10,1 A6.5,6.5 0 0 1 16.5,7.5 C16.5,11.5 10,19 10,19 C10,19 3.5,11.5 3.5,7.5 A6.5,6.5 0 0 1 10,1 Z M10,5 A2.5,2.5 0 1 1 10,10 A2.5,2.5 0 1 1 10,5 Z</x:String>
+
 </ResourceDictionary>

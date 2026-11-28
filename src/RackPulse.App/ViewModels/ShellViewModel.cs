@@ -18,6 +18,16 @@ public sealed partial class ShellViewModel : ObservableObject
         _currentTheme = themeService.CurrentTheme;
     }
 
+    // Cabecera del panel (design/source/ui.py · shell): organización y proyecto activos del mock.
+    public string OrganizationName => "Acme Industrial S.L.";
+    public string OrganizationInitials => "AI";
+    public string ProjectLabel => "Proyecto · HQ Madrid";
+
+    // Ficha de perfil del pie del panel.
+    public string UserName => "Laura Gómez";
+    public string UserInitials => "LG";
+    public string UserRole => "Administradora";
+
     /// <summary>Tema actual de la interfaz.</summary>
     public ElementTheme CurrentTheme
     {
@@ -45,7 +55,8 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void Navigate(string? pageKey)
     {
-        if (!string.IsNullOrEmpty(pageKey))
+        // Volver a pulsar la sección activa no apila otra copia de la página.
+        if (!string.IsNullOrEmpty(pageKey) && pageKey != _navigation.CurrentPageKey)
         {
             _navigation.NavigateTo(pageKey);
         }

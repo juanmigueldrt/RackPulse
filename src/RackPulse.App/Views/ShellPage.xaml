@@ -5,6 +5,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{ThemeResource RpCanvasBrush}">
 
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator
+            Key="K"
+            Invoked="SearchAccelerator_Invoked"
+            Modifiers="Control" />
+    </Page.KeyboardAccelerators>
+
+    <!--  Sidebar fiel a design/source/ui.py · NAVITEMS (ADR-002 §11.3).  -->
     <NavigationView
         x:Name="NavView"
         AlwaysShowHeader="False"
@@ -12,40 +20,228 @@
         IsPaneToggleButtonVisible="False"
         IsSettingsVisible="False"
         IsTitleBarAutoPaddingEnabled="False"
+        ItemInvoked="NavView_ItemInvoked"
         OpenPaneLength="220"
-        PaneDisplayMode="Left"
-        SelectionChanged="NavView_SelectionChanged">
+        PaneDisplayMode="Left">
+
+        <!--  Cabecera: organización / proyecto + búsqueda rápida  -->
+        <NavigationView.PaneHeader>
+            <StackPanel
+                Width="204"
+                Margin="8,8,8,4"
+                Spacing="8">
+                <Button
+                    Padding="8"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="Organización y proyecto"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="1"
+                    Command="{x:Bind ViewModel.NavigateCommand}"
+                    CommandParameter="Projects"
+                    CornerRadius="6"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    ToolTipService.ToolTip="Cambiar de proyecto">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            Width="28"
+                            Height="28"
+                            Background="{ThemeResource RpAccentBrush}"
+                            CornerRadius="6">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource RpOnAccentBrush}"
+                                Text="{x:Bind ViewModel.OrganizationInitials}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Text="{x:Bind ViewModel.OrganizationName}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                FontSize="11"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Text="{x:Bind ViewModel.ProjectLabel}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <FontIcon
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            FontSize="10"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    AutomationProperties.Name="Buscar"
+                    PlaceholderText="Buscar (Ctrl+K)"
+                    QueryIcon="Find" />
+            </StackPanel>
+        </NavigationView.PaneHeader>
 
         <NavigationView.MenuItems>
-            <NavigationViewItem Content="Racks" Tag="Racks">
+            <NavigationViewItem Content="Locales" Tag="Sites">
+                <NavigationViewItem.Icon>
+                    <PathIcon Data="{StaticResource RpIconPin}" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem
+                Content="Racks"
+                IsExpanded="True"
+                Tag="Racks">
                 <NavigationViewItem.Icon>
                     <PathIcon Data="{StaticResource RpIconRack}" />
                 </NavigationViewItem.Icon>
+                <NavigationViewItem.MenuItems>
+                    <NavigationViewItem Content="Rosetas" Tag="Outlets">
+                        <NavigationViewItem.Icon>
+                            <PathIcon Data="{StaticResource RpIconWallOutlet}" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                    <NavigationViewItem Content="Equipos" Tag="Endpoints">
+                        <NavigationViewItem.Icon>
+                            <PathIcon Data="{StaticResource RpIconDevices}" />
+                        </NavigationViewItem.Icon>
+                    </NavigationViewItem>
+                </NavigationViewItem.MenuItems>
             </NavigationViewItem>
-            <NavigationViewItem Content="Rosetas" Tag="Outlets">
+
+            <NavigationViewItem Content="Redes" Tag="Networks">
                 <NavigationViewItem.Icon>
-                    <PathIcon Data="{StaticResource RpIconWallOutlet}" />
+                    <FontIcon Glyph="&#xE839;" />
+                </NavigationViewItem.Icon>
+                <NavigationViewItem.MenuItems>
+                    <NavigationViewItem Content="LAN / VLAN" Tag="Networks" />
+                    <NavigationViewItem Content="WLAN (Wi-Fi)" Tag="Wlan" />
+                    <NavigationViewItem Content="Asignación puertos" Tag="PortAssignment" />
+                </NavigationViewItem.MenuItems>
+            </NavigationViewItem>
+
+            <NavigationViewItem Content="Recursos" Tag="Resources">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE8FD;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
-            <NavigationViewItem Content="Equipos" Tag="Endpoints">
+
+            <NavigationViewItem Content="Actividad / Logs" Tag="Activity">
                 <NavigationViewItem.Icon>
-                    <PathIcon Data="{StaticResource RpIconDevices}" />
+                    <FontIcon Glyph="&#xE81C;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItemSeparator />
+            <NavigationViewItemHeader Content="GESTIÓN Y CATÁLOGO" />
+
+            <NavigationViewItem Content="Librería de dispositivos" Tag="Library">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE8F1;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem Content="Proyectos" Tag="Projects">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE8B7;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem Content="Usuarios y permisos" Tag="Users">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE716;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem Content="Configuración" Tag="Settings">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE713;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+
+            <NavigationViewItem Content="Pagos y suscripciones" Tag="Billing">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE8C7;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
         </NavigationView.MenuItems>
 
+        <!--  Pie: conmutador de tema + ficha de perfil  -->
         <NavigationView.PaneFooter>
-            <Button
-                Margin="8"
-                HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Left"
-                Command="{x:Bind ViewModel.ToggleThemeCommand}"
-                Style="{StaticResource RpSubtleButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <FontIcon FontSize="14" Glyph="&#xE790;" />
-                    <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}" />
-                </StackPanel>
-            </Button>
+            <StackPanel
+                Width="204"
+                Margin="8,4,8,12"
+                Spacing="8">
+                <Button
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="1"
+                    Command="{x:Bind ViewModel.ToggleThemeCommand}"
+                    CornerRadius="6"
+                    Style="{StaticResource RpSubtleButtonStyle}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontSize="14" Glyph="&#xE790;" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}" />
+                        <TextBlock
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource RpMonoFontFamily}"
+                            FontSize="11"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Text="v0.2 · M2" />
+                    </Grid>
+                </Button>
+
+                <Grid Padding="6,4" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Width="28"
+                        Height="28"
+                        Background="{ThemeResource RpAccentBrush}"
+                        CornerRadius="14">
+                        <TextBlock
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="11"
+                            FontWeight="Bold"
+                            Foreground="{ThemeResource RpOnAccentBrush}"
+                            Text="{x:Bind ViewModel.UserInitials}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock
+                            FontSize="12"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource RpTextPrimaryBrush}"
+                            Text="{x:Bind ViewModel.UserName}" />
+                        <TextBlock
+                            FontSize="11"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Text="{x:Bind ViewModel.UserRole}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
         </NavigationView.PaneFooter>
 
         <Frame x:Name="ContentFrame" Background="{ThemeResource RpCanvasBrush}" />
