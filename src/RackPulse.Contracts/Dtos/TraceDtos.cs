@@ -16,8 +16,12 @@ public sealed record TraceHopDto(
 /// <param name="Hops">Saltos de la cadena física, en orden.</param>
 /// <param name="Completeness">Grado de completitud de la cadena.</param>
 /// <param name="WarningMessage">Mensaje de aviso para la vista si la cadena está incompleta, o nulo.</param>
+/// <param name="PatchPanelPortId">Puerto de patch panel unido por latiguillo cuando el origen es switch o router, o nulo.</param>
+/// <param name="PatchedDevicePortId">Puerto de equipo activo unido por latiguillo/uplink al origen, o nulo.</param>
 public sealed record PortTraceDto(
     PortId PortId,
     IReadOnlyList<TraceHopDto> Hops,
     TraceCompleteness Completeness,
-    string? WarningMessage);
+    string? WarningMessage,
+    PortId? PatchPanelPortId = null,
+    PortId? PatchedDevicePortId = null);

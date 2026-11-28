@@ -63,9 +63,14 @@ internal static class MockDataSeed
     private const int NoEndpointOutlet = 20;
 
     /// <summary>Construye el modelo completo de datos simulados.</summary>
+    /// <param name="includePerfRack">Si es verdadero (o si RACKPULSE_PERF=1), añade RACK-PERF-42U con 1.616 puertos.</param>
     /// <returns>El modelo listo para calcular las trazas.</returns>
-    public static MockModel Build()
+    public static MockModel Build(bool? includePerfRack = null)
     {
+        var addPerfRack = includePerfRack ?? string.Equals(
+            Environment.GetEnvironmentVariable("RACKPULSE_PERF"),
+            "1",
+            StringComparison.Ordinal);
         var cords = new Dictionary<PortId, PortId>();
         void Link(string deviceA, int portA, string deviceB, int portB)
         {
@@ -172,6 +177,11 @@ internal static class MockDataSeed
             }
         }
 
+        if (addPerfRack)
+        {
+            AddPerfRack42U(racks, cords, outlets, endpoints, outletByPanelPort, endpointByOutlet, Link);
+        }
+
         return new MockModel(
             racks,
             outlets,
@@ -180,6 +190,88 @@ internal static class MockDataSeed
             outletByPanelPort,
             endpointByOutlet,
             new HashSet<PortId> { PortOf("SW-Core-02", 47), PortOf("SW-Core-02", 48) });
+    }
+
+    /// <summary>
+    /// Añade el rack denso RACK-PERF-42U (ADR-002 §9): 16 switches 48+4 SFP+ (1U), 16 paneles 48p (1U),
+    /// 2 routers 8p (1U) y 8U libres = 42U y 1.616 puertos totales.
+    /// </summary>
+    private static void AddPerfRack42U(
+        List<MockRack> racks,
+        Dictionary<PortId, PortId> cords,
+        List<MockOutlet> outlets,
+        List<MockEndpoint> endpoints,
+        Dictionary<PortId, OutletId> outletByPanelPort,
+        Dictionary<OutletId, EndpointId> endpointByOutlet,
+        Action<string, int, string, int> link)
+    {
+        var perfRack = RackIdFor("RACK-PERF-42U");
+        var devices = new List<MockDevice>
+        {
+            ActiveDevice(perfRack, "RT-PERF-01", DeviceKind.Router, "Router 8 RJ45", 42, 8, 0, false),
+            ActiveDevice(perfRack, "RT-PERF-02", DeviceKind.Router, "Router 8 RJ45", 41, 8, 0, false),
+        };
+
+        var u = 40;
+        for (var i = 1; i <= 16; i++)
+        {
+            var swName = $"SW-PERF-{i:00}";
+            var ppName = $"PP-PERF-{i:00}";
+            devices.Add(ActiveDevice(perfRack, swName, DeviceKind.Switch, "Switch 48 PoE + 4 SFP+", u--, 48, 4, i % 2 == 1));
+            devices.Add(PanelDevice(perfRack, ppName, "Patch Panel Cat6A 48p 1U", u--, 1, 48));
+
+            for (var p = 1; p <= 48; p++)
+            {
+                var outletCode = $"RP-{i:00}-{p:00}";
+                var outletId = new OutletId(Det($"outlet:{outletCode}"));
+
+                if (p <= 34)
+                {
+                    // ~70% traza completa
+                    link(swName, p, ppName, p);
+                    var area = Areas[(i * 48 + p) % Areas.Length];
+                    outlets.Add(new MockOutlet(outletId, outletCode, area.Location));
+                    outletByPanelPort[PortOf(ppName, p)] = outletId;
+                    var epName = $"EP-PERF-{i:00}-{p:00}";
+                    var epId = new EndpointId(Det($"endpoint:{epName}"));
+                    var kind = area.Kind ?? EndpointKind.Pc;
+                    endpoints.Add(new MockEndpoint(epId, epName, kind, $"10.2.{i}.{p + 10}", $"02:4E:4D:{i:X2}:00:{p:X2}", "Benchmark M2-11"));
+                    endpointByOutlet[outletId] = epId;
+                }
+                else if (p <= 38)
+                {
+                    // MissingPatchCord: panel -> roseta -> equipo, sin latiguillo
+                    outlets.Add(new MockOutlet(outletId, outletCode, "Planta Perf - Zona B"));
+                    outletByPanelPort[PortOf(ppName, p)] = outletId;
+                    var epName = $"EP-PERF-ORPHAN-{i:00}-{p:00}";
+                    var epId = new EndpointId(Det($"endpoint:{epName}"));
+                    endpoints.Add(new MockEndpoint(epId, epName, EndpointKind.Pc, $"10.2.{i}.{p + 10}", $"02:4E:4D:{i:X2}:01:{p:X2}", "Sin latiguillo"));
+                    endpointByOutlet[outletId] = epId;
+                }
+                else if (p <= 41)
+                {
+                    // NoWallOutlet: latiguillo sin roseta
+                    link(swName, p, ppName, p);
+                }
+                else if (p <= 44)
+                {
+                    // NoEndpoint: latiguillo + roseta sin equipo
+                    link(swName, p, ppName, p);
+                    outlets.Add(new MockOutlet(outletId, outletCode, "Planta Perf - Zona C"));
+                    outletByPanelPort[PortOf(ppName, p)] = outletId;
+                }
+                // 45..48: Free
+            }
+
+            if (i < 16)
+            {
+                link(swName, 49, $"SW-PERF-{i + 1:00}", 50);
+            }
+        }
+
+        // 16 switches * 52 + 16 panels * 48 + 2 routers * 8 = 832 + 768 + 16 = 1616 puertos
+        // 34U ocupadas (U9..U42), 8U libres (U1..U8)
+        racks.Add(new MockRack(perfRack, "RACK-PERF-42U", "CPD Benchmark (42U · 1.616 puertos)", 42, devices));
     }
 
     /// <summary>Crea un switch o router con sus puertos RJ45 y SFP+.</summary>
@@ -211,7 +303,7 @@ internal static class MockDataSeed
         var list = new List<MockPort>();
         for (var n = 1; n <= ports; n++)
         {
-            var second = heightU == 2 && n > 24;
+            var second = ports > 24 && n > 24;
             list.Add(new MockPort(
                 PortOf(name, n),
                 device,

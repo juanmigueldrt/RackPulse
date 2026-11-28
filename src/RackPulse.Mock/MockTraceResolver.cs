@@ -87,12 +87,14 @@ internal sealed class MockTraceResolver
         {
             // Uplink SFP+ entre dos equipos del rack.
             var uplink = new List<TraceHopDto> { RackHop(device, port), RackHop(partnerDevice, partnerPort) };
-            return new PortTraceDto(portId, uplink, TraceCompleteness.Complete, null);
+            return new PortTraceDto(portId, uplink, TraceCompleteness.Complete, null, null, partnerId);
         }
 
         // Latiguillo entre un equipo del rack y un panel.
         var rackPortId = IsPanel(device) ? partnerId : portId;
         var panelPortId = IsPanel(device) ? portId : partnerId;
+        PortId? pairedPanelPort = IsPanel(device) ? null : panelPortId;
+        PortId? pairedDevicePort = IsPanel(device) ? rackPortId : null;
         var chain = new List<TraceHopDto>
         {
             RackHop(_deviceByPort[rackPortId], _portById[rackPortId]),
@@ -101,17 +103,17 @@ internal sealed class MockTraceResolver
 
         if (!_model.OutletByPanelPort.TryGetValue(panelPortId, out var outletId))
         {
-            return new PortTraceDto(portId, chain, TraceCompleteness.NoWallOutlet, "Puerto de patch panel sin roseta");
+            return new PortTraceDto(portId, chain, TraceCompleteness.NoWallOutlet, "Puerto de patch panel sin roseta", pairedPanelPort, pairedDevicePort);
         }
 
         chain.Add(OutletHop(_outletById[outletId]));
         if (!_model.EndpointByOutlet.TryGetValue(outletId, out var endpointId))
         {
-            return new PortTraceDto(portId, chain, TraceCompleteness.NoEndpoint, "Roseta sin equipo conectado");
+            return new PortTraceDto(portId, chain, TraceCompleteness.NoEndpoint, "Roseta sin equipo conectado", pairedPanelPort, pairedDevicePort);
         }
 
         chain.Add(EndpointHop(_endpointById[endpointId]));
-        return new PortTraceDto(portId, chain, TraceCompleteness.Complete, null);
+        return new PortTraceDto(portId, chain, TraceCompleteness.Complete, null, pairedPanelPort, pairedDevicePort);
     }
 
     private static bool IsPanel(MockDevice device) => device.Kind == DeviceKind.PatchPanel;
