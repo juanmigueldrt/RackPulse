@@ -264,6 +264,9 @@ public sealed partial class RackCanvas : Canvas
         HandleHoverStarted(new PortHoverEventArgs(id, anchor));
     }
 
+    /// <summary>Indica si el puerto está resaltado (verificación funcional de M2-11, ORC-173).</summary>
+    internal bool IsPortHighlighted(PortId id) => highlightedPorts.Contains(id);
+
     private static void OnRackChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((RackCanvas)d).Rebuild();
 
     private static void OnTracesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

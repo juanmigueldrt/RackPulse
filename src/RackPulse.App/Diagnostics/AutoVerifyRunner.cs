@@ -1,0 +1,907 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using RackPulse.App.Controls.Ports;
+using RackPulse.App.Controls.Rack;
+using RackPulse.App.Services;
+using RackPulse.App.ViewModels;
+using RackPulse.App.Views;
+using RackPulse.App.Views.Sites;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
+using Windows.Graphics;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+namespace RackPulse.App.Diagnostics;
+
+/// <summary>
+/// Verificación automática de M2-11 (ORC-173) sobre el <c>.exe</c> real. Solo se activa si
+/// <c>RACKPULSE_PERF=1</c> y <c>RACKPULSE_AUTO_VERIFY=1</c> están definidas al arrancar; sin ellas la
+/// app arranca exactamente igual que siempre (<see cref="IsRequested"/> es falso y nada se engancha).
+/// </summary>
+/// <remarks>
+/// <para>Secuencia: (1) medición de <c>RACK-PERF-42U</c> — apertura en frío + 10 en caliente, barrido de
+/// hover en Dark, cambio a Light con el rack abierto, barrido en Light y 10 aperturas en caliente en Light —;
+/// (2) recorrido de todas las vistas en Dark y de las vistas clave en Light con captura PNG de la ventana
+/// real (<c>PrintWindow</c> con <c>PW_RENDERFULLCONTENT</c>, que incluye WebView2 y el <c>Popup</c> del
+/// tooltip; si devuelve negro se usa <see cref="RenderTargetBitmap"/>); (3) CSV por tema con
+/// <see cref="PerfReport"/>, JSON de resultados y registro; (4) <see cref="Application.Exit"/>.</para>
+/// <para>Rutas: capturas en <c>RACKPULSE_CAPTURE_DIR</c>; JSON y registro en su carpeta padre
+/// (o en <c>RACKPULSE_REPORT_DIR</c>). Usa solo contratos y servicios de la app, nunca el mock.</para>
+/// </remarks>
+internal sealed class AutoVerifyRunner
+{
+    private static readonly int WarmOpens = int.TryParse(Environment.GetEnvironmentVariable("RACKPULSE_WARM_OPENS"), out var n) ? n : 10;
+    private const int TargetWidth = 1440;
+    private const int TargetHeight = 900;
+
+    private readonly Window _window;
+    private readonly INavigationService _navigation;
+    private readonly IThemeService _theme;
+    private readonly IRackQueryService _racks;
+    private readonly ISiteQueryService _sites;
+    private readonly string _captureDir;
+    private readonly string _reportDir;
+    private readonly StringBuilder _log = new();
+    private readonly Dictionary<string, object?> _results = new(StringComparer.Ordinal);
+    private readonly List<Dictionary<string, object?>> _pages = new();
+    private readonly List<string> _errors = new();
+    private Frame? _frame;
+
+    private AutoVerifyRunner(Window window)
+    {
+        _window = window;
+        _navigation = App.Services.GetRequiredService<INavigationService>();
+        _theme = App.Services.GetRequiredService<IThemeService>();
+        _racks = App.Services.GetRequiredService<IRackQueryService>();
+        _sites = App.Services.GetRequiredService<ISiteQueryService>();
+
+        var capture = Environment.GetEnvironmentVariable("RACKPULSE_CAPTURE_DIR");
+        _captureDir = string.IsNullOrWhiteSpace(capture) ? Path.Combine(PerfReport.PerfDirectory, "screenshots") : capture;
+        var report = Environment.GetEnvironmentVariable("RACKPULSE_REPORT_DIR");
+        _reportDir = !string.IsNullOrWhiteSpace(report)
+            ? report
+            : Directory.GetParent(Path.GetFullPath(_captureDir))?.FullName ?? PerfReport.PerfDirectory;
+    }
+
+    /// <summary>Indica si se pidió la verificación automática (<c>RACKPULSE_PERF=1</c> y <c>RACKPULSE_AUTO_VERIFY=1</c>).</summary>
+    public static bool IsRequested =>
+        PerfProbe.IsEnabled
+        && string.Equals(Environment.GetEnvironmentVariable("RACKPULSE_AUTO_VERIFY"), "1", StringComparison.Ordinal);
+
+    /// <summary>Errores no controlados capturados durante la ejecución (los registra <c>App</c>).</summary>
+    public static List<string> UnhandledErrors { get; } = new();
+
+    /// <summary>Lanza la verificación en el hilo de UI y cierra la app al terminar.</summary>
+    public static void Start(Window window)
+    {
+        var runner = new AutoVerifyRunner(window);
+        window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            try
+            {
+                await runner.RunAsync();
+            }
+            catch (Exception ex)
+            {
+                runner.Error($"Fallo general: {ex}");
+            }
+            finally
+            {
+                runner.Flush();
+                Application.Current.Exit();
+            }
+        });
+    }
+
+    private async Task RunAsync()
+    {
+        Directory.CreateDirectory(_captureDir);
+        Directory.CreateDirectory(_reportDir);
+        File.Delete(LogPath);
+        Log($"AutoVerify start {DateTime.Now:O} · captura={_captureDir} · informe={_reportDir}");
+
+        await WaitUntilAsync(() => _window.Content is FrameworkElement { IsLoaded: true, XamlRoot: not null }, 15000);
+        var root = ((FrameworkElement)_window.Content).XamlRoot!;
+        ResizeWindow(root.RasterizationScale);
+        await DelayAsync(800);
+
+        _frame = FindDescendant<Frame>(_window.Content, f => f.Name == "ContentFrame");
+        if (_frame is null)
+        {
+            throw new InvalidOperationException("No se encontró ContentFrame en el shell.");
+        }
+
+        _results["environment"] = new Dictionary<string, object?>
+        {
+            ["os"] = Environment.OSVersion.VersionString,
+            ["processorCount"] = Environment.ProcessorCount,
+            ["cpu"] = ReadCpuName(),
+            ["rasterizationScale"] = root.RasterizationScale,
+            ["clientSizePx"] = $"{_window.AppWindow.ClientSize.Width}x{_window.AppWindow.ClientSize.Height}",
+            ["logicalSize"] = $"{root.Size.Width:0}x{root.Size.Height:0}",
+            ["debuggerAttached"] = System.Diagnostics.Debugger.IsAttached,
+#if DEBUG
+            ["configuration"] = "Debug",
+#else
+            ["configuration"] = "Release",
+#endif
+            ["processArchitecture"] = RuntimeInformation.ProcessArchitecture.ToString(),
+            ["framework"] = RuntimeInformation.FrameworkDescription,
+        };
+
+        var summaries = await _racks.GetRacksAsync();
+        var perf = summaries.FirstOrDefault(r => r.Name == "RACK-PERF-42U");
+        var cpd = summaries.FirstOrDefault(r => r.Name == "RACK-CPD-01");
+        var p1 = summaries.FirstOrDefault(r => r.Name == "RACK-P1-01");
+        Log($"Racks: {string.Join(", ", summaries.Select(s => $"{s.Name}({s.HeightU}U,{s.TotalPorts}p)"))}");
+
+        _theme.SetTheme(ElementTheme.Dark);
+        await DelayAsync(300);
+
+        if (perf is not null)
+        {
+            await MeasurePerfRackAsync(perf);
+        }
+        else
+        {
+            Error("No existe RACK-PERF-42U (¿RACKPULSE_PERF=1?).");
+        }
+
+        if (Environment.GetEnvironmentVariable("RACKPULSE_SKIP_TOUR") != "1")
+        {
+            await CaptureTourAsync(cpd, p1, perf);
+        }
+
+        _theme.SetTheme(ElementTheme.Dark);
+        _results["pages"] = _pages;
+        Log("AutoVerify end");
+    }
+
+    // ===================== 1. Medición RACK-PERF-42U =====================
+
+    private async Task MeasurePerfRackAsync(RackSummaryDto perf)
+    {
+        var detail = await _racks.GetRackAsync(perf.Id) ?? throw new InvalidOperationException("RACK-PERF-42U sin detalle.");
+        var portCount = detail.Devices.Sum(d => d.Ports.Count);
+        _results["perfRack"] = new Dictionary<string, object?>
+        {
+            ["name"] = detail.Name,
+            ["heightU"] = detail.HeightU,
+            ["devices"] = detail.Devices.Count,
+            ["ports"] = portCount,
+        };
+        Log($"RACK-PERF-42U: {detail.Devices.Count} equipos, {portCount} puertos");
+
+        // --- Dark: apertura en frío + 10 en caliente ---
+        PerfProbe.Reset();
+        var cold = await OpenRackAsync(perf.Id);
+        Log(string.Create(CultureInfo.InvariantCulture, $"Dark cold rack.load = {cold:0.00} ms"));
+        for (var i = 0; i < WarmOpens; i++)
+        {
+            await OpenListAsync();
+            var warm = await OpenRackAsync(perf.Id);
+            Log(string.Create(CultureInfo.InvariantCulture, $"Dark warm #{i + 1} rack.load = {warm:0.00} ms"));
+        }
+
+        var darkLoads = PerfProbe.SnapshotSamples();
+        var page = await CurrentPageAsync<RackDetailPage>();
+        await DelayAsync(500);
+
+        // --- Dark: barrido de hover ---
+        PerfProbe.Reset();
+        using (PerfSweepButton.HoldFrameClock())
+        {
+            var f0 = PerfSweepButton.FramesRendered;
+            await DelayAsync(1000);
+            var fps = PerfSweepButton.FramesRendered - f0;
+            _results["idleRenderingPerSecond"] = fps;
+            Log($"Reloj de fotogramas en reposo: {fps} Rendering/s");
+        }
+
+        Log("Barrido Dark…");
+        var darkSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log);
+        Log($"Barrido Dark: {darkSweep}");
+        var darkHover = PerfProbe.SnapshotSamples();
+        var darkLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Dark);
+        await DelayAsync(300);
+        await CaptureAsync("perf-42u-dark", "RACK-PERF-42U (1.616 puertos) · Dark", async () => await HoverForCaptureAsync(page.Canvas, detail, "SW-PERF-01", 3));
+
+        // --- Cambio a Light con el rack abierto (sin recargar) ---
+        PerfProbe.Reset();
+        _theme.SetTheme(ElementTheme.Light);
+        await DelayAsync(600);
+        var samePage = ReferenceEquals(_frame!.Content, page);
+        var reloads = PerfProbe.SnapshotSamples().TryGetValue("rack.load", out var rl) ? rl.Count : 0;
+        var shellLabel = App.Services.GetRequiredService<ShellViewModel>().ThemeLabel;
+        var lightLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Light);
+        Log($"Light con rack abierto: misma página={samePage}, recargas={reloads}, canvas.ActualTheme={page.Canvas.ActualTheme}, etiqueta sidebar='{shellLabel}'");
+
+        PerfProbe.Reset();
+        Log("Barrido Light…");
+        var lightSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log);
+        Log($"Barrido Light: {lightSweep}");
+        var lightHover = PerfProbe.SnapshotSamples();
+        await CaptureAsync("perf-42u-light", "RACK-PERF-42U (1.616 puertos) · Light", async () => await HoverForCaptureAsync(page.Canvas, detail, "SW-PERF-01", 3));
+
+        // --- Light: 10 aperturas en caliente ---
+        PerfProbe.Reset();
+        for (var i = 0; i < WarmOpens; i++)
+        {
+            await OpenListAsync();
+            await OpenRackAsync(perf.Id);
+        }
+
+        var lightLoads = PerfProbe.SnapshotSamples();
+        _theme.SetTheme(ElementTheme.Dark);
+        await DelayAsync(300);
+
+        var darkAll = Merge(darkLoads, darkHover);
+        var lightAll = Merge(lightLoads, lightHover);
+        var darkCsv = PerfReport.ExportCsv("dark", darkAll);
+        var lightCsv = PerfReport.ExportCsv("light", lightAll);
+        Log("Dark:\n" + PerfReport.Format(PerfReport.Summarize(darkAll)));
+        Log("Light:\n" + PerfReport.Format(PerfReport.Summarize(lightAll)));
+        Log($"CSV: {darkCsv} · {lightCsv}");
+
+        // Copia de los CSV junto al informe (docs/perf) para que viajen con el repositorio.
+        TryCopy(darkCsv, Path.Combine(_reportDir, "M2-11-perf-dark.csv"));
+        TryCopy(lightCsv, Path.Combine(_reportDir, "M2-11-perf-light.csv"));
+
+        _results["dark"] = BuildThemeResult(darkLoads, darkHover, darkSweep, darkLinkDown, cold, darkCsv);
+        _results["light"] = BuildThemeResult(lightLoads, lightHover, lightSweep, lightLinkDown, null, lightCsv);
+        _results["themeSwitchWithRackOpen"] = new Dictionary<string, object?>
+        {
+            ["samePageInstance"] = samePage,
+            ["rackReloads"] = reloads,
+            ["canvasActualTheme"] = page.Canvas.ActualTheme.ToString(),
+            ["sidebarThemeLabel"] = shellLabel,
+            ["sidebarLabelInSync"] = shellLabel == "Tema oscuro",
+        };
+    }
+
+    private static Dictionary<string, object?> BuildThemeResult(
+        IReadOnlyDictionary<string, IReadOnlyList<double>> loads,
+        IReadOnlyDictionary<string, IReadOnlyList<double>> hover,
+        PerfSweepResult sweep,
+        Dictionary<string, object?> linkDown,
+        double? cold,
+        string csv)
+    {
+        var metrics = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var s in PerfReport.Summarize(Merge(loads, hover)))
+        {
+            if (s.Metric.StartsWith(PerfProbe.MarkPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            metrics[s.Metric] = new Dictionary<string, object?>
+            {
+                ["count"] = s.Count,
+                ["min"] = Math.Round(s.Min, 3),
+                ["p50"] = Math.Round(s.P50, 3),
+                ["p95"] = Math.Round(s.P95, 3),
+                ["max"] = Math.Round(s.Max, 3),
+                ["mean"] = Math.Round(s.Mean, 3),
+            };
+        }
+
+        var rackLoad = loads.TryGetValue("rack.load", out var l) ? l : Array.Empty<double>();
+        var warm = cold is null ? rackLoad : rackLoad.Skip(1).ToArray();
+        var warmSummary = PerfReport.Summarize("rack.load.warm", warm);
+        var frame = hover.TryGetValue("hover.frame", out var hf) ? PerfReport.Summarize("hover.frame", hf) : null;
+        var handler = hover.TryGetValue("hover.handler", out var hh) ? PerfReport.Summarize("hover.handler", hh) : null;
+
+        return new Dictionary<string, object?>
+        {
+            ["metrics"] = metrics,
+            ["rackLoadCold"] = cold is null ? null : Math.Round(cold.Value, 3),
+            ["rackLoadWarm"] = new Dictionary<string, object?>
+            {
+                ["count"] = warmSummary.Count,
+                ["p50"] = Math.Round(warmSummary.P50, 3),
+                ["max"] = Math.Round(warmSummary.Max, 3),
+            },
+            ["loadPass"] = rackLoad.Count > 0 && rackLoad.All(v => v < PerfReport.LoadThresholdMs),
+            ["hoverFramePass"] = frame is not null && frame.P95 < PerfReport.HoverP95ThresholdMs,
+            ["hoverHandlerPass"] = handler is not null && handler.P95 < PerfReport.HoverP95ThresholdMs,
+            ["sweep"] = new Dictionary<string, object?>
+            {
+                ["portsSwept"] = sweep.PortsSwept,
+                ["maxOpenPopups"] = sweep.MaxOpenPopups,
+                ["framesWithoutPopup"] = sweep.FramesWithoutPopup,
+                ["partnerChecks"] = sweep.PartnerChecks,
+                ["partnerHighlightMisses"] = sweep.PartnerHighlightMisses,
+                ["elapsedMs"] = Math.Round(sweep.Elapsed.TotalMilliseconds, 1),
+                ["frameWaitTimeouts"] = sweep.FrameTimeouts,
+            },
+            ["linkDown"] = linkDown,
+            ["csv"] = csv,
+        };
+    }
+
+    private async Task<double> OpenRackAsync(RackId id)
+    {
+        var before = Count("rack.load");
+        Log($"→ RackDetail (muestras previas {before})");
+        var wall = PerfProbe.Begin("rack.open.wall");
+        if (!_navigation.NavigateTo(PageKeys.RackDetail, id))
+        {
+            Error("NavigateTo(RackDetail) devolvió false.");
+            return double.NaN;
+        }
+
+        var ok = await WaitUntilAsync(() => Count("rack.load") > before, 15000);
+        if (!ok)
+        {
+            Error("rack.load no se cerró en 15 s.");
+            return double.NaN;
+        }
+
+        var samples = PerfProbe.SnapshotSamples()["rack.load"];
+
+        // rack.open.wall (informativa): de NavigateTo hasta el primer fotograma DESPUÉS del layout inicial.
+        // rack.load cierra en el Rendering que precede al primer pase de layout/render del lienzo.
+        using (PerfSweepButton.HoldFrameClock())
+        {
+            await PerfSweepButton.NextFrameAsync(5000);
+            await PerfSweepButton.NextFrameAsync(5000);
+        }
+
+        PerfProbe.End("rack.open.wall", wall);
+        await DelayAsync(150);
+        return samples[^1];
+    }
+
+    private async Task OpenListAsync()
+    {
+        Log("→ Racks");
+        _navigation.NavigateTo(PageKeys.Racks);
+        await WaitUntilAsync(() => _frame?.Content is RacksPage { IsLoaded: true }, 5000);
+        await DelayAsync(200);
+    }
+
+    private static int Count(string metric) =>
+        PerfProbe.SnapshotSamples().TryGetValue(metric, out var values) ? values.Count : 0;
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<double>> Merge(
+        IReadOnlyDictionary<string, IReadOnlyList<double>> a,
+        IReadOnlyDictionary<string, IReadOnlyList<double>> b)
+    {
+        var merged = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
+        foreach (var source in new[] { a, b })
+        {
+            foreach (var (metric, values) in source)
+            {
+                merged[metric] = merged.TryGetValue(metric, out var existing) ? existing.Concat(values).ToArray() : values;
+            }
+        }
+
+        return merged;
+    }
+
+    private Dictionary<string, object?> CheckLinkDown(RackCanvas canvas, ElementTheme theme)
+    {
+        // Valores de ADR-002 §2 (RpLinkDownColor): Dark 255,92,92 · Light 217,54,54 (sin literales hex en C#).
+        var expected = ToHex(theme == ElementTheme.Light
+            ? Windows.UI.Color.FromArgb(255, 217, 54, 54)
+            : Windows.UI.Color.FromArgb(255, 255, 92, 92));
+        var key = theme == ElementTheme.Light ? "Light" : "Default";
+        var resource = FindThemeColor(Application.Current.Resources, key, "RpLinkDownColor");
+        var palette = PortBrushPalette.Resolve(canvas);
+        var paletteColor = palette.LinkDown is SolidColorBrush brush ? ToHex(brush.Color) : null;
+        var result = new Dictionary<string, object?>
+        {
+            ["expected"] = expected,
+            ["resource"] = resource is { } c ? ToHex(c) : null,
+            ["paletteResolved"] = paletteColor,
+            ["paletteTheme"] = palette.Theme.ToString(),
+        };
+        result["pass"] = Equals(result["resource"], expected) && Equals(paletteColor, expected);
+        Log($"RpLinkDown {theme}: {string.Join(", ", result.Select(p => $"{p.Key}={p.Value}"))}");
+        return result;
+    }
+
+    private static string ToHex(Windows.UI.Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    private static Windows.UI.Color? FindThemeColor(ResourceDictionary dictionary, string themeKey, string colorKey)
+    {
+        if (dictionary.ThemeDictionaries.TryGetValue(themeKey, out var theme)
+            && theme is ResourceDictionary themeDictionary
+            && themeDictionary.TryGetValue(colorKey, out var value)
+            && value is Windows.UI.Color color)
+        {
+            return color;
+        }
+
+        foreach (var merged in dictionary.MergedDictionaries)
+        {
+            if (FindThemeColor(merged, themeKey, colorKey) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    // ===================== 2. Recorrido y capturas =====================
+
+    private async Task CaptureTourAsync(RackSummaryDto? cpd, RackSummaryDto? p1, RackSummaryDto? perf)
+    {
+        var sites = await _sites.GetSitesAsync();
+        var site = sites.FirstOrDefault();
+        var cpdDetail = cpd is null ? null : await _racks.GetRackAsync(cpd.Id);
+
+        _theme.SetTheme(ElementTheme.Dark);
+        await DelayAsync(300);
+
+        await VisitAsync("dark-01-racks", "Racks", PageKeys.Racks, null, 1200);
+        if (cpd is not null && cpdDetail is not null)
+        {
+            await VisitAsync("dark-02-rack-detail-42u-cpd01-hover", "Detalle RACK-CPD-01 (42U) con tooltip de traza", PageKeys.RackDetail, cpd.Id, 1200,
+                async () => await HoverForCaptureAsync((await CurrentPageAsync<RackDetailPage>()).Canvas, cpdDetail, "SW-Core-01", 14));
+        }
+
+        if (p1 is not null)
+        {
+            await VisitAsync("dark-03-rack-detail-24u-p101", "Detalle RACK-P1-01 (24U)", PageKeys.RackDetail, p1.Id, 1200);
+        }
+
+        await VisitAsync("dark-04-tooltip-gallery", "Galería de tooltips: 8 casos del mock", PageKeys.TooltipGallery, null, 800, CheckGalleryAsync);
+        await VisitAsync("dark-05-outlets", "Rosetas", PageKeys.Outlets, null, 1200);
+        await VisitAsync("dark-06-endpoints", "Equipos finales", PageKeys.Endpoints, null, 1200);
+        await VisitAsync("dark-07-sites-map", "Locales · mapa (WebView2)", PageKeys.Sites, null, 6000);
+        await VisitAsync("dark-08-floor-plan", "Plano de planta", PageKeys.FloorPlan, site?.Id, 1500);
+        await VisitAsync("dark-09-floor-plan-editor-utp", "Editor de plano con cables UTP en L", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500, CheckFloorPlanEditorAsync);
+        await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
+        await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
+        await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
+        await VisitAsync("dark-13-wlan", "WLAN (Wi-Fi)", PageKeys.Wlan, null, 1200);
+        await VisitAsync("dark-14-port-assignment", "Asignación de puertos", PageKeys.PortAssignment, null, 1500);
+        await VisitAsync("dark-15-resources", "Recursos", PageKeys.Resources, null, 1200);
+        await VisitAsync("dark-16-activity", "Actividad / Logs", PageKeys.Activity, null, 1200);
+        await VisitAsync("dark-17-device-library", "Librería de dispositivos", PageKeys.Library, null, 1200);
+        await VisitAsync("dark-18-projects", "Proyectos", PageKeys.Projects, null, 1200);
+        await VisitAsync("dark-19-users", "Usuarios y permisos", PageKeys.Users, null, 1200);
+        await VisitAsync("dark-20-settings", "Configuración", PageKeys.Settings, null, 1200);
+        await VisitAsync("dark-21-billing", "Pagos y suscripciones", PageKeys.Billing, null, 1200);
+
+        _theme.SetTheme(ElementTheme.Light);
+        await DelayAsync(500);
+        if (cpd is not null && cpdDetail is not null)
+        {
+            await VisitAsync("light-01-rack-detail-42u-cpd01-hover", "Detalle RACK-CPD-01 (42U) con tooltip · Light", PageKeys.RackDetail, cpd.Id, 1200,
+                async () => await HoverForCaptureAsync((await CurrentPageAsync<RackDetailPage>()).Canvas, cpdDetail, "SW-Core-01", 14));
+        }
+
+        await VisitAsync("light-02-tooltip-gallery", "Galería de tooltips · Light", PageKeys.TooltipGallery, null, 800, CheckGalleryAsync);
+        await VisitAsync("light-03-sites-map", "Locales · mapa · Light", PageKeys.Sites, null, 6000);
+        await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
+        await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
+    }
+
+    private async Task VisitAsync(string file, string title, string pageKey, object? parameter, int settleMs, Func<Task<Dictionary<string, object?>?>>? check = null)
+    {
+        var entry = new Dictionary<string, object?>
+        {
+            ["file"] = file + ".png",
+            ["title"] = title,
+            ["page"] = pageKey,
+            ["theme"] = _theme.CurrentTheme.ToString(),
+        };
+        _pages.Add(entry);
+        var errorsBefore = UnhandledErrors.Count;
+        try
+        {
+            if (!_navigation.NavigateTo(pageKey, parameter))
+            {
+                throw new InvalidOperationException($"NavigateTo({pageKey}) devolvió false.");
+            }
+
+            var loaded = await WaitUntilAsync(() => _frame?.Content is Page { IsLoaded: true }, 10000);
+            entry["contentType"] = _frame?.Content?.GetType().Name;
+            entry["loaded"] = loaded;
+            await DelayAsync(settleMs);
+
+            if (check is not null)
+            {
+                entry["check"] = await check();
+            }
+
+            entry["capture"] = await CaptureWindowAsync(Path.Combine(_captureDir, file + ".png"));
+            entry["ok"] = loaded && UnhandledErrors.Count == errorsBefore;
+        }
+        catch (Exception ex)
+        {
+            entry["ok"] = false;
+            entry["error"] = ex.ToString();
+            Error($"{pageKey}: {ex}");
+        }
+
+        if (UnhandledErrors.Count > errorsBefore)
+        {
+            entry["unhandled"] = UnhandledErrors.Skip(errorsBefore).ToList();
+        }
+
+        Log($"[{(Equals(entry["ok"], true) ? "OK" : "FAIL")}] {file} · {entry.GetValueOrDefault("contentType")}");
+    }
+
+    private async Task CaptureAsync(string file, string title, Func<Task> prepare)
+    {
+        var entry = new Dictionary<string, object?> { ["file"] = file + ".png", ["title"] = title, ["page"] = PageKeys.RackDetail, ["theme"] = _theme.CurrentTheme.ToString() };
+        _pages.Add(entry);
+        try
+        {
+            await prepare();
+            entry["capture"] = await CaptureWindowAsync(Path.Combine(_captureDir, file + ".png"));
+            entry["ok"] = true;
+        }
+        catch (Exception ex)
+        {
+            entry["ok"] = false;
+            entry["error"] = ex.ToString();
+            Error($"{file}: {ex}");
+        }
+    }
+
+    /// <summary>Hover real (<see cref="RackCanvas.ProbeHover"/>) sobre un puerto concreto y espera al tooltip.</summary>
+    private async Task<Dictionary<string, object?>?> HoverForCaptureAsync(RackCanvas canvas, RackDetailDto rack, string deviceName, int portNumber)
+    {
+        var device = rack.Devices.FirstOrDefault(d => d.Name == deviceName) ?? rack.Devices.FirstOrDefault(d => d.Ports.Count > 0);
+        var port = device?.Ports.FirstOrDefault(p => p.Number == portNumber) ?? device?.Ports.FirstOrDefault();
+        if (port is null)
+        {
+            return null;
+        }
+
+        await WaitUntilAsync(() => canvas.GetPortVisual(port.Id) is not null, 5000);
+        canvas.ProbeHover(port.Id);
+        await PerfSweepButton.NextFrameAsync();
+        await DelayAsync(400);
+        var popups = canvas.XamlRoot is { } root ? VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count : -1;
+        var partner = canvas.TryGetTrace(port.Id, out var trace) ? (trace.PatchPanelPortId ?? trace.PatchedDevicePortId) : null;
+        var partnerHighlighted = partner is PortId p && canvas.IsPortHighlighted(p);
+        Log($"Hover {rack.Name} {device!.Name} p{port.Number}: popups={popups}, pareja resaltada={partnerHighlighted}, traza={trace?.Completeness}");
+        return new Dictionary<string, object?>
+        {
+            ["device"] = device.Name,
+            ["port"] = port.Number,
+            ["openPopups"] = popups,
+            ["partnerHighlighted"] = partnerHighlighted,
+            ["completeness"] = trace?.Completeness.ToString(),
+            ["hops"] = trace?.Hops.Count,
+        };
+    }
+
+    private async Task<Dictionary<string, object?>?> CheckGalleryAsync()
+    {
+        var page = await CurrentPageAsync<Page>();
+        var status = page.FindName("StatusText") as TextBlock;
+        await WaitUntilAsync(() => status?.Text?.Contains("casos cargados", StringComparison.Ordinal) == true, 8000);
+        await DelayAsync(400);
+        var text = status?.Text;
+        Log($"TooltipGallery: '{text}'");
+        return new Dictionary<string, object?>
+        {
+            ["status"] = text,
+            ["allEightCases"] = text?.StartsWith("8 de 8", StringComparison.Ordinal) == true,
+        };
+    }
+
+    private async Task<Dictionary<string, object?>?> CheckFloorPlanEditorAsync()
+    {
+        var page = await CurrentPageAsync<FloorPlanEditorPage>();
+        await WaitUntilAsync(() => !page.ViewModel.IsLoading, 5000);
+        var count = page.ViewModel.Cables.Count;
+        Log($"FloorPlanEditor: {count} cables UTP");
+        return new Dictionary<string, object?> { ["cableRuns"] = count };
+    }
+
+    private async Task<T> CurrentPageAsync<T>()
+        where T : Page
+    {
+        await WaitUntilAsync(() => _frame?.Content is T { IsLoaded: true }, 10000);
+        return _frame?.Content as T ?? throw new InvalidOperationException($"La página actual no es {typeof(T).Name} ({_frame?.Content?.GetType().Name}).");
+    }
+
+    // ===================== Captura de ventana =====================
+
+    private async Task<Dictionary<string, object?>> CaptureWindowAsync(string path)
+    {
+        await PerfSweepButton.NextFrameAsync();
+        await PerfSweepButton.NextFrameAsync();
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
+        var (pixels, width, height) = PrintWindowPixels(hwnd);
+        var method = "PrintWindow(PW_RENDERFULLCONTENT)";
+        if (pixels is null || IsBlank(pixels))
+        {
+            var content = (UIElement)_window.Content;
+            var rtb = new RenderTargetBitmap();
+            await rtb.RenderAsync(content);
+            var buffer = await rtb.GetPixelsAsync();
+            pixels = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(buffer);
+            width = rtb.PixelWidth;
+            height = rtb.PixelHeight;
+            method = "RenderTargetBitmap";
+        }
+
+        using (var stream = new InMemoryRandomAccessStream())
+        {
+            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96, 96, pixels);
+            await encoder.FlushAsync();
+            stream.Seek(0);
+            var bytes = new byte[stream.Size];
+            using var reader = new DataReader(stream.GetInputStreamAt(0));
+            await reader.LoadAsync((uint)stream.Size);
+            reader.ReadBytes(bytes);
+            await File.WriteAllBytesAsync(path, bytes);
+        }
+
+        return new Dictionary<string, object?> { ["method"] = method, ["size"] = $"{width}x{height}" };
+    }
+
+    private static bool IsBlank(byte[] bgra)
+    {
+        long sum = 0;
+        var step = Math.Max(4, (bgra.Length / 4 / 4096) * 4);
+        for (var i = 0; i + 2 < bgra.Length; i += step)
+        {
+            sum += bgra[i] + bgra[i + 1] + bgra[i + 2];
+        }
+
+        return sum == 0;
+    }
+
+    private static (byte[]? Pixels, int Width, int Height) PrintWindowPixels(IntPtr hwnd)
+    {
+        if (!NativeMethods.GetClientRect(hwnd, out var rect))
+        {
+            return (null, 0, 0);
+        }
+
+        var width = rect.Right - rect.Left;
+        var height = rect.Bottom - rect.Top;
+        if (width <= 0 || height <= 0)
+        {
+            return (null, 0, 0);
+        }
+
+        var screen = NativeMethods.GetDC(IntPtr.Zero);
+        var memDc = NativeMethods.CreateCompatibleDC(screen);
+        var info = new NativeMethods.BITMAPINFO
+        {
+            biSize = Marshal.SizeOf<NativeMethods.BITMAPINFO>(),
+            biWidth = width,
+            biHeight = -height,
+            biPlanes = 1,
+            biBitCount = 32,
+        };
+        var bitmap = NativeMethods.CreateDIBSection(memDc, ref info, 0, out var bits, IntPtr.Zero, 0);
+        var old = NativeMethods.SelectObject(memDc, bitmap);
+        try
+        {
+            const uint PwClientOnly = 0x1;
+            const uint PwRenderFullContent = 0x2;
+            if (!NativeMethods.PrintWindow(hwnd, memDc, PwClientOnly | PwRenderFullContent))
+            {
+                return (null, 0, 0);
+            }
+
+            var pixels = new byte[width * height * 4];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            for (var i = 3; i < pixels.Length; i += 4)
+            {
+                pixels[i] = 255;
+            }
+
+            return (pixels, width, height);
+        }
+        finally
+        {
+            NativeMethods.SelectObject(memDc, old);
+            NativeMethods.DeleteObject(bitmap);
+            NativeMethods.DeleteDC(memDc);
+            NativeMethods.ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+
+    private void ResizeWindow(double scale)
+    {
+        try
+        {
+            var width = (int)Math.Round(TargetWidth * scale);
+            var height = (int)Math.Round(TargetHeight * scale);
+            var area = DisplayArea.GetFromWindowId(_window.AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            width = Math.Min(width, area.Width);
+            height = Math.Min(height, area.Height);
+            _window.AppWindow.MoveAndResize(new RectInt32(area.X, area.Y, width, height));
+            _window.AppWindow.ResizeClient(new SizeInt32(Math.Min(width, area.Width), Math.Min(height, area.Height)));
+            Log($"Ventana: escala {scale:0.##}, cliente {_window.AppWindow.ClientSize.Width}x{_window.AppWindow.ClientSize.Height} px, área de trabajo {area.Width}x{area.Height}");
+        }
+        catch (Exception ex)
+        {
+            Error($"ResizeWindow: {ex.Message}");
+        }
+    }
+
+    // ===================== Utilidades =====================
+
+    private static async Task<bool> WaitUntilAsync(Func<bool> condition, int timeoutMs)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (sw.ElapsedMilliseconds > timeoutMs)
+            {
+                return false;
+            }
+
+            await Task.Delay(16);
+        }
+
+        return true;
+    }
+
+    private static Task DelayAsync(int ms) => Task.Delay(ms);
+
+    private static T? FindDescendant<T>(DependencyObject? root, Func<T, bool> predicate)
+        where T : DependencyObject
+    {
+        if (root is null)
+        {
+            return null;
+        }
+
+        if (root is T match && predicate(match))
+        {
+            return match;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (FindDescendant(VisualTreeHelper.GetChild(root, i), predicate) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ReadCpuName()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+            return key?.GetValue("ProcessorNameString") as string;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void TryCopy(string from, string to)
+    {
+        try
+        {
+            File.Copy(from, to, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Error($"Copia de {from}: {ex.Message}");
+        }
+    }
+
+    private void Log(string message)
+    {
+        var line = string.Create(CultureInfo.InvariantCulture, $"[{DateTime.Now:HH:mm:ss.fff}] {message}");
+        _log.AppendLine(line);
+        System.Diagnostics.Debug.WriteLine(message);
+        try
+        {
+            File.AppendAllText(LogPath, line + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch
+        {
+            // El registro es best-effort.
+        }
+    }
+
+    private string LogPath => Path.Combine(_reportDir, "M2-11-autoverify.log");
+
+    private void Error(string message)
+    {
+        _errors.Add(message);
+        Log("ERROR " + message);
+    }
+
+    private void Flush()
+    {
+        try
+        {
+            _results["errors"] = _errors;
+            _results["unhandledExceptions"] = UnhandledErrors;
+            _results["finishedAt"] = DateTime.Now.ToString("O", CultureInfo.InvariantCulture);
+            var json = JsonSerializer.Serialize(_results, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(Path.Combine(_reportDir, "M2-11-resultados.json"), json, new UTF8Encoding(false));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"AutoVerify.Flush: {ex}");
+        }
+    }
+
+    private static class NativeMethods
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct BITMAPINFO
+        {
+            public int biSize;
+            public int biWidth;
+            public int biHeight;
+            public short biPlanes;
+            public short biBitCount;
+            public int biCompression;
+            public int biSizeImage;
+            public int biXPelsPerMeter;
+            public int biYPelsPerMeter;
+            public int biClrUsed;
+            public int biClrImportant;
+            public int bmiColors;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetDC(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        public static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO info, uint usage, out IntPtr bits, IntPtr section, uint offset);
+
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool DeleteObject(IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool DeleteDC(IntPtr hdc);
+    }
+}

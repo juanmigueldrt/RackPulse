@@ -94,7 +94,11 @@ public sealed partial class PortTraceTooltip : UserControl
 
     private static void OnConnectorHostSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (sender is Grid host && host.Children.Count > 1 && host.Children[1] is Line dash)
+        // La línea discontinua vive en un Canvas (tamaño deseado 0): ajustar Y2 aquí ya no cambia el alto
+        // del host. Antes la Line era hija directa del Grid: Y2 = alto → el host crecía 1 px → SizeChanged →
+        // bucle hasta LayoutCycleException (M2-11, ORC-173).
+        if (sender is Grid host && host.Children.Count > 1 && host.Children[1] is Canvas { Children.Count: > 0 } canvas
+            && canvas.Children[0] is Line dash)
         {
             dash.X1 = dash.X2 = Math.Floor(e.NewSize.Width / 2) + 0.5;
             dash.Y2 = e.NewSize.Height;

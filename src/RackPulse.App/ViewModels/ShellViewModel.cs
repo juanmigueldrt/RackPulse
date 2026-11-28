@@ -16,6 +16,10 @@ public sealed partial class ShellViewModel : ObservableObject
         _navigation = navigation;
         _themeService = themeService;
         _currentTheme = themeService.CurrentTheme;
+
+        // El tema también puede cambiar desde Configuración: el conmutador del sidebar se mantiene al día.
+        // ShellViewModel es singleton, igual que IThemeService: la suscripción vive lo que la app.
+        _themeService.ThemeChanged += (_, theme) => CurrentTheme = theme;
     }
 
     // Cabecera del panel (design/source/ui.py · shell): organización y proyecto activos del mock.

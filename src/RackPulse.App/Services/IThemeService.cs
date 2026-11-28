@@ -8,4 +8,7 @@ public interface IThemeService
     ElementTheme CurrentTheme { get; }
     void Initialize(Window window, FrameworkElement root);
     void SetTheme(ElementTheme theme);
+
+    /// <summary>Se lanza tras aplicar un tema distinto (desde el sidebar, Configuración o cualquier otro origen).</summary>
+    event EventHandler<ElementTheme>? ThemeChanged;
 }

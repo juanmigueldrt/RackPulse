@@ -25,6 +25,8 @@ public sealed class PortTooltipHost : IDisposable
     private readonly DispatcherQueueTimer? _closeTimer;
     private Rect _lastAnchorBounds;
     private bool _disposed;
+    private bool _repositionQueued;
+    private Size _lastPlacedSize;
 
     /// <summary>Crea el host; <paramref name="owner"/> aporta el <c>XamlRoot</c> y el tema.</summary>
     public PortTooltipHost(FrameworkElement owner)
@@ -184,7 +186,12 @@ public sealed class PortTooltipHost : IDisposable
         Closed = null;
     }
 
-    private void Reposition()
+    /// <summary>
+    /// Coloca el <c>Popup</c> junto al último ancla. Sin <paramref name="knownSize"/> mide el tooltip (solo
+    /// fuera del pase de layout, desde <see cref="Show(PortTraceDto, Rect)"/>); con él, usa ese tamaño.
+    /// Solo escribe los offsets si cambian, para no invalidar el layout sin necesidad.
+    /// </summary>
+    private void Reposition(Size? knownSize = null)
     {
         var root = _owner.XamlRoot;
         if (root is null)
@@ -192,10 +199,29 @@ public sealed class PortTooltipHost : IDisposable
             return;
         }
 
-        _tooltip.Measure(new Size(MaxTooltipWidth, double.PositiveInfinity));
-        var offset = TooltipPlacement.ComputeOffset(_lastAnchorBounds, _tooltip.DesiredSize, root.Size);
-        _popup.HorizontalOffset = offset.X;
-        _popup.VerticalOffset = offset.Y;
+        Size size;
+        if (knownSize is { } known)
+        {
+            size = known;
+        }
+        else
+        {
+            _tooltip.Measure(new Size(MaxTooltipWidth, double.PositiveInfinity));
+            size = _tooltip.DesiredSize;
+        }
+
+        var offset = TooltipPlacement.ComputeOffset(_lastAnchorBounds, size, root.Size);
+        if (Math.Abs(_popup.HorizontalOffset - offset.X) > 0.5)
+        {
+            _popup.HorizontalOffset = offset.X;
+        }
+
+        if (Math.Abs(_popup.VerticalOffset - offset.Y) > 0.5)
+        {
+            _popup.VerticalOffset = offset.Y;
+        }
+
+        _lastPlacedSize = size;
     }
 
     private void SyncTheme()
@@ -212,11 +238,43 @@ public sealed class PortTooltipHost : IDisposable
     private void OnOwnerActualThemeChanged(FrameworkElement sender, object args) => SyncTheme();
 
     // La primera medida fuera del árbol puede salir a cero; al cambiar el tamaño real se recoloca.
+    // M2-11 (ORC-173): antes se llamaba a Reposition() → Measure() aquí mismo, dentro del pase de layout;
+    // tras ~35 cambios de contenido seguidos WinUI lanzaba LayoutCycleException y el compositor se quedaba
+    // congelado. Ahora se usa el tamaño ya calculado (e.NewSize) y la recolocación se difiere fuera del pase.
     private void OnTooltipSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_popup.IsOpen)
+        if (!_popup.IsOpen || _repositionQueued)
         {
-            Reposition();
+            return;
         }
+
+        if (Math.Abs(e.NewSize.Width - _lastPlacedSize.Width) < 0.5
+            && Math.Abs(e.NewSize.Height - _lastPlacedSize.Height) < 0.5)
+        {
+            return;
+        }
+
+        var queue = _owner.DispatcherQueue;
+        if (queue is null)
+        {
+            return;
+        }
+
+        _repositionQueued = true;
+        if (!queue.TryEnqueue(RepositionToActualSize))
+        {
+            _repositionQueued = false;
+        }
+    }
+
+    private void RepositionToActualSize()
+    {
+        _repositionQueued = false;
+        if (_disposed || !_popup.IsOpen)
+        {
+            return;
+        }
+
+        Reposition(new Size(_tooltip.ActualWidth, _tooltip.ActualHeight));
     }
 }

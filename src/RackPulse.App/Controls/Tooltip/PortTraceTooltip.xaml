@@ -113,8 +113,11 @@
                 <Grid x:Name="S0ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
                     <Rectangle x:Name="S0ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
-                    <Line x:Name="S0ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
+                    <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
+                    <Canvas IsHitTestVisible="False">
+                        <Line x:Name="S0ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                    </Canvas>
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -181,8 +184,11 @@
                 <Grid x:Name="S1ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
                     <Rectangle x:Name="S1ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
-                    <Line x:Name="S1ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
+                    <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
+                    <Canvas IsHitTestVisible="False">
+                        <Line x:Name="S1ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                    </Canvas>
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -249,8 +255,11 @@
                 <Grid x:Name="S2ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
                     <Rectangle x:Name="S2ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
-                    <Line x:Name="S2ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
+                    <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
+                    <Canvas IsHitTestVisible="False">
+                        <Line x:Name="S2ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                    </Canvas>
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -317,8 +326,11 @@
                 <Grid x:Name="S3ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
                     <Rectangle x:Name="S3ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
-                    <Line x:Name="S3ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
+                    <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
+                    <Canvas IsHitTestVisible="False">
+                        <Line x:Name="S3ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                    </Canvas>
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">

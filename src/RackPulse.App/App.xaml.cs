@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using RackPulse.App.Diagnostics;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.App.ViewModels.Activity;
@@ -82,5 +83,22 @@ public partial class App : Application
         _window = new MainWindow();
         MainWindow = _window;
         _window.Activate();
+
+        // M2-11 (ORC-173): verificación automática solo con RACKPULSE_PERF=1 y RACKPULSE_AUTO_VERIFY=1.
+        // Sin esas variables no se engancha nada y la app arranca como siempre.
+        if (AutoVerifyRunner.IsRequested)
+        {
+            UnhandledException += (_, e) =>
+            {
+                AutoVerifyRunner.UnhandledErrors.Add($"{e.Exception?.GetType().FullName}: {e.Message} | {e.Exception}");
+                e.Handled = true;
+            };
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                AutoVerifyRunner.UnhandledErrors.Add($"UnobservedTaskException: {e.Exception}");
+                e.SetObserved();
+            };
+            AutoVerifyRunner.Start(_window);
+        }
     }
 }

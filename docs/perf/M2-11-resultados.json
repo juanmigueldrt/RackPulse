@@ -1,0 +1,592 @@
+{
+  "environment": {
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "processorCount": 8,
+    "cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+    "rasterizationScale": 1.25,
+    "clientSizePx": "1800x1163",
+    "logicalSize": "1440x930",
+    "debuggerAttached": false,
+    "configuration": "Release",
+    "processArchitecture": "X64",
+    "framework": ".NET 8.0.34"
+  },
+  "perfRack": {
+    "name": "RACK-PERF-42U",
+    "heightU": 42,
+    "devices": 34,
+    "ports": 1616
+  },
+  "idleRenderingPerSecond": 61,
+  "dark": {
+    "metrics": {
+      "hover.frame": {
+        "count": 3232,
+        "min": 2.274,
+        "p50": 11.864,
+        "p95": 13.441,
+        "max": 15.933,
+        "mean": 11.74
+      },
+      "hover.handler": {
+        "count": 3232,
+        "min": 0.638,
+        "p50": 1.72,
+        "p95": 2.01,
+        "max": 11.037,
+        "mean": 1.638
+      },
+      "rack.load": {
+        "count": 11,
+        "min": 999.212,
+        "p50": 1113.355,
+        "p95": 1193.579,
+        "max": 1193.579,
+        "mean": 1109.57
+      },
+      "rack.load.build": {
+        "count": 11,
+        "min": 780.573,
+        "p50": 891.123,
+        "p95": 954.059,
+        "max": 954.059,
+        "mean": 876.61
+      },
+      "rack.load.data": {
+        "count": 11,
+        "min": 0.01,
+        "p50": 0.012,
+        "p95": 0.386,
+        "max": 0.386,
+        "mean": 0.046
+      },
+      "rack.open.wall": {
+        "count": 11,
+        "min": 3057.96,
+        "p50": 3180.648,
+        "p95": 3279.157,
+        "max": 3279.157,
+        "mean": 3174.742
+      },
+      "sweep.frame.wait": {
+        "count": 3232,
+        "min": 4.15,
+        "p50": 14.928,
+        "p95": 17.523,
+        "max": 21.196,
+        "mean": 14.958
+      }
+    },
+    "rackLoadCold": 1173.036,
+    "rackLoadWarm": {
+      "count": 10,
+      "p50": 1106.094,
+      "max": 1193.579
+    },
+    "loadPass": false,
+    "hoverFramePass": true,
+    "hoverHandlerPass": true,
+    "sweep": {
+      "portsSwept": 3232,
+      "maxOpenPopups": 1,
+      "framesWithoutPopup": 0,
+      "partnerChecks": 2620,
+      "partnerHighlightMisses": 0,
+      "elapsedMs": 53871.9,
+      "frameWaitTimeouts": 0
+    },
+    "linkDown": {
+      "expected": "#FFFF5C5C",
+      "resource": "#FFFF5C5C",
+      "paletteResolved": "#FFFF5C5C",
+      "paletteTheme": "Dark",
+      "pass": true
+    },
+    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-dark-20261128-160441-065.csv"
+  },
+  "light": {
+    "metrics": {
+      "hover.frame": {
+        "count": 3232,
+        "min": 1.677,
+        "p50": 11.788,
+        "p95": 13.505,
+        "max": 56.567,
+        "mean": 11.754
+      },
+      "hover.handler": {
+        "count": 3232,
+        "min": 0.629,
+        "p50": 1.716,
+        "p95": 2.026,
+        "max": 55.733,
+        "mean": 1.699
+      },
+      "rack.load": {
+        "count": 10,
+        "min": 1127.748,
+        "p50": 1214.732,
+        "p95": 1349.748,
+        "max": 1349.748,
+        "mean": 1226.241
+      },
+      "rack.load.build": {
+        "count": 10,
+        "min": 767.848,
+        "p50": 855.157,
+        "p95": 924.377,
+        "max": 924.377,
+        "mean": 860.179
+      },
+      "rack.load.data": {
+        "count": 10,
+        "min": 0.008,
+        "p50": 0.008,
+        "p95": 0.035,
+        "max": 0.035,
+        "mean": 0.011
+      },
+      "rack.open.wall": {
+        "count": 10,
+        "min": 3406.494,
+        "p50": 3473.005,
+        "p95": 3570.801,
+        "max": 3570.801,
+        "mean": 3492.082
+      },
+      "sweep.frame.wait": {
+        "count": 3232,
+        "min": 5.052,
+        "p50": 14.918,
+        "p95": 17.503,
+        "max": 61.635,
+        "mean": 14.975
+      }
+    },
+    "rackLoadCold": null,
+    "rackLoadWarm": {
+      "count": 10,
+      "p50": 1214.732,
+      "max": 1349.748
+    },
+    "loadPass": false,
+    "hoverFramePass": true,
+    "hoverHandlerPass": true,
+    "sweep": {
+      "portsSwept": 3232,
+      "maxOpenPopups": 1,
+      "framesWithoutPopup": 0,
+      "partnerChecks": 2620,
+      "partnerHighlightMisses": 0,
+      "elapsedMs": 54086.8,
+      "frameWaitTimeouts": 0
+    },
+    "linkDown": {
+      "expected": "#FFD93636",
+      "resource": "#FFD93636",
+      "paletteResolved": "#FFD93636",
+      "paletteTheme": "Light",
+      "pass": true
+    },
+    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-light-20261128-160441-113.csv"
+  },
+  "themeSwitchWithRackOpen": {
+    "samePageInstance": true,
+    "rackReloads": 0,
+    "canvasActualTheme": "Light",
+    "sidebarThemeLabel": "Tema oscuro",
+    "sidebarLabelInSync": true
+  },
+  "pages": [
+    {
+      "file": "perf-42u-dark.png",
+      "title": "RACK-PERF-42U (1.616 puertos) \u00B7 Dark",
+      "page": "RackDetail",
+      "theme": "Dark",
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "perf-42u-light.png",
+      "title": "RACK-PERF-42U (1.616 puertos) \u00B7 Light",
+      "page": "RackDetail",
+      "theme": "Light",
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-01-racks.png",
+      "title": "Racks",
+      "page": "Racks",
+      "theme": "Dark",
+      "contentType": "RacksPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-02-rack-detail-42u-cpd01-hover.png",
+      "title": "Detalle RACK-CPD-01 (42U) con tooltip de traza",
+      "page": "RackDetail",
+      "theme": "Dark",
+      "contentType": "RackDetailPage",
+      "loaded": true,
+      "check": {
+        "device": "SW-Core-01",
+        "port": 14,
+        "openPopups": 1,
+        "partnerHighlighted": true,
+        "completeness": "Complete",
+        "hops": 4
+      },
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-03-rack-detail-24u-p101.png",
+      "title": "Detalle RACK-P1-01 (24U)",
+      "page": "RackDetail",
+      "theme": "Dark",
+      "contentType": "RackDetailPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-04-tooltip-gallery.png",
+      "title": "Galer\u00EDa de tooltips: 8 casos del mock",
+      "page": "TooltipGallery",
+      "theme": "Dark",
+      "contentType": "TooltipGalleryPage",
+      "loaded": true,
+      "check": {
+        "status": "8 de 8 casos cargados \u00B7 3 rack(s) \u00B7 tema Dark",
+        "allEightCases": true
+      },
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-05-outlets.png",
+      "title": "Rosetas",
+      "page": "Outlets",
+      "theme": "Dark",
+      "contentType": "OutletsPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-06-endpoints.png",
+      "title": "Equipos finales",
+      "page": "Endpoints",
+      "theme": "Dark",
+      "contentType": "EndpointsPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-07-sites-map.png",
+      "title": "Locales \u00B7 mapa (WebView2)",
+      "page": "Sites",
+      "theme": "Dark",
+      "contentType": "SitesMapPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-08-floor-plan.png",
+      "title": "Plano de planta",
+      "page": "FloorPlan",
+      "theme": "Dark",
+      "contentType": "FloorPlanPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-09-floor-plan-editor-utp.png",
+      "title": "Editor de plano con cables UTP en L",
+      "page": "FloorPlanEditor",
+      "theme": "Dark",
+      "contentType": "FloorPlanEditorPage",
+      "loaded": true,
+      "check": {
+        "cableRuns": 4
+      },
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-10-rack-on-plan.png",
+      "title": "Rack en plano",
+      "page": "RackOnPlan",
+      "theme": "Dark",
+      "contentType": "RackOnPlanPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-11-rack-editor.png",
+      "title": "Editor de rack Front/Back",
+      "page": "RackEditor",
+      "theme": "Dark",
+      "contentType": "RackEditorPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-12-networks.png",
+      "title": "Redes LAN / VLAN",
+      "page": "Networks",
+      "theme": "Dark",
+      "contentType": "NetworksPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-13-wlan.png",
+      "title": "WLAN (Wi-Fi)",
+      "page": "Wlan",
+      "theme": "Dark",
+      "contentType": "WlanPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-14-port-assignment.png",
+      "title": "Asignaci\u00F3n de puertos",
+      "page": "PortAssignment",
+      "theme": "Dark",
+      "contentType": "PortAssignmentPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-15-resources.png",
+      "title": "Recursos",
+      "page": "Resources",
+      "theme": "Dark",
+      "contentType": "ResourcesPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-16-activity.png",
+      "title": "Actividad / Logs",
+      "page": "Activity",
+      "theme": "Dark",
+      "contentType": "ActivityPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-17-device-library.png",
+      "title": "Librer\u00EDa de dispositivos",
+      "page": "Library",
+      "theme": "Dark",
+      "contentType": "DeviceLibraryPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-18-projects.png",
+      "title": "Proyectos",
+      "page": "Projects",
+      "theme": "Dark",
+      "contentType": "ProjectsPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-19-users.png",
+      "title": "Usuarios y permisos",
+      "page": "Users",
+      "theme": "Dark",
+      "contentType": "UsersPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-20-settings.png",
+      "title": "Configuraci\u00F3n",
+      "page": "Settings",
+      "theme": "Dark",
+      "contentType": "SettingsPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "dark-21-billing.png",
+      "title": "Pagos y suscripciones",
+      "page": "Billing",
+      "theme": "Dark",
+      "contentType": "BillingPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "light-01-rack-detail-42u-cpd01-hover.png",
+      "title": "Detalle RACK-CPD-01 (42U) con tooltip \u00B7 Light",
+      "page": "RackDetail",
+      "theme": "Light",
+      "contentType": "RackDetailPage",
+      "loaded": true,
+      "check": {
+        "device": "SW-Core-01",
+        "port": 14,
+        "openPopups": 1,
+        "partnerHighlighted": true,
+        "completeness": "Complete",
+        "hops": 4
+      },
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "light-02-tooltip-gallery.png",
+      "title": "Galer\u00EDa de tooltips \u00B7 Light",
+      "page": "TooltipGallery",
+      "theme": "Light",
+      "contentType": "TooltipGalleryPage",
+      "loaded": true,
+      "check": {
+        "status": "8 de 8 casos cargados \u00B7 3 rack(s) \u00B7 tema Light",
+        "allEightCases": true
+      },
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "light-03-sites-map.png",
+      "title": "Locales \u00B7 mapa \u00B7 Light",
+      "page": "Sites",
+      "theme": "Light",
+      "contentType": "SitesMapPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "light-04-racks.png",
+      "title": "Racks \u00B7 Light",
+      "page": "Racks",
+      "theme": "Light",
+      "contentType": "RacksPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    },
+    {
+      "file": "light-05-settings.png",
+      "title": "Configuraci\u00F3n \u00B7 Light",
+      "page": "Settings",
+      "theme": "Light",
+      "contentType": "SettingsPage",
+      "loaded": true,
+      "capture": {
+        "method": "PrintWindow(PW_RENDERFULLCONTENT)",
+        "size": "1800x1163"
+      },
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "unhandledExceptions": [],
+  "finishedAt": "2026-11-28T16:05:33.5426624\u002B01:00"
+}

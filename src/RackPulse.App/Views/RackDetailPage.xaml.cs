@@ -44,10 +44,19 @@ public sealed partial class RackDetailPage : Page
         ViewModel = App.Services.GetRequiredService<RackDetailViewModel>();
         _navigation = App.Services.GetRequiredService<INavigationService>();
         InitializeComponent();
+
+        // ORC-173: botón «Barrido de hover», solo con RACKPULSE_PERF=1 (ADR-002 §9).
+        if (PerfProbe.IsEnabled)
+        {
+            PerfToolbarSlot.Content = new PerfSweepButton(RackCanvasControl, () => ViewModel.Rack);
+        }
     }
 
     /// <summary>Estado de la página (rack, trazas, selección y estadísticas).</summary>
     public RackDetailViewModel ViewModel { get; }
+
+    /// <summary>Lienzo del rack (lo usa la verificación automática de M2-11, ORC-173).</summary>
+    internal Controls.Rack.RackCanvas Canvas => RackCanvasControl;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {

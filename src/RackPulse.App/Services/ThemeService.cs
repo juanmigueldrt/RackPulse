@@ -11,6 +11,8 @@ public sealed class ThemeService : IThemeService
 
     public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Dark;
 
+    public event EventHandler<ElementTheme>? ThemeChanged;
+
     public void Initialize(Window window, FrameworkElement root)
     {
         _window = window;
@@ -20,8 +22,14 @@ public sealed class ThemeService : IThemeService
 
     public void SetTheme(ElementTheme theme)
     {
-        CurrentTheme = theme == ElementTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
+        var next = theme == ElementTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
+        var changed = next != CurrentTheme;
+        CurrentTheme = next;
         Apply();
+        if (changed)
+        {
+            ThemeChanged?.Invoke(this, next);
+        }
     }
 
     private void Apply()
