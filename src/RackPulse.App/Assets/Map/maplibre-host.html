@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+  RackPulse · Mapa de locales (ORC-186, ADR-002 §10).
+  Solo proveedores libres: MapLibre GL JS (vector) u OpenStreetMap (teselas raster). Mapbox no está soportado.
+  La versión de MapLibre GL JS está fijada con versión exacta (4.7.1). Si el CDN no carga, maplibre-host.js
+  pinta un mapa esquemático offline (canvas) sin romper la página.
+  Sin colores literales: la paleta llega desde C# en el mensaje «init»/«setTheme» (tokens Rp* resueltos).
+-->
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RackPulse · Mapa</title>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+    <style>
+        :root {
+            color-scheme: dark light;
+            --rp-canvas: Canvas;
+            --rp-surface: Canvas;
+            --rp-elevated: Canvas;
+            --rp-border: GrayText;
+            --rp-text: CanvasText;
+            --rp-text2: GrayText;
+            --rp-accent: Highlight;
+            --rp-on-accent: HighlightText;
+            --rp-ok: CanvasText;
+            --rp-warn: CanvasText;
+            --rp-free: GrayText;
+            --rp-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+            --rp-mono: "Cascadia Mono", Consolas, monospace;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--rp-canvas);
+            color: var(--rp-text);
+            font-family: var(--rp-font);
+            user-select: none;
+        }
+
+        #map, #fallback {
+            position: absolute;
+            inset: 0;
+        }
+
+        #fallback {
+            display: none;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        #fallback.is-active { display: block; }
+        #fallback.is-dragging { cursor: grabbing; }
+        #fallback canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+        #fallback .rp-fallback-layer { position: absolute; inset: 0; pointer-events: none; }
+        #fallback .rp-fallback-layer .rp-marker { pointer-events: auto; position: absolute; }
+
+        .rp-marker {
+            width: 30px;
+            height: 38px;
+            cursor: pointer;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+            transition: transform 80ms ease-out;
+        }
+
+        .rp-marker:hover, .rp-marker.is-selected { transform: scale(1.12); transform-origin: 50% 100%; }
+        .rp-marker svg { display: block; width: 100%; height: 100%; }
+        .rp-marker .pin { fill: var(--rp-ok); stroke: var(--rp-canvas); stroke-width: 1.5; }
+        .rp-marker.is-warn .pin { fill: var(--rp-warn); }
+        .rp-marker.is-selected .pin { fill: var(--rp-accent); }
+        .rp-marker .dot { fill: var(--rp-canvas); }
+
+        .rp-attribution {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            padding: 2px 8px;
+            font-size: 11px;
+            color: var(--rp-text2);
+            background: var(--rp-surface);
+            opacity: 0.92;
+            border-top-left-radius: 6px;
+            pointer-events: auto;
+        }
+
+        .rp-attribution a { color: inherit; }
+
+        .rp-offline-badge {
+            position: absolute;
+            left: 12px;
+            top: 12px;
+            padding: 4px 10px;
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--rp-text2);
+            background: var(--rp-elevated);
+            border: 1px solid var(--rp-border);
+            border-radius: 6px;
+            display: none;
+        }
+
+        .rp-offline-badge.is-visible { display: block; }
+
+        /* MapLibre: integra controles nativos con la paleta. */
+        .maplibregl-ctrl-attrib {
+            background: var(--rp-surface) !important;
+            color: var(--rp-text2) !important;
+            font-family: var(--rp-font);
+        }
+
+        .maplibregl-ctrl-attrib a { color: var(--rp-text2) !important; }
+        .maplibregl-ctrl-scale {
+            background: transparent !important;
+            color: var(--rp-text2) !important;
+            border-color: var(--rp-text2) !important;
+            font-family: var(--rp-font);
+        }
+    </style>
+</head>
+<body>
+    <div id="map" aria-label="Mapa de locales"></div>
+    <div id="fallback" aria-label="Mapa esquemático sin conexión">
+        <canvas id="fallback-canvas"></canvas>
+        <div class="rp-fallback-layer" id="fallback-markers"></div>
+    </div>
+    <div class="rp-offline-badge" id="offline-badge">Sin conexión · vista esquemática</div>
+    <div class="rp-attribution" id="fallback-attribution" style="display:none">© OpenStreetMap contributors</div>
+
+    <!-- Versión exacta fijada (ADR-002 §10). Si falla, el host usa el mapa offline. -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="window.__rpMapLibreFailed = true"></script>
+    <script src="maplibre-host.js"></script>
+</body>
+</html>

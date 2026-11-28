@@ -1,17 +1,269 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Shapes;
+using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Controls.Ports;
 using RackPulse.App.ViewModels.Sites;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.App.Views.Sites;
 
-/// <summary>Plano de planta (esqueleto C2; ADR-002 §11.4).</summary>
+/// <summary>
+/// Plano de planta de solo lectura (ORC-186 · D02/L02). El <see cref="FloorPlanCanvas"/> lleva
+/// <see cref="RoomLayer"/>, <see cref="PlanRackMarkerLayer"/> y <see cref="OutletLayer"/>; el zoom lo pone el
+/// <c>ScrollViewer</c> (<c>ZoomMode="Enabled"</c>, 0.25..4, <c>ChangeView</c>), nunca un <c>Viewbox</c>.
+/// </summary>
 public sealed partial class FloorPlanPage : Page
 {
+    private const float ZoomStep = 1.25f;
+    private const float MinZoom = 0.25f;
+    private const float MaxZoom = 4f;
+    private const double CanvasPadding = 24;
+
+    private readonly RoomLayer _rooms = new();
+    private readonly PlanRackMarkerLayer _racks = new();
+    private readonly OutletLayer _outlets = new();
+    private bool _fitPending;
+
     public FloorPlanPage()
     {
         ViewModel = App.Services.GetRequiredService<FloorPlanViewModel>();
         InitializeComponent();
+
+        PlanCanvas.AddLayer(_rooms);
+        PlanCanvas.AddLayer(_racks);
+        PlanCanvas.AddLayer(_outlets);
+
+        _outlets.OutletClicked += OnOutletClicked;
+        _rooms.RoomClicked += OnRoomClicked;
+        _racks.RackClicked += OnRackClicked;
+        PlanScroller.SizeChanged += OnScrollerSizeChanged;
     }
 
     public FloorPlanViewModel ViewModel { get; }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ViewModel.PlanLoaded += OnPlanLoaded;
+        await ViewModel.LoadAsync(e.Parameter);
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        ViewModel.PlanLoaded -= OnPlanLoaded;
+    }
+
+    private void OnPlanLoaded(object? sender, FloorPlanDto plan)
+    {
+        PlanCanvas.Load(plan);
+        _rooms.HighlightRoom(null);
+        _outlets.SelectOutlet(null);
+
+        // Se ajusta cuando el ScrollViewer ya tiene tamaño (primera carga) o de inmediato (cambio de planta).
+        _fitPending = true;
+        if (PlanScroller.ActualWidth > 0)
+        {
+            DispatcherQueue.TryEnqueue(FitToView);
+        }
+    }
+
+    // ------------------------------------------------------------ zoom
+
+    private void OnScrollerSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_fitPending && e.NewSize.Width > 0)
+        {
+            FitToView();
+        }
+    }
+
+    private void FitToView()
+    {
+        if (PlanCanvas.CurrentPlan is not { } plan || PlanScroller.ActualWidth <= 0 || PlanScroller.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        _fitPending = false;
+        var w = plan.PlanWidthPx + CanvasPadding * 2;
+        var h = plan.PlanHeightPx + CanvasPadding * 2;
+        var factor = (float)Math.Min(PlanScroller.ActualWidth / w, PlanScroller.ActualHeight / h);
+        factor = Math.Clamp(factor, MinZoom, MaxZoom);
+        PlanScroller.ChangeView(0, 0, factor, disableAnimation: true);
+        UpdateZoomText(factor);
+    }
+
+    private void SetZoom(float factor)
+    {
+        factor = Math.Clamp(factor, MinZoom, MaxZoom);
+
+        // Mantiene el centro de la vista al cambiar el zoom.
+        var current = PlanScroller.ZoomFactor;
+        var cx = (PlanScroller.HorizontalOffset + PlanScroller.ViewportWidth / 2) / current;
+        var cy = (PlanScroller.VerticalOffset + PlanScroller.ViewportHeight / 2) / current;
+        PlanScroller.ChangeView(
+            Math.Max(0, cx * factor - PlanScroller.ViewportWidth / 2),
+            Math.Max(0, cy * factor - PlanScroller.ViewportHeight / 2),
+            factor);
+        UpdateZoomText(factor);
+    }
+
+    private void UpdateZoomText(float factor) =>
+        ZoomText.Text = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Round(factor * 100):0} %");
+
+    private void PlanScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) =>
+        UpdateZoomText(PlanScroller.ZoomFactor);
+
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetZoom(PlanScroller.ZoomFactor * ZoomStep);
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetZoom(PlanScroller.ZoomFactor / ZoomStep);
+
+    private void ZoomReset_Click(object sender, RoutedEventArgs e) => SetZoom(1f);
+
+    private void ZoomFit_Click(object sender, RoutedEventArgs e) => FitToView();
+
+    // ------------------------------------------------------------ selección plano ↔ panel lateral
+
+    private void OnOutletClicked(object? sender, OutletPlacementDto outlet)
+    {
+        var item = ViewModel.Outlets.FirstOrDefault(o => o.Outlet.OutletId == outlet.OutletId);
+        OutletsList.SelectedItem = item;
+        if (item is not null)
+        {
+            OutletsList.ScrollIntoView(item);
+        }
+
+        _rooms.HighlightRoom(outlet.RoomId);
+        RoomsList.SelectedItem = ViewModel.Rooms.FirstOrDefault(r => r.Room.Id == outlet.RoomId);
+    }
+
+    private void OnRoomClicked(object? sender, RoomId roomId)
+    {
+        _rooms.HighlightRoom(roomId);
+        RoomsList.SelectedItem = ViewModel.Rooms.FirstOrDefault(r => r.Room.Id == roomId);
+    }
+
+    private void OnRackClicked(object? sender, RackPlacementDto rack) => ViewModel.OpenRackOnPlanCommand.Execute(null);
+
+    private void RoomsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is RoomSummaryItem item)
+        {
+            _rooms.HighlightRoom(item.Room.Id);
+            _outlets.SelectOutlet(null);
+        }
+    }
+
+    private void OutletsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is OutletSummaryItem item)
+        {
+            _outlets.SelectOutlet(item.Outlet.OutletId);
+            _rooms.HighlightRoom(item.Outlet.RoomId);
+        }
+    }
+}
+
+/// <summary>
+/// Marcadores simples de los racks del plano (solo lectura, ORC-186). La capa completa de colocación es
+/// <c>RackPlacementLayer</c> (ORC-187); aquí solo se dibuja la huella girada con el nombre del rack.
+/// </summary>
+internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
+{
+    private readonly List<(RackPlacementDto Rack, Rectangle Body, TextBlock Label, FontIcon Icon)> _racks = new();
+    private PortBrushPalette? _palette;
+
+    /// <summary>Clic sobre la huella de un rack.</summary>
+    public event EventHandler<RackPlacementDto>? RackClicked;
+
+    public override void OnPlanLoaded(FloorPlanDto plan)
+    {
+        Children.Clear();
+        _racks.Clear();
+        _palette = PortBrushPalette.Resolve(this);
+
+        foreach (var rack in plan.Racks)
+        {
+            var quarterTurns = (int)Math.Round(rack.RotationDeg / 90) & 3;
+            var swap = quarterTurns % 2 == 1;
+            var w = swap ? rack.DepthPx : rack.WidthPx;
+            var h = swap ? rack.WidthPx : rack.DepthPx;
+
+            var body = new Rectangle { Width = w, Height = h, RadiusX = 3, RadiusY = 3, StrokeThickness = 2 };
+            SetLeft(body, rack.Position.X - w / 2);
+            SetTop(body, rack.Position.Y - h / 2);
+
+            var icon = new FontIcon
+            {
+                FontFamily = new FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets"),
+                Glyph = "",
+                FontSize = 16,
+                IsHitTestVisible = false,
+            };
+            SetLeft(icon, rack.Position.X - 8);
+            SetTop(icon, rack.Position.Y - 8);
+
+            var label = new TextBlock
+            {
+                Text = rack.RackName,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                IsHitTestVisible = false,
+            };
+
+            Children.Add(body);
+            Children.Add(icon);
+            Children.Add(label);
+            _racks.Add((rack, body, label, icon));
+        }
+
+        ApplyBrushes();
+        foreach (var (rack, body, label, _) in _racks)
+        {
+            label.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            SetLeft(label, rack.Position.X - label.DesiredSize.Width / 2);
+            SetTop(label, rack.Position.Y + body.Height / 2 + 3);
+        }
+    }
+
+    public override void OnThemeChanged()
+    {
+        _palette = PortBrushPalette.Resolve(this);
+        ApplyBrushes();
+    }
+
+    public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        foreach (var (rack, body, _, _) in _racks)
+        {
+            if (Math.Abs(p.X - rack.Position.X) <= body.Width / 2 && Math.Abs(p.Y - rack.Position.Y) <= body.Height / 2)
+            {
+                RackClicked?.Invoke(this, rack);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ApplyBrushes()
+    {
+        var palette = _palette ??= PortBrushPalette.Resolve(this);
+        foreach (var (_, body, label, icon) in _racks)
+        {
+            body.Fill = palette.Elevated;
+            body.Stroke = palette.Accent;
+            icon.Foreground = palette.Accent;
+            label.Foreground = palette.TextPrimary;
+            label.FontFamily = palette.MonoFont;
+        }
+    }
 }
