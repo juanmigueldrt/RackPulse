@@ -41,6 +41,8 @@ public partial class App : Application
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<ShellViewModel>();
         services.AddTransient<RacksViewModel>();
+        services.AddTransient<OutletsViewModel>();
+        services.AddTransient<EndpointsViewModel>();
 
         return services.BuildServiceProvider();
     }
