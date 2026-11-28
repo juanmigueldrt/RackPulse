@@ -18,72 +18,90 @@
     "ports": 1616
   },
   "idleRenderingPerSecond": 61,
+  "hitTesting": {
+    "ports": 1616,
+    "misses": 0,
+    "falsePositives": 0,
+    "microsecondsPerQuery": 1.536
+  },
+  "realPointerHover": {
+    "tested": 18,
+    "hits": 18,
+    "tooltipOpen": 18,
+    "occludedPoints": 0,
+    "failures": []
+  },
+  "chassisThemeSwitch": {
+    "chassis": 34,
+    "totalMs": 2.559,
+    "maxPerChassisMs": 0.277
+  },
   "dark": {
     "metrics": {
       "hover.frame": {
         "count": 3232,
-        "min": 2.274,
-        "p50": 11.864,
-        "p95": 13.441,
-        "max": 15.933,
-        "mean": 11.74
+        "min": 1.631,
+        "p50": 13.474,
+        "p95": 14.739,
+        "max": 25.572,
+        "mean": 13.337
       },
       "hover.handler": {
         "count": 3232,
-        "min": 0.638,
-        "p50": 1.72,
-        "p95": 2.01,
-        "max": 11.037,
-        "mean": 1.638
+        "min": 0.599,
+        "p50": 1.619,
+        "p95": 2.458,
+        "max": 24.944,
+        "mean": 1.691
       },
       "rack.load": {
         "count": 11,
-        "min": 999.212,
-        "p50": 1113.355,
-        "p95": 1193.579,
-        "max": 1193.579,
-        "mean": 1109.57
+        "min": 244.202,
+        "p50": 269.883,
+        "p95": 388.147,
+        "max": 388.147,
+        "mean": 279.002
       },
       "rack.load.build": {
         "count": 11,
-        "min": 780.573,
-        "p50": 891.123,
-        "p95": 954.059,
-        "max": 954.059,
-        "mean": 876.61
+        "min": 131.957,
+        "p50": 160.095,
+        "p95": 249.128,
+        "max": 249.128,
+        "mean": 162.225
       },
       "rack.load.data": {
         "count": 11,
         "min": 0.01,
-        "p50": 0.012,
-        "p95": 0.386,
-        "max": 0.386,
-        "mean": 0.046
+        "p50": 0.013,
+        "p95": 0.378,
+        "max": 0.378,
+        "mean": 0.047
       },
       "rack.open.wall": {
         "count": 11,
-        "min": 3057.96,
-        "p50": 3180.648,
-        "p95": 3279.157,
-        "max": 3279.157,
-        "mean": 3174.742
+        "min": 636.956,
+        "p50": 670.66,
+        "p95": 814.283,
+        "max": 814.283,
+        "mean": 683.956
       },
       "sweep.frame.wait": {
         "count": 3232,
-        "min": 4.15,
-        "p50": 14.928,
-        "p95": 17.523,
-        "max": 21.196,
-        "mean": 14.958
+        "min": 2.696,
+        "p50": 14.983,
+        "p95": 17.126,
+        "max": 34.256,
+        "mean": 14.918
       }
     },
-    "rackLoadCold": 1173.036,
+    "rackLoadCold": 388.147,
     "rackLoadWarm": {
       "count": 10,
-      "p50": 1106.094,
-      "max": 1193.579
+      "p50": 268.8,
+      "max": 308.848
     },
-    "loadPass": false,
+    "loadPass": true,
     "hoverFramePass": true,
     "hoverHandlerPass": true,
     "sweep": {
@@ -92,7 +110,7 @@
       "framesWithoutPopup": 0,
       "partnerChecks": 2620,
       "partnerHighlightMisses": 0,
-      "elapsedMs": 53871.9,
+      "elapsedMs": 53885.1,
       "frameWaitTimeouts": 0
     },
     "linkDown": {
@@ -102,74 +120,82 @@
       "paletteTheme": "Dark",
       "pass": true
     },
-    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-dark-20261128-160441-065.csv"
+    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-dark-20261128-163937-699.csv"
   },
   "light": {
     "metrics": {
+      "chassis.theme": {
+        "count": 340,
+        "min": 0.058,
+        "p50": 0.066,
+        "p95": 0.13,
+        "max": 0.252,
+        "mean": 0.078
+      },
       "hover.frame": {
         "count": 3232,
-        "min": 1.677,
-        "p50": 11.788,
-        "p95": 13.505,
-        "max": 56.567,
-        "mean": 11.754
+        "min": 1.04,
+        "p50": 13.478,
+        "p95": 14.705,
+        "max": 25.522,
+        "mean": 13.319
       },
       "hover.handler": {
         "count": 3232,
-        "min": 0.629,
-        "p50": 1.716,
-        "p95": 2.026,
-        "max": 55.733,
-        "mean": 1.699
+        "min": 0.591,
+        "p50": 1.607,
+        "p95": 2.438,
+        "max": 25.031,
+        "mean": 1.651
       },
       "rack.load": {
         "count": 10,
-        "min": 1127.748,
-        "p50": 1214.732,
-        "p95": 1349.748,
-        "max": 1349.748,
-        "mean": 1226.241
+        "min": 220.776,
+        "p50": 285.659,
+        "p95": 317.744,
+        "max": 317.744,
+        "mean": 284.821
       },
       "rack.load.build": {
         "count": 10,
-        "min": 767.848,
-        "p50": 855.157,
-        "p95": 924.377,
-        "max": 924.377,
-        "mean": 860.179
+        "min": 100.093,
+        "p50": 160.486,
+        "p95": 191,
+        "max": 191,
+        "mean": 154.206
       },
       "rack.load.data": {
         "count": 10,
         "min": 0.008,
-        "p50": 0.008,
-        "p95": 0.035,
-        "max": 0.035,
-        "mean": 0.011
+        "p50": 0.01,
+        "p95": 0.019,
+        "max": 0.019,
+        "mean": 0.012
       },
       "rack.open.wall": {
         "count": 10,
-        "min": 3406.494,
-        "p50": 3473.005,
-        "p95": 3570.801,
-        "max": 3570.801,
-        "mean": 3492.082
+        "min": 642.549,
+        "p50": 712.026,
+        "p95": 729.53,
+        "max": 729.53,
+        "mean": 698.134
       },
       "sweep.frame.wait": {
         "count": 3232,
-        "min": 5.052,
-        "p50": 14.918,
-        "p95": 17.503,
-        "max": 61.635,
-        "mean": 14.975
+        "min": 2.378,
+        "p50": 15.018,
+        "p95": 17.204,
+        "max": 31.769,
+        "mean": 14.954
       }
     },
     "rackLoadCold": null,
     "rackLoadWarm": {
       "count": 10,
-      "p50": 1214.732,
-      "max": 1349.748
+      "p50": 285.659,
+      "max": 317.744
     },
-    "loadPass": false,
+    "loadPass": true,
     "hoverFramePass": true,
     "hoverHandlerPass": true,
     "sweep": {
@@ -178,7 +204,7 @@
       "framesWithoutPopup": 0,
       "partnerChecks": 2620,
       "partnerHighlightMisses": 0,
-      "elapsedMs": 54086.8,
+      "elapsedMs": 53867.3,
       "frameWaitTimeouts": 0
     },
     "linkDown": {
@@ -188,7 +214,7 @@
       "paletteTheme": "Light",
       "pass": true
     },
-    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-light-20261128-160441-113.csv"
+    "csv": "C:\\Users\\Agora\\AppData\\Local\\RackPulse\\perf\\perf-light-20261128-163937-722.csv"
   },
   "themeSwitchWithRackOpen": {
     "samePageInstance": true,
@@ -588,5 +614,5 @@
   ],
   "errors": [],
   "unhandledExceptions": [],
-  "finishedAt": "2026-11-28T16:05:33.5426624\u002B01:00"
+  "finishedAt": "2026-11-28T16:40:28.0173117\u002B01:00"
 }

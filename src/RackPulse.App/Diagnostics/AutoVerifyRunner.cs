@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using RackPulse.App.Controls.Chassis;
 using RackPulse.App.Controls.Ports;
 using RackPulse.App.Controls.Rack;
 using RackPulse.App.Services;
@@ -213,6 +214,8 @@ internal sealed class AutoVerifyRunner
         Log($"Barrido Dark: {darkSweep}");
         var darkHover = PerfProbe.SnapshotSamples();
         var darkLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Dark);
+        _results["hitTesting"] = CheckHitTesting(page.Canvas, detail);
+        _results["realPointerHover"] = await CheckRealPointerHoverAsync(page.Canvas, detail);
         await DelayAsync(300);
         await CaptureAsync("perf-42u-dark", "RACK-PERF-42U (1.616 puertos) · Dark", async () => await HoverForCaptureAsync(page.Canvas, detail, "SW-PERF-01", 3));
 
@@ -222,6 +225,16 @@ internal sealed class AutoVerifyRunner
         await DelayAsync(600);
         var samePage = ReferenceEquals(_frame!.Content, page);
         var reloads = PerfProbe.SnapshotSamples().TryGetValue("rack.load", out var rl) ? rl.Count : 0;
+        var themeSamples = PerfProbe.SnapshotSamples().TryGetValue("chassis.theme", out var ts) ? ts : Array.Empty<double>();
+        var themeTotal = themeSamples.Sum();
+        var themeMax = themeSamples.Count > 0 ? themeSamples.Max() : 0;
+        _results["chassisThemeSwitch"] = new Dictionary<string, object?>
+        {
+            ["chassis"] = themeSamples.Count,
+            ["totalMs"] = Math.Round(themeTotal, 3),
+            ["maxPerChassisMs"] = Math.Round(themeMax, 3),
+        };
+        Log($"Cambio de tema en chasis: {themeSamples.Count} chasis, total {themeTotal:0.000} ms, máx {themeMax:0.000} ms por chasis");
         var shellLabel = App.Services.GetRequiredService<ShellViewModel>().ThemeLabel;
         var lightLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Light);
         Log($"Light con rack abierto: misma página={samePage}, recargas={reloads}, canvas.ActualTheme={page.Canvas.ActualTheme}, etiqueta sidebar='{shellLabel}'");
@@ -584,6 +597,143 @@ internal sealed class AutoVerifyRunner
         };
     }
 
+    /// <summary>
+    /// Plan B (ADR-002 §7): el hit-testing matemático de cada chasis devuelve el puerto correcto en el centro de
+    /// su celda, nada fuera de los puertos (oreja de montaje) y su coste por consulta.
+    /// </summary>
+    private Dictionary<string, object?> CheckHitTesting(RackCanvas canvas, RackDetailDto rack)
+    {
+        int checkedPorts = 0, misses = 0, falsePositives = 0;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var device in rack.Devices)
+        {
+            var chassis = canvas.GetChassis(device.Id);
+            if (chassis is null)
+            {
+                continue;
+            }
+
+            if (chassis.HitTestPort(new Windows.Foundation.Point(ChassisBase.EarWidth / 2, 4)) is not null)
+            {
+                falsePositives++;
+            }
+
+            foreach (var port in device.Ports)
+            {
+                checkedPorts++;
+                if (!chassis.TryGetPortBounds(port.Id, out var b)
+                    || chassis.HitTestPort(new Windows.Foundation.Point(b.X + (b.Width / 2), b.Y + (b.Height / 2))) != port.Id)
+                {
+                    misses++;
+                }
+            }
+        }
+
+        watch.Stop();
+        var microsPerQuery = checkedPorts == 0 ? 0 : watch.Elapsed.TotalMilliseconds * 1000 / (checkedPorts + rack.Devices.Count);
+        Log($"Hit-testing matemático: {checkedPorts} puertos, fallos={misses}, falsos positivos={falsePositives}, {microsPerQuery:0.00} µs/consulta");
+        return new Dictionary<string, object?>
+        {
+            ["ports"] = checkedPorts,
+            ["misses"] = misses,
+            ["falsePositives"] = falsePositives,
+            ["microsecondsPerQuery"] = Math.Round(microsPerQuery, 3),
+        };
+    }
+
+    /// <summary>
+    /// Plan B: hover con el puntero real del sistema (<c>SendInput</c>) sobre una muestra de puertos de cada
+    /// tipo de chasis. Recorre el camino completo: entrada de Windows → <c>PointerMoved</c> del chasis →
+    /// hit-testing matemático → <c>RackCanvas</c> → tooltip. Restaura la posición del cursor al terminar.
+    /// </summary>
+    private async Task<Dictionary<string, object?>> CheckRealPointerHoverAsync(RackCanvas canvas, RackDetailDto rack)
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
+        var scale = canvas.XamlRoot?.RasterizationScale ?? 1.0;
+        NativeMethods.GetCursorPos(out var original);
+
+        // La ventana debe estar encima de las demás para recibir el puntero real (sin robar el foco).
+        var presenter = _window.AppWindow.Presenter as OverlappedPresenter;
+        var wasOnTop = presenter?.IsAlwaysOnTop ?? false;
+        if (presenter is not null)
+        {
+            presenter.IsAlwaysOnTop = true;
+        }
+
+        NativeMethods.SetForegroundWindow(hwnd);
+        await DelayAsync(300);
+        var occluded = 0;
+
+        var samples = rack.Devices
+            .Where(d => d.Ports.Count > 0)
+            .GroupBy(d => d.Kind)
+            .SelectMany(g => g.Take(2))
+            .SelectMany(d => new[] { d.Ports[0], d.Ports[d.Ports.Count / 2], d.Ports[^1] }.Select(p => (Device: d, Port: p)))
+            .ToList();
+
+        int hits = 0, tested = 0, tooltipOpen = 0;
+        var failures = new List<string>();
+        try
+        {
+            foreach (var (device, port) in samples)
+            {
+                var chassis = canvas.GetChassis(device.Id);
+                if (chassis is null || !chassis.TryGetPortBounds(port.Id, out var b))
+                {
+                    continue;
+                }
+
+                var center = chassis.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(b.X + (b.Width / 2), b.Y + (b.Height / 2)));
+                var screen = new NativeMethods.POINT { X = (int)Math.Round(center.X * scale), Y = (int)Math.Round(center.Y * scale) };
+                NativeMethods.ClientToScreen(hwnd, ref screen);
+                NativeMethods.MovePointer(screen.X, screen.Y);
+                tested++;
+                if (NativeMethods.GetAncestor(NativeMethods.WindowFromPoint(screen), 2) != hwnd)
+                {
+                    occluded++;
+                }
+
+                // Un pequeño desplazamiento dentro de la celda garantiza un PointerMoved aunque el cursor ya estuviera allí.
+                await PerfSweepButton.NextFrameAsync(500);
+                NativeMethods.MovePointer(screen.X + 1, screen.Y);
+                await WaitUntilAsync(() => canvas.HoveredPortId == port.Id, 1000);
+                if (canvas.HoveredPortId == port.Id)
+                {
+                    hits++;
+                }
+                else
+                {
+                    failures.Add($"{device.Name} p{port.Number} → {canvas.HoveredPortId?.ToString() ?? "null"}");
+                }
+
+                await PerfSweepButton.NextFrameAsync(500);
+                if (canvas.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count == 1)
+                {
+                    tooltipOpen++;
+                }
+            }
+        }
+        finally
+        {
+            NativeMethods.MovePointer(original.X, original.Y);
+            if (presenter is not null)
+            {
+                presenter.IsAlwaysOnTop = wasOnTop;
+            }
+        }
+
+        await DelayAsync(300);
+        Log($"Hover con puntero real: {hits}/{tested} puertos detectados, tooltip abierto en {tooltipOpen}/{tested}, puntos tapados por otra ventana {occluded}" + (failures.Count > 0 ? $" · fallos: {string.Join("; ", failures)}" : string.Empty));
+        return new Dictionary<string, object?>
+        {
+            ["tested"] = tested,
+            ["hits"] = hits,
+            ["tooltipOpen"] = tooltipOpen,
+            ["occludedPoints"] = occluded,
+            ["failures"] = failures,
+        };
+    }
+
     private async Task<Dictionary<string, object?>?> CheckGalleryAsync()
     {
         var page = await CurrentPageAsync<Page>();
@@ -876,6 +1026,76 @@ internal sealed class AutoVerifyRunner
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetCursorPos(out POINT point);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetForegroundWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr WindowFromPoint(POINT point);
+
+        [DllImport("user32.dll")]
+        public static extern int GetSystemMetrics(int index);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct INPUT
+        {
+            public uint Type;
+            public MOUSEINPUT Mouse;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MOUSEINPUT
+        {
+            public int Dx;
+            public int Dy;
+            public uint MouseData;
+            public uint Flags;
+            public uint Time;
+            public IntPtr ExtraInfo;
+        }
+
+        /// <summary>Mueve el puntero del sistema con entrada real (<c>SendInput</c>, absoluto sobre el escritorio virtual).</summary>
+        public static void MovePointer(int x, int y)
+        {
+            const uint MouseEventMove = 0x0001, MouseEventAbsolute = 0x8000, MouseEventVirtualDesk = 0x4000;
+            var left = GetSystemMetrics(76);
+            var top = GetSystemMetrics(77);
+            var width = Math.Max(2, GetSystemMetrics(78));
+            var height = Math.Max(2, GetSystemMetrics(79));
+            var input = new INPUT
+            {
+                Type = 0,
+                Mouse = new MOUSEINPUT
+                {
+                    Dx = (int)Math.Round((x - left) * 65535.0 / (width - 1)),
+                    Dy = (int)Math.Round((y - top) * 65535.0 / (height - 1)),
+                    Flags = MouseEventMove | MouseEventAbsolute | MouseEventVirtualDesk,
+                },
+            };
+            SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        }
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

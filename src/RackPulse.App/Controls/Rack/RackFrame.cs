@@ -1,7 +1,9 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Path = Microsoft.UI.Xaml.Shapes.Path;
 using RackPulse.App.Controls.Chassis;
 using RackPulse.App.Controls.Ports;
 
@@ -37,7 +39,8 @@ public sealed partial class RackFrame : Canvas
     private readonly List<Rectangle> caps = new(2);
     private readonly List<Rectangle> holes = new();
     private readonly List<Rectangle> blanks = new();
-    private readonly List<Rectangle> ticks = new();
+    private readonly GeometryGroup tickGeometry = new() { FillRule = FillRule.Nonzero };
+    private Path? ticks;
     private readonly List<TextBlock> labels = new();
     private Rectangle? interior;
     private PortBrushPalette? palette;
@@ -73,7 +76,7 @@ public sealed partial class RackFrame : Canvas
         caps.Clear();
         holes.Clear();
         blanks.Clear();
-        ticks.Clear();
+        tickGeometry.Children.Clear();
         labels.Clear();
         interior = null;
 
@@ -104,7 +107,7 @@ public sealed partial class RackFrame : Canvas
             var top = GetUnitTop(heightU, unit);
 
             // Marca de división entre U en la regla.
-            ticks.Add(CreateTick(rackLeft - TickWidth, top));
+            AddTick(rackLeft - TickWidth, top);
 
             var label = new TextBlock
             {
@@ -152,8 +155,12 @@ public sealed partial class RackFrame : Canvas
         // Cierre inferior de la regla.
         if (heightU > 0)
         {
-            ticks.Add(CreateTick(rackLeft - TickWidth, HeaderPx + unitsHeight - 1));
+            AddTick(rackLeft - TickWidth, HeaderPx + unitsHeight - 1);
         }
+
+        // Todas las marcas de la regla en una sola Path (42U = 43 marcas → 1 elemento).
+        ticks = new Path { Data = tickGeometry, IsHitTestVisible = false };
+        Children.Add(ticks);
 
         ApplyPalette(palette ??= PortBrushPalette.Resolve(this));
     }
@@ -174,12 +181,8 @@ public sealed partial class RackFrame : Canvas
         return rect;
     }
 
-    private Rectangle CreateTick(double left, double top)
-    {
-        var tick = CreateRect(TickWidth, 1, left, top);
-        tick.StrokeThickness = 0;
-        return tick;
-    }
+    private void AddTick(double left, double top)
+        => tickGeometry.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(left, top, TickWidth, 1) });
 
     private void ApplyPalette(PortBrushPalette p)
     {
@@ -213,9 +216,9 @@ public sealed partial class RackFrame : Canvas
             hole.Stroke = p.Border;
         }
 
-        foreach (var tick in ticks)
+        if (ticks is not null)
         {
-            tick.Fill = p.Border;
+            ticks.Fill = p.Border;
         }
 
         foreach (var label in labels)

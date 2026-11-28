@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
@@ -16,9 +15,9 @@ namespace RackPulse.App.Controls.Chassis;
 /// <para>
 /// El visual de un puerto (<see cref="PortVisualFactory.GetFootprint"/>) mide 26×32 (RJ45) y 30×30 (SFP+)
 /// unidades con número y borde de resaltado incluidos: dos filas ocupan 64 unidades y no caben en los
-/// 44 px de 1U. Por eso los puertos se colocan, en unidades sin escalar, dentro de una única capa
-/// <see cref="Canvas"/> con un <see cref="ScaleTransform"/> compartido (un solo transform por chasis,
-/// nunca por puerto). En 1U la escala es (44 − 4) / 64 = 0,625: cada fila mide 20 px y la rejilla
+/// 44 px de 1U. Por eso los puertos se colocan, en unidades sin escalar, dentro de una única capa de puertos
+/// (<see cref="ChassisBase.CreatePortLayer"/>: un <c>ContainerVisual</c> de composición y un lienzo de números)
+/// con una escala compartida (un solo transform por chasis, nunca por puerto). En 1U la escala es (44 − 4) / 64 = 0,625: cada fila mide 20 px y la rejilla
 /// ocupa y = 2..42 px. Si el contenido no cupiera a lo ancho, la escala se reduce para que quepa.
 /// </para>
 /// <para>
@@ -101,19 +100,11 @@ public sealed partial class SwitchChassis : ChassisBase
         var layerLeft = Math.Round(area.Left);
         var layerTop = Math.Round((chassisHeight - (gridHeight * scale)) / 2);
 
-        // Capa de puertos: sin fondo (no intercepta el puntero), solo sus hijos responden al hover.
-        var layer = new Canvas
-        {
-            Width = contentWidth,
-            Height = gridHeight,
-            RenderTransform = new ScaleTransform { ScaleX = scale, ScaleY = scale },
-        };
-        Canvas.SetLeft(layer, layerLeft);
-        Canvas.SetTop(layer, layerTop);
-        surface.Children.Add(layer);
+        // Capa de puertos (Plan B): un ContainerVisual con la escala compartida y un lienzo de números con la misma.
+        var layer = CreatePortLayer(layerLeft, layerTop, scale);
 
-        // AddPort registra el puerto (Tag = PortId, hover compartido) y aplica su estado inicial con
-        // PortVisualState.Apply (LED Up/Down/Free, opacidad Disabled, punto PoE).
+        // AddPort crea los sprites del puerto (conector, LED Up/Down/Free, punto PoE), su número y su celda de
+        // hit-testing; aplica el estado inicial (opacidad Disabled, contorno atenuado en Down).
         var sfpTop = (gridHeight - sfpFootprint.Height) / 2;
         var sfpRowOffset = (rowHeight - sfpFootprint.Height) / 2;
         foreach (var port in device.Ports)

@@ -186,7 +186,7 @@ public sealed partial class RackDetailPage : Page
             trace = new PortTraceDto(e.PortId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
         }
 
-        _tooltipHost.Show(trace, e.Anchor);
+        _tooltipHost.Show(trace, e.Anchor, e.AnchorBounds);
     }
 
     // Cierre diferido de 80 ms: el resaltado se mantiene hasta Closed para no parpadear.

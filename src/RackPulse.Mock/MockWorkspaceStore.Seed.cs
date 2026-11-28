@@ -103,6 +103,8 @@ public sealed partial class MockWorkspaceStore
         var perRoom = new Dictionary<RoomId, int>();
         foreach (var outlet in Outlets)
         {
+            // Las rosetas sintéticas RP-xx-yy de RACK-PERF-42U (solo con RACKPULSE_PERF=1) no se proyectan en el plano.
+            if (outlet.Code.StartsWith("RP-", StringComparison.Ordinal)) continue;
             if (!TryParseLocation(outlet.Location, out var level, out var area)) continue;
             if (!floorsByLevel.TryGetValue(level, out var floorId)) continue;
             var room = FindRoom(floorId, area);

@@ -1,10 +1,15 @@
+using System.Globalization;
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
+using RackPulse.App.Diagnostics;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using Windows.Foundation;
@@ -12,17 +17,24 @@ using Windows.Foundation;
 namespace RackPulse.App.Controls.Chassis;
 
 /// <summary>
-/// Base de los frontales de equipo dibujados en el rack. Proporciona un <see cref="Canvas"/> raíz
-/// de 880 px × (HeightU × 44 px), la paleta de pinceles cacheada por chasis, el registro de puertos
-/// para resaltado O(1) y los eventos de hover compartidos.
+/// Base de los frontales de equipo dibujados en el rack (ADR-002 §7, Plan B). El chasis es un único
+/// <see cref="Canvas"/> de 880 px × (HeightU × 44 px): el marco, el nombre y los números de puerto son
+/// unos pocos elementos XAML, y los conectores, LED, puntos PoE y resaltados son <see cref="SpriteVisual"/>
+/// de composición bajo un único host (<see cref="ElementCompositionPreview.SetElementChildVisual"/>).
+/// El hover se resuelve con hit-testing matemático en <c>PointerMoved</c>, sin un elemento por puerto.
 /// </summary>
 /// <remarks>
-/// Las subclases solo implementan <see cref="BuildFaceplate"/>: dibujan con
-/// <see cref="DrawChassisFrame"/> y añaden puertos con <see cref="AddPort"/> (o
-/// <see cref="PortVisualFactory"/> + <see cref="RegisterPort"/>). Todo lo que dependa del tema
-/// fuera de los puertos se registra con <see cref="RegisterThemeApplier"/>.
+/// <para>
+/// Las subclases solo implementan <see cref="BuildFaceplate"/>: dibujan con <see cref="DrawChassisFrame"/>,
+/// crean una o varias capas con <see cref="CreatePortLayer"/> y añaden puertos con <see cref="AddPort"/> o
+/// <see cref="AddPassivePort"/>. Todo lo XAML que dependa del tema se registra con <see cref="RegisterThemeApplier"/>.
+/// </para>
+/// <para>
+/// Los pinceles de composición (<see cref="CompositionPortPalette"/>) se comparten entre todos los puertos del
+/// chasis: el cambio de tema solo actualiza su <c>Color</c>, igual que los dos pinceles XAML de los números.
+/// </para>
 /// </remarks>
-public abstract partial class ChassisBase : Control
+public abstract partial class ChassisBase : Canvas
 {
     /// <summary>Alto de una unidad de rack (1U) en píxeles.</summary>
     public const double RackUnitHeight = 44;
@@ -42,8 +54,11 @@ public abstract partial class ChassisBase : Control
     /// <summary>Margen interior del frontal.</summary>
     public const double FaceplatePadding = 10;
 
-    /// <summary>Nombre de la parte de plantilla que aloja el frontal.</summary>
-    public const string SurfacePartName = "PART_Surface";
+    /// <summary>Opacidad de un puerto deshabilitado.</summary>
+    public const double DisabledOpacity = 0.4;
+
+    /// <summary>Opacidad del contorno de un puerto con el enlace caído.</summary>
+    public const double DownOutlineOpacity = 0.5;
 
     /// <summary>Equipo representado.</summary>
     public static readonly DependencyProperty DeviceProperty = DependencyProperty.Register(
@@ -53,28 +68,45 @@ public abstract partial class ChassisBase : Control
         new PropertyMetadata(null, OnDeviceChanged));
 
     [ThreadStatic]
-    private static ControlTemplate? sharedTemplate;
+    private static Compositor? sharedCompositor;
 
-    private readonly Dictionary<PortId, PortEntry> ports = new();
+    private readonly Dictionary<PortId, PortHitCell> ports = new();
+    private readonly List<PortHitCell> cells = new();
+    private readonly List<PortLayer> layers = new();
     private readonly List<Action<PortBrushPalette>> themeAppliers = new();
-    private Canvas? surface;
+    private readonly Canvas portHost;
+    private readonly ContainerVisual portRoot;
+    private readonly Compositor compositor;
     private PortBrushPalette? palette;
+    private CompositionPortPalette? compositionPalette;
+    private SolidColorBrush? labelBrush;
+    private SolidColorBrush? labelHighlightBrush;
+    private CompositionEllipseGeometry? poeGeometry;
+    private PortHitCell? hoverCell;
+    private Rect cellsBounds = Rect.Empty;
     private bool needsRebuild = true;
 
-    /// <summary>Inicializa el chasis con su plantilla programática (un único <see cref="Canvas"/>).</summary>
+    /// <summary>Inicializa el chasis: un <see cref="Canvas"/> con un único host de composición para los puertos.</summary>
     protected ChassisBase()
     {
-        Template = sharedTemplate ??= CreateTemplate();
         UseLayoutRounding = true;
-        IsTabStop = false;
         Width = ChassisWidth;
         Height = RackUnitHeight;
         HorizontalAlignment = HorizontalAlignment.Left;
         VerticalAlignment = VerticalAlignment.Top;
 
+        compositor = sharedCompositor ??= ElementCompositionPreview.GetElementVisual(this).Compositor;
+        portHost = new Canvas { IsHitTestVisible = false, Width = 0, Height = 0 };
+        portRoot = compositor.CreateContainerVisual();
+        ElementCompositionPreview.SetElementChildVisual(portHost, portRoot);
+
         ActualThemeChanged += OnActualThemeChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        PointerMoved += OnChassisPointerMoved;
+        PointerExited += OnChassisPointerLeft;
+        PointerCanceled += OnChassisPointerLeft;
+        PointerCaptureLost += OnChassisPointerLeft;
     }
 
     /// <summary>Se lanza cuando el puntero entra en un puerto.</summary>
@@ -90,34 +122,74 @@ public abstract partial class ChassisBase : Control
         set => SetValue(DeviceProperty, value);
     }
 
+    /// <summary>
+    /// Paleta inicial opcional (p. ej. la ya resuelta por <c>RackCanvas</c>), para no resolver los tokens
+    /// una vez por chasis. Se asigna antes que <see cref="Device"/>; al cargar se comprueba el tema real.
+    /// </summary>
+    public PortBrushPalette? InitialPalette
+    {
+        get => palette;
+        set
+        {
+            if (value is not null && palette is null)
+            {
+                palette = value;
+            }
+        }
+    }
+
+    /// <summary>Número de puertos registrados.</summary>
+    public int PortCount => cells.Count;
+
     /// <summary>Paleta de pinceles del chasis, resuelta una vez según <see cref="FrameworkElement.ActualTheme"/>.</summary>
-    protected PortBrushPalette Palette => palette ??= PortBrushPalette.Resolve(this);
+    protected PortBrushPalette Palette => palette ??= PortBrushPalette.ResolveShared(this);
+
+    private CompositionPortPalette Brushes => compositionPalette ??= new CompositionPortPalette(compositor, Palette);
 
     /// <summary>Alto en píxeles para una altura en U (mínimo 1U).</summary>
     public static double GetHeightForUnits(int heightU) => Math.Max(1, heightU) * RackUnitHeight;
 
-    /// <summary>Visual registrado de un puerto, o nulo si no existe.</summary>
-    public FrameworkElement? GetPortVisual(PortId id) => ports.TryGetValue(id, out var entry) ? entry.Visual : null;
+    /// <summary>
+    /// Ancla del tooltip para un puerto: en el Plan B es el propio chasis (los límites del puerto dentro de él
+    /// los da <see cref="TryGetPortBounds"/>). Nulo si el puerto no pertenece a este chasis.
+    /// </summary>
+    public FrameworkElement? GetPortVisual(PortId id) => ports.ContainsKey(id) ? this : null;
+
+    /// <summary>Rectángulo de la celda del puerto en coordenadas del chasis.</summary>
+    public bool TryGetPortBounds(PortId id, out Rect bounds)
+    {
+        if (ports.TryGetValue(id, out var cell))
+        {
+            bounds = cell.BoundsInChassis;
+            return true;
+        }
+
+        bounds = Rect.Empty;
+        return false;
+    }
+
+    /// <summary>Puerto bajo <paramref name="point"/> (coordenadas del chasis), o nulo. Recorre ≤ 52 celdas.</summary>
+    public PortId? HitTestPort(Point point) => FindCell(point)?.PortId;
 
     /// <summary>Activa o desactiva el resaltado de un puerto (O(1)).</summary>
     public void SetPortHighlight(PortId id, bool on)
     {
-        if (ports.TryGetValue(id, out var entry) && entry.Highlighted != on)
+        if (ports.TryGetValue(id, out var cell) && cell.Highlighted != on)
         {
-            entry.Highlighted = on;
-            PortVisualState.Apply(entry.Visual, entry.State, on, Palette);
+            cell.Highlighted = on;
+            ApplyHighlight(cell);
         }
     }
 
     /// <summary>Quita el resaltado de todos los puertos.</summary>
     public void ClearPortHighlights()
     {
-        foreach (var entry in ports.Values)
+        foreach (var cell in cells)
         {
-            if (entry.Highlighted)
+            if (cell.Highlighted)
             {
-                entry.Highlighted = false;
-                PortVisualState.Apply(entry.Visual, entry.State, false, Palette);
+                cell.Highlighted = false;
+                ApplyHighlight(cell);
             }
         }
     }
@@ -125,64 +197,144 @@ public abstract partial class ChassisBase : Control
     /// <summary>Actualiza el estado de enlace de un puerto sin reconstruir el frontal (O(1)).</summary>
     public void SetPortState(PortId id, PortLinkState state)
     {
-        if (ports.TryGetValue(id, out var entry) && entry.State != state)
+        if (ports.TryGetValue(id, out var cell) && cell.State != state)
         {
-            entry.State = state;
-            PortVisualState.Apply(entry.Visual, state, entry.Highlighted, Palette);
+            cell.State = state;
+            ApplyState(cell, initial: false);
         }
     }
 
-    /// <inheritdoc />
-    protected override void OnApplyTemplate()
-    {
-        base.OnApplyTemplate();
-        ClearFaceplate();
-        surface = GetTemplateChild(SurfacePartName) as Canvas;
-        Rebuild();
-    }
-
-    /// <summary>Dibuja el frontal del equipo sobre <paramref name="surface"/> (ya vacío y dimensionado).</summary>
+    /// <summary>Dibuja el frontal del equipo sobre <paramref name="surface"/> (el propio chasis, ya vacío y dimensionado).</summary>
     protected abstract void BuildFaceplate(Canvas surface, RackDeviceDto device);
 
     /// <summary>
-    /// Registra un visual de puerto ya añadido al <see cref="Canvas"/>: lo indexa por <see cref="PortId"/>,
-    /// le suscribe una sola vez los manejadores de hover compartidos y le aplica su estado inicial.
+    /// Crea una capa de puertos en (<paramref name="left"/>, <paramref name="top"/>) con una escala uniforme
+    /// compartida (un solo transform por capa, nunca por puerto). Los puertos se colocan en unidades sin escalar.
     /// </summary>
-    protected void RegisterPort(PortDto port, FrameworkElement visual)
+    protected PortLayer CreatePortLayer(double left, double top, double scale = 1)
     {
-        ArgumentNullException.ThrowIfNull(port);
-        ArgumentNullException.ThrowIfNull(visual);
-
-        if (ports.TryGetValue(port.Id, out var existing))
+        var visual = compositor.CreateContainerVisual();
+        visual.Offset = new Vector3((float)left, (float)top, 0);
+        if (Math.Abs(scale - 1) > 1e-6)
         {
-            Detach(existing.Visual);
+            visual.Scale = new Vector3((float)scale, (float)scale, 1);
         }
 
-        visual.Tag = port.Id;
-        visual.PointerEntered += OnPortPointerEntered;
-        visual.PointerExited += OnPortPointerExited;
-        visual.PointerCanceled += OnPortPointerExited;
-        ports[port.Id] = new PortEntry(visual, port.State);
-        PortVisualState.Apply(visual, port.State, false, Palette);
+        portRoot.Children.InsertAtTop(visual);
+
+        var labels = new Canvas { IsHitTestVisible = false };
+        if (Math.Abs(scale - 1) > 1e-6)
+        {
+            labels.RenderTransform = new ScaleTransform { ScaleX = scale, ScaleY = scale };
+        }
+
+        Canvas.SetLeft(labels, left);
+        Canvas.SetTop(labels, top);
+
+        var layer = new PortLayer(left, top, scale, visual, labels);
+        layers.Add(layer);
+        return layer;
     }
 
     /// <summary>
-    /// Crea el visual de <paramref name="port"/> con la paleta del chasis, lo coloca en
-    /// (<paramref name="left"/>, <paramref name="top"/>) dentro de <paramref name="surface"/> y lo registra.
+    /// Añade un puerto activo (RJ45 o SFP+) con la huella de <see cref="PortVisualFactory.GetFootprint"/>: número,
+    /// conector, LED de estado, punto PoE y marco de resaltado. (<paramref name="x"/>, <paramref name="y"/>) es la
+    /// esquina de la huella en unidades sin escalar de <paramref name="layer"/>.
     /// </summary>
-    protected FrameworkElement AddPort(Canvas surface, PortDto port, double left, double top, bool labelAbove)
+    protected void AddPort(PortLayer layer, PortDto port, double x, double y, bool labelAbove)
     {
-        ArgumentNullException.ThrowIfNull(surface);
-        var visual = PortVisualFactory.Create(port, Palette, labelAbove);
-        Canvas.SetLeft(visual, left);
-        Canvas.SetTop(visual, top);
-        surface.Children.Add(visual);
-        RegisterPort(port, visual);
-        return visual;
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentNullException.ThrowIfNull(port);
+
+        var b = Brushes;
+        var isRj45 = port.Medium == PortMedium.Rj45;
+        var footprint = PortVisualFactory.GetFootprint(port.Medium);
+        var inset = (float)PortVisualFactory.ChromeInset;
+        var bodyW = (float)(isRj45 ? PortVisualFactory.Rj45Width : PortVisualFactory.SfpWidth);
+        var bodyH = (float)(isRj45 ? PortVisualFactory.Rj45Height : PortVisualFactory.SfpHeight);
+        var labelH = (float)PortVisualFactory.LabelHeight;
+        var bodyX = inset;
+        var bodyY = labelAbove ? inset + labelH : inset;
+        var labelY = labelAbove ? inset : inset + bodyH;
+
+        var root = compositor.CreateContainerVisual();
+        root.Offset = new Vector3((float)x, (float)y, 0);
+        layer.VisualChildren.InsertAtTop(root);
+        var children = root.Children;
+
+        SpriteVisual[] outline;
+        float ledX, ledY, poeX;
+        if (isRj45)
+        {
+            // Silueta del RJ45 con trazo de 1 px: boca 22×15 y pestaña del clip 12×4 en el lado opuesto al número.
+            var notchAtTop = !labelAbove;
+            float mouthY = notchAtTop ? 3 : 0;
+            float tabY = notchAtTop ? 0 : 14;
+            outline =
+            [
+                Sprite(children, b.Border, bodyX, bodyY + mouthY, 22, 15),
+                Sprite(children, b.Border, bodyX + 5, bodyY + tabY, 12, 4),
+                Sprite(children, b.Socket, bodyX + 1, bodyY + mouthY + 1, 20, 13),
+                Sprite(children, b.Socket, bodyX + 6, bodyY + (notchAtTop ? 1 : 13), 10, 4),
+            ];
+            ledX = 3;
+            poeX = bodyW - 3 - (float)PortVisualFactory.LedSize;
+            ledY = notchAtTop ? bodyH - 3 - (float)PortVisualFactory.LedSize : 3;
+        }
+        else
+        {
+            // Jaula SFP+: marco exterior (superficie) y boca interior (hueco), ambos con trazo de 1 px.
+            outline =
+            [
+                Sprite(children, b.Border, bodyX, bodyY, bodyW, bodyH),
+                Sprite(children, b.Surface, bodyX + 1, bodyY + 1, bodyW - 2, bodyH - 2),
+                Sprite(children, b.Border, bodyX + 3, bodyY + 3, bodyW - 6, bodyH - 6),
+                Sprite(children, b.Socket, bodyX + 4, bodyY + 4, bodyW - 8, bodyH - 8),
+            ];
+            ledX = 5;
+            poeX = bodyW - 5 - (float)PortVisualFactory.LedSize;
+            ledY = (bodyH - (float)PortVisualFactory.LedSize) / 2;
+        }
+
+        var ledSize = (float)PortVisualFactory.LedSize;
+        var led = Sprite(children, LedBrush(port.State), bodyX + ledX, bodyY + ledY, ledSize, ledSize);
+        if (port.PoE)
+        {
+            var poe = Sprite(children, b.Poe, bodyX + poeX, bodyY + ledY, ledSize, ledSize);
+            poe.Clip = compositor.CreateGeometricClip(PoeGeometry);
+        }
+
+        var label = CreateLabel(layer, port.Number, x + bodyX, y + labelY, bodyW, labelH);
+        var visuals = new PortSpriteVisuals(root, outline, led, null, null, footprint.Width, footprint.Height);
+        Register(layer, port, x, y, footprint.Width, footprint.Height, visuals, label);
     }
 
     /// <summary>
-    /// Registra una acción que pinta elementos del chasis con la paleta; se ejecuta ahora y en cada
+    /// Añade un puerto pasivo de panel de parcheo (sin LED): número, cuerpo de conector plano coloreado según
+    /// ocupación y marca ámbar (<c>RpPoeBrush</c>) visible solo en <see cref="PortLinkState.Down"/>.
+    /// </summary>
+    protected void AddPassivePort(PortLayer layer, PortDto port, double x, double y, PassivePortGeometry g)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentNullException.ThrowIfNull(port);
+
+        var b = Brushes;
+        var root = compositor.CreateContainerVisual();
+        root.Offset = new Vector3((float)x, (float)y, 0);
+        layer.VisualChildren.InsertAtTop(root);
+        var children = root.Children;
+
+        var connector = Sprite(children, port.State == PortLinkState.Up ? b.TextSecondary : b.PortFree, (float)g.ConnectorLeft, (float)g.ConnectorTop, (float)g.ConnectorWidth, (float)g.ConnectorHeight);
+        var mark = Sprite(children, b.Poe, (float)g.ConnectorLeft, (float)g.MarkTop, (float)g.ConnectorWidth, (float)g.MarkHeight);
+        mark.IsVisible = false;
+
+        var label = CreateLabel(layer, port.Number, x + g.Chrome, y + g.Chrome, g.Width - (2 * g.Chrome), g.LabelHeight);
+        var visuals = new PortSpriteVisuals(root, Array.Empty<SpriteVisual>(), null, connector, mark, g.Width, g.Height);
+        Register(layer, port, x, y, g.Width, g.Height, visuals, label);
+    }
+
+    /// <summary>
+    /// Registra una acción que pinta elementos XAML del chasis con la paleta; se ejecuta ahora y en cada
     /// cambio de tema. Se descarta al reconstruir el frontal.
     /// </summary>
     protected void RegisterThemeApplier(Action<PortBrushPalette> apply)
@@ -352,28 +504,176 @@ public abstract partial class ChassisBase : Control
         chassis.Rebuild();
     }
 
-    private static ControlTemplate CreateTemplate()
+    private CompositionEllipseGeometry PoeGeometry
     {
-        const string xaml =
-            "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
-            + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" TargetType=\"Control\">"
-            + "<Canvas x:Name=\"" + SurfacePartName + "\" UseLayoutRounding=\"True\" />"
-            + "</ControlTemplate>";
-        return (ControlTemplate)XamlReader.Load(xaml);
+        get
+        {
+            if (poeGeometry is null)
+            {
+                var r = (float)PortVisualFactory.LedSize / 2;
+                poeGeometry = compositor.CreateEllipseGeometry();
+                poeGeometry.Center = new Vector2(r, r);
+                poeGeometry.Radius = new Vector2(r, r);
+            }
+
+            return poeGeometry;
+        }
+    }
+
+    private SpriteVisual Sprite(VisualCollection parent, CompositionBrush brush, float x, float y, float width, float height)
+    {
+        var sprite = compositor.CreateSpriteVisual();
+        sprite.Brush = brush;
+        sprite.Size = new Vector2(width, height);
+        sprite.Offset = new Vector3(x, y, 0);
+        parent.InsertAtTop(sprite);
+        return sprite;
+    }
+
+    private TextBlock CreateLabel(PortLayer layer, int number, double x, double y, double width, double height)
+    {
+        labelBrush ??= new SolidColorBrush(CompositionPortPalette.ColorOf(Palette.TextSecondary));
+        var label = new TextBlock
+        {
+            Text = number.ToString(CultureInfo.InvariantCulture),
+            FontFamily = Palette.MonoFont,
+            FontSize = 8,
+            Width = width,
+            Height = height,
+            LineHeight = height,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            TextAlignment = TextAlignment.Center,
+            Foreground = labelBrush,
+        };
+        Canvas.SetLeft(label, x);
+        Canvas.SetTop(label, y);
+        layer.LabelChildren.Add(label);
+        return label;
+    }
+
+    private void Register(PortLayer layer, PortDto port, double x, double y, double width, double height, PortSpriteVisuals visuals, TextBlock label)
+    {
+        var bounds = new Rect(
+            layer.Left + (x * layer.Scale),
+            layer.Top + (y * layer.Scale),
+            width * layer.Scale,
+            height * layer.Scale);
+
+        if (ports.TryGetValue(port.Id, out var existing))
+        {
+            cells.Remove(existing);
+        }
+
+        var cell = new PortHitCell(port, bounds, visuals, label);
+        ports[port.Id] = cell;
+        cells.Add(cell);
+        cellsBounds.Union(bounds);
+        ApplyState(cell, initial: true);
+    }
+
+    private CompositionColorBrush LedBrush(PortLinkState state) => state switch
+    {
+        PortLinkState.Up => Brushes.LinkUp,
+        PortLinkState.Down => Brushes.LinkDown,
+        _ => Brushes.PortFree,
+    };
+
+    /// <summary>Estado de enlace sobre los sprites (en la creación solo se escribe lo que difiere del valor por defecto).</summary>
+    private void ApplyState(PortHitCell cell, bool initial)
+    {
+        var v = cell.Visuals;
+        var state = cell.State;
+        var disabled = state == PortLinkState.Disabled;
+        if (!initial || disabled)
+        {
+            var opacity = disabled ? (float)DisabledOpacity : 1f;
+            v.Root.Opacity = opacity;
+            cell.Label.Opacity = opacity;
+        }
+
+        if (v.Led is not null)
+        {
+            if (!initial)
+            {
+                v.Led.Brush = LedBrush(state);
+            }
+
+            if (!initial || state == PortLinkState.Down)
+            {
+                var outlineOpacity = state == PortLinkState.Down ? (float)DownOutlineOpacity : 1f;
+                foreach (var sprite in v.Outline)
+                {
+                    sprite.Opacity = outlineOpacity;
+                }
+            }
+        }
+
+        if (v.Connector is not null)
+        {
+            // Ocupado = texto secundario; libre, incompleto o deshabilitado = puerto libre.
+            if (!initial)
+            {
+                v.Connector.Brush = state == PortLinkState.Up ? Brushes.TextSecondary : Brushes.PortFree;
+            }
+
+            if (v.Mark is not null && (state == PortLinkState.Down || !initial))
+            {
+                v.Mark.IsVisible = state == PortLinkState.Down;
+            }
+        }
+
+        if (!initial && cell.Highlighted)
+        {
+            ApplyHighlight(cell);
+        }
+    }
+
+    /// <summary>Marco de acento + fondo elevado bajo el puerto; los sprites se crean en el primer resaltado.</summary>
+    private void ApplyHighlight(PortHitCell cell)
+    {
+        var v = cell.Visuals;
+        if (cell.Highlighted && v.HighlightFrame is null)
+        {
+            var w = (float)v.Width;
+            var h = (float)v.Height;
+            var fill = compositor.CreateSpriteVisual();
+            fill.Brush = Brushes.Elevated;
+            fill.Size = new Vector2(w - 2, h - 2);
+            fill.Offset = new Vector3(1, 1, 0);
+            v.Root.Children.InsertAtBottom(fill);
+
+            var frame = compositor.CreateSpriteVisual();
+            frame.Brush = Brushes.Accent;
+            frame.Size = new Vector2(w, h);
+            v.Root.Children.InsertAtBottom(frame);
+
+            v.HighlightFrame = frame;
+            v.HighlightFill = fill;
+        }
+
+        if (v.HighlightFrame is not null && v.HighlightFill is not null)
+        {
+            v.HighlightFrame.IsVisible = cell.Highlighted;
+            v.HighlightFill.IsVisible = cell.Highlighted;
+        }
+
+        if (cell.Highlighted)
+        {
+            labelHighlightBrush ??= new SolidColorBrush(CompositionPortPalette.ColorOf(Palette.TextPrimary));
+            cell.Label.Foreground = labelHighlightBrush;
+        }
+        else if (labelBrush is not null)
+        {
+            cell.Label.Foreground = labelBrush;
+        }
     }
 
     private void Rebuild()
     {
         ClearFaceplate();
-        if (surface is null)
-        {
-            return;
-        }
 
         var device = Device;
         var height = GetHeightForUnits(device?.HeightU ?? 1);
-        surface.Width = ChassisWidth;
-        surface.Height = height;
         Height = height;
 
         if (device is null)
@@ -382,59 +682,117 @@ public abstract partial class ChassisBase : Control
             return;
         }
 
-        BuildFaceplate(surface, device);
+        // Fondo transparente: el chasis entero recibe PointerMoved (hit-testing matemático de puertos).
+        Background ??= Palette.Transparent;
+
+        BuildFaceplate(this, device);
+
+        // Orden de pintado: decoración XAML → sprites de puertos → números (por encima del resaltado).
+        Children.Add(portHost);
+        foreach (var layer in layers)
+        {
+            Children.Add(layer.Labels);
+        }
+
         needsRebuild = false;
     }
 
     private void ClearFaceplate()
     {
-        foreach (var entry in ports.Values)
+        if (hoverCell is not null)
         {
-            Detach(entry.Visual);
+            var previous = hoverCell;
+            hoverCell = null;
+            PortHoverEnded?.Invoke(this, CreateArgs(previous));
         }
 
         ports.Clear();
+        cells.Clear();
+        layers.Clear();
         themeAppliers.Clear();
-        surface?.Children.Clear();
+        cellsBounds = Rect.Empty;
+        portRoot.Children.RemoveAll();
+        Children.Clear();
     }
 
-    private void Detach(FrameworkElement visual)
+    private PortHitCell? FindCell(Point p)
     {
-        visual.PointerEntered -= OnPortPointerEntered;
-        visual.PointerExited -= OnPortPointerExited;
-        visual.PointerCanceled -= OnPortPointerExited;
-    }
-
-    private void OnPortPointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: PortId id } && ports.TryGetValue(id, out var entry))
+        if (cells.Count == 0 || !cellsBounds.Contains(p))
         {
-            PortHoverStarted?.Invoke(this, new PortHoverEventArgs(id, entry.Visual));
+            return null;
+        }
+
+        foreach (var cell in cells)
+        {
+            var r = cell.BoundsInChassis;
+            if (p.X >= r.X && p.X < r.X + r.Width && p.Y >= r.Y && p.Y < r.Y + r.Height)
+            {
+                return cell;
+            }
+        }
+
+        return null;
+    }
+
+    private PortHoverEventArgs CreateArgs(PortHitCell cell) => new(cell.PortId, this, cell.BoundsInChassis);
+
+    private void UpdateHover(PortHitCell? cell)
+    {
+        if (ReferenceEquals(cell, hoverCell))
+        {
+            return;
+        }
+
+        var previous = hoverCell;
+        hoverCell = cell;
+        if (previous is not null)
+        {
+            PortHoverEnded?.Invoke(this, CreateArgs(previous));
+        }
+
+        if (cell is not null)
+        {
+            PortHoverStarted?.Invoke(this, CreateArgs(cell));
         }
     }
 
-    private void OnPortPointerExited(object sender, PointerRoutedEventArgs e)
+    private void OnChassisPointerMoved(object sender, PointerRoutedEventArgs e)
+        => UpdateHover(FindCell(e.GetCurrentPoint(this).Position));
+
+    private void OnChassisPointerLeft(object sender, PointerRoutedEventArgs e) => UpdateHover(null);
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
-        if (sender is FrameworkElement { Tag: PortId id } && ports.TryGetValue(id, out var entry))
+        // Al entrar en el árbol también se lanza (Default → tema real): si la paleta ya es la del tema, no hay nada que hacer.
+        if (!ReferenceEquals(PortBrushPalette.ResolveShared(this), palette))
         {
-            PortHoverEnded?.Invoke(this, new PortHoverEventArgs(id, entry.Visual));
+            RefreshTheme();
         }
     }
-
-    private void OnActualThemeChanged(FrameworkElement sender, object args) => RefreshTheme();
 
     private void RefreshTheme()
     {
-        palette = PortBrushPalette.Resolve(this);
+        var probe = PerfProbe.Begin("chassis.theme");
+        palette = PortBrushPalette.ResolveShared(this);
+
+        // Pinceles compartidos: ≈ 13 escrituras de Color actualizan todos los puertos del chasis.
+        compositionPalette?.Update(palette);
+        if (labelBrush is not null)
+        {
+            labelBrush.Color = CompositionPortPalette.ColorOf(palette.TextSecondary);
+        }
+
+        if (labelHighlightBrush is not null)
+        {
+            labelHighlightBrush.Color = CompositionPortPalette.ColorOf(palette.TextPrimary);
+        }
+
         foreach (var apply in themeAppliers)
         {
             apply(palette);
         }
 
-        foreach (var entry in ports.Values)
-        {
-            PortVisualState.Apply(entry.Visual, entry.State, entry.Highlighted, palette);
-        }
+        PerfProbe.End("chassis.theme", probe);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -442,7 +800,7 @@ public abstract partial class ChassisBase : Control
         if (needsRebuild)
         {
             // El tema efectivo solo es fiable dentro del árbol: se resuelve de nuevo al cargar.
-            palette = null;
+            RefreshTheme();
             Rebuild();
         }
         else if (palette is not null && palette.Theme != ActualTheme)
@@ -463,15 +821,122 @@ public abstract partial class ChassisBase : Control
         needsRebuild = true;
     }
 
-    private sealed class PortEntry
+    /// <summary>Capa de puertos: contenedor de composición (sprites) y lienzo XAML (números) con la misma escala.</summary>
+    protected sealed class PortLayer
     {
-        public PortEntry(FrameworkElement visual, PortLinkState state)
+        internal PortLayer(double left, double top, double scale, ContainerVisual visual, Canvas labels)
         {
+            Left = left;
+            Top = top;
+            Scale = scale;
             Visual = visual;
-            State = state;
+            VisualChildren = visual.Children;
+            Labels = labels;
+            LabelChildren = labels.Children;
         }
 
-        public FrameworkElement Visual { get; }
+        /// <summary>X de la capa en el chasis.</summary>
+        public double Left { get; }
+
+        /// <summary>Y de la capa en el chasis.</summary>
+        public double Top { get; }
+
+        /// <summary>Escala uniforme de la capa.</summary>
+        public double Scale { get; }
+
+        internal ContainerVisual Visual { get; }
+
+        internal VisualCollection VisualChildren { get; }
+
+        internal Canvas Labels { get; }
+
+        internal UIElementCollection LabelChildren { get; }
+    }
+
+    /// <summary>Geometría de un puerto pasivo de panel de parcheo, relativa a la esquina de su celda.</summary>
+    /// <param name="Width">Ancho de la celda (marco de resaltado incluido).</param>
+    /// <param name="Height">Alto de la celda.</param>
+    /// <param name="Chrome">Borde + relleno del marco, por lado.</param>
+    /// <param name="LabelHeight">Alto del número.</param>
+    /// <param name="ConnectorLeft">X del conector.</param>
+    /// <param name="ConnectorTop">Y del conector.</param>
+    /// <param name="ConnectorWidth">Ancho del conector y de la marca.</param>
+    /// <param name="ConnectorHeight">Alto del conector.</param>
+    /// <param name="MarkTop">Y de la marca ámbar.</param>
+    /// <param name="MarkHeight">Alto de la marca ámbar.</param>
+    protected readonly record struct PassivePortGeometry(
+        double Width,
+        double Height,
+        double Chrome,
+        double LabelHeight,
+        double ConnectorLeft,
+        double ConnectorTop,
+        double ConnectorWidth,
+        double ConnectorHeight,
+        double MarkTop,
+        double MarkHeight);
+
+    /// <summary>Sprites de composición de un puerto (contenedor + piezas que cambian con estado y resaltado).</summary>
+    private sealed class PortSpriteVisuals
+    {
+        public PortSpriteVisuals(
+            ContainerVisual root,
+            SpriteVisual[] outline,
+            SpriteVisual? led,
+            SpriteVisual? connector,
+            SpriteVisual? mark,
+            double width,
+            double height)
+        {
+            Root = root;
+            Outline = outline;
+            Led = led;
+            Connector = connector;
+            Mark = mark;
+            Width = width;
+            Height = height;
+        }
+
+        public ContainerVisual Root { get; }
+
+        public SpriteVisual[] Outline { get; }
+
+        public SpriteVisual? Led { get; }
+
+        public SpriteVisual? Connector { get; }
+
+        public SpriteVisual? Mark { get; }
+
+        public double Width { get; }
+
+        public double Height { get; }
+
+        public SpriteVisual? HighlightFrame { get; set; }
+
+        public SpriteVisual? HighlightFill { get; set; }
+    }
+
+    /// <summary>Celda de hit-testing de un puerto: identidad, límites en el chasis, sprites y estado.</summary>
+    private sealed class PortHitCell
+    {
+        public PortHitCell(PortDto port, Rect boundsInChassis, PortSpriteVisuals visuals, TextBlock label)
+        {
+            Port = port;
+            BoundsInChassis = boundsInChassis;
+            Visuals = visuals;
+            Label = label;
+            State = port.State;
+        }
+
+        public PortId PortId => Port.Id;
+
+        public PortDto Port { get; }
+
+        public Rect BoundsInChassis { get; }
+
+        public PortSpriteVisuals Visuals { get; }
+
+        public TextBlock Label { get; }
 
         public PortLinkState State { get; set; }
 

@@ -68,6 +68,7 @@ public sealed partial class RackCanvas : Canvas
     private PortId? hoverPort;
     private PortId? hoverPartner;
     private FrameworkElement? hoverAnchor;
+    private Windows.Foundation.Rect? hoverAnchorBounds;
     private bool hoverActive;
     private int hoverSuspendCount;
     private long pendingLoadProbe;
@@ -159,8 +160,23 @@ public sealed partial class RackCanvas : Canvas
     /// <summary>Chasis de un equipo, o nulo.</summary>
     public ChassisBase? GetChassis(DeviceId id) => deviceIndex.TryGetValue(id, out var slot) ? slot.Chassis : null;
 
-    /// <summary>Visual de un puerto (ancla para el tooltip), o nulo si no está en este rack.</summary>
+    /// <summary>
+    /// Ancla del tooltip de un puerto, o nulo si no está en este rack. En el Plan B (ADR-002 §7) es el chasis
+    /// que lo contiene; el rectángulo del puerto lo da <see cref="TryGetPortBounds"/>.
+    /// </summary>
     public FrameworkElement? GetPortVisual(PortId id) => portIndex.TryGetValue(id, out var chassis) ? chassis.GetPortVisual(id) : null;
+
+    /// <summary>Rectángulo del puerto en coordenadas de su chasis (<see cref="GetPortVisual"/>).</summary>
+    public bool TryGetPortBounds(PortId id, out Windows.Foundation.Rect bounds)
+    {
+        if (portIndex.TryGetValue(id, out var chassis))
+        {
+            return chassis.TryGetPortBounds(id, out bounds);
+        }
+
+        bounds = Windows.Foundation.Rect.Empty;
+        return false;
+    }
 
     /// <summary>Activa o desactiva el resaltado de un puerto (O(1) por el índice de chasis).</summary>
     public void SetPortHighlight(PortId id, bool on)
@@ -201,6 +217,7 @@ public sealed partial class RackCanvas : Canvas
         if (!hoverActive)
         {
             hoverAnchor = null;
+            hoverAnchorBounds = null;
         }
     }
 
@@ -254,14 +271,14 @@ public sealed partial class RackCanvas : Canvas
     /// </summary>
     internal void ProbeHover(PortId id)
     {
-        var anchor = GetPortVisual(id);
-        if (anchor is null)
+        if (!portIndex.TryGetValue(id, out var chassis) || !chassis.TryGetPortBounds(id, out var bounds))
         {
             Debug.WriteLine($"RackCanvas.ProbeHover: el puerto {id} no está en el rack.");
             return;
         }
 
-        HandleHoverStarted(new PortHoverEventArgs(id, anchor));
+        // Mismo camino que el hit-testing de ChassisBase: ancla = chasis, AnchorBounds = celda del puerto.
+        HandleHoverStarted(new PortHoverEventArgs(id, chassis, bounds));
     }
 
     /// <summary>Indica si el puerto está resaltado (verificación funcional de M2-11, ORC-173).</summary>
@@ -297,6 +314,9 @@ public sealed partial class RackCanvas : Canvas
         }
 
         var buildStart = PerfProbe.Begin("rack.load.build");
+
+        // Una sola resolución de tokens para todos los chasis (cada uno la comprueba al cargarse).
+        var chassisPalette = PortBrushPalette.ResolveShared(this);
 
         var heightU = Math.Max(0, rack.HeightU);
         Width = RackFrame.GetTotalWidth();
@@ -345,7 +365,7 @@ public sealed partial class RackCanvas : Canvas
 
         foreach (var device in placed)
         {
-            var chassis = ChassisFactory.Create(device);
+            var chassis = ChassisFactory.Create(device, chassisPalette);
             var top = GetDeviceTop(rack, device);
             var height = ChassisBase.GetHeightForUnits(device.HeightU);
             SetLeft(chassis, RackFrame.RulerWidth);
@@ -354,9 +374,6 @@ public sealed partial class RackCanvas : Canvas
             chassis.PortHoverStarted += OnChassisPortHoverStarted;
             chassis.PortHoverEnded += OnChassisPortHoverEnded;
             Children.Add(chassis);
-
-            // Fuerza la construcción del frontal ahora, para que rack.load.build la incluya.
-            chassis.ApplyTemplate();
 
             var slot = new ChassisSlot(device, chassis, top, top + height);
             slots.Add(slot);
@@ -407,6 +424,7 @@ public sealed partial class RackCanvas : Canvas
             // Vuelve al mismo puerto antes de que se cierre el tooltip: el resaltado sigue puesto.
             hoverActive = true;
             hoverAnchor = e.Anchor;
+            hoverAnchorBounds = e.AnchorBounds;
             PortHoverStarted?.Invoke(this, e);
             return;
         }
@@ -449,6 +467,7 @@ public sealed partial class RackCanvas : Canvas
         hoverPort = id;
         hoverPartner = partner;
         hoverAnchor = e.Anchor;
+        hoverAnchorBounds = e.AnchorBounds;
         hoverActive = true;
 
         PortHoverStarted?.Invoke(this, e);
@@ -479,7 +498,7 @@ public sealed partial class RackCanvas : Canvas
         }
 
         hoverActive = false;
-        RaiseHoverEnded(new PortHoverEventArgs(id, hoverAnchor));
+        RaiseHoverEnded(new PortHoverEventArgs(id, hoverAnchor, hoverAnchorBounds));
     }
 
     private void RaiseHoverEnded(PortHoverEventArgs e)
@@ -497,19 +516,14 @@ public sealed partial class RackCanvas : Canvas
 
     private void OnCanvasTapped(object sender, TappedRoutedEventArgs e)
     {
-        var portId = FindPortId(e.OriginalSource as DependencyObject);
-
-        ChassisSlot? slot = null;
-        if (portId is PortId tappedPort && portIndex.TryGetValue(tappedPort, out var portChassis))
-        {
-            slot = FindSlot(portChassis);
-        }
-
-        slot ??= FindSlotAt(e.GetPosition(this).Y);
+        // Plan B: no hay un elemento por puerto; el chasis bajo el clic resuelve el puerto por hit-testing.
+        var slot = FindSlotAt(e.GetPosition(this).Y);
         if (slot is null)
         {
             return;
         }
+
+        var portId = slot.Chassis.HitTestPort(e.GetPosition(slot.Chassis));
 
         SelectedDeviceId = slot.Device.Id;
         DeviceInvoked?.Invoke(this, slot.Device.Id);
@@ -520,25 +534,6 @@ public sealed partial class RackCanvas : Canvas
         }
 
         e.Handled = true;
-    }
-
-    private PortId? FindPortId(DependencyObject? source)
-    {
-        // Los hijos del puerto no responden al puntero: el origen suele ser ya la raíz (Tag = PortId).
-        for (var current = source; current is not null && current != this; current = VisualTreeHelper.GetParent(current))
-        {
-            if (current is ChassisBase)
-            {
-                return null;
-            }
-
-            if (current is FrameworkElement element && PortVisualFactory.TryGetPortId(element, out var id))
-            {
-                return id;
-            }
-        }
-
-        return null;
     }
 
     private ChassisSlot? FindSlot(ChassisBase chassis)

@@ -16,12 +16,10 @@ namespace RackPulse.App.Controls.Chassis;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Render pasivo: la raíz de cada puerto la crea <see cref="PortVisualFactory"/> (así queda inscrita en
-/// su tabla de piezas y <see cref="PortVisualState.Apply"/> le aplica resaltado, tema y opacidad de
-/// deshabilitado igual que en el resto de chasis), pero el contorno RJ45, el LED y el punto PoE se
-/// retiran del árbol visual y se sustituyen por un cuerpo de conector plano y una marca ámbar.
-/// El LED retirado se conserva solo como señal: cuando <c>Apply</c> le cambia el pincel (cambio de
-/// estado o de tema) un único manejador compartido repinta el conector.
+/// Render pasivo (Plan B, ADR-002 §7): cada puerto es un contenedor de composición con un cuerpo de
+/// conector plano y una marca ámbar (<see cref="ChassisBase.AddPassivePort"/>), sin LED ni punto PoE.
+/// El resaltado, el tema y la opacidad de deshabilitado los aplica <see cref="ChassisBase"/> igual que en
+/// el resto de chasis, cambiando solo pinceles compartidos.
 /// </para>
 /// <para>
 /// Geometría (px enteros, zona de puertos x = 190..850): puerto de 24 px de ancho, paso 26, grupos de 6
@@ -63,14 +61,9 @@ public sealed partial class PatchPanelChassis : ChassisBase
     /// <summary>Margen vertical mínimo entre las filas y el borde del chasis (por lado).</summary>
     private const double VerticalMargin = 2;
 
-    private readonly List<PassivePort> passivePorts = new();
-    private DependencyPropertyChangedCallback? ledFillChanged;
-
     /// <inheritdoc />
     protected override void BuildFaceplate(Canvas surface, RackDeviceDto device)
     {
-        passivePorts.Clear();
-
         var area = DrawChassisFrame(surface, device, showKindBadge: false);
 
         // Nombre del panel en monoespaciada (el marco lo pinta con la fuente de interfaz): el nombre es
@@ -144,116 +137,29 @@ public sealed partial class PatchPanelChassis : ChassisBase
         var strips = new Path { Data = stripGeometry, IsHitTestVisible = false };
         surface.Children.Add(strips);
 
-        // Pasada de tema: franjas y conectores (el estado se lee del propio puerto).
-        RegisterThemeApplier(p =>
-        {
-            strips.Fill = p.Elevated;
-            foreach (var passive in passivePorts)
-            {
-                Repaint(passive, p);
-            }
-        });
+        RegisterThemeApplier(p => strips.Fill = p.Elevated);
 
-        ledFillChanged ??= OnLedFillChanged;
+        // Plan B: cada puerto es un contenedor de composición con conector y marca ámbar (pinceles compartidos
+        // del chasis) más su número; el estado (ocupado, libre, Down, Disabled) lo aplica ChassisBase.
+        var geometry = new PassivePortGeometry(
+            Width: PortWidth,
+            Height: rowHeight,
+            Chrome: chrome,
+            LabelHeight: labelHeight,
+            ConnectorLeft: chrome + connectorLeft,
+            ConnectorTop: chrome + labelHeight + 1,
+            ConnectorWidth: ConnectorWidth,
+            ConnectorHeight: connectorHeight,
+            MarkTop: chrome + labelHeight + connectorHeight + 2,
+            MarkHeight: markHeight);
+
+        var layer = CreatePortLayer(0, 0);
         foreach (var port in device.Ports)
         {
             var column = port.Column - minColumn;
             var left = originX + (column * PortPitch) + ((column / PortsPerGroup) * groupGap);
             var top = originY + (Math.Max(0, port.Row) * (rowHeight + rowGap));
-
-            var visual = PortVisualFactory.Create(port, Palette, labelAbove: true);
-            if (PortVisualFactory.TryGetParts(visual, out var parts) && parts.Outline.Parent is Canvas body)
-            {
-                // Fuera contorno RJ45, LED y punto PoE: el puerto queda en raíz + pila + número + cuerpo
-                // + conector + marca (5 hijos, ninguno responde al puntero).
-                body.Children.Clear();
-                body.Width = bodyWidth;
-                body.Height = bodyHeight;
-
-                parts.Root.Width = PortWidth;
-                parts.Root.Height = rowHeight;
-                parts.Root.Padding = new Thickness(chrome - 1);
-                parts.Label.Height = labelHeight;
-                parts.Label.LineHeight = labelHeight;
-
-                var connector = new Rectangle
-                {
-                    Width = ConnectorWidth,
-                    Height = connectorHeight,
-                    RadiusX = 1,
-                    RadiusY = 1,
-                    IsHitTestVisible = false,
-                };
-                Canvas.SetLeft(connector, connectorLeft);
-                Canvas.SetTop(connector, 1);
-                body.Children.Add(connector);
-
-                // Marca ámbar de «cableado a roseta sin latiguillo»: siempre presente, visible solo en Down
-                // (se conmuta por opacidad para no provocar layout).
-                var mark = new Rectangle
-                {
-                    Width = ConnectorWidth,
-                    Height = markHeight,
-                    IsHitTestVisible = false,
-                };
-                Canvas.SetLeft(mark, connectorLeft);
-                Canvas.SetTop(mark, connectorHeight + 2);
-                body.Children.Add(mark);
-
-                var passive = new PassivePort(parts.Root, connector, mark);
-                passivePorts.Add(passive);
-                Repaint(passive, Palette);
-
-                // El LED ya no está en el árbol: solo avisa de los cambios de estado (SetPortState).
-                parts.Led.Tag = passive;
-                parts.Led.RegisterPropertyChangedCallback(Shape.FillProperty, ledFillChanged);
-            }
-
-            Canvas.SetLeft(visual, left);
-            Canvas.SetTop(visual, top);
-            surface.Children.Add(visual);
-            RegisterPort(port, visual);
+            AddPassivePort(layer, port, left, top, geometry);
         }
-    }
-
-    /// <summary>Pinta conector y marca según el último estado aplicado al puerto.</summary>
-    private static void Repaint(PassivePort passive, PortBrushPalette palette)
-    {
-        if (!PortVisualState.TryGetState(passive.Root, out var state, out _))
-        {
-            state = PortLinkState.Free;
-        }
-
-        // Ocupado = texto secundario; libre, incompleto o deshabilitado = puerto libre.
-        // La opacidad 0,4 de Disabled la pone PortVisualState.Apply en la raíz.
-        passive.Connector.Fill = state == PortLinkState.Up ? palette.TextSecondary : palette.PortFree;
-        passive.Mark.Fill = palette.Poe;
-        passive.Mark.Opacity = state == PortLinkState.Down ? 1.0 : 0.0;
-    }
-
-    /// <summary>Manejador único (compartido por todos los puertos) del cambio de pincel del LED retirado.</summary>
-    private void OnLedFillChanged(DependencyObject sender, DependencyProperty dp)
-    {
-        if (sender is FrameworkElement { Tag: PassivePort passive })
-        {
-            Repaint(passive, Palette);
-        }
-    }
-
-    /// <summary>Piezas propias de un puerto pasivo.</summary>
-    private sealed class PassivePort
-    {
-        public PassivePort(FrameworkElement root, Rectangle connector, Rectangle mark)
-        {
-            Root = root;
-            Connector = connector;
-            Mark = mark;
-        }
-
-        public FrameworkElement Root { get; }
-
-        public Rectangle Connector { get; }
-
-        public Rectangle Mark { get; }
     }
 }

@@ -20,6 +20,7 @@ namespace RackPulse.App.Controls.Ports;
 public sealed class PortBrushPalette
 {
     private static readonly Dictionary<string, PortBrushPalette> AppPalettes = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, PortBrushPalette> ThemePalettes = new(StringComparer.Ordinal);
 
     private PortBrushPalette(ElementTheme theme)
     {
@@ -89,6 +90,30 @@ public sealed class PortBrushPalette
     {
         ArgumentNullException.ThrowIfNull(scope);
         return Build(NormalizeTheme(scope.ActualTheme), scope);
+    }
+
+    /// <summary>
+    /// Como <see cref="Resolve"/>, pero cacheada por tema (y alto contraste) cuando <paramref name="scope"/> no
+    /// tiene recursos locales: todos los chasis de un rack comparten la misma resolución de tokens, así que
+    /// el cambio de tema de un rack de 34 chasis resuelve los tokens una sola vez.
+    /// </summary>
+    public static PortBrushPalette ResolveShared(FrameworkElement scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        if (scope.Resources.Count > 0)
+        {
+            return Resolve(scope);
+        }
+
+        var theme = NormalizeTheme(scope.ActualTheme);
+        var key = (IsHighContrast() ? "HC-" : string.Empty) + theme.ToString();
+        if (!ThemePalettes.TryGetValue(key, out var palette))
+        {
+            palette = Build(theme, scope: null);
+            ThemePalettes[key] = palette;
+        }
+
+        return palette;
     }
 
     /// <summary>

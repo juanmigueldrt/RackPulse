@@ -126,13 +126,13 @@ public sealed partial class RouterChassis : ChassisBase
         sfpPorts.Sort(ComparePorts);
 
         var labels = new List<TextBlock>(3);
+        var layer = CreatePortLayer(0, 0);
         var portsLeft = displayLeft + DisplayWidth + DisplayGap;
 
-        // AddPort registra el puerto (Tag = PortId, hover compartido) y aplica su estado inicial con
-        // PortVisualState.Apply. Conector arriba y número debajo: el rótulo de grupo queda sobre el conector.
+        // AddPort crea los sprites, el número y la celda de hit-testing del puerto y aplica su estado inicial. Conector arriba y número debajo: el rótulo de grupo queda sobre el conector.
         for (var i = 0; i < rj45Ports.Count; i++)
         {
-            AddPort(surface, rj45Ports[i], portsLeft + Rj45X(i), Rj45Top, labelAbove: false);
+            AddPort(layer, rj45Ports[i], portsLeft + Rj45X(i), Rj45Top, labelAbove: false);
         }
 
         var rj45Right = portsLeft;
@@ -159,7 +159,7 @@ public sealed partial class RouterChassis : ChassisBase
             var sfpTop = Rj45Top + ((PortVisualFactory.Rj45Height - PortVisualFactory.SfpHeight) / 2);
             for (var i = 0; i < sfpPorts.Count; i++)
             {
-                AddPort(surface, sfpPorts[i], sfpLeft + (i * SfpPitch), sfpTop, labelAbove: false);
+                AddPort(layer, sfpPorts[i], sfpLeft + (i * SfpPitch), sfpTop, labelAbove: false);
             }
 
             var sfpWidth = ((sfpPorts.Count - 1) * SfpPitch) + sfpFootprint.Width;

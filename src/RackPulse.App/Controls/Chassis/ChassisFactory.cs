@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 
@@ -12,7 +13,9 @@ public static class ChassisFactory
     /// con <see cref="ChassisBase.Device"/> ya asignado. Los tipos desconocidos usan un chasis genérico
     /// (marco + nombre/modelo + badge), nunca lanzan.
     /// </summary>
-    public static ChassisBase Create(RackDeviceDto device)
+    /// <param name="device">Equipo a representar.</param>
+    /// <param name="palette">Paleta ya resuelta para compartir entre chasis (opcional).</param>
+    public static ChassisBase Create(RackDeviceDto device, PortBrushPalette? palette = null)
     {
         ArgumentNullException.ThrowIfNull(device);
 
@@ -24,6 +27,7 @@ public static class ChassisFactory
             _ => new GenericChassis(),
         };
 
+        chassis.InitialPalette = palette;
         chassis.Device = device;
         return chassis;
     }

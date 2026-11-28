@@ -68,7 +68,15 @@ public sealed class PortTooltipHost : IDisposable
     public bool IsOpen => _popup.IsOpen;
 
     /// <summary>Muestra (o mueve) el tooltip junto a <paramref name="anchor"/>, el visual del puerto.</summary>
-    public void Show(PortTraceDto trace, FrameworkElement anchor)
+    public void Show(PortTraceDto trace, FrameworkElement anchor) => Show(trace, anchor, null);
+
+    /// <summary>
+    /// Muestra (o mueve) el tooltip junto a un puerto. Si <paramref name="localBounds"/> está presente es el
+    /// rectángulo del puerto en coordenadas de <paramref name="anchor"/> (Plan B: el ancla es el chasis y el
+    /// puerto es una celda de composición); si no, se usa el ancla completa. El tooltip queda a 8 px del puerto
+    /// sin taparlo (<see cref="TooltipPlacement"/>).
+    /// </summary>
+    public void Show(PortTraceDto trace, FrameworkElement anchor, Rect? localBounds)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         if (_disposed || anchor.XamlRoot is null)
@@ -80,7 +88,8 @@ public sealed class PortTooltipHost : IDisposable
         try
         {
             // Incluye la escala del zoom del ScrollViewer: coordenadas de ventana.
-            bounds = anchor.TransformToVisual(null).TransformBounds(new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight));
+            var local = localBounds ?? new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight);
+            bounds = anchor.TransformToVisual(null).TransformBounds(local);
         }
         catch (ArgumentException)
         {

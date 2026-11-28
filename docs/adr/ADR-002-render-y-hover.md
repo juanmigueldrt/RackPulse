@@ -152,6 +152,13 @@ Configuración que fija ORC-171 en `RackDetailPage`:
 
 En ese caso, el orquestador abre un issue «M2-11b Plan B» y reasigna los chasis.
 
+> **Estado (2026-11-28, M2-11b / ORC-173): Plan B activo.** M2-11 midió `rack.load` ≈ 1,1–1,35 s con el Plan A.
+> Implementación: `ChassisBase` hereda de `Canvas` (sin plantilla ni `XamlReader`) y aloja un único host de composición.
+> Los puertos son `SpriteVisual` agrupados en capas (`CreatePortLayer`) con pinceles compartidos (`CompositionPortPalette`).
+> Los números de puerto siguen siendo `TextBlock` XAML, en una capa por encima de los sprites.
+> El hit-testing recorre ≤ 52 celdas por chasis, y `PortHoverEventArgs.AnchorBounds` se pasa a `PortTooltipHost.Show(trace, anchor, localBounds)`.
+> Resultado en Release x64: `rack.load` ≤ 388 ms y `hover.frame` p95 ≈ 14,7 ms en ambos temas (ver `docs/perf/M2-11-medicion.md`).
+
 **Qué cambia:**
 
 - Cada chasis pasa a ser **un solo** `FrameworkElement` (`ChassisSurface`, derivado de `Grid`) que dibuja todos sus puertos en capa de composición. Usa `ElementCompositionPreview.SetElementChildVisual` con un `ContainerVisual` y un `SpriteVisual` por puerto. Los `CompositionColorBrush` equivalentes a la `PortBrushPalette` se comparten entre puertos del mismo chasis.
