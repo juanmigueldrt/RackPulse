@@ -1,0 +1,375 @@
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+
+namespace RackPulse.App.Controls.Tooltip;
+
+/// <summary>Icono que se pinta en la columna izquierda de un salto.</summary>
+public enum TraceIconKind
+{
+    /// <summary>Sin icono.</summary>
+    None,
+
+    /// <summary>Switch (<c>RpIconSwitch</c>).</summary>
+    Switch,
+
+    /// <summary>Router (<c>RpIconRouter</c>).</summary>
+    Router,
+
+    /// <summary>Panel de parcheo (<c>RpIconPatchPanel</c>).</summary>
+    PatchPanel,
+
+    /// <summary>Roseta (<c>RpIconWallOutlet</c>).</summary>
+    WallOutlet,
+
+    /// <summary>PC (<c>RpIconEndpointPc</c>).</summary>
+    EndpointPc,
+
+    /// <summary>Punto de acceso (<c>RpIconEndpointAp</c>).</summary>
+    EndpointAp,
+
+    /// <summary>Cámara IP (<c>RpIconEndpointCamera</c>).</summary>
+    EndpointCamera,
+
+    /// <summary>Impresora (<c>RpIconEndpointPrinter</c>).</summary>
+    EndpointPrinter,
+
+    /// <summary>Otro equipo final (<c>RpIconDevices</c>).</summary>
+    EndpointOther
+}
+
+/// <summary>Estilo del conector vertical que une un salto con el siguiente.</summary>
+public enum TraceConnectorStyle
+{
+    /// <summary>Sin conector (último salto visible).</summary>
+    Hidden,
+
+    /// <summary>Línea continua <c>RpLinkUpBrush</c>: el cable existe.</summary>
+    Solid,
+
+    /// <summary>Línea discontinua <c>RpPoeBrush</c>: la cadena se corta.</summary>
+    Dashed
+}
+
+/// <summary>Insignia de estado de la cabecera del tooltip.</summary>
+public enum TraceBadgeKind
+{
+    /// <summary>Sin insignia (sin traza).</summary>
+    None,
+
+    /// <summary>Cadena completa (<c>RpLinkUpBrush</c>).</summary>
+    Complete,
+
+    /// <summary>Uplink SFP+ entre equipos del rack (<c>RpAccentBrush</c>).</summary>
+    Uplink,
+
+    /// <summary>Cadena incompleta (<c>RpLinkDownBrush</c>).</summary>
+    Incomplete,
+
+    /// <summary>Puerto libre (<c>RpPortFreeBrush</c>).</summary>
+    Free
+}
+
+/// <summary>Modelo plano de una de las 4 filas de salto preparadas en el tooltip.</summary>
+public sealed class TraceSlotModel
+{
+    /// <summary>La fila se muestra (presente o como marcador de ausencia).</summary>
+    public bool IsVisible { get; internal set; }
+
+    /// <summary>La fila es un marcador vacío de salto ausente.</summary>
+    public bool IsMissing { get; internal set; }
+
+    /// <summary>Título del salto (en fuente mono) o texto del marcador ausente.</summary>
+    public string Title { get; internal set; } = string.Empty;
+
+    /// <summary>Subtítulo (U, latiguillo, ubicación, tipo de equipo), o nulo.</summary>
+    public string? Subtitle { get; internal set; }
+
+    /// <summary>Primera píldora de detalle (mono), o nulo.</summary>
+    public string? Pill1 { get; internal set; }
+
+    /// <summary>Segunda píldora de detalle (mono), o nulo.</summary>
+    public string? Pill2 { get; internal set; }
+
+    /// <summary>Tercera píldora de detalle (mono), o nulo.</summary>
+    public string? Pill3 { get; internal set; }
+
+    /// <summary>El salto incluye el detalle <c>"PoE"</c>: se muestra la insignia PoE.</summary>
+    public bool HasPoe { get; internal set; }
+
+    /// <summary>Detalle libre (usuario/puesto u otros), en fuente normal, o nulo.</summary>
+    public string? Note { get; internal set; }
+
+    /// <summary>Icono del salto.</summary>
+    public TraceIconKind Icon { get; internal set; }
+
+    /// <summary>Conector hacia la fila siguiente.</summary>
+    public TraceConnectorStyle Connector { get; internal set; }
+
+    internal void Reset()
+    {
+        IsVisible = false;
+        IsMissing = false;
+        Title = string.Empty;
+        Subtitle = null;
+        Pill1 = Pill2 = Pill3 = null;
+        HasPoe = false;
+        Note = null;
+        Icon = TraceIconKind.None;
+        Connector = TraceConnectorStyle.Hidden;
+    }
+}
+
+/// <summary>
+/// Transforma un <see cref="PortTraceDto"/> en un modelo plano de 4 filas
+/// (RackDevice → PatchPanel → WallOutlet → Endpoint) más cabecera, insignia y aviso.
+/// Clase pura sin tipos de WinUI: reutiliza siempre las mismas 4 instancias de
+/// <see cref="TraceSlotModel"/> para no reservar memoria en cada hover.
+/// </summary>
+public sealed class TraceHopPresenter
+{
+    /// <summary>Número de filas de salto preparadas.</summary>
+    public const int SlotCount = 4;
+
+    /// <summary>Texto del marcador de origen ausente (sin latiguillo).</summary>
+    public const string MissingRackDeviceText = "Sin latiguillo hacia switch";
+
+    /// <summary>Texto del marcador de patch panel ausente.</summary>
+    public const string MissingPatchPanelText = "Sin patch panel";
+
+    /// <summary>Texto del marcador de roseta ausente.</summary>
+    public const string MissingWallOutletText = "Sin roseta asociada";
+
+    /// <summary>Texto del marcador de equipo final ausente.</summary>
+    public const string MissingEndpointText = "Sin equipo conectado";
+
+    /// <summary>Nota al pie de un puerto libre.</summary>
+    public const string FreeNoteText = "No hay cadena física: el puerto está libre.";
+
+    private static readonly string[] MissingTexts =
+    {
+        MissingRackDeviceText, MissingPatchPanelText, MissingWallOutletText, MissingEndpointText,
+    };
+
+    private static readonly TraceIconKind[] SlotDefaultIcons =
+    {
+        TraceIconKind.Switch, TraceIconKind.PatchPanel, TraceIconKind.WallOutlet, TraceIconKind.EndpointPc,
+    };
+
+    private readonly TraceSlotModel[] _slots = { new(), new(), new(), new() };
+    private readonly TraceHopDto?[] _placed = new TraceHopDto?[SlotCount];
+
+    /// <summary>Las 4 filas de salto, siempre las mismas instancias.</summary>
+    public IReadOnlyList<TraceSlotModel> Slots => _slots;
+
+    /// <summary>Hay traza que pintar.</summary>
+    public bool HasTrace { get; private set; }
+
+    /// <summary>Título de cabecera: el puerto consultado (mono).</summary>
+    public string HeaderTitle { get; private set; } = string.Empty;
+
+    /// <summary>Tipo de insignia de estado.</summary>
+    public TraceBadgeKind Badge { get; private set; }
+
+    /// <summary>Texto de la insignia de estado.</summary>
+    public string BadgeText { get; private set; } = string.Empty;
+
+    /// <summary>Texto de la banda de aviso, o nulo si no se muestra.</summary>
+    public string? WarningText { get; private set; }
+
+    /// <summary>Se muestra la nota de puerto libre.</summary>
+    public bool ShowFreeNote { get; private set; }
+
+    /// <summary>Recalcula el modelo para una traza. Con <c>null</c> deja todo oculto.</summary>
+    /// <param name="trace">Traza del puerto, o nulo.</param>
+    public void Present(PortTraceDto? trace)
+    {
+        for (var i = 0; i < SlotCount; i++)
+        {
+            _slots[i].Reset();
+            _placed[i] = null;
+        }
+
+        HasTrace = false;
+        HeaderTitle = string.Empty;
+        Badge = TraceBadgeKind.None;
+        BadgeText = string.Empty;
+        WarningText = null;
+        ShowFreeNote = false;
+
+        if (trace is null || trace.Hops.Count == 0)
+        {
+            return;
+        }
+
+        HasTrace = true;
+        var hops = trace.Hops;
+
+        // Cabecera: el puerto consultado. Si se consulta desde el panel (simetría),
+        // la traza informa del equipo activo emparejado y el puerto es el salto de panel.
+        var header = hops[0];
+        if (trace.PatchedDevicePortId is not null && hops.Count > 1 && hops[1].Kind == TraceHopKind.PatchPanel)
+        {
+            header = hops[1];
+        }
+        HeaderTitle = header.Title;
+
+        var isUplink = hops.Count == 2 && hops[0].Kind == TraceHopKind.RackDevice && hops[1].Kind == TraceHopKind.RackDevice;
+
+        if (trace.Completeness == TraceCompleteness.Free)
+        {
+            Fill(_slots[0], hops[0]);
+            Badge = TraceBadgeKind.Free;
+            BadgeText = "Puerto libre";
+            ShowFreeNote = true;
+            return;
+        }
+
+        if (isUplink)
+        {
+            Fill(_slots[0], hops[0]);
+            Fill(_slots[1], hops[1]);
+            _slots[0].Connector = TraceConnectorStyle.Solid;
+            Badge = TraceBadgeKind.Uplink;
+            BadgeText = "Uplink SFP+";
+            return;
+        }
+
+        // Cadena normal: cada salto ocupa la fila de su tipo.
+        for (var i = 0; i < hops.Count; i++)
+        {
+            var slot = (int)hops[i].Kind;
+            if ((uint)slot < SlotCount && _placed[slot] is null)
+            {
+                _placed[slot] = hops[i];
+            }
+        }
+
+        var complete = trace.Completeness == TraceCompleteness.Complete;
+        var last = -1;
+        for (var i = 0; i < SlotCount; i++)
+        {
+            var model = _slots[i];
+            if (_placed[i] is { } hop)
+            {
+                Fill(model, hop);
+                last = i;
+            }
+            else if (!complete)
+            {
+                model.IsVisible = true;
+                model.IsMissing = true;
+                model.Title = MissingTexts[i];
+                model.Icon = SlotDefaultIcons[i];
+                last = i;
+            }
+        }
+
+        // Conectores: continuo si ambos extremos existen; discontinuo si alguno falta.
+        for (var i = 0; i < last; i++)
+        {
+            var a = _slots[i];
+            var b = _slots[i + 1];
+            if (!a.IsVisible || !b.IsVisible)
+            {
+                continue;
+            }
+
+            a.Connector = a.IsMissing || b.IsMissing ? TraceConnectorStyle.Dashed : TraceConnectorStyle.Solid;
+        }
+
+        switch (trace.Completeness)
+        {
+            case TraceCompleteness.Complete:
+                Badge = TraceBadgeKind.Complete;
+                BadgeText = "Completa";
+                break;
+            case TraceCompleteness.MissingPatchCord:
+                Badge = TraceBadgeKind.Incomplete;
+                BadgeText = "Sin latiguillo";
+                WarningText = trace.WarningMessage ?? MissingRackDeviceText;
+                break;
+            case TraceCompleteness.NoWallOutlet:
+                Badge = TraceBadgeKind.Incomplete;
+                BadgeText = "Sin roseta";
+                WarningText = trace.WarningMessage ?? MissingWallOutletText;
+                break;
+            case TraceCompleteness.NoEndpoint:
+                Badge = TraceBadgeKind.Incomplete;
+                BadgeText = "Sin equipo";
+                WarningText = trace.WarningMessage ?? MissingEndpointText;
+                break;
+        }
+    }
+
+    private static void Fill(TraceSlotModel model, TraceHopDto hop)
+    {
+        model.IsVisible = true;
+        model.IsMissing = false;
+        model.Title = hop.Title;
+        model.Subtitle = string.IsNullOrEmpty(hop.Subtitle) ? null : hop.Subtitle;
+        model.Icon = IconFor(hop);
+
+        var pillCount = 0;
+        string? note = null;
+        var details = hop.Details;
+        for (var i = 0; i < details.Count; i++)
+        {
+            var d = details[i];
+            if (string.IsNullOrEmpty(d))
+            {
+                continue;
+            }
+
+            if (d == "PoE")
+            {
+                model.HasPoe = true;
+                continue;
+            }
+
+            // En el equipo final solo IP y MAC van en píldora mono; el resto (usuario/puesto) es nota.
+            var isPill = hop.Kind != TraceHopKind.Endpoint
+                || d.StartsWith("IP ", StringComparison.Ordinal)
+                || d.StartsWith("MAC ", StringComparison.Ordinal);
+
+            if (isPill && pillCount < 3)
+            {
+                switch (pillCount++)
+                {
+                    case 0: model.Pill1 = d; break;
+                    case 1: model.Pill2 = d; break;
+                    default: model.Pill3 = d; break;
+                }
+            }
+            else
+            {
+                note = note is null ? d : string.Concat(note, " · ", d);
+            }
+        }
+
+        model.Note = note;
+    }
+
+    private static TraceIconKind IconFor(TraceHopDto hop) => hop.Kind switch
+    {
+        TraceHopKind.RackDevice => LooksLikeRouter(hop.Title) ? TraceIconKind.Router : TraceIconKind.Switch,
+        TraceHopKind.PatchPanel => TraceIconKind.PatchPanel,
+        TraceHopKind.WallOutlet => TraceIconKind.WallOutlet,
+        TraceHopKind.Endpoint => EndpointIcon(hop.Subtitle),
+        _ => TraceIconKind.None,
+    };
+
+    // El DTO no trae DeviceKind: se deduce del nombre (convención RT-/GW-/Router).
+    private static bool LooksLikeRouter(string title) =>
+        title.StartsWith("RT", StringComparison.OrdinalIgnoreCase)
+        || title.StartsWith("GW", StringComparison.OrdinalIgnoreCase)
+        || title.Contains("Router", StringComparison.OrdinalIgnoreCase);
+
+    private static TraceIconKind EndpointIcon(string? kindLabel) => kindLabel switch
+    {
+        "PC" => TraceIconKind.EndpointPc,
+        "Punto de Acceso" => TraceIconKind.EndpointAp,
+        "Cámara IP" => TraceIconKind.EndpointCamera,
+        "Impresora" => TraceIconKind.EndpointPrinter,
+        _ => TraceIconKind.EndpointOther,
+    };
+}

@@ -1,0 +1,277 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using RackPulse.Contracts.Dtos;
+
+namespace RackPulse.App.Controls.Tooltip;
+
+/// <summary>
+/// Tooltip de traza física de un puerto (ADR-002 §1, ORC-170). Hay una única instancia
+/// reutilizada por rack: <see cref="SetTrace"/> solo cambia <c>Text</c>, <c>Visibility</c>
+/// y la geometría de los iconos de las 4 filas preparadas en XAML.
+/// </summary>
+public sealed partial class PortTraceTooltip : UserControl
+{
+    /// <summary>Traza que se muestra; asignarla equivale a llamar a <see cref="SetTrace"/>.</summary>
+    public static readonly DependencyProperty TraceProperty = DependencyProperty.Register(
+        nameof(Trace),
+        typeof(PortTraceDto),
+        typeof(PortTraceTooltip),
+        new PropertyMetadata(null, OnTraceChanged));
+
+    private readonly TraceHopPresenter _presenter = new();
+    private readonly SlotView[] _slots;
+    private bool _settingFromApi;
+
+    // Geometrías por fila e icono, creadas una sola vez (una Geometry no se comparte entre elementos).
+    private readonly Geometry?[,] _iconCache = new Geometry?[TraceHopPresenter.SlotCount, (int)TraceIconKind.EndpointOther + 1];
+
+    /// <summary>Crea el tooltip con sus 4 filas de salto preparadas.</summary>
+    public PortTraceTooltip()
+    {
+        InitializeComponent();
+
+        _slots = new[]
+        {
+            new SlotView(S0Root, S0Icon, S0MissingFrame, S0ConnHost, S0ConnSolid, S0ConnDash, S0Title, S0MissingText, S0Subtitle, S0Pills, S0Pill1, S0Pill1Text, S0Pill2, S0Pill2Text, S0Pill3, S0Pill3Text, S0Poe, S0Note, S0NoteText),
+            new SlotView(S1Root, S1Icon, S1MissingFrame, S1ConnHost, S1ConnSolid, S1ConnDash, S1Title, S1MissingText, S1Subtitle, S1Pills, S1Pill1, S1Pill1Text, S1Pill2, S1Pill2Text, S1Pill3, S1Pill3Text, S1Poe, S1Note, S1NoteText),
+            new SlotView(S2Root, S2Icon, S2MissingFrame, S2ConnHost, S2ConnSolid, S2ConnDash, S2Title, S2MissingText, S2Subtitle, S2Pills, S2Pill1, S2Pill1Text, S2Pill2, S2Pill2Text, S2Pill3, S2Pill3Text, S2Poe, S2Note, S2NoteText),
+            new SlotView(S3Root, S3Icon, S3MissingFrame, S3ConnHost, S3ConnSolid, S3ConnDash, S3Title, S3MissingText, S3Subtitle, S3Pills, S3Pill1, S3Pill1Text, S3Pill2, S3Pill2Text, S3Pill3, S3Pill3Text, S3Poe, S3Note, S3NoteText),
+        };
+
+        // La línea discontinua sigue la altura de su celda (un único manejador compartido).
+        foreach (var slot in _slots)
+        {
+            slot.ConnHost.SizeChanged += OnConnectorHostSizeChanged;
+        }
+
+        FreeNote.Text = TraceHopPresenter.FreeNoteText;
+        Apply();
+    }
+
+    /// <summary>Traza que se muestra, o nulo para ocultar el contenido.</summary>
+    public PortTraceDto? Trace
+    {
+        get => (PortTraceDto?)GetValue(TraceProperty);
+        set => SetValue(TraceProperty, value);
+    }
+
+    /// <summary>
+    /// Muestra una traza actualizando directamente los elementos preparados (sin bindings ni
+    /// recreación de controles). Mantiene sincronizada la propiedad <see cref="Trace"/>.
+    /// </summary>
+    /// <param name="trace">Traza del puerto, o nulo.</param>
+    public void SetTrace(PortTraceDto? trace)
+    {
+        if (!ReferenceEquals(Trace, trace))
+        {
+            _settingFromApi = true;
+            try
+            {
+                Trace = trace;
+            }
+            finally
+            {
+                _settingFromApi = false;
+            }
+        }
+
+        _presenter.Present(trace);
+        Apply();
+    }
+
+    private static void OnTraceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var tooltip = (PortTraceTooltip)d;
+        if (!tooltip._settingFromApi)
+        {
+            tooltip._presenter.Present(e.NewValue as PortTraceDto);
+            tooltip.Apply();
+        }
+    }
+
+    private static void OnConnectorHostSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is Grid host && host.Children.Count > 1 && host.Children[1] is Line dash)
+        {
+            dash.X1 = dash.X2 = Math.Floor(e.NewSize.Width / 2) + 0.5;
+            dash.Y2 = e.NewSize.Height;
+        }
+    }
+
+    private void Apply()
+    {
+        var p = _presenter;
+        Card.Visibility = p.HasTrace ? Visibility.Visible : Visibility.Collapsed;
+        if (!p.HasTrace)
+        {
+            return;
+        }
+
+        HeaderTitle.Text = p.HeaderTitle;
+        BadgeComplete.Visibility = Vis(p.Badge == TraceBadgeKind.Complete);
+        BadgeUplink.Visibility = Vis(p.Badge == TraceBadgeKind.Uplink);
+        BadgeFree.Visibility = Vis(p.Badge == TraceBadgeKind.Free);
+        BadgeIncomplete.Visibility = Vis(p.Badge == TraceBadgeKind.Incomplete);
+        if (p.Badge == TraceBadgeKind.Incomplete)
+        {
+            BadgeIncompleteText.Text = p.BadgeText;
+        }
+
+        for (var i = 0; i < TraceHopPresenter.SlotCount; i++)
+        {
+            ApplySlot(i, p.Slots[i], _slots[i]);
+        }
+
+        FreeNote.Visibility = Vis(p.ShowFreeNote);
+        WarningBand.Visibility = Vis(p.WarningText is not null);
+        if (p.WarningText is not null)
+        {
+            WarningText.Text = p.WarningText;
+        }
+    }
+
+    private void ApplySlot(int index, TraceSlotModel m, SlotView v)
+    {
+        v.Root.Visibility = Vis(m.IsVisible);
+        if (!m.IsVisible)
+        {
+            return;
+        }
+
+        // Icono o marcador vacío.
+        v.MissingFrame.Visibility = Vis(m.IsMissing);
+        v.Icon.Visibility = Vis(!m.IsMissing);
+        if (!m.IsMissing)
+        {
+            var geometry = GetIcon(index, m.Icon);
+            if (!ReferenceEquals(v.Icon.Data, geometry))
+            {
+                v.Icon.Data = geometry;
+            }
+        }
+
+        // Textos.
+        v.Title.Visibility = Vis(!m.IsMissing);
+        v.MissingText.Visibility = Vis(m.IsMissing);
+        if (m.IsMissing)
+        {
+            v.MissingText.Text = m.Title;
+        }
+        else
+        {
+            v.Title.Text = m.Title;
+        }
+
+        SetText(v.Subtitle, m.IsMissing ? null : m.Subtitle);
+        SetPill(v.Pill1, v.Pill1Text, m.Pill1);
+        SetPill(v.Pill2, v.Pill2Text, m.Pill2);
+        SetPill(v.Pill3, v.Pill3Text, m.Pill3);
+        v.Poe.Visibility = Vis(m.HasPoe);
+        v.Pills.Visibility = Vis(m.Pill1 is not null || m.HasPoe);
+        SetPill(v.Note, v.NoteText, m.Note);
+
+        // Conector hacia el salto siguiente.
+        v.ConnHost.Visibility = Vis(m.Connector != TraceConnectorStyle.Hidden);
+        v.ConnSolid.Visibility = Vis(m.Connector == TraceConnectorStyle.Solid);
+        v.ConnDash.Visibility = Vis(m.Connector == TraceConnectorStyle.Dashed);
+    }
+
+    private Geometry? GetIcon(int slot, TraceIconKind kind)
+    {
+        if (kind == TraceIconKind.None)
+        {
+            return null;
+        }
+
+        var cached = _iconCache[slot, (int)kind];
+        if (cached is not null)
+        {
+            return cached;
+        }
+
+        var key = kind switch
+        {
+            TraceIconKind.Switch => "RpIconSwitch",
+            TraceIconKind.Router => "RpIconRouter",
+            TraceIconKind.PatchPanel => "RpIconPatchPanel",
+            TraceIconKind.WallOutlet => "RpIconWallOutlet",
+            TraceIconKind.EndpointPc => "RpIconEndpointPc",
+            TraceIconKind.EndpointAp => "RpIconEndpointAp",
+            TraceIconKind.EndpointCamera => "RpIconEndpointCamera",
+            TraceIconKind.EndpointPrinter => "RpIconEndpointPrinter",
+            _ => "RpIconDevices",
+        };
+
+        if (FindResource(Application.Current.Resources, key) is string data)
+        {
+            cached = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), data);
+            _iconCache[slot, (int)kind] = cached;
+        }
+
+        return cached;
+    }
+
+    // Busca en el diccionario y en sus MergedDictionaries (Icons.xaml va fusionado en App.xaml).
+    private static object? FindResource(ResourceDictionary dictionary, string key)
+    {
+        if (dictionary.TryGetValue(key, out var value))
+        {
+            return value;
+        }
+
+        foreach (var merged in dictionary.MergedDictionaries)
+        {
+            var found = FindResource(merged, key);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static void SetText(TextBlock block, string? text)
+    {
+        block.Visibility = Vis(text is not null);
+        if (text is not null)
+        {
+            block.Text = text;
+        }
+    }
+
+    private static void SetPill(Border pill, TextBlock text, string? value)
+    {
+        pill.Visibility = Vis(value is not null);
+        if (value is not null)
+        {
+            text.Text = value;
+        }
+    }
+
+    private static Visibility Vis(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private sealed record SlotView(
+        Grid Root,
+        PathIcon Icon,
+        Grid MissingFrame,
+        Grid ConnHost,
+        Rectangle ConnSolid,
+        Line ConnDash,
+        TextBlock Title,
+        TextBlock MissingText,
+        TextBlock Subtitle,
+        StackPanel Pills,
+        Border Pill1,
+        TextBlock Pill1Text,
+        Border Pill2,
+        TextBlock Pill2Text,
+        Border Pill3,
+        TextBlock Pill3Text,
+        Border Poe,
+        Border Note,
+        TextBlock NoteText);
+}
