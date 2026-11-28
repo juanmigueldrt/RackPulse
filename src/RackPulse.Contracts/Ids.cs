@@ -19,3 +19,59 @@ public readonly record struct OutletId(Guid Value);
 /// <summary>Identificador de un equipo final (PC, punto de acceso, cámara, etc.).</summary>
 /// <param name="Value">Valor GUID del identificador.</param>
 public readonly record struct EndpointId(Guid Value);
+
+/// <summary>Identificador de un local (sede física).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct SiteId(Guid Value);
+
+/// <summary>Identificador de una planta de un local.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct FloorId(Guid Value);
+
+/// <summary>Identificador de una habitación de una planta.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct RoomId(Guid Value);
+
+/// <summary>Identificador de un tendido de cable UTP en el plano.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct CableRunId(Guid Value);
+
+/// <summary>Identificador de una red LAN o VLAN.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct NetworkId(Guid Value);
+
+/// <summary>Identificador de una red inalámbrica (SSID).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct WlanId(Guid Value);
+
+/// <summary>Identificador de una plantilla de la librería de dispositivos.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct DeviceTemplateId(Guid Value);
+
+/// <summary>Identificador de un proyecto.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct ProjectId(Guid Value);
+
+/// <summary>Identificador de un usuario.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct UserId(Guid Value);
+
+/// <summary>Identificador de un rol de usuario.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct RoleId(Guid Value);
+
+/// <summary>Identificador de una entrada del registro de actividad.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct ActivityEntryId(Guid Value);
+
+/// <summary>Identificador de un cliente de facturación.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct CustomerId(Guid Value);
+
+/// <summary>Identificador de una suscripción.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct SubscriptionId(Guid Value);
+
+/// <summary>Identificador de una factura.</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct InvoiceId(Guid Value);

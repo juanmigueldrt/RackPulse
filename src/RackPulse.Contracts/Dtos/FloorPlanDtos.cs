@@ -1,0 +1,71 @@
+namespace RackPulse.Contracts.Dtos;
+
+/// <summary>Rack colocado en un plano de planta.</summary>
+/// <param name="RackId">Identificador del rack.</param>
+/// <param name="RackName">Nombre del rack.</param>
+/// <param name="Position">Centro del rack en el plano.</param>
+/// <param name="RotationDeg">Giro en grados (múltiplos de 90).</param>
+/// <param name="WidthPx">Ancho de la huella en píxeles.</param>
+/// <param name="DepthPx">Fondo de la huella en píxeles.</param>
+public sealed record RackPlacementDto(
+    RackId RackId,
+    string RackName,
+    PlanPoint Position,
+    double RotationDeg,
+    double WidthPx = 44,
+    double DepthPx = 56);
+
+/// <summary>Roseta colocada en un plano de planta.</summary>
+/// <param name="OutletId">Identificador de la roseta.</param>
+/// <param name="Code">Código de la roseta.</param>
+/// <param name="Position">Posición en el plano.</param>
+/// <param name="RoomId">Habitación que la contiene, o nulo.</param>
+/// <param name="EndpointName">Equipo final conectado, o nulo.</param>
+public sealed record OutletPlacementDto(
+    OutletId OutletId,
+    string Code,
+    PlanPoint Position,
+    RoomId? RoomId,
+    string? EndpointName = null);
+
+/// <summary>Tendido de cable UTP ortogonal (solo tramos horizontales y verticales).</summary>
+/// <param name="Id">Identificador del tendido.</param>
+/// <param name="FromPort">Puerto de origen en el rack, o nulo.</param>
+/// <param name="ToOutlet">Roseta de destino, o nulo.</param>
+/// <param name="Vertices">Vértices del tendido, incluidos los extremos.</param>
+/// <param name="FirstBend">Orden del primer tramo de la L.</param>
+/// <param name="Label">Etiqueta del cable.</param>
+/// <param name="Category">Categoría del cable.</param>
+/// <param name="ColorTokenKey">Clave del token de color (por VLAN), o nulo.</param>
+public sealed record CableRunDto(
+    CableRunId Id,
+    PortId? FromPort,
+    OutletId? ToOutlet,
+    IReadOnlyList<PlanPoint> Vertices,
+    CableBendOrder FirstBend,
+    string Label,
+    string Category = "Cat6A",
+    string? ColorTokenKey = null);
+
+/// <summary>Plano completo de una planta, listo para pintarse.</summary>
+/// <param name="FloorId">Identificador de la planta.</param>
+/// <param name="SiteName">Nombre del local.</param>
+/// <param name="FloorName">Nombre de la planta.</param>
+/// <param name="PlanWidthPx">Ancho del plano en píxeles.</param>
+/// <param name="PlanHeightPx">Alto del plano en píxeles.</param>
+/// <param name="PxPerMeter">Escala en píxeles por metro.</param>
+/// <param name="Rooms">Habitaciones.</param>
+/// <param name="Racks">Racks colocados.</param>
+/// <param name="Outlets">Rosetas colocadas.</param>
+/// <param name="CableRuns">Tendidos de cable.</param>
+public sealed record FloorPlanDto(
+    FloorId FloorId,
+    string SiteName,
+    string FloorName,
+    double PlanWidthPx,
+    double PlanHeightPx,
+    double PxPerMeter,
+    IReadOnlyList<RoomDto> Rooms,
+    IReadOnlyList<RackPlacementDto> Racks,
+    IReadOnlyList<OutletPlacementDto> Outlets,
+    IReadOnlyList<CableRunDto> CableRuns);

@@ -1,0 +1,69 @@
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
+
+namespace RackPulse.Mock;
+
+/// <summary>Consulta en memoria de locales, plantas y planos sobre <see cref="MockWorkspaceStore"/>.</summary>
+public sealed class MockSiteService : ISiteQueryService
+{
+    private readonly MockWorkspaceStore _store;
+
+    /// <summary>Crea el servicio sobre el almacén compartido.</summary>
+    /// <param name="store">Estado en memoria compartido.</param>
+    public MockSiteService(MockWorkspaceStore store) => _store = store ?? throw new ArgumentNullException(nameof(store));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<SiteDto>> GetSitesAsync(CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            IReadOnlyList<SiteDto> result = _store.Sites.Select(s =>
+            {
+                var floors = _store.Floors.Where(f => f.SiteId == s.Id).Select(f => f.Id).ToHashSet();
+                var racks = _store.RackPlacements.Where(kv => floors.Contains(kv.Key)).Sum(kv => kv.Value.Count);
+                var outlets = _store.OutletPlacements.Where(kv => floors.Contains(kv.Key)).Sum(kv => kv.Value.Count);
+                return new SiteDto(s.Id, s.Name, s.Address, s.City, s.Status, s.Location, floors.Count, racks, outlets, s.Notes);
+            }).ToArray();
+            return Task.FromResult(result);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<FloorDto>> GetFloorsAsync(SiteId siteId, CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            IReadOnlyList<FloorDto> result = _store.Floors.Where(f => f.SiteId == siteId).OrderBy(f => f.Level).ToArray();
+            return Task.FromResult(result);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<FloorPlanDto?> GetFloorPlanAsync(FloorId floorId, CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            return Task.FromResult(BuildPlan(_store, floorId));
+        }
+    }
+
+    /// <summary>Construye el plano de una planta. Llamar dentro del cerrojo.</summary>
+    internal static FloorPlanDto? BuildPlan(MockWorkspaceStore store, FloorId floorId)
+    {
+        var floor = store.Floors.FirstOrDefault(f => f.Id == floorId);
+        if (floor is null) return null;
+        var site = store.Sites.First(s => s.Id == floor.SiteId);
+        return new FloorPlanDto(
+            floor.Id,
+            site.Name,
+            floor.Name,
+            floor.PlanWidthPx,
+            floor.PlanHeightPx,
+            floor.PxPerMeter,
+            store.Rooms.Where(r => r.FloorId == floorId).ToArray(),
+            (store.RackPlacements.GetValueOrDefault(floorId) ?? new List<RackPlacementDto>()).ToArray(),
+            (store.OutletPlacements.GetValueOrDefault(floorId) ?? new List<OutletPlacementDto>()).ToArray(),
+            (store.CableRuns.GetValueOrDefault(floorId) ?? new List<CableRunDto>()).ToArray());
+    }
+}
