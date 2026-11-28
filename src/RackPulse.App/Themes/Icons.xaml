@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder del scaffold. Los iconos del dominio se definen en M1-05 (ORC-158). -->
+<!--
+    Iconos vectoriales del dominio (ORC-158).
+    Rejilla de 20x20, trazo equivalente de 1.5 unidades, relleno EvenOdd (prefijo F0)
+    para que los contornos sean marcos huecos. Sin colores: heredan Foreground.
+    Uso: <PathIcon Data="{StaticResource RpIconRack}"/>
+-->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Armario rack: marco vertical con tres separadores de bandeja -->
+    <x:String x:Key="RpIconRack">F0 M4,1 H16 V19 H4 Z M5.5,2.5 H14.5 V17.5 H5.5 Z M5.5,5 H14.5 V6.5 H5.5 Z M5.5,9 H14.5 V10.5 H5.5 Z M5.5,13 H14.5 V14.5 H5.5 Z</x:String>
+
+    <!-- Switch de red: caja 1U apaisada con fila de cuatro puertos -->
+    <x:String x:Key="RpIconSwitch">F0 M1,6 H19 V14 H1 Z M2.5,7.5 H17.5 V12.5 H2.5 Z M4,9 H6 V11 H4 Z M7,9 H9 V11 H7 Z M10,9 H12 V11 H10 Z M13,9 H15 V11 H13 Z</x:String>
+
+    <!-- Patch panel: caja apaisada con franja de etiquetas y fila de puertos -->
+    <x:String x:Key="RpIconPatchPanel">F0 M1,4 H19 V16 H1 Z M2.5,5.5 H17.5 V14.5 H2.5 Z M3,7 H17 V8.5 H3 Z M3,10.5 H4.5 V12 H3 Z M5,10.5 H6.5 V12 H5 Z M7,10.5 H8.5 V12 H7 Z M9,10.5 H10.5 V12 H9 Z M11,10.5 H12.5 V12 H11 Z M13,10.5 H14.5 V12 H13 Z M15,10.5 H16.5 V12 H15 Z</x:String>
+
+    <!-- Router: caja apaisada con dos antenas y puertos frontales -->
+    <x:String x:Key="RpIconRouter">F0 M2,9 H18 V16 H2 Z M3.5,10.5 H16.5 V14.5 H3.5 Z M5,3.5 H6.5 V9 H5 Z M4.5,2 H7 V3.5 H4.5 Z M13.5,3.5 H15 V9 H13.5 Z M13,2 H15.5 V3.5 H13 Z M5,12 H6.5 V13.5 H5 Z M8,12 H9.5 V13.5 H8 Z M11,12 H12.5 V13.5 H11 Z M14,12 H15.5 V13.5 H14 Z</x:String>
+
+    <!-- Roseta de pared: placa cuadrada con conector RJ45 -->
+    <x:String x:Key="RpIconWallOutlet">F0 M3,3 H17 V17 H3 Z M4.5,4.5 H15.5 V15.5 H4.5 Z M6.5,6.5 H13.5 V13.5 H6.5 Z M8,8 H12 V12 H8 Z M8.5,9 H9.5 V11.5 H8.5 Z M10.5,9 H11.5 V11.5 H10.5 Z</x:String>
+
+    <!-- Endpoint PC: monitor con pie -->
+    <x:String x:Key="RpIconEndpointPc">F0 M2,3 H18 V14 H2 Z M3.5,4.5 H16.5 V12.5 H3.5 Z M9,14 H11 V16.5 H9 Z M6,16.5 H14 V18 H6 Z</x:String>
+
+    <!-- Endpoint punto de acceso: disco con onda superior -->
+    <x:String x:Key="RpIconEndpointAp">F0 M3,10 A7,7 0 1 1 17,10 A7,7 0 1 1 3,10 Z M4.5,10 A5.5,5.5 0 1 1 15.5,10 A5.5,5.5 0 1 1 4.5,10 Z M8.5,10 A1.5,1.5 0 1 1 11.5,10 A1.5,1.5 0 1 1 8.5,10 Z M6,10 A4,4 0 0 1 14,10 H12.5 A2.5,2.5 0 0 0 7.5,10 Z</x:String>
+
+    <!-- Endpoint camara IP: cuerpo tipo bullet con objetivo y soporte -->
+    <x:String x:Key="RpIconEndpointCamera">F0 M2,6.5 H14 V13.5 H2 Z M3.5,8 H12.5 V12 H3.5 Z M6.5,10 A1.5,1.5 0 1 1 9.5,10 A1.5,1.5 0 1 1 6.5,10 Z M14,8 L18,6 V14 L14,12 Z M8,13.5 H10 V16 H8 Z M6.5,16 H11.5 V17.5 H6.5 Z</x:String>
+
+    <!-- Endpoint impresora: cuerpo con papel de salida superior -->
+    <x:String x:Key="RpIconEndpointPrinter">F0 M5.5,3 H14.5 V8 H5.5 Z M7,4.5 H13 V6.5 H7 Z M2,8 H18 V15 H2 Z M3.5,9.5 H16.5 V13.5 H3.5 Z M6,11.5 H14 V12.5 H6 Z</x:String>
+
+    <!-- PoE: rayo -->
+    <x:String x:Key="RpIconPoe">F0 M11.5,1 L4,11 H9 L7.5,19 L16,8.5 H11 L13.5,1 Z</x:String>
+
+    <!-- Aviso: triangulo con exclamacion -->
+    <x:String x:Key="RpIconWarning">F0 M10,1.5 L19,18.5 H1 Z M10,5 L16.5,17 H3.5 Z M9,8 H11 V13.5 H9 Z M9,14.5 H11 V16.5 H9 Z</x:String>
+
+    <!-- Varios dispositivos: monitor con pie y movil a la derecha -->
+    <x:String x:Key="RpIconDevices">F0 M1,2 H13 V11 H1 Z M2.5,3.5 H11.5 V9.5 H2.5 Z M6,11 H8 V13 H6 Z M4,13 H10 V14.5 H4 Z M14,7 H19 V18 H14 Z M15.5,8.5 H17.5 V16.5 H15.5 Z</x:String>
+
 </ResourceDictionary>
