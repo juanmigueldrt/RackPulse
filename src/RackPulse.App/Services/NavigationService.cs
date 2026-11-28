@@ -12,7 +12,7 @@ public sealed class NavigationService : INavigationService
         [PageKeys.Racks] = typeof(RacksPage),
         [PageKeys.Outlets] = typeof(OutletsPage),
         [PageKeys.Endpoints] = typeof(EndpointsPage),
-        // [PageKeys.RackDetail] = typeof(RackDetailPage), // llegará en otro issue
+        [PageKeys.RackDetail] = typeof(RackDetailPage),
     };
 
     private Frame? _frame;

@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="RackPulse.App.Views.Parts.DeviceInfoPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels">
+
+    <UserControl.Resources>
+        <!-- Fila de puerto: 28 px, solo lectura. Sin colores hex: todo sale de los tokens Rp*. -->
+        <DataTemplate x:Key="DevicePortRowTemplate" x:DataType="vm:DevicePortItem">
+            <Grid Height="28" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" />
+                    <ColumnDefinition Width="48" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    Style="{StaticResource RpMonoTextStyle}"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Right"
+                    Text="{x:Bind NumberText}" />
+
+                <TextBlock
+                    Grid.Column="1"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind MediumText}" />
+
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center">
+                    <Grid Width="8" Height="8" VerticalAlignment="Center">
+                        <Ellipse Fill="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsUp}" />
+                        <Ellipse Fill="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsDown}" />
+                        <Ellipse
+                            Fill="Transparent"
+                            Stroke="{ThemeResource RpPortFreeBrush}"
+                            StrokeThickness="1"
+                            Visibility="{x:Bind IsIdle}" />
+                    </Grid>
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        VerticalAlignment="Center"
+                        Text="{x:Bind StateText}" />
+                </StackPanel>
+
+                <TextBlock
+                    Grid.Column="3"
+                    Style="{StaticResource RpMonoTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind DetailText}" />
+
+                <Border
+                    Grid.Column="4"
+                    Padding="5,1"
+                    VerticalAlignment="Center"
+                    CornerRadius="3"
+                    BorderThickness="1"
+                    BorderBrush="{ThemeResource RpPoeBrush}"
+                    Visibility="{x:Bind IsPoe}">
+                    <TextBlock
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        Foreground="{ThemeResource RpPoeBrush}"
+                        Text="PoE" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="StatLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="StatValueStyle" TargetType="TextBlock" BasedOn="{StaticResource RpMonoTextStyle}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid RowSpacing="{StaticResource RpSpacingM}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== Resumen del rack ===== -->
+        <Border Style="{StaticResource RpCardStyle}">
+            <StackPanel Spacing="12">
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Resumen del rack" />
+                <Grid RowSpacing="8" ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Style="{StaticResource StatLabelStyle}" Text="Total puertos" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.TotalPorts, Mode=OneWay}" />
+
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
+                        <TextBlock Style="{StaticResource StatLabelStyle}" Text="En uso" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.UsedPorts, Mode=OneWay}" />
+
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
+                        <TextBlock Style="{StaticResource StatLabelStyle}" Text="Libres" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.FreePorts, Mode=OneWay}" />
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                        <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource RpPoeBrush}" />
+                        <TextBlock Style="{StaticResource StatLabelStyle}" Text="PoE" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.PoePorts, Mode=OneWay}" />
+
+                    <TextBlock Grid.Row="4" Style="{StaticResource StatLabelStyle}" Text="Equipos montados" />
+                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.DeviceCount, Mode=OneWay}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Sin selección ===== -->
+        <Border
+            Grid.Row="1"
+            Style="{StaticResource RpCardStyle}"
+            VerticalAlignment="Top"
+            Visibility="{x:Bind ViewModel.HasNoSelectedDevice, Mode=OneWay}">
+            <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <PathIcon
+                        Data="{StaticResource RpIconDevices}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        VerticalAlignment="Center" />
+                    <TextBlock
+                        Style="{StaticResource RpSubtitleTextStyle}"
+                        VerticalAlignment="Center"
+                        Text="Ningún equipo seleccionado" />
+                </StackPanel>
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    TextWrapping="WrapWholeWords"
+                    Text="Selecciona un equipo en el rack para inspeccionar sus puertos." />
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Ficha del equipo seleccionado ===== -->
+        <Border
+            Grid.Row="1"
+            Style="{StaticResource RpCardStyle}"
+            Padding="0"
+            Visibility="{x:Bind ViewModel.HasSelectedDevice, Mode=OneWay}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Padding="{StaticResource RpPaddingM}" Spacing="10">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Style="{StaticResource RpMonoTextStyle}"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{x:Bind ViewModel.SelectedDeviceName, Mode=OneWay}" />
+                        <Border
+                            Grid.Column="1"
+                            Padding="8,2"
+                            VerticalAlignment="Center"
+                            CornerRadius="{StaticResource RpCornerRadius}"
+                            Background="{ThemeResource RpElevatedBrush}"
+                            BorderBrush="{ThemeResource RpBorderBrush}"
+                            BorderThickness="{StaticResource RpBorderThickness}">
+                            <TextBlock
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Text="{x:Bind ViewModel.SelectedDeviceKindText, Mode=OneWay}" />
+                        </Border>
+                    </Grid>
+
+                    <Grid RowSpacing="6" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource StatLabelStyle}" Text="Modelo" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{x:Bind ViewModel.SelectedDeviceModel, Mode=OneWay}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource StatLabelStyle}" Text="Posición" />
+                        <TextBlock
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Style="{StaticResource RpMonoTextStyle}"
+                            Text="{x:Bind ViewModel.SelectedDevicePositionText, Mode=OneWay}" />
+                    </Grid>
+                </StackPanel>
+
+                <Border
+                    Grid.Row="1"
+                    Padding="16,8"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="0,1,0,1">
+                    <TextBlock
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        Text="{x:Bind ViewModel.SelectedDevicePortsTitle, Mode=OneWay}" />
+                </Border>
+
+                <ScrollViewer
+                    Grid.Row="2"
+                    Padding="16,4,16,8"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled"
+                    HorizontalScrollMode="Disabled">
+                    <ItemsRepeater
+                        ItemsSource="{x:Bind ViewModel.SelectedDevicePorts, Mode=OneWay}"
+                        ItemTemplate="{StaticResource DevicePortRowTemplate}" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

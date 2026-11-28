@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="RackPulse.App.Views.RackDetailPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:rack="using:RackPulse.App.Controls.Rack"
+    xmlns:parts="using:RackPulse.App.Views.Parts"
+    Background="{ThemeResource RpCanvasBrush}">
+
+    <Page.Resources>
+        <Style x:Key="ZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="LegendTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Margin="24" ColumnSpacing="{StaticResource RpSpacingM}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="340" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== Columna izquierda: cabecera · lienzo · leyenda ===================== -->
+        <Grid RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Cabecera -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button
+                    x:Name="BackButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    BorderThickness="0"
+                    Width="36"
+                    Height="36"
+                    Padding="0"
+                    VerticalAlignment="Center"
+                    Click="BackButton_Click"
+                    ToolTipService.ToolTip="Volver a Racks"
+                    AutomationProperties.Name="Volver">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Style="{StaticResource RpMonoTextStyle}"
+                        FontSize="20"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind ViewModel.RackLocation, Mode=OneWay}" />
+                    <Border
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="{StaticResource RpBorderThickness}"
+                        Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
+                        <TextBlock
+                            Style="{StaticResource RpMonoTextStyle}"
+                            Text="{x:Bind ViewModel.HeightText, Mode=OneWay}" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Reservado para ORC-173: PerfSweepButton (solo con RACKPULSE_PERF=1). -->
+                <ContentPresenter
+                    x:Name="PerfToolbarSlot"
+                    Grid.Column="2"
+                    VerticalAlignment="Center" />
+
+                <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
+                <StackPanel
+                    Grid.Column="3"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center">
+                    <Button
+                        x:Name="ZoomOutButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        Content="−"
+                        Click="ZoomOutButton_Click"
+                        ToolTipService.ToolTip="Alejar"
+                        AutomationProperties.Name="Alejar" />
+                    <Button
+                        x:Name="ZoomResetButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        MinWidth="64"
+                        Content="100 %"
+                        Click="ZoomResetButton_Click"
+                        ToolTipService.ToolTip="Zoom al 100 %"
+                        AutomationProperties.Name="Zoom al 100 por ciento" />
+                    <Button
+                        x:Name="ZoomFitButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        FontFamily="{StaticResource RpFontFamily}"
+                        Content="Ajustar"
+                        Click="ZoomFitButton_Click"
+                        ToolTipService.ToolTip="Ajustar el rack al alto disponible"
+                        AutomationProperties.Name="Ajustar al alto" />
+                    <Button
+                        x:Name="ZoomInButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        Content="+"
+                        Click="ZoomInButton_Click"
+                        ToolTipService.ToolTip="Acercar"
+                        AutomationProperties.Name="Acercar" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Lienzo del rack -->
+            <Border
+                Grid.Row="1"
+                Style="{StaticResource RpCardStyle}"
+                Padding="0">
+                <Grid>
+                    <ScrollViewer
+                        x:Name="RackScrollViewer"
+                        ZoomMode="Enabled"
+                        MinZoomFactor="0.25"
+                        MaxZoomFactor="4"
+                        HorizontalScrollMode="Auto"
+                        VerticalScrollMode="Auto"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Auto"
+                        ViewChanging="RackScrollViewer_ViewChanging"
+                        ViewChanged="RackScrollViewer_ViewChanged"
+                        SizeChanged="RackScrollViewer_SizeChanged">
+                        <rack:RackCanvas x:Name="RackCanvasControl" Margin="{StaticResource RpPaddingM}" />
+                    </ScrollViewer>
+
+                    <ProgressRing
+                        IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.NotFound, Mode=OneWay}"
+                        Text="No se encontró el rack" />
+                </Grid>
+            </Border>
+
+            <!-- Leyenda compacta -->
+            <StackPanel
+                Grid.Row="2"
+                Orientation="Horizontal"
+                Spacing="20">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
+                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Grid Width="12" Height="9" VerticalAlignment="Center">
+                        <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RpLinkUpBrush}" />
+                        <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="PoE" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
+                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
+                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <!-- Viewbox solo para escalar el icono de 20 px de la leyenda (no es el zoom del rack). -->
+                    <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                        <PathIcon
+                            Data="{StaticResource RpIconWarning}"
+                            Foreground="{ThemeResource RpPoeBrush}" />
+                    </Viewbox>
+                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== Columna derecha: panel de equipo ===================== -->
+        <parts:DeviceInfoPanel
+            x:Name="DeviceInfo"
+            Grid.Column="1"
+            ViewModel="{x:Bind ViewModel}" />
+    </Grid>
+</Page>
