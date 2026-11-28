@@ -23,6 +23,7 @@
             <Color x:Key="RpLinkUpColor">#00C853</Color>
             <Color x:Key="RpPoeColor">#FFAB00</Color>
             <Color x:Key="RpPortFreeColor">#5C6470</Color>
+            <Color x:Key="RpLinkDownColor">#FF5C5C</Color>
             <Color x:Key="RpTextPrimaryColor">#F2F4F7</Color>
             <Color x:Key="RpTextSecondaryColor">#9AA2AF</Color>
 
@@ -39,6 +40,7 @@
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource RpLinkUpColor}" />
             <SolidColorBrush x:Key="RpPoeBrush" Color="{ThemeResource RpPoeColor}" />
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource RpPortFreeColor}" />
+            <SolidColorBrush x:Key="RpLinkDownBrush" Color="{StaticResource RpLinkDownColor}" />
             <SolidColorBrush x:Key="RpTextPrimaryBrush" Color="{ThemeResource RpTextPrimaryColor}" />
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource RpTextSecondaryColor}" />
 
@@ -87,6 +89,7 @@
             <Color x:Key="RpLinkUpColor">#00A846</Color>
             <Color x:Key="RpPoeColor">#E09600</Color>
             <Color x:Key="RpPortFreeColor">#A0A7B2</Color>
+            <Color x:Key="RpLinkDownColor">#D93636</Color>
             <Color x:Key="RpTextPrimaryColor">#13151A</Color>
             <Color x:Key="RpTextSecondaryColor">#5C6470</Color>
 
@@ -103,6 +106,7 @@
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource RpLinkUpColor}" />
             <SolidColorBrush x:Key="RpPoeBrush" Color="{ThemeResource RpPoeColor}" />
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource RpPortFreeColor}" />
+            <SolidColorBrush x:Key="RpLinkDownBrush" Color="{StaticResource RpLinkDownColor}" />
             <SolidColorBrush x:Key="RpTextPrimaryBrush" Color="{ThemeResource RpTextPrimaryColor}" />
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource RpTextSecondaryColor}" />
 
@@ -150,6 +154,7 @@
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="RpPoeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="RpLinkDownBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="RpTextPrimaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
