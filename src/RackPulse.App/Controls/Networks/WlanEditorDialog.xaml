@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Controls.Networks.WlanEditorDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nueva WLAN"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+    </ContentDialog.Resources>
+
+    <!-- Editor de WLAN (D17 / L17): SSID vinculado a una red LAN/VLAN existente. -->
+    <StackPanel Width="500" Spacing="16">
+        <TextBlock
+            x:Name="SubtitleText"
+            Style="{StaticResource RpCaptionTextStyle}"
+            FontSize="12"
+            Margin="0,-8,0,0"
+            Text="Emite un SSID desde los puntos de acceso y lo vincula a una red cableada." />
+
+        <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="SSID *" />
+            <TextBox
+                x:Name="SsidBox"
+                MaxLength="32"
+                PlaceholderText="Acme-Corp"
+                FontFamily="{StaticResource RpMonoFontFamily}"
+                AutomationProperties.Name="SSID" />
+        </StackPanel>
+
+        <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Seguridad *" />
+                <ComboBox
+                    x:Name="SecurityCombo"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Seguridad" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="6">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Banda *" />
+                <ComboBox
+                    x:Name="BandCombo"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Banda" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Red / VLAN vinculada *" />
+            <ComboBox
+                x:Name="NetworkCombo"
+                HorizontalAlignment="Stretch"
+                PlaceholderText="Selecciona una red"
+                AutomationProperties.Name="Red o VLAN vinculada" />
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+            <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Visibilidad" />
+            <ToggleSwitch
+                x:Name="HiddenSwitch"
+                OnContent="SSID oculto (no se anuncia)"
+                OffContent="SSID visible"
+                AutomationProperties.Name="Ocultar SSID" />
+        </StackPanel>
+
+        <Border
+            x:Name="ErrorPanel"
+            Visibility="Collapsed"
+            Padding="12,8"
+            BorderBrush="{ThemeResource RpLinkDownBrush}"
+            BorderThickness="{StaticResource RpBorderThickness}"
+            CornerRadius="{StaticResource RpCornerRadius}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon
+                    Width="14"
+                    Height="14"
+                    VerticalAlignment="Center"
+                    Data="{StaticResource RpIconWarning}"
+                    Foreground="{ThemeResource RpLinkDownBrush}" />
+                <TextBlock
+                    x:Name="ErrorText"
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpLinkDownBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</ContentDialog>

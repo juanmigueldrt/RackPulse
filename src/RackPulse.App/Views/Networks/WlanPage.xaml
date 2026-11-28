@@ -3,11 +3,317 @@
     x:Class="RackPulse.App.Views.Networks.WlanPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels.Networks"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <!-- Esqueleto C2 (ADR-002 §11.3). Lo rellena su issue dueño según §11.4. -->
-    <StackPanel Padding="{StaticResource RpPaddingL}" Spacing="8">
-        <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="WLAN (Wi-Fi)" />
-        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="ORC-188 · Redes inalámbricas (D17)" />
-    </StackPanel>
+    <Page.Resources>
+        <!-- Fila UniFi: 40 px, separador inferior de 1 px, hover en RpElevatedBrush (sin DataGrid). -->
+        <Style x:Key="WlanRowContainerStyle" TargetType="ListViewItem">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border
+                            x:Name="Root"
+                            Background="Transparent"
+                            BorderBrush="{ThemeResource RpBorderBrush}"
+                            BorderThickness="0,0,0,1">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Selected" />
+                                    <VisualState x:Name="PointerOverSelected">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="PressedSelected">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                ContentTransitions="{TemplateBinding ContentTransitions}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WlanHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="WlanIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
+        </Style>
+
+        <Style x:Key="WlanPillStyle" TargetType="Border">
+            <Setter Property="Padding" Value="8,1,8,2" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+
+        <DataTemplate x:Key="WlanRowTemplate" x:DataType="vm:WlanRowItem">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="68" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <FontIcon FontSize="14" Glyph="&#xE701;" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                    <TextBlock
+                        Style="{StaticResource RpMonoTextStyle}"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind Ssid}" />
+                </StackPanel>
+
+                <!-- Seguridad como pill: fuerte (verde), estándar (neutra), abierta (rojo) -->
+                <Border Grid.Column="1" Style="{StaticResource WlanPillStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsStrongSecurity}">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind SecurityText}" />
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource WlanPillStyle}" BorderBrush="{ThemeResource RpBorderBrush}" Visibility="{x:Bind IsStandardSecurity}">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="{x:Bind SecurityText}" />
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource WlanPillStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsOpenSecurity}">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind SecurityText}" />
+                </Border>
+
+                <TextBlock
+                    Grid.Column="2"
+                    Style="{StaticResource RpBodyTextStyle}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind BandText}" />
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{x:Bind NetworkBrush, Mode=OneWay}" />
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind NetworkText}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <FontIcon FontSize="12" Glyph="&#xE7B3;" Foreground="{ThemeResource RpTextSecondaryBrush}" Visibility="{x:Bind IsVisible}" />
+                    <FontIcon FontSize="12" Glyph="&#xED1A;" Foreground="{ThemeResource RpTextSecondaryBrush}" Visibility="{x:Bind IsHidden}" />
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" VerticalAlignment="Center" Text="{x:Bind VisibilityText}" />
+                </StackPanel>
+
+                <TextBlock
+                    Grid.Column="5"
+                    Style="{StaticResource RpMonoTextStyle}"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind AccessPointsText}" />
+
+                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button
+                        Style="{StaticResource WlanIconButtonStyle}"
+                        Tag="{x:Bind}"
+                        Click="OnEditClick"
+                        ToolTipService.ToolTip="Editar"
+                        AutomationProperties.Name="Editar WLAN">
+                        <FontIcon FontSize="14" Glyph="&#xE70F;" />
+                    </Button>
+                    <Button
+                        Style="{StaticResource WlanIconButtonStyle}"
+                        Tag="{x:Bind}"
+                        Click="OnDeleteClick"
+                        ToolTipService.ToolTip="Eliminar"
+                        AutomationProperties.Name="Eliminar WLAN">
+                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Margin="24" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera: título y contador -->
+        <StackPanel Spacing="4">
+            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Redes  ›  WLAN (Wi-Fi)" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Redes WLAN (Wi-Fi)" />
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,3"
+                    Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Barra: búsqueda, filtro por banda y «Nueva WLAN» -->
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid>
+                <TextBox
+                    Padding="34,6,6,6"
+                    PlaceholderText="Buscar por SSID, seguridad o red"
+                    AutomationProperties.Name="Buscar WLAN"
+                    Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <FontIcon
+                    Margin="12,0,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    FontSize="14"
+                    Glyph="&#xE721;"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    IsHitTestVisible="False" />
+            </Grid>
+            <ComboBox
+                Grid.Column="1"
+                MinWidth="130"
+                ItemsSource="{x:Bind ViewModel.BandFilters}"
+                SelectedIndex="{x:Bind ViewModel.BandFilterIndex, Mode=TwoWay}"
+                AutomationProperties.Name="Filtrar por banda" />
+            <Button
+                Grid.Column="3"
+                Style="{StaticResource RpPrimaryButtonStyle}"
+                Click="OnNewWlanClick"
+                AutomationProperties.Name="Nueva WLAN">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xE710;" />
+                    <TextBlock Text="Nueva WLAN" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <InfoBar
+            Grid.Row="2"
+            Severity="Error"
+            Title="No se pudo completar la operación"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+        <!-- Tabla -->
+        <Border
+            Grid.Row="3"
+            Background="{ThemeResource RpSurfaceBrush}"
+            BorderBrush="{ThemeResource RpBorderBrush}"
+            BorderThickness="{StaticResource RpBorderThickness}"
+            CornerRadius="{StaticResource RpCornerRadius}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="40" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1" Padding="16,0">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="68" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource WlanHeaderTextStyle}" Text="SSID" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource WlanHeaderTextStyle}" Text="Seguridad" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource WlanHeaderTextStyle}" Text="Banda" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource WlanHeaderTextStyle}" Text="Red / VLAN vinculada" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource WlanHeaderTextStyle}" Text="Visibilidad" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource WlanHeaderTextStyle}" Text="APs activos" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource WlanHeaderTextStyle}" Text="Acciones" />
+                    </Grid>
+                </Border>
+
+                <ListView
+                    Grid.Row="1"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    ItemsSource="{x:Bind ViewModel.Wlans}"
+                    ItemTemplate="{StaticResource WlanRowTemplate}"
+                    ItemContainerStyle="{StaticResource WlanRowContainerStyle}"
+                    AutomationProperties.Name="Tabla de redes WLAN">
+                    <ListView.ItemContainerTransitions>
+                        <TransitionCollection />
+                    </ListView.ItemContainerTransitions>
+                </ListView>
+
+                <ProgressRing
+                    Grid.Row="1"
+                    IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center" />
+
+                <StackPanel
+                    Grid.Row="1"
+                    Spacing="10"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                    <FontIcon
+                        HorizontalAlignment="Center"
+                        FontSize="24"
+                        Glyph="&#xE701;"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        Text="{x:Bind ViewModel.EmptyText, Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
 </Page>

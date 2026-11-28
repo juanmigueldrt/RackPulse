@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Controls.Networks.NetworkEditorDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Añadir LAN / VLAN"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <!-- El modal D16 es más ancho que el máximo por defecto de ContentDialog (548). -->
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+    </ContentDialog.Resources>
+
+    <!-- Modal crear / editar LAN-VLAN (D16 / L16). -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="540" Spacing="16">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Margin="0,-8,0,0"
+                Text="Define una red cableada sin etiquetar (LAN) o etiquetada 802.1Q (VLAN)." />
+
+            <!-- Nombre -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Nombre *" />
+                <TextBox
+                    x:Name="NameBox"
+                    MaxLength="64"
+                    PlaceholderText="Por ejemplo «Cámaras CCTV»"
+                    AutomationProperties.Name="Nombre de la red" />
+            </StackPanel>
+
+            <!-- Tipo · VLAN ID · CIDR -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Tipo *" />
+                    <Border
+                        Padding="2"
+                        Background="{ThemeResource RpCanvasBrush}"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="{StaticResource RpBorderThickness}"
+                        CornerRadius="{StaticResource RpCornerRadius}">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ToggleButton
+                                x:Name="LanToggle"
+                                MinWidth="56"
+                                Content="LAN"
+                                BorderThickness="0"
+                                Click="OnKindToggleClick"
+                                AutomationProperties.Name="Tipo LAN" />
+                            <ToggleButton
+                                x:Name="VlanToggle"
+                                MinWidth="56"
+                                Content="VLAN"
+                                BorderThickness="0"
+                                Click="OnKindToggleClick"
+                                AutomationProperties.Name="Tipo VLAN" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock x:Name="VlanLabel" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Número VLAN ID *" />
+                    <NumberBox
+                        x:Name="VlanIdBox"
+                        Minimum="1"
+                        Maximum="4094"
+                        SmallChange="1"
+                        LargeChange="10"
+                        SpinButtonPlacementMode="Hidden"
+                        PlaceholderText="1–4094"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="VLAN ID" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Subred CIDR *" />
+                    <TextBox
+                        x:Name="CidrBox"
+                        MaxLength="43"
+                        PlaceholderText="10.1.30.0/24"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Subred CIDR" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Gateway -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Gateway" />
+                <TextBox
+                    x:Name="GatewayBox"
+                    Width="270"
+                    HorizontalAlignment="Left"
+                    MaxLength="39"
+                    PlaceholderText="10.1.30.1"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    AutomationProperties.Name="Gateway" />
+            </StackPanel>
+
+            <!-- Color identificador (tokens Rp*Brush del tema) -->
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Color identificador" />
+                <StackPanel x:Name="ColorPanel" Orientation="Horizontal" Spacing="8" />
+            </StackPanel>
+
+            <!-- Notas -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Notas" />
+                <TextBox
+                    x:Name="DescriptionBox"
+                    MinHeight="88"
+                    MaxLength="500"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    PlaceholderText="Uso de la red, rangos reservados, restricciones…"
+                    AutomationProperties.Name="Notas" />
+            </StackPanel>
+
+            <!-- Error de validación o del servicio -->
+            <Border
+                x:Name="ErrorPanel"
+                Visibility="Collapsed"
+                Padding="12,8"
+                BorderBrush="{ThemeResource RpLinkDownBrush}"
+                BorderThickness="{StaticResource RpBorderThickness}"
+                CornerRadius="{StaticResource RpCornerRadius}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon
+                        Width="14"
+                        Height="14"
+                        VerticalAlignment="Center"
+                        Data="{StaticResource RpIconWarning}"
+                        Foreground="{ThemeResource RpLinkDownBrush}" />
+                    <TextBlock
+                        x:Name="ErrorText"
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpLinkDownBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>
