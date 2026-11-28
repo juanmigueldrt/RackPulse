@@ -1,8 +1,513 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RackPulse.App.Controls.FloorPlan;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.ViewModels.Sites;
 
-/// <summary>ViewModel de «Editor de plano» (esqueleto C2; ADR-002 §11.4).</summary>
+/// <summary>Herramienta activa del editor de plano.</summary>
+public enum FloorPlanEditorTool
+{
+    /// <summary>Seleccionar / mover / girar racks y seleccionar cables.</summary>
+    Select,
+
+    /// <summary>Trazar cable UTP (clic, mover, clic).</summary>
+    Cable,
+}
+
+/// <summary>Opción del selector de planta.</summary>
+public sealed class FloorOption
+{
+    public FloorOption(FloorDto floor, string siteName)
+    {
+        Floor = floor;
+        SiteName = siteName;
+        ShortName = string.Create(CultureInfo.InvariantCulture, $"P{floor.Level}");
+    }
+
+    public FloorDto Floor { get; }
+
+    public string SiteName { get; }
+
+    /// <summary>«P0», «P1»…</summary>
+    public string ShortName { get; }
+
+    /// <summary>Nombre completo de la planta.</summary>
+    public string Name => Floor.Name;
+
+    public override string ToString() => Floor.Name;
+}
+
+/// <summary>Fila de la lista de cables UTP del panel lateral.</summary>
+public sealed class CableRunItem
+{
+    public CableRunItem(CableRunDto run, double pxPerMeter)
+    {
+        Run = run;
+        var meters = OrthogonalCableRouter.MeasureLength(run.Vertices) / Math.Max(0.0001, pxPerMeter);
+        var bends = Math.Max(0, run.Vertices.Count - 2);
+        DetailText = string.Create(
+            CultureInfo.CurrentCulture,
+            $"{run.Category} · {meters:0.0} m · {bends} codo{(bends == 1 ? string.Empty : "s")} 90° · {CableRunTool.FormatOrder(run.FirstBend)}");
+    }
+
+    public CableRunDto Run { get; }
+
+    public CableRunId Id => Run.Id;
+
+    public string Label => Run.Label;
+
+    /// <summary>«Cat6A · 16,4 m · 2 codos 90° · H→V».</summary>
+    public string DetailText { get; }
+}
+
+/// <summary>Fila de rack o roseta disponible en la planta.</summary>
+public sealed class PlanEquipmentItem
+{
+    public PlanEquipmentItem(string code, string kindText, string detail, RackId? rackId = null, OutletId? outletId = null)
+    {
+        Code = code;
+        KindText = kindText;
+        Detail = detail;
+        RackId = rackId;
+        OutletId = outletId;
+    }
+
+    public string Code { get; }
+
+    public string KindText { get; }
+
+    public string Detail { get; }
+
+    public RackId? RackId { get; }
+
+    public OutletId? OutletId { get; }
+
+    public bool IsRack => RackId is not null;
+}
+
+/// <summary>Búsqueda de local, planta y rack en el plano (compartida por los ViewModels de ORC-187).</summary>
+internal static class PlanLocator
+{
+    /// <summary>Resuelve la planta a abrir a partir del parámetro de navegación (<see cref="FloorId"/>, <see cref="RackId"/> o nada).</summary>
+    public static async Task<(FloorDto Floor, SiteDto Site, IReadOnlyList<FloorDto> SiteFloors)?> ResolveAsync(
+        ISiteQueryService sites, object? parameter, CancellationToken ct)
+    {
+        var allSites = await sites.GetSitesAsync(ct).ConfigureAwait(true);
+        (FloorDto, SiteDto, IReadOnlyList<FloorDto>)? fallback = null;
+
+        foreach (var site in allSites)
+        {
+            var floors = await sites.GetFloorsAsync(site.Id, ct).ConfigureAwait(true);
+            foreach (var floor in floors.OrderBy(f => f.Level))
+            {
+                switch (parameter)
+                {
+                    case FloorId floorId when floor.Id == floorId:
+                        return (floor, site, floors);
+                    case RackId rackId:
+                        var plan = await sites.GetFloorPlanAsync(floor.Id, ct).ConfigureAwait(true);
+                        if (plan?.Racks.Any(r => r.RackId == rackId) == true)
+                        {
+                            return (floor, site, floors);
+                        }
+
+                        break;
+                }
+
+                if (fallback is null && parameter is not FloorId && parameter is not RackId)
+                {
+                    var plan = await sites.GetFloorPlanAsync(floor.Id, ct).ConfigureAwait(true);
+                    if (plan is { Racks.Count: > 0 })
+                    {
+                        // Sin parámetro: la primera planta con racks colocados.
+                        return (floor, site, floors);
+                    }
+                }
+
+                fallback ??= (floor, site, floors);
+            }
+        }
+
+        return fallback;
+    }
+}
+
+/// <summary>
+/// Editor del plano de planta (D32 / L32): racks movibles, trazado UTP ortogonal «clic, mover, clic»,
+/// lista de cables y equipos. Nunca llama a servicios durante el movimiento del puntero.
+/// </summary>
 public sealed partial class FloorPlanEditorViewModel : ObservableObject
 {
+    /// <summary>Reglas activas que muestra el indicador de estado.</summary>
+    public const string RulesText = "Ortogonal 90° · Clic-mover-clic · Separación 1 px · Auto H→V/V→H";
+
+    private readonly ISiteQueryService _sites;
+    private readonly IFloorPlanEditService _edit;
+    private int _loadVersion;
+
+    private FloorPlanDto? _plan;
+    private FloorOption? _selectedFloor;
+    private FloorPlanEditorTool _tool = FloorPlanEditorTool.Cable;
+    private CableRunItem? _selectedCable;
+    private string _siteName = string.Empty;
+    private string _statusText = "Listo";
+    private string _liveText = string.Empty;
+    private string? _errorText;
+    private bool _isLoading;
+    private bool _isRouting;
+
+    public FloorPlanEditorViewModel(ISiteQueryService sites, IFloorPlanEditService edit)
+    {
+        _sites = sites;
+        _edit = edit;
+    }
+
+    /// <summary>Reglas activas (enlazable con x:Bind).</summary>
+    public string Rules => RulesText;
+
+    /// <summary>Servicio de edición (lo usa <see cref="CableRunTool"/> para guardar cables).</summary>
+    public IFloorPlanEditService EditService => _edit;
+
+    /// <summary>Plantas del local.</summary>
+    public ObservableCollection<FloorOption> Floors { get; } = new();
+
+    /// <summary>Cables UTP trazados en la planta.</summary>
+    public ObservableCollection<CableRunItem> Cables { get; } = new();
+
+    /// <summary>Racks y rosetas disponibles como extremos.</summary>
+    public ObservableCollection<PlanEquipmentItem> Equipment { get; } = new();
+
+    /// <summary>Plano cargado, o nulo.</summary>
+    public FloorPlanDto? Plan
+    {
+        get => _plan;
+        private set
+        {
+            if (SetProperty(ref _plan, value))
+            {
+                OnPropertyChanged(nameof(TitleText));
+                OnPropertyChanged(nameof(FloorText));
+                OnPropertyChanged(nameof(SummaryText));
+            }
+        }
+    }
+
+    public FloorOption? SelectedFloor
+    {
+        get => _selectedFloor;
+        private set => SetProperty(ref _selectedFloor, value);
+    }
+
+    /// <summary>Herramienta activa.</summary>
+    public FloorPlanEditorTool Tool
+    {
+        get => _tool;
+        set
+        {
+            if (SetProperty(ref _tool, value))
+            {
+                OnPropertyChanged(nameof(IsSelectTool));
+                OnPropertyChanged(nameof(IsCableTool));
+                OnPropertyChanged(nameof(ModeText));
+            }
+        }
+    }
+
+    public bool IsSelectTool => _tool == FloorPlanEditorTool.Select;
+
+    public bool IsCableTool => _tool == FloorPlanEditorTool.Cable;
+
+    /// <summary>Cable seleccionado en la lista o en el plano.</summary>
+    public CableRunItem? SelectedCable
+    {
+        get => _selectedCable;
+        set
+        {
+            if (SetProperty(ref _selectedCable, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedCable));
+            }
+        }
+    }
+
+    public bool HasSelectedCable => _selectedCable is not null;
+
+    public string SiteName
+    {
+        get => _siteName;
+        private set
+        {
+            if (SetProperty(ref _siteName, value))
+            {
+                OnPropertyChanged(nameof(TitleText));
+            }
+        }
+    }
+
+    /// <summary>«Sede Central (HQ) — Trazado UTP».</summary>
+    public string TitleText => string.IsNullOrEmpty(_siteName) ? "Trazado UTP" : $"{_siteName} — Trazado UTP";
+
+    public string FloorText => _plan?.FloorName ?? string.Empty;
+
+    /// <summary>Texto del modo activo para el indicador de estado.</summary>
+    public string ModeText => IsCableTool
+        ? "Modo clic-mover-clic (sin mantener pulsado)"
+        : "Seleccionar · clic en un rack seleccionado para moverlo · R gira 90°";
+
+    /// <summary>Estado del trazado (esperando origen, trazando, guardado…).</summary>
+    public string StatusText
+    {
+        get => _statusText;
+        set => SetProperty(ref _statusText, value);
+    }
+
+    /// <summary>HUD de la trayectoria viva (orientación y distancia).</summary>
+    public string LiveText
+    {
+        get => _liveText;
+        set => SetProperty(ref _liveText, value);
+    }
+
+    public bool IsRouting
+    {
+        get => _isRouting;
+        set => SetProperty(ref _isRouting, value);
+    }
+
+    public string? ErrorText
+    {
+        get => _errorText;
+        set
+        {
+            if (SetProperty(ref _errorText, value))
+            {
+                OnPropertyChanged(nameof(HasError));
+            }
+        }
+    }
+
+    public bool HasError => !string.IsNullOrEmpty(_errorText);
+
+    public bool IsLoading
+    {
+        get => _isLoading;
+        private set => SetProperty(ref _isLoading, value);
+    }
+
+    /// <summary>«9 cables UTP ortogonales (0 diagonales) · 2 racks · 18 rosetas».</summary>
+    public string SummaryText
+    {
+        get
+        {
+            if (_plan is null)
+            {
+                return string.Empty;
+            }
+
+            var diagonals = _plan.CableRuns.Count(r => !OrthogonalCableRouter.IsOrthogonal(r.Vertices));
+            return string.Create(
+                CultureInfo.CurrentCulture,
+                $"{Cables.Count} cables UTP ortogonales ({diagonals} diagonales) · {_plan.Racks.Count} racks · {_plan.Outlets.Count} rosetas");
+        }
+    }
+
+    /// <summary>Carga la planta indicada por el parámetro de navegación.</summary>
+    public async Task LoadAsync(object? parameter, CancellationToken ct = default)
+    {
+        var version = ++_loadVersion;
+        IsLoading = true;
+        ErrorText = null;
+        try
+        {
+            var located = await PlanLocator.ResolveAsync(_sites, parameter, ct).ConfigureAwait(true);
+            if (version != _loadVersion)
+            {
+                return;
+            }
+
+            if (located is not { } found)
+            {
+                ErrorText = "No hay plantas disponibles.";
+                return;
+            }
+
+            SiteName = found.Site.Name;
+            Floors.Clear();
+            FloorOption? selected = null;
+            foreach (var floor in found.SiteFloors.OrderBy(f => f.Level))
+            {
+                var option = new FloorOption(floor, found.Site.Name);
+                Floors.Add(option);
+                if (floor.Id == found.Floor.Id)
+                {
+                    selected = option;
+                }
+            }
+
+            SelectedFloor = selected;
+            await LoadPlanAsync(found.Floor.Id, ct).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Página abandonada.
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.LoadAsync: {ex}");
+            ErrorText = "No se pudo cargar el plano.";
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    /// <summary>Cambia de planta desde el selector.</summary>
+    public async Task SelectFloorAsync(FloorOption? option, CancellationToken ct = default)
+    {
+        if (option is null || option == _selectedFloor)
+        {
+            return;
+        }
+
+        SelectedFloor = option;
+        try
+        {
+            await LoadPlanAsync(option.Floor.Id, ct).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.SelectFloorAsync: {ex}");
+            ErrorText = "No se pudo cargar la planta.";
+        }
+    }
+
+    /// <summary>Vuelve a leer el plano actual (tras mover un rack).</summary>
+    public async Task ReloadAsync(CancellationToken ct = default)
+    {
+        if (_plan is not null)
+        {
+            await LoadPlanAsync(_plan.FloorId, ct).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Registra un cable recién trazado (ya guardado por <see cref="CableRunTool"/>).</summary>
+    public void OnCableAdded(CableRunDto run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        var item = new CableRunItem(run, _plan?.PxPerMeter ?? 1);
+        Cables.Add(item);
+        SelectedCable = item;
+        ErrorText = null;
+        StatusText = $"Cable {run.Label} guardado";
+        OnPropertyChanged(nameof(SummaryText));
+    }
+
+    /// <summary>Borra un cable en el servicio y en la lista.</summary>
+    public async Task<bool> DeleteCableAsync(CableRunId id, CancellationToken ct = default)
+    {
+        if (_plan is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            await _edit.RemoveCableRunAsync(_plan.FloorId, id, ct).ConfigureAwait(true);
+            var item = Cables.FirstOrDefault(c => c.Id == id);
+            if (item is not null)
+            {
+                Cables.Remove(item);
+            }
+
+            if (_selectedCable?.Id == id)
+            {
+                SelectedCable = null;
+            }
+
+            StatusText = "Cable eliminado";
+            OnPropertyChanged(nameof(SummaryText));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.DeleteCableAsync: {ex}");
+            ErrorText = "No se pudo eliminar el cable.";
+            return false;
+        }
+    }
+
+    /// <summary>Guarda la nueva posición o giro de un rack.</summary>
+    public async Task<bool> MoveRackAsync(RackId rackId, PlanPoint position, double rotationDeg, CancellationToken ct = default)
+    {
+        if (_plan is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            await _edit.MoveRackAsync(_plan.FloorId, rackId, position, rotationDeg, ct).ConfigureAwait(true);
+            StatusText = string.Create(CultureInfo.CurrentCulture, $"Rack movido a ({position.X:0}, {position.Y:0}) · {rotationDeg:0}°");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.MoveRackAsync: {ex}");
+            ErrorText = "No se pudo mover el rack.";
+            return false;
+        }
+    }
+
+    /// <summary>Selecciona en la lista el cable indicado (desde el plano).</summary>
+    public void SelectCable(CableRunId? id) =>
+        SelectedCable = id is CableRunId runId ? Cables.FirstOrDefault(c => c.Id == runId) : null;
+
+    private async Task LoadPlanAsync(FloorId floorId, CancellationToken ct)
+    {
+        var plan = await _sites.GetFloorPlanAsync(floorId, ct).ConfigureAwait(true);
+        Cables.Clear();
+        Equipment.Clear();
+        SelectedCable = null;
+
+        if (plan is null)
+        {
+            Plan = null;
+            ErrorText = "La planta no tiene plano.";
+            return;
+        }
+
+        foreach (var run in plan.CableRuns)
+        {
+            Cables.Add(new CableRunItem(run, plan.PxPerMeter));
+        }
+
+        foreach (var rack in plan.Racks)
+        {
+            Equipment.Add(new PlanEquipmentItem(
+                rack.RackName,
+                "Rack",
+                string.Create(CultureInfo.CurrentCulture, $"({rack.Position.X:0}, {rack.Position.Y:0}) · {rack.RotationDeg:0}°"),
+                rackId: rack.RackId));
+        }
+
+        foreach (var outlet in plan.Outlets.OrderBy(o => o.Code, StringComparer.Ordinal))
+        {
+            Equipment.Add(new PlanEquipmentItem(outlet.Code, "Roseta", outlet.EndpointName ?? "Sin equipo", outletId: outlet.OutletId));
+        }
+
+        Plan = plan;
+        StatusText = IsCableTool ? "Esperando clic en origen (rack o roseta)" : "Listo";
+    }
 }
