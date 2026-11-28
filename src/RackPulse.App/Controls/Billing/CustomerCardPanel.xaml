@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="RackPulse.App.Controls.Billing.CustomerCardPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels.Billing">
+
+    <!-- Ficha completa de cliente (D31 / L31). ORC-191. Datos ficticios del seed: sin tarjetas ni pasarela. -->
+    <UserControl.Resources>
+        <Style x:Key="PillStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <DataTemplate x:Key="SubscriptionTemplate" x:DataType="vm:SubscriptionItem">
+            <Grid Padding="0,6" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="{x:Bind PlanText}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind RenewsText}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind CoverageText}" />
+                    </StackPanel>
+                </StackPanel>
+                <Grid Grid.Column="1">
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsActiveStatus}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind StatusText}" />
+                    </Border>
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsTrialStatus}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind StatusText}" />
+                    </Border>
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsPastDueStatus}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind StatusText}" />
+                    </Border>
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpBorderBrush}" Visibility="{x:Bind IsCancelledStatus}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind StatusText}" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="InvoiceTemplate" x:DataType="vm:InvoiceItem">
+            <Grid Padding="0,6" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="80" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource RpMonoTextStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Bind Number}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" VerticalAlignment="Center" Text="{x:Bind DateText}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource RpMonoTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{x:Bind AmountText}" />
+                <Grid Grid.Column="3" HorizontalAlignment="Right">
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsPaid}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind Status}" />
+                    </Border>
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Visibility="{x:Bind IsPending}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpPoeBrush}" Text="{x:Bind Status}" />
+                    </Border>
+                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsOverdue}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind Status}" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border
+        Background="{ThemeResource RpSurfaceBrush}"
+        BorderBrush="{ThemeResource RpBorderBrush}"
+        BorderThickness="1"
+        CornerRadius="{StaticResource RpCornerRadius}">
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Padding="20" Spacing="16">
+
+                    <!-- Cabecera -->
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="44" Height="44" CornerRadius="{StaticResource RpCornerRadius}" Background="{ThemeResource RpAccentBrush}">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpOnAccentBrush}"
+                                Text="{x:Bind ViewModel.Detail.Initials, Mode=OneWay}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock
+                                Style="{StaticResource RpTitleTextStyle}"
+                                FontSize="18"
+                                TextWrapping="Wrap"
+                                Text="{x:Bind ViewModel.Detail.Name, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind ViewModel.Detail.PlanSummary, Mode=OneWay}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="2"
+                            VerticalAlignment="Top"
+                            Padding="6"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{x:Bind ViewModel.ClosePanelCommand, Mode=OneWay}"
+                            ToolTipService.ToolTip="Cerrar ficha"
+                            AutomationProperties.Name="Cerrar ficha">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        </Button>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Style="{StaticResource PillStyle}" Background="{ThemeResource RpLinkDownBrush}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind ViewModel.Detail.Has24x7, Mode=OneWay, FallbackValue=Collapsed}">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource RpOnAccentBrush}" Text="24x7 ACTIVO" />
+                        </Border>
+                        <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Maqueta · sin pasarela de pago" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Datos de contacto -->
+                    <Grid ColumnSpacing="16" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Contacto" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="{x:Bind ViewModel.Detail.ContactName, Mode=OneWay}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Teléfono" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.Detail.Phone, Mode=OneWay}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Email" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" IsTextSelectionEnabled="True" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.Detail.Email, Mode=OneWay}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="CIF / NIF" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.Detail.TaxIdMasked, Mode=OneWay}" />
+                    </Grid>
+
+                    <!-- Notas de trato especial -->
+                    <Border
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        BorderBrush="{ThemeResource RpPoeBrush}"
+                        BorderThickness="1"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        Padding="14">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE734;" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" />
+                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Notas de trato especial" />
+                            </StackPanel>
+                            <TextBox
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="96"
+                                PlaceholderText="Protocolos VIP, tiempos de respuesta, canales directos…"
+                                AutomationProperties.Name="Notas de trato especial"
+                                Text="{x:Bind ViewModel.NotesDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Local asignado -->
+                    <Border
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        BorderBrush="{ThemeResource RpAccentBrush}"
+                        BorderThickness="1"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        Padding="14">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
+                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" VerticalAlignment="Center" Text="Local asignado" />
+                            </StackPanel>
+                            <TextBox
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="80"
+                                PlaceholderText="Accesos, horarios, ubicación del CPD…"
+                                AutomationProperties.Name="Local asignado"
+                                Text="{x:Bind ViewModel.SiteLocationDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            Foreground="{ThemeResource RpLinkUpBrush}"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.HasNotesMessage, Mode=OneWay, FallbackValue=Collapsed}"
+                            Text="{x:Bind ViewModel.NotesMessage, Mode=OneWay}" />
+                        <Button
+                            Grid.Column="1"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            IsEnabled="{x:Bind ViewModel.CanSaveNotes, Mode=OneWay, FallbackValue=False}"
+                            Command="{x:Bind ViewModel.RevertNotesCommand, Mode=OneWay}"
+                            Content="Descartar" />
+                        <Button
+                            Grid.Column="2"
+                            Style="{StaticResource RpPrimaryButtonStyle}"
+                            IsEnabled="{x:Bind ViewModel.CanSaveNotes, Mode=OneWay, FallbackValue=False}"
+                            Command="{x:Bind ViewModel.SaveNotesCommand, Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE74E;" FontSize="13" />
+                                <TextBlock Text="Guardar notas" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Suscripciones -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Suscripciones" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.DetailSubscriptions, Mode=OneWay}" ItemTemplate="{StaticResource SubscriptionTemplate}" />
+                    </StackPanel>
+
+                    <!-- Historial de facturas -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Historial de facturas" />
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Invoices, Mode=OneWay}" ItemTemplate="{StaticResource InvoiceTemplate}" />
+                        <TextBlock
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            Visibility="{x:Bind ViewModel.HasNoInvoices, Mode=OneWay, FallbackValue=Collapsed}"
+                            Text="Sin facturas emitidas." />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ProgressRing
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsActive="{x:Bind ViewModel.IsDetailLoading, Mode=OneWay, FallbackValue=False}"
+                Visibility="{x:Bind ViewModel.IsDetailLoading, Mode=OneWay, FallbackValue=Collapsed}" />
+        </Grid>
+    </Border>
+</UserControl>

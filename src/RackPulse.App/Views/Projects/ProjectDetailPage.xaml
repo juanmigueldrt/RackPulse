@@ -3,11 +3,241 @@
     x:Class="RackPulse.App.Views.Projects.ProjectDetailPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels.Projects"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <!-- Esqueleto C2 (ADR-002 §11.3). Lo rellena su issue dueño según §11.4. -->
-    <StackPanel Padding="{StaticResource RpPaddingL}" Spacing="8">
-        <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Detalle de proyecto" />
-        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="ORC-191 · Proyecto (D25)" />
-    </StackPanel>
+    <!-- Detalle de proyecto (D25 / L25). ORC-191. -->
+    <Page.Resources>
+        <DataTemplate x:Key="SiteRowTemplate" x:DataType="vm:ProjectSiteItem">
+            <Border Style="{StaticResource RpCardStyle}" Padding="12">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PathIcon
+                        Data="{StaticResource RpIconPin}"
+                        Foreground="{ThemeResource RpAccentBrush}"
+                        VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="{x:Bind Name}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" VerticalAlignment="Center" Text="{x:Bind Status}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextTrimming="CharacterEllipsis" Text="{x:Bind AddressText}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind StatsText}" />
+                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind CoordinatesText}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Style="{StaticResource RpSubtleButtonStyle}" Tag="{x:Bind}" Click="OpenPlan_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE707;" FontSize="12" />
+                                <TextBlock Text="Ver plano" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Tag="{x:Bind}"
+                            Click="UnlinkSite_Click"
+                            ToolTipService.ToolTip="Desvincular local"
+                            AutomationProperties.Name="Desvincular local">
+                            <FontIcon Glyph="&#xE71B;" FontSize="12" Foreground="{ThemeResource RpLinkDownBrush}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="RackRowTemplate" x:DataType="vm:ProjectRackItem">
+            <Border Style="{StaticResource RpCardStyle}" Padding="12">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <PathIcon Data="{StaticResource RpIconRack}" Foreground="{ThemeResource RpTextSecondaryBrush}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="13" FontWeight="SemiBold" Text="{x:Bind Name}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextTrimming="CharacterEllipsis" Text="{x:Bind Location}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind HeightText}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind DevicesText}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind PortsText}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Button
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource RpSubtleButtonStyle}"
+                        Tag="{x:Bind}"
+                        Click="OpenRack_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE8A7;" FontSize="12" />
+                            <TextBlock Text="Abrir rack" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Margin="24" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Cabecera -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button
+                Style="{StaticResource RpSubtleButtonStyle}"
+                VerticalAlignment="Center"
+                Command="{x:Bind ViewModel.GoBackCommand}"
+                ToolTipService.ToolTip="Volver a proyectos"
+                AutomationProperties.Name="Volver">
+                <FontIcon Glyph="&#xE72B;" FontSize="13" />
+            </Button>
+            <StackPanel Grid.Column="1" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="{x:Bind ViewModel.Name, Mode=OneWay}" />
+                    <Border
+                        VerticalAlignment="Center"
+                        CornerRadius="10"
+                        Padding="8,2"
+                        BorderThickness="1"
+                        BorderBrush="{ThemeResource RpLinkUpBrush}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind ViewModel.Status, Mode=OneWay}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Style="{StaticResource RpMonoTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind ViewModel.Code, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind ViewModel.Customer, Mode=OneWay}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Resumen -->
+        <Border Grid.Row="1" Style="{StaticResource RpCardStyle}">
+            <Grid ColumnSpacing="32">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SitesCountText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.RacksCountText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.CreatedText, Mode=OneWay}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Creado" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Spacing="4">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Descripción" />
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Locales y racks -->
+        <Grid Grid.Row="2" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Locales vinculados" />
+                <Grid Grid.Row="1" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        PlaceholderText="Todos los locales están vinculados"
+                        IsEnabled="{x:Bind ViewModel.CanLinkSite, Mode=OneWay}"
+                        ItemsSource="{x:Bind ViewModel.AvailableSites}"
+                        SelectedIndex="{x:Bind ViewModel.SelectedAvailableSiteIndex, Mode=TwoWay}"
+                        AutomationProperties.Name="Local a vincular" />
+                    <Button
+                        Grid.Column="1"
+                        Style="{StaticResource RpPrimaryButtonStyle}"
+                        IsEnabled="{x:Bind ViewModel.CanLinkSite, Mode=OneWay}"
+                        Command="{x:Bind ViewModel.LinkSiteCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE71B;" FontSize="12" />
+                            <TextBlock Text="Vincular local" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Grid Grid.Row="2">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.LinkedSites}" ItemTemplate="{StaticResource SiteRowTemplate}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="8" />
+                            </ItemsRepeater.Layout>
+                        </ItemsRepeater>
+                    </ScrollViewer>
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.HasNoSites, Mode=OneWay}"
+                        Text="Sin locales vinculados" />
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Column="1" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Racks del proyecto" />
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Racks}" ItemTemplate="{StaticResource RackRowTemplate}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="8" />
+                            </ItemsRepeater.Layout>
+                        </ItemsRepeater>
+                    </ScrollViewer>
+                    <TextBlock
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind ViewModel.HasNoRacks, Mode=OneWay}"
+                        Text="Sin racks en este proyecto" />
+                </Grid>
+            </Grid>
+
+            <ProgressRing
+                Grid.ColumnSpan="2"
+                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
 </Page>

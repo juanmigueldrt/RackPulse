@@ -3,11 +3,260 @@
     x:Class="RackPulse.App.Views.Projects.ProjectsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels.Projects"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <!-- Esqueleto C2 (ADR-002 §11.3). Lo rellena su issue dueño según §11.4. -->
-    <StackPanel Padding="{StaticResource RpPaddingL}" Spacing="8">
-        <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Proyectos" />
-        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="ORC-191 · Proyectos (D24)" />
-    </StackPanel>
+    <!-- Proyectos (D24 / L24). ORC-191. -->
+    <Page.Resources>
+        <Style x:Key="PillBorderStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+
+        <DataTemplate x:Key="ProjectCardTemplate" x:DataType="vm:ProjectCardItem">
+            <Border Style="{StaticResource RpCardStyle}" AutomationProperties.Name="{x:Bind Name}">
+                <StackPanel Spacing="14">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            Width="40"
+                            Height="40"
+                            CornerRadius="{StaticResource RpCornerRadius}"
+                            Background="{ThemeResource RpElevatedBrush}">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock
+                                Style="{StaticResource RpSubtitleTextStyle}"
+                                FontSize="15"
+                                TextTrimming="CharacterEllipsis"
+                                Text="{x:Bind Name}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind Customer}" />
+                            <TextBlock
+                                Style="{StaticResource RpMonoTextStyle}"
+                                FontSize="11"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Text="{x:Bind Code}" />
+                        </StackPanel>
+                        <Grid Grid.Column="2">
+                            <Border
+                                Style="{StaticResource PillBorderStyle}"
+                                BorderBrush="{ThemeResource RpLinkUpBrush}"
+                                Visibility="{x:Bind IsActive}">
+                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind Status}" />
+                            </Border>
+                            <Border
+                                Style="{StaticResource PillBorderStyle}"
+                                BorderBrush="{ThemeResource RpAccentBrush}"
+                                Visibility="{x:Bind IsCompleted}">
+                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind Status}" />
+                            </Border>
+                            <Border
+                                Style="{StaticResource PillBorderStyle}"
+                                BorderBrush="{ThemeResource RpBorderBrush}"
+                                Background="{ThemeResource RpElevatedBrush}"
+                                Visibility="{x:Bind IsOtherStatus}">
+                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Status}" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="18" FontWeight="SemiBold" Text="{x:Bind SitesCount}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="18" FontWeight="SemiBold" Text="{x:Bind RacksCount}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                        </StackPanel>
+                        <TextBlock
+                            Grid.Column="2"
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            TextWrapping="Wrap"
+                            MaxLines="2"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{x:Bind Summary}" />
+                    </Grid>
+
+                    <Border Height="1" Background="{ThemeResource RpBorderBrush}" />
+
+                    <Grid>
+                        <TextBlock
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            VerticalAlignment="Center"
+                            Text="{x:Bind CreatedText}" />
+                        <Button
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Tag="{x:Bind}"
+                            Click="OpenProject_Click"
+                            AutomationProperties.Name="Abrir proyecto">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="13" />
+                                <TextBlock Text="Abrir" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Margin="24" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Grid RowSpacing="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Proyectos" />
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,3"
+                    Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+            </StackPanel>
+
+            <Grid Grid.Row="1" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="320" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox
+                    PlaceholderText="Buscar proyecto, código o cliente"
+                    Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    AutomationProperties.Name="Buscar proyecto" />
+                <ComboBox
+                    Grid.Column="1"
+                    MinWidth="180"
+                    ItemsSource="{x:Bind ViewModel.StatusOptions}"
+                    SelectedIndex="{x:Bind ViewModel.StatusFilterIndex, Mode=TwoWay}"
+                    AutomationProperties.Name="Filtrar por estado" />
+                <Button
+                    Grid.Column="3"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    Command="{x:Bind ViewModel.ToggleCreatePanelCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                        <TextBlock Text="Nuevo proyecto" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid Grid.Row="2">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Projects}" ItemTemplate="{StaticResource ProjectCardTemplate}">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout MinItemWidth="340" MinColumnSpacing="16" MinRowSpacing="16" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                    </ItemsRepeater>
+                </ScrollViewer>
+                <ProgressRing
+                    IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center" />
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                    Text="No hay proyectos que coincidan con el filtro" />
+            </Grid>
+        </Grid>
+
+        <!-- Alta rápida «Nuevo proyecto» (panel lateral inline, D24). -->
+        <Border
+            Grid.Column="1"
+            Width="360"
+            Style="{StaticResource RpCardStyle}"
+            Visibility="{x:Bind ViewModel.IsCreatePanelOpen, Mode=OneWay}">
+            <Grid RowSpacing="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="14">
+                        <Grid>
+                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Nuevo proyecto" />
+                            <Button
+                                HorizontalAlignment="Right"
+                                Padding="6"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Command="{x:Bind ViewModel.ToggleCreatePanelCommand}"
+                                AutomationProperties.Name="Cerrar panel">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                            </Button>
+                        </Grid>
+                        <TextBox
+                            Header="Nombre del proyecto *"
+                            PlaceholderText="p. ej. Clínica Sur — CPD"
+                            Text="{x:Bind ViewModel.NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox
+                            Header="Organización / cliente *"
+                            Text="{x:Bind ViewModel.NewCustomer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <ComboBox
+                            Header="Estado inicial"
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind ViewModel.NewStatusOptions}"
+                            SelectedIndex="{x:Bind ViewModel.NewStatusIndex, Mode=TwoWay}" />
+                        <TextBox
+                            Header="Descripción"
+                            PlaceholderText="Alcance, sedes y notas"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            MinHeight="80"
+                            Text="{x:Bind ViewModel.NewSummary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            TextWrapping="Wrap"
+                            Text="Los locales y racks se vinculan después, desde el detalle del proyecto." />
+                        <TextBlock
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            Foreground="{ThemeResource RpLinkDownBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                            Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <Button
+                    Grid.Row="1"
+                    HorizontalAlignment="Stretch"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    Command="{x:Bind ViewModel.CreateCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                        <TextBlock Text="Crear proyecto" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </Grid>
 </Page>
