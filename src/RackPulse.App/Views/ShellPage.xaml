@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="RackPulse.App.Views.ShellPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource RpCanvasBrush}">
+
+    <NavigationView
+        x:Name="NavView"
+        AlwaysShowHeader="False"
+        IsBackButtonVisible="Collapsed"
+        IsPaneToggleButtonVisible="False"
+        IsSettingsVisible="False"
+        IsTitleBarAutoPaddingEnabled="False"
+        OpenPaneLength="220"
+        PaneDisplayMode="Left"
+        SelectionChanged="NavView_SelectionChanged">
+
+        <NavigationView.MenuItems>
+            <NavigationViewItem Content="Racks" Tag="Racks">
+                <NavigationViewItem.Icon>
+                    <PathIcon Data="{StaticResource RpIconRack}" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Rosetas" Tag="Outlets">
+                <NavigationViewItem.Icon>
+                    <PathIcon Data="{StaticResource RpIconWallOutlet}" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+            <NavigationViewItem Content="Equipos" Tag="Endpoints">
+                <NavigationViewItem.Icon>
+                    <PathIcon Data="{StaticResource RpIconDevices}" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.MenuItems>
+
+        <NavigationView.PaneFooter>
+            <Button
+                Margin="8"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Command="{x:Bind ViewModel.ToggleThemeCommand}"
+                Style="{StaticResource RpSubtleButtonStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <FontIcon FontSize="14" Glyph="&#xE790;" />
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}" />
+                </StackPanel>
+            </Button>
+        </NavigationView.PaneFooter>
+
+        <Frame x:Name="ContentFrame" Background="{ThemeResource RpCanvasBrush}" />
+    </NavigationView>
+</Page>

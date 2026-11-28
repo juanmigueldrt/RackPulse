@@ -3,8 +3,30 @@
     x:Class="RackPulse.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:RackPulse.App.Views"
     Title="RackPulse">
 
-    <!-- El shell de navegación (M1-07) sustituye el contenido de este Grid. -->
-    <Grid x:Name="RootGrid" />
+    <Grid x:Name="RootGrid" Background="{ThemeResource RpCanvasBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="AppTitleBar" Background="{ThemeResource RpCanvasBrush}">
+            <StackPanel
+                Margin="16,0,0,0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="10">
+                <PathIcon
+                    Width="16"
+                    Height="16"
+                    Data="{StaticResource RpIconRack}"
+                    Foreground="{ThemeResource RpAccentBrush}" />
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="RackPulse" />
+            </StackPanel>
+        </Grid>
+
+        <views:ShellPage Grid.Row="1" />
+    </Grid>
 </Window>

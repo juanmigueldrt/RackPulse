@@ -1,5 +1,8 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using RackPulse.App.Services;
+using RackPulse.App.ViewModels;
+using RackPulse.Mock;
 
 namespace RackPulse.App;
 
@@ -30,8 +33,13 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
 
-        // Datos (M1-06): services.AddMockData();
-        // Navegación y ViewModels (M1-07 en adelante).
+        // Fuente de datos (ADR-001). Fase 2: sustituir por AddSqliteData().
+        services.AddMockData();
+
+        // Navegación, tema y ViewModels (ORC-160).
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<IThemeService, ThemeService>();
+        services.AddSingleton<ShellViewModel>();
 
         return services.BuildServiceProvider();
     }

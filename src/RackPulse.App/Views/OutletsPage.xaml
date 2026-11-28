@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="RackPulse.App.Views.OutletsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource RpCanvasBrush}">
+
+    <StackPanel Margin="24" Spacing="4">
+        <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Rosetas" />
+        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Contenido pendiente" />
+    </StackPanel>
+</Page>
