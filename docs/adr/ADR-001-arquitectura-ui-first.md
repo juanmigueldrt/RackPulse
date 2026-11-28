@@ -57,6 +57,8 @@ Fuera de ese método, `RackPulse.App` no usa ningún tipo de `RackPulse.Mock`.
 
 `RackPulse.App` se compila sin MSIX (`WindowsPackageType=None`) y con el runtime de Windows App SDK incluido (`WindowsAppSDKSelfContained=true`).
 
+También lleva su propio runtime de .NET 8 (`SelfContained=true`), porque la máquina de desarrollo solo tiene instalado el runtime de .NET 10 y sin esto el `.exe` no arranca.
+
 Motivo: `dotnet build` produce un `.exe` que arranca directamente, sin registrar un paquete ni instalar certificados. Eso simplifica la verificación por parte de los agentes. El empaquetado para distribución se decide más adelante y no afecta al código.
 
 ### 6. Versiones
