@@ -3,10 +3,165 @@
     x:Class="RackPulse.App.Views.RacksPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:RackPulse.App.ViewModels"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <StackPanel Margin="24" Spacing="4">
-        <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Racks" />
-        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Contenido pendiente" />
-    </StackPanel>
+    <Page.Resources>
+        <!-- Botón sin apariencia propia: la tarjeta es el contenido. Foco por teclado y hover con tokens. -->
+        <Style x:Key="RackCardButtonStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualMargin" Value="-3" />
+            <Setter Property="CornerRadius" Value="{StaticResource RpCornerRadius}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="Card"
+                            Background="{ThemeResource RpSurfaceBrush}"
+                            BorderBrush="{ThemeResource RpBorderBrush}"
+                            BorderThickness="{StaticResource RpBorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{StaticResource RpPaddingM}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Card.BorderBrush" Value="{ThemeResource RpAccentBrush}" />
+                                            <Setter Target="Card.Background" Value="{ThemeResource RpSurfaceHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Card.BorderBrush" Value="{ThemeResource RpAccentPressedBrush}" />
+                                            <Setter Target="Card.Background" Value="{ThemeResource RpSurfaceHoverBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="RackCardTemplate" x:DataType="vm:RackCardItem">
+            <Button
+                Style="{StaticResource RackCardButtonStyle}"
+                Click="Card_Click"
+                DataContext="{x:Bind}"
+                AutomationProperties.Name="{x:Bind Name}">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon
+                                Data="{StaticResource RpIconRack}"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                VerticalAlignment="Center" />
+                            <TextBlock
+                                Style="{StaticResource RpMonoTextStyle}"
+                                FontSize="16"
+                                FontWeight="SemiBold"
+                                VerticalAlignment="Center"
+                                Text="{x:Bind Name}" />
+                        </StackPanel>
+                        <TextBlock
+                            Style="{StaticResource RpBodyTextStyle}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            TextTrimming="CharacterEllipsis"
+                            Text="{x:Bind Location}" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind HeightText}" />
+                        <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind DevicesText}" />
+                        <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind PortsText}" />
+                    </StackPanel>
+
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid
+                            Height="5"
+                            VerticalAlignment="Center"
+                            CornerRadius="2.5"
+                            Background="{ThemeResource RpBorderBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{x:Bind FillWidth}" />
+                                <ColumnDefinition Width="{x:Bind RemainWidth}" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{ThemeResource RpLinkUpBrush}" CornerRadius="2.5" />
+                        </Grid>
+                        <TextBlock
+                            Grid.Column="1"
+                            Style="{StaticResource RpMonoTextStyle}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Text="{x:Bind OccupancyPercent}" />
+                    </Grid>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Margin="24" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <TextBlock
+                Style="{StaticResource RpTitleTextStyle}"
+                VerticalAlignment="Bottom"
+                Text="Racks" />
+            <TextBlock
+                Style="{StaticResource RpBodyTextStyle}"
+                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                VerticalAlignment="Bottom"
+                Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer
+                VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled">
+                <ItemsRepeater
+                    ItemsSource="{x:Bind ViewModel.Racks}"
+                    ItemTemplate="{StaticResource RackCardTemplate}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout
+                            MinItemWidth="320"
+                            MinColumnSpacing="16"
+                            MinRowSpacing="16"
+                            ItemsStretch="Fill" />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+            </ScrollViewer>
+
+            <ProgressRing
+                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center" />
+
+            <TextBlock
+                Style="{StaticResource RpBodyTextStyle}"
+                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                Text="No hay racks documentados" />
+        </Grid>
+    </Grid>
 </Page>

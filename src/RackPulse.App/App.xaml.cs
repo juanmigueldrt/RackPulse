@@ -40,6 +40,7 @@ public partial class App : Application
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IThemeService, ThemeService>();
         services.AddSingleton<ShellViewModel>();
+        services.AddTransient<RacksViewModel>();
 
         return services.BuildServiceProvider();
     }
