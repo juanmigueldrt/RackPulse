@@ -1,0 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using RackPulse.Data.Seeding;
+
+namespace RackPulse.Data.Persistence;
+
+/// <summary>Aplica las migraciones pendientes y la semilla demo idempotente.</summary>
+public static class RackPulseDatabaseInitializer
+{
+    /// <summary>Migra la base (<see cref="RelationalDatabaseFacadeExtensions.MigrateAsync"/>) y siembra si está vacía.</summary>
+    /// <param name="db">Contexto.</param>
+    /// <param name="seeder">Sembrador, o nulo para usar <see cref="RackPulseDbSeeder"/> por defecto.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Verdadero si se insertó la semilla en esta llamada.</returns>
+    public static async Task<bool> MigrateAndSeedAsync(RackPulseDbContext db, IRackPulseDbSeeder? seeder = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        await db.Database.MigrateAsync(ct).ConfigureAwait(false);
+        return await (seeder ?? new RackPulseDbSeeder()).SeedAsync(db, ct).ConfigureAwait(false);
+    }
+}

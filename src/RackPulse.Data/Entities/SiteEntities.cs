@@ -1,0 +1,141 @@
+using RackPulse.Contracts;
+
+namespace RackPulse.Data.Entities;
+
+/// <summary>Local (sede física) con su ubicación OSM.</summary>
+public class SiteEntity
+{
+    /// <summary>Identificador (mismo GUID que <see cref="SiteId"/>).</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Nombre.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Dirección postal.</summary>
+    public string Address { get; set; } = string.Empty;
+
+    /// <summary>Ciudad.</summary>
+    public string City { get; set; } = string.Empty;
+
+    /// <summary>Estado operativo legible.</summary>
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary>Latitud WGS84.</summary>
+    public double Latitude { get; set; }
+
+    /// <summary>Longitud WGS84.</summary>
+    public double Longitude { get; set; }
+
+    /// <summary>Notas, o nulo.</summary>
+    public string? Notes { get; set; }
+
+    /// <summary>Orden de presentación.</summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>Plantas.</summary>
+    public List<FloorEntity> Floors { get; set; } = new();
+}
+
+/// <summary>Planta de un local con las dimensiones de su plano.</summary>
+public class FloorEntity
+{
+    /// <summary>Identificador (mismo GUID que <see cref="FloorId"/>).</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Local.</summary>
+    public Guid SiteId { get; set; }
+
+    /// <summary>Nombre («P0 · Planta baja»).</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Nivel (0 = planta baja), único por local.</summary>
+    public int Level { get; set; }
+
+    /// <summary>Ancho del plano (px).</summary>
+    public double PlanWidthPx { get; set; }
+
+    /// <summary>Alto del plano (px).</summary>
+    public double PlanHeightPx { get; set; }
+
+    /// <summary>Escala (px/m).</summary>
+    public double PxPerMeter { get; set; }
+
+    /// <summary>Local.</summary>
+    public SiteEntity? Site { get; set; }
+
+    /// <summary>Habitaciones.</summary>
+    public List<RoomEntity> Rooms { get; set; } = new();
+}
+
+/// <summary>Habitación de una planta con contorno ortogonal (vértices serializados en JSON).</summary>
+public class RoomEntity
+{
+    /// <summary>Identificador (mismo GUID que <see cref="RoomId"/>).</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Planta.</summary>
+    public Guid FloorId { get; set; }
+
+    /// <summary>Nombre.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Categoría («Técnica», «Oficina»…).</summary>
+    public string Category { get; set; } = string.Empty;
+
+    /// <summary>Vértices del contorno en orden, sin repetir el primero.</summary>
+    public List<PlanVertex> Outline { get; set; } = new();
+
+    /// <summary>Orden de presentación dentro de la planta.</summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>Planta.</summary>
+    public FloorEntity? Floor { get; set; }
+}
+
+/// <summary>Tendido de cable UTP ortogonal en L dibujado en un plano (waypoints en JSON).</summary>
+public class CableRunEntity
+{
+    /// <summary>Identificador (mismo GUID que <see cref="CableRunId"/>).</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Planta.</summary>
+    public Guid FloorId { get; set; }
+
+    /// <summary>Puerto de origen en el rack, o nulo.</summary>
+    public Guid? FromPortId { get; set; }
+
+    /// <summary>Roseta de destino, o nulo.</summary>
+    public Guid? ToOutletId { get; set; }
+
+    /// <summary>Vértices (waypoints), incluidos los extremos.</summary>
+    public List<PlanVertex> Vertices { get; set; } = new();
+
+    /// <summary>Orden del primer tramo de la L.</summary>
+    public CableBendOrder FirstBend { get; set; }
+
+    /// <summary>Etiqueta.</summary>
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Categoría del cable.</summary>
+    public string Category { get; set; } = "Cat6A";
+
+    /// <summary>Token de color (por VLAN), o nulo.</summary>
+    public string? ColorTokenKey { get; set; }
+
+    /// <summary>Orden de presentación dentro de la planta.</summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>Planta.</summary>
+    public FloorEntity? Floor { get; set; }
+
+    /// <summary>Puerto de origen.</summary>
+    public PortEntity? FromPort { get; set; }
+
+    /// <summary>Roseta de destino.</summary>
+    public OutletEntity? ToOutlet { get; set; }
+}
+
+/// <summary>Vértice de plano serializado en las columnas JSON.</summary>
+/// <param name="X">Coordenada X (px).</param>
+/// <param name="Y">Coordenada Y (px).</param>
+public sealed record PlanVertex(double X, double Y);

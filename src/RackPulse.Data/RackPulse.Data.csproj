@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Mismo TFM que RackPulse.Contracts/RackPulse.Mock: sin WinUI ni Windows App SDK, referenciable desde xUnit. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RackPulse.Data</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Las migraciones generadas por EF Core no llevan comentarios XML. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- EF Core 8 (LTS) casa con net8.0 y con Microsoft.Extensions.* 8.x que ya usa RackPulse.App (sin NU1605). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.34" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.34">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Ids, enums y DTO compartidos (RackPulse.Contracts hace de núcleo de dominio en la Fase 1). -->
+    <ProjectReference Include="..\RackPulse.Contracts\RackPulse.Contracts.csproj" />
+    <ProjectReference Include="..\RackPulse.Core\RackPulse.Core.csproj" />
+  </ItemGroup>
+</Project>
