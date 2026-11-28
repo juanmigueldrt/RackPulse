@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Controls.Chassis;
+using RackPulse.App.Controls.Tooltip;
 using RackPulse.App.Diagnostics;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
@@ -34,6 +36,8 @@ public sealed partial class RackDetailPage : Page
     private bool _canvasAttached;
     private bool _hoverSuspendedByView;
     private bool _fitPending;
+    private PortTooltipHost? _tooltipHost;
+    private Window? _hostWindow;
 
     public RackDetailPage()
     {
@@ -85,7 +89,7 @@ public sealed partial class RackDetailPage : Page
         _loadCts?.Dispose();
         _loadCts = null;
 
-        // ORC-172: cerrar aquí el tooltip (CloseNow) antes de soltar el lienzo.
+        // ORC-172: DetachCanvas cierra el tooltip (CloseNow) y lo suelta antes de soltar el lienzo.
         DetachCanvas();
 
         if (_hoverSuspendedByView)
@@ -109,7 +113,18 @@ public sealed partial class RackDetailPage : Page
         RackCanvasControl.DeviceInvoked += RackCanvasControl_DeviceInvoked;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
-        // ORC-172: crear PortTooltipHost(RackCanvasControl) y suscribir PortHoverStarted / PortHoverEnded.
+        // ORC-172: un único PortTooltipHost por lienzo (ADR-002 §1).
+        _tooltipHost = new PortTooltipHost(RackCanvasControl);
+        _tooltipHost.Closed += TooltipHost_Closed;
+        RackCanvasControl.PortHoverStarted += RackCanvasControl_PortHoverStarted;
+        RackCanvasControl.PortHoverEnded += RackCanvasControl_PortHoverEnded;
+        Unloaded += RackDetailPage_Unloaded;
+
+        _hostWindow = App.MainWindow;
+        if (_hostWindow is not null)
+        {
+            _hostWindow.Activated += HostWindow_Activated;
+        }
     }
 
     /// <summary>Desuscribe todo lo enganchado en <see cref="AttachCanvas"/>.</summary>
@@ -124,7 +139,66 @@ public sealed partial class RackDetailPage : Page
         RackCanvasControl.DeviceInvoked -= RackCanvasControl_DeviceInvoked;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
 
-        // ORC-172: desuscribir PortHoverStarted / PortHoverEnded y soltar PortTooltipHost.
+        // ORC-172: cerrar el tooltip, desuscribir todo y soltar PortTooltipHost.
+        RackCanvasControl.PortHoverStarted -= RackCanvasControl_PortHoverStarted;
+        RackCanvasControl.PortHoverEnded -= RackCanvasControl_PortHoverEnded;
+        Unloaded -= RackDetailPage_Unloaded;
+
+        if (_hostWindow is not null)
+        {
+            _hostWindow.Activated -= HostWindow_Activated;
+            _hostWindow = null;
+        }
+
+        if (_tooltipHost is not null)
+        {
+            _tooltipHost.Closed -= TooltipHost_Closed;
+            _tooltipHost.CloseNow();
+            _tooltipHost.Dispose();
+            _tooltipHost = null;
+        }
+
+        RackCanvasControl.ClearAllPortHighlights();
+    }
+
+    // ===================== Tooltip de traza (ORC-172) =====================
+
+    // Hover en O(1): diccionario precalculado; si falta la traza, se muestra como puerto libre (ADR-002 §3).
+    private void RackCanvasControl_PortHoverStarted(object? sender, PortHoverEventArgs e)
+    {
+        if (_tooltipHost is null)
+        {
+            return;
+        }
+
+        if (!RackCanvasControl.TryGetTrace(e.PortId, out var trace))
+        {
+            System.Diagnostics.Debug.WriteLine($"RackDetailPage: falta la traza del puerto '{e.PortId}'; se muestra como libre.");
+            trace = new PortTraceDto(e.PortId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
+        }
+
+        _tooltipHost.Show(trace, e.Anchor);
+    }
+
+    // Cierre diferido de 80 ms: el resaltado se mantiene hasta Closed para no parpadear.
+    private void RackCanvasControl_PortHoverEnded(object? sender, PortHoverEventArgs e) => _tooltipHost?.RequestHide();
+
+    private void TooltipHost_Closed(object? sender, EventArgs e) => RackCanvasControl.ClearAllPortHighlights();
+
+    private void HostWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+        {
+            CloseTooltipNow();
+        }
+    }
+
+    private void RackDetailPage_Unloaded(object sender, RoutedEventArgs e) => CloseTooltipNow();
+
+    private void CloseTooltipNow()
+    {
+        _tooltipHost?.HideNow();
+        RackCanvasControl.ClearAllPortHighlights();
     }
 
     private void RackCanvasControl_DeviceInvoked(object? sender, DeviceId deviceId) => ViewModel.SelectDevice(deviceId);
@@ -200,6 +274,9 @@ public sealed partial class RackDetailPage : Page
     // Hover suspendido durante zoom/desplazamiento (una sola suspensión por manipulación: RackCanvas la cuenta).
     private void RackScrollViewer_ViewChanging(object? sender, ScrollViewerViewChangingEventArgs e)
     {
+        // ORC-172: el tooltip se ancla en coordenadas de ventana; al desplazar o hacer zoom se cierra ya.
+        _tooltipHost?.HideNow();
+
         if (!_hoverSuspendedByView)
         {
             _hoverSuspendedByView = true;
