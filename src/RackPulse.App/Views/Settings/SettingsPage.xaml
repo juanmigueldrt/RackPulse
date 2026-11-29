@@ -3,6 +3,7 @@
     x:Class="RackPulse.App.Views.Settings.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dtos="using:RackPulse.Contracts.Dtos"
     Background="{ThemeResource RpCanvasBrush}">
 
     <!-- Configuración: Apariencia y mapa (D28 / L28) · Importar y exportar (D29 / L29). ORC-191. -->
@@ -218,7 +219,7 @@
                         <TextBlock
                             Style="{StaticResource RpBodyTextStyle}"
                             TextWrapping="Wrap"
-                            Text="Fase 1: los datos viven en memoria. Exportar genera una instantánea JSON; importar sustituye el estado en memoria. No es una base de datos y no se relee al arrancar." />
+                            Text="Los datos viven en SQLite. La copia completa guarda todas las tablas (también usuarios, proyectos y facturación); el intercambio de infraestructura exporta toda la red física o un único rack y valida la topología antes de importar." />
                     </StackPanel>
                 </Border>
 
@@ -231,7 +232,7 @@
                         <StackPanel Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <FontIcon Glyph="&#xEDE1;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Exportar instantánea JSON" />
+                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Copia completa (JSON)" />
                             </StackPanel>
                             <TextBlock
                                 Style="{StaticResource RpCaptionTextStyle}"
@@ -250,13 +251,13 @@
                         <StackPanel Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <FontIcon Glyph="&#xE8B5;" FontSize="18" Foreground="{ThemeResource RpPoeBrush}" />
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Importar JSON" />
+                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Restaurar copia completa" />
                             </StackPanel>
                             <TextBlock
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 FontSize="12"
                                 TextWrapping="Wrap"
-                                Text="Sustituye el estado en memoria por el contenido de un archivo exportado antes. Se pide confirmación antes de reemplazar." />
+                                Text="Sustituye todos los datos por una copia completa exportada antes (rackpulse-sqlite v2). Se pide confirmación antes de reemplazar." />
                             <Button Style="{StaticResource RpSubtleButtonStyle}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="Import_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8E5;" FontSize="13" />
@@ -266,6 +267,124 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+
+                <!-- ===== Infraestructura JSON versionada (ORC-202): rackpulse.infrastructure v1 ===== -->
+                <Border Style="{StaticResource SectionCardStyle}">
+                    <StackPanel Spacing="16">
+                        <Grid>
+                            <StackPanel Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon Glyph="&#xE968;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
+                                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Infraestructura (.json)" />
+                                </StackPanel>
+                                <TextBlock
+                                    Style="{StaticResource RpCaptionTextStyle}"
+                                    FontSize="12"
+                                    TextWrapping="Wrap"
+                                    Text="Racks, equipos, puertos, rosetas, equipos finales, conexiones, locales, plantas, cables de plano, redes y librería con sus mismos IDs. Antes de importar se muestra qué se crea o sobrescribe y se valida la topología (puertos ocupados, solapes de U, bucles, PoE, IP y MAC)." />
+                            </StackPanel>
+                            <Border
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Top"
+                                CornerRadius="10"
+                                Padding="10,3"
+                                BorderThickness="1"
+                                BorderBrush="{ThemeResource RpBorderBrush}"
+                                Background="{ThemeResource RpElevatedBrush}">
+                                <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="12" Text="rackpulse.infrastructure · v1" />
+                            </Border>
+                        </Grid>
+
+                        <InfoBar
+                            IsOpen="{x:Bind ViewModel.IsInfrastructurePortMissing}"
+                            IsClosable="False"
+                            Severity="Warning"
+                            Message="El intercambio JSON de infraestructura no está registrado en esta compilación (IInfrastructureJsonPortService)." />
+
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Exportar todo -->
+                            <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Toda la infraestructura" />
+                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json." />
+                                    <Button
+                                        x:Name="ExportInfrastructureButton"
+                                        Style="{StaticResource RpPrimaryButtonStyle}"
+                                        HorizontalAlignment="Stretch"
+                                        IsEnabled="{x:Bind ViewModel.CanUseInfrastructurePort, Mode=OneWay}"
+                                        Click="ExportInfrastructure_Click"
+                                        AutomationProperties.Name="Exportar toda la infraestructura (.json)">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                            <TextBlock Text="Exportar toda la infraestructura (.json)" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Exportar un rack -->
+                            <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Un rack concreto" />
+                                    <ComboBox
+                                        x:Name="RackCombo"
+                                        HorizontalAlignment="Stretch"
+                                        PlaceholderText="Elige un rack…"
+                                        ItemsSource="{x:Bind ViewModel.ExportableRacks}"
+                                        IsEnabled="{x:Bind ViewModel.CanExportRack, Mode=OneWay}"
+                                        AutomationProperties.Name="Rack a exportar">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="dtos:RackSummaryDto">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind Name}" />
+                                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind Location}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button
+                                        x:Name="ExportRackButton"
+                                        Style="{StaticResource RpSubtleButtonStyle}"
+                                        HorizontalAlignment="Stretch"
+                                        IsEnabled="{x:Bind ViewModel.CanExportRack, Mode=OneWay}"
+                                        Click="ExportRack_Click"
+                                        AutomationProperties.Name="Exportar un rack concreto (.json)">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                            <TextBlock Text="Exportar un rack concreto (.json)" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Importar -->
+                            <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Importar" />
+                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen." />
+                                    <Button
+                                        x:Name="ImportInfrastructureButton"
+                                        Style="{StaticResource RpSubtleButtonStyle}"
+                                        HorizontalAlignment="Stretch"
+                                        IsEnabled="{x:Bind ViewModel.CanUseInfrastructurePort, Mode=OneWay}"
+                                        Click="ImportInfrastructure_Click"
+                                        AutomationProperties.Name="Importar infraestructura (.json)">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE8E5;" FontSize="13" Foreground="{ThemeResource RpPoeBrush}" />
+                                            <TextBlock Text="Importar infraestructura (.json)" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
 
                 <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
 

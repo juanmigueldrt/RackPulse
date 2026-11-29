@@ -2,11 +2,15 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Core.Validation;
+using RackPulse.Data.Commands;
+using RackPulse.Data.Export;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
 using RackPulse.Data.Seeding;
@@ -104,6 +108,27 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IAppSettingsService, SqliteAppSettingsService>();
         services.TryAddSingleton<IDataExchangeService, SqliteDataExchangeService>();
         services.TryAddSingleton<IBillingService, SqliteBillingService>();
+
+        // Comandos CRUD (M3-05): una única instancia por servicio, reenviada a su interfaz agregada y a cada interfaz
+        // por módulo, para que todas compartan estado e invalidación del grafo.
+        services.TryAddSingleton<SqliteInfrastructureCommandService>();
+        services.TryAddSingleton<IInfrastructureCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
+        services.TryAddSingleton<IRackCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
+        services.TryAddSingleton<IConnectionCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
+        services.TryAddSingleton<IOutletEndpointCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
+
+        services.TryAddSingleton<SqliteWorkspaceCommandService>();
+        services.TryAddSingleton<IWorkspaceCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<ISiteCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<INetworkCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<ILibraryCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<IProjectCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<IUserCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<ISettingsCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+        services.TryAddSingleton<IBillingCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());
+
+        // Exportación/importación JSON versionada de la infraestructura (M4-03).
+        services.TryAddSingleton<IInfrastructureJsonPortService, SqliteInfrastructureJsonPortService>();
         return services;
     }
 

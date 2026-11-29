@@ -3,7 +3,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Dialogs;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Settings;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Export;
 using Windows.Storage.Pickers;
 
 namespace RackPulse.App.Views.Settings;
@@ -14,6 +18,7 @@ namespace RackPulse.App.Views.Settings;
 /// </summary>
 public sealed partial class SettingsPage : Page
 {
+    private readonly NativeJsonFilePickerService _jsonPicker = new();
     private bool _dialogOpen;
 
     public SettingsPage()
@@ -141,6 +146,144 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    // ===== Infraestructura JSON versionada (ORC-202) =====
+
+    private async void ExportInfrastructure_Click(object sender, RoutedEventArgs e)
+    {
+        var suggested = NativeJsonFilePickerService.SuggestBackupFileName(DateTime.Now);
+        var file = await PickSaveAsync(suggested);
+        if (file is null)
+        {
+            return;
+        }
+
+        var json = await ViewModel.ExportInfrastructureJsonAsync();
+        if (json is not null)
+        {
+            await SaveJsonAsync(file, json, "Infraestructura completa exportada");
+        }
+    }
+
+    private async void ExportRack_Click(object sender, RoutedEventArgs e)
+    {
+        if (RackCombo.SelectedItem is not RackSummaryDto rack)
+        {
+            ViewModel.SetExchangeMessage("Elige primero el rack que quieres exportar.", isError: true);
+            RackCombo.Focus(FocusState.Programmatic);
+            return;
+        }
+
+        var file = await PickSaveAsync(NativeJsonFilePickerService.SuggestRackFileName(rack.Name));
+        if (file is null)
+        {
+            return;
+        }
+
+        var json = await ViewModel.ExportRackJsonAsync(rack.Id.Value);
+        if (json is not null)
+        {
+            await SaveJsonAsync(file, json, $"Rack «{rack.Name}» exportado (con su planta, conexiones, rosetas y equipos finales)");
+        }
+    }
+
+    private async void ImportInfrastructure_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        Windows.Storage.StorageFile? file;
+        try
+        {
+            file = await _jsonPicker.PickOpenFileAsync();
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SetExchangeMessage($"No se pudo abrir el selector de archivos: {ex.Message}", isError: true);
+            return;
+        }
+
+        if (file is null)
+        {
+            return; // Cancelado.
+        }
+
+        string json;
+        InfrastructureImportSummaryDto summary;
+        ViewModel.IsBusy = true;
+        try
+        {
+            json = await NativeJsonFilePickerService.ReadTextAsync(file);
+            summary = await ViewModel.PreviewInfrastructureImportAsync(json, InfrastructureImportMode.MergeAndOverwrite);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SetExchangeMessage($"No se pudo leer «{file.Name}»: {ex.Message}", isError: true);
+            return;
+        }
+        finally
+        {
+            ViewModel.IsBusy = false;
+        }
+
+        _dialogOpen = true;
+        JsonImportPreviewDialog dialog;
+        ContentDialogResult result;
+        try
+        {
+            dialog = new JsonImportPreviewDialog(
+                string.IsNullOrEmpty(file.Path) ? file.Name : file.Path,
+                summary,
+                mode => ViewModel.PreviewInfrastructureImportAsync(json, mode))
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+            };
+            result = await dialog.ShowAsync();
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (result != ContentDialogResult.Primary)
+        {
+            ViewModel.SetExchangeMessage(dialog.Summary.CanImport
+                ? "Importación cancelada: no se ha modificado nada."
+                : "Importación no aplicada: el archivo tiene errores bloqueantes.", isError: !dialog.Summary.CanImport);
+            return;
+        }
+
+        await ViewModel.ApplyInfrastructureImportAsync(json, dialog.SelectedMode, file.Path.Length > 0 ? file.Path : file.Name);
+    }
+
+    private async Task<Windows.Storage.StorageFile?> PickSaveAsync(string suggestedFileName)
+    {
+        try
+        {
+            return await _jsonPicker.PickSaveFileAsync(suggestedFileName);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SetExchangeMessage($"No se pudo abrir el selector de archivos: {ex.Message}", isError: true);
+            return null;
+        }
+    }
+
+    private async Task SaveJsonAsync(Windows.Storage.StorageFile file, string json, string successPrefix)
+    {
+        try
+        {
+            await NativeJsonFilePickerService.WriteTextAsync(file, json);
+            ViewModel.SetExchangeMessage($"{successPrefix} en «{(file.Path.Length > 0 ? file.Path : file.Name)}».", isError: false);
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SetExchangeMessage($"No se pudo escribir el archivo: {ex.Message}", isError: true);
+        }
+    }
+
     private async Task<bool> ConfirmImportAsync(string fileName)
     {
         if (_dialogOpen || XamlRoot is null)
@@ -155,8 +298,8 @@ public sealed partial class SettingsPage : Page
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = ActualTheme,
-                Title = "¿Sustituir el estado en memoria?",
-                Content = $"Se reemplazarán los datos actuales en memoria por el contenido de «{fileName}». Si quieres conservarlos, exporta antes una instantánea.",
+                Title = "¿Restaurar la copia completa?",
+                Content = $"Se reemplazarán todos los datos actuales por el contenido de «{fileName}». Si quieres conservarlos, exporta antes una copia.",
                 PrimaryButtonText = "Importar",
                 CloseButtonText = "Cancelar",
                 DefaultButton = ContentDialogButton.Close,

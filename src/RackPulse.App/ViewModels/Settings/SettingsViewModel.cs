@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -5,6 +6,7 @@ using Microsoft.UI.Xaml;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.ViewModels.Settings;
@@ -24,6 +26,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IThemeService _theme;
     private readonly IAppSettingsService _settings;
     private readonly IDataExchangeService _exchange;
+    private readonly IInfrastructureJsonPortService? _infrastructurePort;
+    private readonly IRackQueryService? _rackQuery;
     private bool _mapLoaded;
 
     [ObservableProperty]
@@ -89,11 +93,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _summaryTime = string.Empty;
 
-    public SettingsViewModel(IThemeService theme, IAppSettingsService settings, IDataExchangeService exchange)
+    /// <summary>Crea el ViewModel.</summary>
+    /// <param name="theme">Tema.</param>
+    /// <param name="settings">Ajustes.</param>
+    /// <param name="exchange">Copia completa heredada (rackpulse-sqlite).</param>
+    /// <param name="infrastructurePort">Intercambio JSON versionado de infraestructura (ORC-202); opcional mientras no esté registrado.</param>
+    /// <param name="rackQuery">Consulta de racks para el selector de «Exportar un rack»; opcional.</param>
+    public SettingsViewModel(
+        IThemeService theme,
+        IAppSettingsService settings,
+        IDataExchangeService exchange,
+        IInfrastructureJsonPortService? infrastructurePort = null,
+        IRackQueryService? rackQuery = null)
     {
         _theme = theme;
         _settings = settings;
         _exchange = exchange;
+        _infrastructurePort = infrastructurePort;
+        _rackQuery = rackQuery;
     }
 
     // ===== Apariencia =====
@@ -147,7 +164,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Sin operación de importación / exportación en curso.</summary>
     public bool IsIdle => !IsBusy;
 
-    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(IsIdle));
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsIdle));
+        OnPropertyChanged(nameof(CanUseInfrastructurePort));
+        OnPropertyChanged(nameof(CanExportRack));
+    }
 
     /// <summary>Resumen legible del centro y zoom, en mono (p. ej. «40.4203, -3.6880 · z13»).</summary>
     public string CenterPreview => string.Create(CultureInfo.InvariantCulture, $"{LatitudeText}, {LongitudeText} · z{Zoom:0.#}");
@@ -185,6 +207,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(IsLightTheme));
+        await RefreshRacksAsync().ConfigureAwait(true);
         if (_mapLoaded)
         {
             return;
@@ -318,6 +341,131 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>Muestra un mensaje en la sección de importar / exportar.</summary>
+    // ===== Infraestructura JSON versionada (ORC-202) =====
+
+    /// <summary>Racks para el selector de «Exportar un rack concreto».</summary>
+    public ObservableCollection<RackSummaryDto> ExportableRacks { get; } = new();
+
+    /// <summary>El servicio de intercambio JSON de infraestructura está registrado.</summary>
+    public bool IsInfrastructurePortAvailable => _infrastructurePort is not null;
+
+    /// <summary>Aviso si falta el registro DI del servicio.</summary>
+    public bool IsInfrastructurePortMissing => _infrastructurePort is null;
+
+    /// <summary>Se puede usar el intercambio JSON ahora mismo.</summary>
+    public bool CanUseInfrastructurePort => IsInfrastructurePortAvailable && !IsBusy;
+
+    /// <summary>Hay racks y se puede exportar uno.</summary>
+    public bool CanExportRack => CanUseInfrastructurePort && ExportableRacks.Count > 0;
+
+    /// <summary>Recarga la lista de racks exportables.</summary>
+    /// <returns>Tarea.</returns>
+    public async Task RefreshRacksAsync()
+    {
+        if (_rackQuery is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var racks = await _rackQuery.GetRacksAsync().ConfigureAwait(true);
+            ExportableRacks.Clear();
+            foreach (var rack in racks.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                ExportableRacks.Add(rack);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SettingsViewModel: no se pudieron cargar los racks: {ex.Message}");
+        }
+
+        OnPropertyChanged(nameof(CanExportRack));
+    }
+
+    /// <summary>Genera el JSON de toda la infraestructura, o nulo si falla (el mensaje queda en el InfoBar).</summary>
+    /// <returns>JSON o nulo.</returns>
+    public Task<string?> ExportInfrastructureJsonAsync()
+        => RunInfrastructureAsync(port => port.ExportAllToJsonAsync(), "No se pudo exportar la infraestructura");
+
+    /// <summary>Genera el JSON autocontenido de un rack, o nulo si falla.</summary>
+    /// <param name="rackId">Rack.</param>
+    /// <returns>JSON o nulo.</returns>
+    public Task<string?> ExportRackJsonAsync(Guid rackId)
+        => RunInfrastructureAsync(port => port.ExportRackToJsonAsync(rackId), "No se pudo exportar el rack");
+
+    /// <summary>Calcula el resumen previo de una importación sin escribir.</summary>
+    /// <param name="json">Contenido del archivo.</param>
+    /// <param name="mode">Modo.</param>
+    /// <returns>Resumen.</returns>
+    public Task<InfrastructureImportSummaryDto> PreviewInfrastructureImportAsync(string json, InfrastructureImportMode mode)
+        => RequirePort().PreviewImportFromJsonAsync(json, mode);
+
+    /// <summary>Aplica una importación ya revisada y deja el resultado en el InfoBar.</summary>
+    /// <param name="json">Contenido del archivo.</param>
+    /// <param name="mode">Modo.</param>
+    /// <param name="fileLabel">Ruta o nombre del archivo.</param>
+    /// <returns>Verdadero si se confirmó.</returns>
+    public async Task<bool> ApplyInfrastructureImportAsync(string json, InfrastructureImportMode mode, string fileLabel)
+    {
+        var port = RequirePort();
+        IsBusy = true;
+        try
+        {
+            var result = await port.ApplyImportFromJsonAsync(json, mode).ConfigureAwait(true);
+            if (!result.Succeeded)
+            {
+                SetExchangeMessage(result.ErrorMessage ?? "La importación no se pudo aplicar.", isError: true);
+                return false;
+            }
+
+            var s = result.Summary;
+            var created = s.Changes.Sum(c => c.ToCreate);
+            var overwritten = s.Changes.Sum(c => c.ToOverwrite);
+            var deleted = s.TotalToDelete;
+            var warnings = s.Validation.Warnings.Count;
+            var tail = (deleted > 0 ? $", {deleted:N0} eliminadas" : string.Empty)
+                + (warnings > 0 ? $" · {warnings} aviso(s) PoE/IP/MAC" : string.Empty);
+            SetExchangeMessage(
+                $"Importado «{Path.GetFileName(fileLabel)}»: {s.RacksToCreate + s.RacksToOverwrite} racks, {s.DevicesToCreate + s.DevicesToOverwrite} equipos, {s.ConnectionsToCreate + s.ConnectionsToOverwrite} conexiones · {created:N0} filas nuevas, {overwritten:N0} sobrescritas{tail}.",
+                isError: false);
+            await RefreshRacksAsync().ConfigureAwait(true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetExchangeMessage($"No se pudo importar la infraestructura: {ex.Message}", isError: true);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task<string?> RunInfrastructureAsync(Func<IInfrastructureJsonPortService, Task<string>> work, string errorPrefix)
+    {
+        var port = RequirePort();
+        IsBusy = true;
+        try
+        {
+            return await work(port).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            SetExchangeMessage($"{errorPrefix}: {ex.Message}", isError: true);
+            return null;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private IInfrastructureJsonPortService RequirePort()
+        => _infrastructurePort ?? throw new InvalidOperationException("El intercambio JSON de infraestructura no está registrado (falta IInfrastructureJsonPortService en AddSqliteData).");
+
     public void SetExchangeMessage(string message, bool isError)
     {
         ExchangeMessageIsError = isError;
