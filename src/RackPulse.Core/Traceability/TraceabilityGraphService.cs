@@ -38,7 +38,22 @@ public sealed class TraceabilityGraphService : ITraceabilityGraphService
     public void Invalidate()
     {
         Interlocked.Increment(ref _version);
-        GraphInvalidated?.Invoke(this, EventArgs.Empty);
+
+        // Cada suscriptor se aísla: un fallo en un manejador (p. ej. una vista ya descargada) no debe impedir que
+        // se avise al resto ni propagarse al código que acaba de guardar la mutación.
+        var handlers = GraphInvalidated;
+        if (handlers is null) return;
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((EventHandler)handler).Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError($"TraceabilityGraphService.GraphInvalidated: {ex}");
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -142,9 +157,18 @@ public sealed class TraceabilityGraphService : ITraceabilityGraphService
                 var current = Volatile.Read(ref _index);
                 if (current is not null && current.Version == target) return current; // otro hilo ya reconstruyó
 
-                var snapshot = await _source.LoadSnapshotAsync(ct).ConfigureAwait(false);
-                // La construcción es CPU pura O(N + E): fuera del hilo llamante (UI) siempre.
-                built = await Task.Run(() => GraphIndex.Build(snapshot, target), ct).ConfigureAwait(false);
+                // Carga y construcción SIEMPRE en el pool, nunca en el hilo llamante: la fuente real es SQLite, cuyas
+                // API «async» se ejecutan de forma síncrona, así que llamarla aquí directamente bloquearía el hilo
+                // de UI en el arranque en frío. La construcción del índice es CPU pura O(N + E).
+                var buildVersion = target;
+                built = await Task.Run(
+                    async () =>
+                    {
+                        var snapshot = await _source.LoadSnapshotAsync(ct).ConfigureAwait(false)
+                            ?? TraceabilityGraphSnapshot.Empty;
+                        return GraphIndex.Build(snapshot, buildVersion);
+                    },
+                    ct).ConfigureAwait(false);
                 Volatile.Write(ref _index, built);
 
                 if (Version == target) return built;

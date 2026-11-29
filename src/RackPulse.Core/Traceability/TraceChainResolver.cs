@@ -109,21 +109,28 @@ internal static class TraceChainResolver
 
         if (dangling.Count > 0) diagnostics |= TraceDiagnostics.DanglingEdge;
 
+        var completeness = ComputeCompleteness(nodes);
+
         // 6. Estado físico.
         foreach (var e in edges)
         {
             if (e.State == TraceEdgeState.LinkDown) diagnostics |= TraceDiagnostics.LinkDown;
         }
+        // Un puerto activo «Down» solo es una incidencia propia si la cadena está estructuralmente completa.
+        // En una cadena incompleta (sin roseta, sin equipo final...) el puerto está caído precisamente porque
+        // falta el otro extremo: es la consecuencia de lo que ya dice el aviso estructural, no un fallo añadido.
+        // (El seed de la Fase 2 persiste esos puertos como Down, igual que los derivaba el mock; contarlos aquí
+        // convertía «Roseta sin equipo conectado» en «Roseta sin equipo conectado · Enlace caído».)
+        var portDownCounts = completeness == TraceCompleteness.Complete;
         foreach (var n in nodes)
         {
             if (n is PortGraphNode p)
             {
                 if (p.State == PortLinkState.Disabled) diagnostics |= TraceDiagnostics.PortDisabled;
-                else if (p.State == PortLinkState.Down && !p.IsPatchPanel && nodes.Count > 1) diagnostics |= TraceDiagnostics.LinkDown;
+                else if (portDownCounts && p.State == PortLinkState.Down && !p.IsPatchPanel) diagnostics |= TraceDiagnostics.LinkDown;
             }
         }
 
-        var completeness = ComputeCompleteness(nodes);
         var status = ComputeStatus(completeness, diagnostics);
 
         return new TraceResolutionResult(

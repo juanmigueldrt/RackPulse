@@ -20,6 +20,8 @@ public sealed record GraphBuildIssue(GraphBuildIssueKind Kind, TraceNodeKey? Nod
 public sealed class GraphIndex
 {
     private static readonly IReadOnlyList<GraphEdge> NoEdges = Array.Empty<GraphEdge>();
+    private static readonly IReadOnlyDictionary<PortId, PortTraceDto> NoTraces =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<PortId, PortTraceDto>(new Dictionary<PortId, PortTraceDto>());
 
     private readonly Dictionary<TraceNodeKey, GraphNode> _nodes;
     private readonly Dictionary<TraceEdgeId, GraphEdge> _edges;
@@ -241,6 +243,8 @@ public sealed class GraphIndex
     {
         if (_rackTraces.TryGetValue(rackId, out var traces)) return traces;
         var ports = GetPortsOfRack(rackId);
+        // Rack desconocido o sin puertos: diccionario vacío compartido, sin memorizar (la caché no crece con ids ajenos).
+        if (ports.Count == 0) return NoTraces;
         var map = new Dictionary<PortId, PortTraceDto>(ports.Count);
         foreach (var p in ports) map[p.PortId] = GetPortTrace(p.PortId);
         return _rackTraces.GetOrAdd(rackId, map);

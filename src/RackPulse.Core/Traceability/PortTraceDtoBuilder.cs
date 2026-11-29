@@ -21,10 +21,11 @@ public static class PortTraceDtoBuilder
             return new PortTraceDto(portId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
         }
 
-        var hops = new List<TraceHopDto>(result.Nodes.Count);
-        for (var i = 0; i < result.Nodes.Count; i++)
+        // Array de tamaño exacto: el DTO se memoriza y se comparte entre hilos, así que no debe ser ampliable.
+        var hops = new TraceHopDto[result.Nodes.Count];
+        for (var i = 0; i < hops.Length; i++)
         {
-            hops.Add(HopOf(result, i));
+            hops[i] = HopOf(result, i);
         }
 
         var (patchPanelPortId, patchedDevicePortId) = PatchPartners(result);
@@ -41,16 +42,20 @@ public static class PortTraceDtoBuilder
         if (result.QueriedNode is not PortGraphNode queried) return (null, null);
         var i = result.QueriedIndex;
 
-        foreach (var (edgeIndex, neighbourIndex) in new[] { (i - 1, i - 1), (i, i + 1) })
-        {
-            if (edgeIndex < 0 || edgeIndex >= result.Edges.Count) continue;
-            var edge = result.Edges[edgeIndex];
-            if (edge.Kind != TraceEdgeKind.PatchCable) continue;
-            if (queried.IsPatchPanel && edge.FaceAt(queried.Key) != TraceFace.Front) continue;
-            if (result.Nodes[neighbourIndex] is not PortGraphNode partner) continue;
-            return partner.IsPatchPanel ? (partner.PortId, null) : (null, partner.PortId);
-        }
-        return (null, null);
+        // Arista anterior (une Nodes[i - 1] con Nodes[i]) y arista siguiente (une Nodes[i] con Nodes[i + 1]).
+        return PartnerAcross(result, queried, i - 1, i - 1) ?? PartnerAcross(result, queried, i, i + 1) ?? (null, null);
+    }
+
+    private static (PortId? Panel, PortId? Device)? PartnerAcross(
+        TraceResolutionResult result, PortGraphNode queried, int edgeIndex, int neighbourIndex)
+    {
+        if (edgeIndex < 0 || edgeIndex >= result.Edges.Count) return null;
+        if (neighbourIndex < 0 || neighbourIndex >= result.Nodes.Count) return null;
+        var edge = result.Edges[edgeIndex];
+        if (edge.Kind != TraceEdgeKind.PatchCable) return null;
+        if (queried.IsPatchPanel && edge.FaceAt(queried.Key) != TraceFace.Front) return null;
+        if (result.Nodes[neighbourIndex] is not PortGraphNode partner) return null;
+        return partner.IsPatchPanel ? (partner.PortId, null) : (null, partner.PortId);
     }
 
     private static TraceHopDto HopOf(TraceResolutionResult result, int i) => result.Nodes[i] switch
@@ -74,11 +79,12 @@ public static class PortTraceDtoBuilder
 
     private static TraceHopDto RackHop(PortGraphNode port)
     {
+        // Mismo orden que el mock: velocidad, VLAN, PoE. Las etiquetas vacías de la base de datos se omiten.
         var details = new List<string>(3);
-        if (port.SpeedLabel is not null) details.Add(port.SpeedLabel);
-        if (port.VlanLabel is not null) details.Add(port.VlanLabel);
+        if (!string.IsNullOrWhiteSpace(port.SpeedLabel)) details.Add(port.SpeedLabel);
+        if (!string.IsNullOrWhiteSpace(port.VlanLabel)) details.Add(port.VlanLabel);
         if (port.PoE) details.Add("PoE");
-        return new TraceHopDto(TraceHopKind.RackDevice, $"{port.DeviceName} · Puerto {port.PortNumber}", $"U{port.DevicePositionU}", details);
+        return new TraceHopDto(TraceHopKind.RackDevice, $"{port.DeviceName} · Puerto {port.PortNumber}", $"U{port.DevicePositionU}", Freeze(details));
     }
 
     private static TraceHopDto PanelHop(PortGraphNode panel, bool patched) =>
@@ -87,11 +93,14 @@ public static class PortTraceDtoBuilder
     private static TraceHopDto EndpointHop(EndpointGraphNode endpoint)
     {
         var details = new List<string>(3);
-        if (endpoint.Ip is not null) details.Add($"IP {endpoint.Ip}");
-        if (endpoint.Mac is not null) details.Add($"MAC {endpoint.Mac}");
-        if (endpoint.AssignedTo is not null) details.Add(endpoint.AssignedTo);
-        return new TraceHopDto(TraceHopKind.Endpoint, endpoint.Name, KindLabel(endpoint.EndpointKind), details);
+        if (!string.IsNullOrWhiteSpace(endpoint.Ip)) details.Add($"IP {endpoint.Ip}");
+        if (!string.IsNullOrWhiteSpace(endpoint.Mac)) details.Add($"MAC {endpoint.Mac}");
+        if (!string.IsNullOrWhiteSpace(endpoint.AssignedTo)) details.Add(endpoint.AssignedTo);
+        return new TraceHopDto(TraceHopKind.Endpoint, endpoint.Name, KindLabel(endpoint.EndpointKind), Freeze(details));
     }
+
+    private static IReadOnlyList<string> Freeze(List<string> details) =>
+        details.Count == 0 ? Array.Empty<string>() : details.ToArray();
 
     /// <summary>Etiqueta legible del tipo de equipo final (igual que el mock).</summary>
     /// <param name="kind">Tipo.</param>
