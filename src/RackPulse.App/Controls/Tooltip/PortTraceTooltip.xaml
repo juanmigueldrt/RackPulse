@@ -4,6 +4,7 @@
     Única instancia reutilizada por rack: 4 filas de salto preparadas
     (RackDevice → PatchPanel → WallOutlet → Endpoint), insignia de estado y banda de aviso.
     En cada hover solo cambian Text y Visibility (sin ItemsControl, sin plantillas, sin bindings).
+    M3-06b / ORC-203: fila opcional de acciones rápidas al pie (ShowQuickActions, por defecto oculta).
     Colores exclusivamente {ThemeResource Rp*}; iconos de Themes/Icons.xaml.
 -->
 <UserControl
@@ -26,6 +27,18 @@
             <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
             <Setter Property="FontSize" Value="10" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
+        </Style>
+        <!-- Botón compacto de acción rápida: no toma el foco de teclado (el foco sigue en la página). -->
+        <Style x:Key="TraceActionButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
+            <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="AllowFocusOnInteraction" Value="False" />
         </Style>
     </UserControl.Resources>
 
@@ -385,6 +398,19 @@
                                Foreground="{ThemeResource RpLinkDownBrush}" />
                 </StackPanel>
             </Grid>
+
+            <!-- Acciones rápidas de cableado (M3-06b / ORC-203). Colapsada salvo ShowQuickActions = true;
+                 el margen superior lo fija el código según lo que quede justo encima. -->
+            <StackPanel x:Name="QuickActions" Visibility="Collapsed">
+                <Rectangle Height="1" Margin="0,0,0,8" Fill="{ThemeResource RpBorderBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="WireButton" Style="{StaticResource TraceActionButtonStyle}"
+                            Content="Cablear" Click="OnWireButtonClick" />
+                    <Button x:Name="FreeButton" Style="{StaticResource TraceActionButtonStyle}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Content="Liberar" Visibility="Collapsed" Click="OnFreeButtonClick" />
+                </StackPanel>
+            </StackPanel>
         </StackPanel>
     </Border>
 </UserControl>

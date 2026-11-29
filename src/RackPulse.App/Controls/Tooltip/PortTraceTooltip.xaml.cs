@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.App.Controls.Tooltip;
@@ -21,9 +22,26 @@ public sealed partial class PortTraceTooltip : UserControl
         typeof(PortTraceTooltip),
         new PropertyMetadata(null, OnTraceChanged));
 
+    /// <summary>
+    /// Muestra la fila de acciones rápidas de cableado al pie (M3-06b / ORC-203). Por defecto
+    /// <c>false</c>: el tooltip se pinta exactamente igual que antes.
+    /// </summary>
+    public static readonly DependencyProperty ShowQuickActionsProperty = DependencyProperty.Register(
+        nameof(ShowQuickActions),
+        typeof(bool),
+        typeof(PortTraceTooltip),
+        new PropertyMetadata(false, OnShowQuickActionsChanged));
+
+    private static readonly Thickness QuickActionsAfterRowMargin = new(0);
+    private static readonly Thickness QuickActionsAfterNoteMargin = new(0, 10, 0, 0);
+
     private readonly TraceHopPresenter _presenter = new();
     private readonly SlotView[] _slots;
     private bool _settingFromApi;
+
+    // Estado ya aplicado a la fila de acciones (coincide con el XAML inicial: margen 0, «Cablear», sin «Liberar»).
+    private bool _quickActionsAfterNote;
+    private bool _quickActionsConnected;
 
     // Geometrías por fila e icono, creadas una sola vez (una Geometry no se comparte entre elementos).
     private readonly Geometry?[,] _iconCache = new Geometry?[TraceHopPresenter.SlotCount, (int)TraceIconKind.EndpointOther + 1];
@@ -57,6 +75,22 @@ public sealed partial class PortTraceTooltip : UserControl
         get => (PortTraceDto?)GetValue(TraceProperty);
         set => SetValue(TraceProperty, value);
     }
+
+    /// <summary>Muestra la fila de acciones rápidas (<c>Cablear</c>/<c>Editar</c> y <c>Liberar</c>).</summary>
+    public bool ShowQuickActions
+    {
+        get => (bool)GetValue(ShowQuickActionsProperty);
+        set => SetValue(ShowQuickActionsProperty, value);
+    }
+
+    /// <summary>
+    /// El usuario pide cablear (puerto libre) o editar el cableado (puerto conectado) del puerto mostrado.
+    /// El argumento es el <c>Guid</c> del <see cref="PortId"/> de la traza.
+    /// </summary>
+    public event EventHandler<Guid>? WirePortRequested;
+
+    /// <summary>El usuario pide liberar el puerto mostrado (solo se ofrece si tiene conexión).</summary>
+    public event EventHandler<Guid>? FreePortRequested;
 
     /// <summary>
     /// Muestra una traza actualizando directamente los elementos preparados (sin bindings ni
@@ -134,6 +168,60 @@ public sealed partial class PortTraceTooltip : UserControl
         if (p.WarningText is not null)
         {
             WarningText.Text = p.WarningText;
+        }
+
+        ApplyQuickActions();
+    }
+
+    // Solo escribe propiedades que cambian: con ShowQuickActions = false (por defecto) no toca el layout.
+    private void ApplyQuickActions()
+    {
+        var p = _presenter;
+        var show = ShowQuickActions && p.HasTrace;
+        var visibility = Vis(show);
+        if (QuickActions.Visibility != visibility)
+        {
+            QuickActions.Visibility = visibility;
+        }
+
+        if (!show)
+        {
+            return;
+        }
+
+        // Las filas de salto ya dejan 12 px por debajo; la nota de puerto libre y la banda de aviso, no.
+        var afterNote = p.ShowFreeNote || p.WarningText is not null;
+        if (_quickActionsAfterNote != afterNote)
+        {
+            _quickActionsAfterNote = afterNote;
+            QuickActions.Margin = afterNote ? QuickActionsAfterNoteMargin : QuickActionsAfterRowMargin;
+        }
+
+        var connected = p.Badge != TraceBadgeKind.Free;
+        if (_quickActionsConnected != connected)
+        {
+            _quickActionsConnected = connected;
+            WireButton.Content = connected ? "Editar" : "Cablear";
+            FreeButton.Visibility = Vis(connected);
+        }
+    }
+
+    private static void OnShowQuickActionsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        ((PortTraceTooltip)d).ApplyQuickActions();
+
+    private void OnWireButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (Trace is { } trace)
+        {
+            WirePortRequested?.Invoke(this, trace.PortId.Value);
+        }
+    }
+
+    private void OnFreeButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (Trace is { } trace)
+        {
+            FreePortRequested?.Invoke(this, trace.PortId.Value);
         }
     }
 
