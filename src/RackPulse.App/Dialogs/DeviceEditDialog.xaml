@@ -66,13 +66,65 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="6">
                     <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Fabricante" />
-                    <TextBox x:Name="VendorBox" MaxLength="48" PlaceholderText="Ubiquiti" AutomationProperties.Name="Fabricante" />
+                    <TextBox x:Name="ManufacturerBox" MaxLength="64" PlaceholderText="Ubiquiti" AutomationProperties.Name="Fabricante" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="6">
                     <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Modelo" />
                     <TextBox x:Name="ModelBox" MaxLength="64" PlaceholderText="USW-Pro-48-PoE" AutomationProperties.Name="Modelo" />
                 </StackPanel>
             </Grid>
+
+            <!-- Inventario (ORC-211) -->
+            <TextBlock Style="{StaticResource SectionTextStyle}" Text="INVENTARIO" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="150" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nº de serie" />
+                    <TextBox
+                        x:Name="SerialBox"
+                        MaxLength="64"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="—"
+                        AutomationProperties.Name="Número de serie" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Fecha de compra" />
+                    <CalendarDatePicker
+                        x:Name="PurchaseDatePicker"
+                        HorizontalAlignment="Stretch"
+                        PlaceholderText="Sin fecha"
+                        DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}"
+                        IsTodayHighlighted="True"
+                        AutomationProperties.Name="Fecha de compra" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Puesta en servicio" />
+                    <CalendarDatePicker
+                        x:Name="CommissionDatePicker"
+                        HorizontalAlignment="Stretch"
+                        PlaceholderText="Sin fecha"
+                        DateFormat="{}{year.full}-{month.integer(2)}-{day.integer(2)}"
+                        IsTodayHighlighted="True"
+                        AutomationProperties.Name="Fecha de puesta en servicio" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,-8,0,0">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="11"
+                    Text="Las fechas son opcionales." />
+                <HyperlinkButton
+                    Padding="4,2"
+                    FontSize="11"
+                    Content="Quitar fechas"
+                    Click="OnClearDatesClick"
+                    AutomationProperties.Name="Quitar fecha de compra y de puesta en servicio" />
+            </StackPanel>
 
             <!-- Plantilla (solo alta) -->
             <StackPanel x:Name="TemplatePanel" Spacing="6">

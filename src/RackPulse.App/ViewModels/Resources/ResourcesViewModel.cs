@@ -128,7 +128,7 @@ public sealed partial class ResourcesViewModel : ObservableObject
         ResourceTab.Sites => "Buscar por nombre, dirección o ciudad",
         ResourceTab.Floors => "Buscar por local o planta",
         ResourceTab.Rooms => "Buscar por local, planta, habitación o categoría",
-        ResourceTab.Devices => "Buscar por ID, nombre, modelo o rack",
+        ResourceTab.Devices => "Buscar por ID, nombre, fabricante, modelo, nº de serie o rack",
         ResourceTab.Ports => "Buscar por equipo, puerto, VLAN o destino",
         ResourceTab.Connections => "Buscar por origen, panel, roseta o destino",
         _ => "Buscar",
@@ -300,6 +300,10 @@ public sealed partial class ResourcesViewModel : ObservableObject
 
     public static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value!;
 
+    /// <summary>Fecha de inventario en formato ISO (<c>yyyy-MM-dd</c>), o «—» si no hay (ORC-211).</summary>
+    public static string DateText(DateOnly? value) =>
+        value is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "—";
+
     public static string AreaText(double areaM2) =>
         areaM2 > 0 ? string.Create(CultureInfo.CurrentCulture, $"{areaM2:0.#} m²") : "—";
 
@@ -355,7 +359,8 @@ public sealed partial class ResourcesViewModel : ObservableObject
     private static string SearchText(RoomRowDto r) => Join(r.SiteName, r.FloorName, r.Name, r.Category);
 
     private static string SearchText(DeviceRowDto d) =>
-        Join(d.Code, d.Name, KindText(d.Kind), d.Model, d.SiteName, d.FloorName, d.RoomName, d.RackName);
+        Join(d.Code, d.Name, KindText(d.Kind), d.Manufacturer, d.Model, d.SerialNumber, d.SiteName, d.FloorName, d.RoomName, d.RackName,
+            d.PurchaseDate is null ? null : DateText(d.PurchaseDate), d.CommissionDate is null ? null : DateText(d.CommissionDate));
 
     private static string SearchText(PortRowDto p) =>
         Join(p.DeviceName, p.RackName, PortText(p.Number), MediumText(p.Medium), PortStateText(p.State), p.SpeedLabel, p.VlanLabel, p.ConnectedTo, p.PoE ? "PoE" : null);

@@ -139,10 +139,24 @@
                     <RowDefinition Height="40" />
                 </Grid.RowDefinitions>
 
-                <res:ResourceTable
-                    Columns="{x:Bind ColumnsFor(ViewModel.ActiveTab), Mode=OneWay}"
-                    ItemsSource="{x:Bind ViewModel.VisibleRows, Mode=OneWay}"
-                    TableName="{x:Bind TableNameFor(ViewModel.ActiveTitle), Mode=OneWay}" />
+                <!-- Desplazamiento horizontal solo cuando la ventana es más estrecha que el mínimo de la pestaña
+                     (Dispositivos, con columnas de inventario ORC-211); el vertical lo gestiona la lista de la tabla. -->
+                <ScrollViewer
+                    x:Name="TableScroller"
+                    HorizontalScrollMode="Auto"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Disabled"
+                    ZoomMode="Disabled"
+                    IsTabStop="False"
+                    SizeChanged="OnTableScrollerSizeChanged">
+                    <res:ResourceTable
+                        x:Name="Table"
+                        HorizontalAlignment="Left"
+                        Columns="{x:Bind ColumnsFor(ViewModel.ActiveTab), Mode=OneWay}"
+                        ItemsSource="{x:Bind ViewModel.VisibleRows, Mode=OneWay}"
+                        TableName="{x:Bind TableNameFor(ViewModel.ActiveTitle), Mode=OneWay}" />
+                </ScrollViewer>
 
                 <ProgressRing
                     IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"

@@ -107,6 +107,11 @@ public sealed partial class DeviceEditDialog : ContentDialog
             SubtitleText.Text = $"{existing.Name} · {CommandFeedback.DeviceKindLabel(existing.Kind)} · U{existing.PositionU} · {existing.HeightU}U · {existing.Ports.Count} puertos";
             NameBox.Text = existing.Name;
             ModelBox.Text = existing.Model;
+            var inventory = existing.Inventory ?? DeviceInventoryDto.Empty;
+            ManufacturerBox.Text = inventory.Manufacturer;
+            SerialBox.Text = inventory.SerialNumber ?? string.Empty;
+            PurchaseDatePicker.Date = ToPickerDate(inventory.PurchaseDate);
+            CommissionDatePicker.Date = ToPickerDate(inventory.CommissionDate);
             SelectKind(existing.Kind);
             KindCombo.IsEnabled = false;
             StartUBox.Value = existing.PositionU;
@@ -221,7 +226,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
 
         SelectKind(template.Kind);
         KindCombo.IsEnabled = false;
-        VendorBox.Text = template.Vendor;
+        ManufacturerBox.Text = template.Vendor;
         ModelBox.Text = template.Model;
         HeightUBox.Value = Math.Max(1, template.HeightU);
         if (string.IsNullOrWhiteSpace(NameBox.Text))
@@ -254,6 +259,27 @@ public sealed partial class DeviceEditDialog : ContentDialog
 
     private static string? NullIfEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>Fecha del selector (fecha local elegida) a <see cref="DateOnly"/>, o nulo si está vacío.</summary>
+    private static DateOnly? ToDateOnly(DateTimeOffset? value) =>
+        value is { } d ? new DateOnly(d.Year, d.Month, d.Day) : null;
+
+    /// <summary><see cref="DateOnly"/> a la fecha del selector (medianoche local), o nulo.</summary>
+    private static DateTimeOffset? ToPickerDate(DateOnly? value) =>
+        value is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local)) : null;
+
+    private void OnClearDatesClick(object sender, RoutedEventArgs e)
+    {
+        PurchaseDatePicker.Date = null;
+        CommissionDatePicker.Date = null;
+    }
+
+    /// <summary>Inventario tal como está en el formulario (fabricante separado del modelo).</summary>
+    private DeviceInventoryDto ReadInventory() => new(
+        ManufacturerBox.Text.Trim(),
+        NullIfEmpty(SerialBox.Text),
+        ToDateOnly(PurchaseDatePicker.Date),
+        ToDateOnly(CommissionDatePicker.Date));
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         CommandFeedback.Clear(ErrorBar);
@@ -267,11 +293,9 @@ public sealed partial class DeviceEditDialog : ContentDialog
             return;
         }
 
-        var vendor = VendorBox.Text.Trim();
+        // ORC-211: el fabricante va en Inventory.Manufacturer; el modelo se guarda tal cual, sin concatenarlo.
         var model = ModelBox.Text.Trim();
-        var fullModel = vendor.Length > 0 && !model.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
-            ? $"{vendor} {model}".Trim()
-            : model;
+        var inventory = ReadInventory();
         var targetRack = (RackCombo.SelectedItem as ComboBoxItem)?.Tag is RackId r ? r : _currentRackId;
         var poeBudget = PoeToggle.IsOn ? ToInt(PoeBudgetBox) : null;
         var notes = NullIfEmpty(NotesBox.Text);
@@ -286,25 +310,33 @@ public sealed partial class DeviceEditDialog : ContentDialog
                 var template = (TemplateCombo.SelectedItem as ComboBoxItem)?.Tag as DeviceTemplateDto;
                 var profile = (ProfileCombo.SelectedItem as ComboBoxItem)?.Tag is DevicePortProfile p ? p : DevicePortProfile.Auto;
                 var custom = template is null && IsCustomProfile;
+                if (template is not null && inventory.Manufacturer.Length == 0)
+                {
+                    // Sin fabricante escrito: se hereda el de la plantilla de la librería.
+                    inventory = inventory with { Manufacturer = template.Vendor };
+                }
+
                 result = await _commands.CreateDeviceAsync(new CreateDeviceCommand(
                     targetRack,
                     SelectedKind,
                     startU.Value,
                     heightU.Value,
                     name,
-                    NullIfEmpty(fullModel),
+                    NullIfEmpty(model),
                     template?.Id,
                     custom ? DevicePortProfile.Auto : profile,
                     custom ? ToInt(Rj45Box) ?? 0 : null,
                     custom ? ToInt(SfpBox) ?? 0 : null,
                     PoeToggle.IsOn,
                     poeBudget,
-                    notes)).ConfigureAwait(true);
+                    notes,
+                    inventory)).ConfigureAwait(true);
             }
             else
             {
                 var onlyMoved = string.Equals(name, _existing.Name, StringComparison.Ordinal)
-                    && string.Equals(fullModel, _existing.Model, StringComparison.Ordinal)
+                    && string.Equals(model, _existing.Model, StringComparison.Ordinal)
+                    && inventory == (_existing.Inventory ?? DeviceInventoryDto.Empty)
                     && heightU == _existing.HeightU
                     && poeBudget is null
                     && notes is null;
@@ -321,12 +353,13 @@ public sealed partial class DeviceEditDialog : ContentDialog
                     result = await _commands.UpdateDeviceAsync(new UpdateDeviceCommand(
                         _existing.Id,
                         name,
-                        fullModel,
+                        model,
                         startU.Value,
                         heightU.Value,
                         targetRack != _currentRackId ? targetRack : null,
                         poeBudget,
-                        notes)).ConfigureAwait(true);
+                        notes,
+                        inventory)).ConfigureAwait(true);
                 }
             }
 

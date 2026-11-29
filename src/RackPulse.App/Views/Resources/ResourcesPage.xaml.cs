@@ -51,13 +51,23 @@ public sealed partial class ResourcesPage : Page
     private static readonly IReadOnlyList<ResourceColumn> DeviceColumns = new[]
     {
         For<DeviceRowDto>("ID", Px(72), d => d.Code, ResourceCellKind.Mono),
-        For<DeviceRowDto>("Nombre", Star(1.4), d => d.Name, ResourceCellKind.Mono),
-        For<DeviceRowDto>("Tipo", Px(110), d => Vm.KindText(d.Kind)),
-        For<DeviceRowDto>("Modelo", Star(1.3), d => d.Model),
-        For<DeviceRowDto>("Rack", Star(1), d => d.RackName, ResourceCellKind.Mono),
+        For<DeviceRowDto>("Nombre", Star(1.3), d => d.Name, ResourceCellKind.Mono),
+        For<DeviceRowDto>("Tipo", Px(100), d => Vm.KindText(d.Kind)),
+        For<DeviceRowDto>("Fabricante", Star(0.9), d => Vm.Dash(d.Manufacturer)),
+        For<DeviceRowDto>("Modelo", Star(1.2), d => Vm.Dash(d.Model)),
+        For<DeviceRowDto>("Nº de serie", Px(150), d => Vm.Dash(d.SerialNumber), ResourceCellKind.Mono),
+        For<DeviceRowDto>("Rack", Star(0.9), d => d.RackName, ResourceCellKind.Mono),
         For<DeviceRowDto>("Posición U", Px(96), Vm.PositionText, ResourceCellKind.Mono),
+        For<DeviceRowDto>("Fecha de compra", Px(124), d => Vm.DateText(d.PurchaseDate), ResourceCellKind.Mono),
+        For<DeviceRowDto>("Puesta en servicio", Px(132), d => Vm.DateText(d.CommissionDate), ResourceCellKind.Mono),
         For<DeviceRowDto>("Puertos usados/total", Px(160), Vm.UsageText, ResourceCellKind.Usage, UsageTone, Vm.UsageRatio),
     };
+
+    /// <summary>
+    /// Ancho mínimo de la tabla de Dispositivos (ORC-211: 11 columnas). Por debajo de él la tabla se desplaza en
+    /// horizontal dentro de <c>TableScroller</c> en lugar de comprimir las columnas proporcionales a cero.
+    /// </summary>
+    private const double DeviceTableMinWidth = 1500;
 
     private static readonly IReadOnlyList<ResourceColumn> PortColumns = new[]
     {
@@ -83,6 +93,14 @@ public sealed partial class ResourcesPage : Page
     {
         ViewModel = App.Services.GetRequiredService<ResourcesViewModel>();
         InitializeComponent();
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        Unloaded += (_, _) => ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        Loaded += (_, _) =>
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+            UpdateTableWidth();
+        };
     }
 
     public ResourcesViewModel ViewModel { get; }
@@ -97,6 +115,38 @@ public sealed partial class ResourcesPage : Page
         ResourceTab.Ports => PortColumns,
         _ => ConnectionColumns,
     };
+
+    /// <summary>Ancho mínimo de la tabla según la pestaña (0 = ocupa exactamente el ancho visible).</summary>
+    private static double MinTableWidthFor(ResourceTab tab) => tab == ResourceTab.Devices ? DeviceTableMinWidth : 0;
+
+    /// <summary>
+    /// La tabla ocupa el ancho visible, pero nunca menos que el mínimo de la pestaña: así las columnas proporcionales
+    /// se reparten el espacio en ventanas anchas y aparece desplazamiento horizontal en las estrechas.
+    /// </summary>
+    private void UpdateTableWidth()
+    {
+        var viewport = TableScroller.ActualWidth;
+        if (viewport <= 0)
+        {
+            return;
+        }
+
+        Table.Width = Math.Max(viewport, MinTableWidthFor(ViewModel.ActiveTab));
+    }
+
+    private void OnTableScrollerSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTableWidth();
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or nameof(ResourcesViewModel.ActiveTab))
+        {
+            UpdateTableWidth();
+            if (Table.Width <= TableScroller.ActualWidth)
+            {
+                TableScroller.ChangeView(0, null, null, true);
+            }
+        }
+    }
 
     /// <summary>Nombre accesible de la tabla según la pestaña.</summary>
     public string TableNameFor(string title) => $"Tabla de recursos: {title}";
