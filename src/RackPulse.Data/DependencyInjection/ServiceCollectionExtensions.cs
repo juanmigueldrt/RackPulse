@@ -2,13 +2,17 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
+using RackPulse.Core.Validation;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
 using RackPulse.Data.Seeding;
 using RackPulse.Data.Services;
 using RackPulse.Data.Traceability;
+using RackPulse.Data.Validation;
 
 namespace RackPulse.Data.DependencyInjection;
 
@@ -78,6 +82,13 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<GraphPortTraceTooltipService>();
         services.TryAddSingleton<IPortTraceTooltipService>(sp => sp.GetRequiredService<GraphPortTraceTooltipService>());
         services.TryAddSingleton<IPortTraceInvalidationSource>(sp => sp.GetRequiredService<GraphPortTraceTooltipService>());
+
+        // Validación de topología (M4-01): fuente SQLite → motor de reglas PoE/IP/MAC.
+        services.TryAddSingleton<ITopologyValidationSource, SqliteTopologyValidationSource>();
+        services.TryAddSingleton<ITopologyValidationService, TopologyValidationService>();
+
+        // Búsqueda global Ctrl+K (M4-02).
+        services.TryAddSingleton<IGlobalSearchService, SqliteGlobalSearchService>();
 
         // Contratos de la UI (mismas 14 interfaces que AddMockData(), salvo IMockNetworkDataService que es del mock).
         services.TryAddSingleton<IRackQueryService, SqliteRackQueryService>();

@@ -5,13 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <Page.KeyboardAccelerators>
-        <KeyboardAccelerator
-            Key="K"
-            Invoked="SearchAccelerator_Invoked"
-            Modifiers="Control" />
-    </Page.KeyboardAccelerators>
-
     <!--  Sidebar fiel a design/source/ui.py · NAVITEMS (ADR-002 §11.3).  -->
     <NavigationView
         x:Name="NavView"
@@ -24,7 +17,7 @@
         OpenPaneLength="220"
         PaneDisplayMode="Left">
 
-        <!--  Cabecera: organización / proyecto + búsqueda rápida  -->
+        <!--  Cabecera: organización / proyecto (la búsqueda Ctrl+K vive en la barra de título, ORC-201)  -->
         <NavigationView.PaneHeader>
             <StackPanel
                 Width="204"
@@ -82,12 +75,6 @@
                             Glyph="&#xE76C;" />
                     </Grid>
                 </Button>
-
-                <AutoSuggestBox
-                    x:Name="SearchBox"
-                    AutomationProperties.Name="Buscar"
-                    PlaceholderText="Buscar (Ctrl+K)"
-                    QueryIcon="Find" />
             </StackPanel>
         </NavigationView.PaneHeader>
 

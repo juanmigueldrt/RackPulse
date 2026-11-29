@@ -178,6 +178,37 @@ public sealed partial class RackCanvas : Canvas
         return false;
     }
 
+    /// <summary>
+    /// Rectángulo de un puerto en coordenadas del lienzo (sin zoom). Falso si el puerto no está en este rack o su
+    /// chasis aún no ha construido las celdas (se construyen al cargar el chasis). Lo usa el salto de <c>Ctrl+K</c>
+    /// (ORC-201) para centrar el puerto en el <c>ScrollViewer</c>.
+    /// </summary>
+    public bool TryGetPortBoundsInCanvas(PortId id, out Windows.Foundation.Rect bounds)
+    {
+        if (portIndex.TryGetValue(id, out var chassis) && chassis.IsLoaded && chassis.TryGetPortBounds(id, out var local))
+        {
+            bounds = new Windows.Foundation.Rect(GetLeft(chassis) + local.X, GetTop(chassis) + local.Y, local.Width, local.Height);
+            return true;
+        }
+
+        bounds = Windows.Foundation.Rect.Empty;
+        return false;
+    }
+
+    /// <summary>Rectángulo de un equipo en coordenadas del lienzo (sin zoom), o falso si no está en este rack.</summary>
+    public bool TryGetDeviceBoundsInCanvas(DeviceId id, out Windows.Foundation.Rect bounds)
+    {
+        if (deviceIndex.TryGetValue(id, out var slot))
+        {
+            var width = slot.Chassis.ActualWidth > 0 ? slot.Chassis.ActualWidth : (double.IsNaN(slot.Chassis.Width) ? 0 : slot.Chassis.Width);
+            bounds = new Windows.Foundation.Rect(GetLeft(slot.Chassis), slot.Top, Math.Max(0, width), slot.Bottom - slot.Top);
+            return true;
+        }
+
+        bounds = Windows.Foundation.Rect.Empty;
+        return false;
+    }
+
     /// <summary>Activa o desactiva el resaltado de un puerto (O(1) por el índice de chasis).</summary>
     public void SetPortHighlight(PortId id, bool on)
     {

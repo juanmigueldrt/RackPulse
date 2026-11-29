@@ -1,7 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 
@@ -80,11 +78,5 @@ public sealed partial class ShellPage : Page
         }
 
         return null;
-    }
-
-    private void SearchAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        SearchBox.Focus(FocusState.Keyboard);
     }
 }

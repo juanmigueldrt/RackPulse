@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -31,6 +32,12 @@ public sealed partial class RackDetailPage : Page
     private const float MaxZoom = 4f;
     private const float MaxFitZoom = 1f;
 
+    // Salto desde Ctrl+K (ORC-201): zoom mínimo para que el puerto se lea y límites de espera (ticks de ~16 ms).
+    private const float FocusPortZoom = 1f;
+    private const int FocusMaxLayoutTicks = 120;
+    private const int FocusMaxViewTicks = 30;
+    private const double FocusHorizontalPadding = 48;
+
     private readonly INavigationService _navigation;
     private CancellationTokenSource? _loadCts;
     private bool _canvasAttached;
@@ -38,6 +45,17 @@ public sealed partial class RackDetailPage : Page
     private bool _fitPending;
     private PortTooltipHost? _tooltipHost;
     private Window? _hostWindow;
+
+    // Estado del salto con foco (ORC-201).
+    private enum FocusStage { None, WaitingLayout, WaitingView }
+
+    private FocusStage _focusStage;
+    private RackNavigationRequest? _focusRequest;
+    private DeviceId? _focusDeviceId;
+    private PortId? _focusPortToOpen;
+    private int _focusTicks;
+    private bool _viewChangeInFlight;
+    private DispatcherQueueTimer? _focusTimer;
 
     public RackDetailPage()
     {
@@ -67,10 +85,21 @@ public sealed partial class RackDetailPage : Page
 
         AttachCanvas();
 
-        if (e.Parameter is not RackId rackId)
+        // RackId suelto (botones existentes) o RackNavigationRequest (Ctrl+K, ORC-201).
+        RackId rackId;
+        RackNavigationRequest? focusRequest = null;
+        switch (e.Parameter)
         {
-            System.Diagnostics.Debug.WriteLine($"RackDetailPage: parámetro de navegación inesperado '{e.Parameter}'.");
-            return;
+            case RackId id:
+                rackId = id;
+                break;
+            case RackNavigationRequest request:
+                rackId = request.RackId;
+                focusRequest = request;
+                break;
+            default:
+                System.Diagnostics.Debug.WriteLine($"RackDetailPage: parámetro de navegación inesperado '{e.Parameter}'.");
+                return;
         }
 
         _loadCts?.Cancel();
@@ -88,11 +117,18 @@ public sealed partial class RackDetailPage : Page
         RackCanvasControl.CompleteLoadProbe(loadProbe);
 
         FitToHeight(animate: false);
+
+        if (focusRequest is not null)
+        {
+            BeginFocus(focusRequest);
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+
+        CancelFocus();
 
         _loadCts?.Cancel();
         _loadCts?.Dispose();
@@ -221,6 +257,199 @@ public sealed partial class RackDetailPage : Page
         }
     }
 
+    // ===================== Salto con foco desde Ctrl+K (ORC-201) =====================
+
+    /// <summary>
+    /// Selecciona el equipo, espera a que el lienzo esté maquetado y el «Ajustar» inicial asentado, centra el puerto
+    /// (o el equipo) con <c>ChangeView</c> y, al terminar el desplazamiento, resalta el puerto y abre su tooltip.
+    /// </summary>
+    private void BeginFocus(RackNavigationRequest request)
+    {
+        CancelFocus();
+
+        var deviceId = request.SelectDeviceId;
+        if (request.HighlightPortId is PortId portId && ViewModel.FindDeviceForPort(portId) is DeviceId owner)
+        {
+            deviceId = owner;
+        }
+
+        if (deviceId is DeviceId selected)
+        {
+            ViewModel.SelectDevice(selected);
+        }
+
+        if (request.HighlightPortId is null && deviceId is null)
+        {
+            return;
+        }
+
+        _focusRequest = request;
+        _focusDeviceId = deviceId;
+        _focusStage = FocusStage.WaitingLayout;
+        _focusTicks = 0;
+
+        if (_focusTimer is null)
+        {
+            var queue = DispatcherQueue ?? DispatcherQueue.GetForCurrentThread();
+            if (queue is null)
+            {
+                return;
+            }
+
+            _focusTimer = queue.CreateTimer();
+            _focusTimer.Interval = TimeSpan.FromMilliseconds(16);
+            _focusTimer.IsRepeating = true;
+            _focusTimer.Tick += FocusTimer_Tick;
+        }
+
+        _focusTimer.Start();
+    }
+
+    private void CancelFocus()
+    {
+        _focusTimer?.Stop();
+        _focusStage = FocusStage.None;
+        _focusRequest = null;
+        _focusDeviceId = null;
+        _focusPortToOpen = null;
+    }
+
+    private void FocusTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        _focusTicks++;
+        switch (_focusStage)
+        {
+            case FocusStage.WaitingLayout:
+                if (_focusTicks > FocusMaxLayoutTicks)
+                {
+                    System.Diagnostics.Debug.WriteLine("RackDetailPage: el puerto buscado no llegó a maquetarse; se omite el foco.");
+                    CancelFocus();
+                }
+                else
+                {
+                    TryScrollToFocus();
+                }
+
+                break;
+
+            case FocusStage.WaitingView:
+                // Si ChangeView no produjo ViewChanged (la vista ya estaba en su sitio), se abre igualmente.
+                if (_focusTicks > FocusMaxViewTicks && !_viewChangeInFlight)
+                {
+                    OpenFocusedTooltip();
+                }
+
+                break;
+
+            default:
+                sender.Stop();
+                break;
+        }
+    }
+
+    private void TryScrollToFocus()
+    {
+        if (_focusRequest is not { } request || !_canvasAttached)
+        {
+            CancelFocus();
+            return;
+        }
+
+        // Esperar al primer «Ajustar a alto» y a que no haya desplazamiento en curso (≥ 2 ticks tras la carga).
+        if (_focusTicks < 2 || _fitPending || _viewChangeInFlight
+            || RackScrollViewer.ViewportWidth <= 0 || RackScrollViewer.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        Windows.Foundation.Rect target;
+        var zoom = RackScrollViewer.ZoomFactor;
+        PortId? portToOpen = null;
+        var targetIsPort = false;
+        if (request.HighlightPortId is PortId portId)
+        {
+            if (RackCanvasControl.TryGetPortBoundsInCanvas(portId, out target))
+            {
+                targetIsPort = true;
+                if (request.OpenTooltip)
+                {
+                    portToOpen = portId;
+                }
+                else
+                {
+                    RackCanvasControl.SetPortHighlight(portId, true);
+                }
+            }
+            else if (ViewModel.FindDeviceForPort(portId) is not null)
+            {
+                return; // El chasis aún no ha construido sus celdas: siguiente tick.
+            }
+            else if (_focusDeviceId is not DeviceId fallback || !RackCanvasControl.TryGetDeviceBoundsInCanvas(fallback, out target))
+            {
+                // El puerto no se pinta en este rack (p. ej. cara trasera) y no hay equipo que centrar.
+                CancelFocus();
+                return;
+            }
+        }
+        else if (_focusDeviceId is not DeviceId deviceId || !RackCanvasControl.TryGetDeviceBoundsInCanvas(deviceId, out target))
+        {
+            CancelFocus();
+            return;
+        }
+
+        // Puerto o equipo legibles: al menos al 100 % (el «Ajustar» de un 42U deja los puertos a ~25 %).
+        zoom = Math.Max(zoom, FocusPortZoom);
+
+        // Vertical: centrado. Horizontal: se queda a la izquierda (nombres de equipo visibles) salvo que un
+        // puerto no quepa; entonces se centra en él. Un equipo siempre se muestra desde su borde izquierdo.
+        var margin = RackCanvasControl.Margin;
+        var centerY = (target.Y + (target.Height / 2) + margin.Top) * zoom;
+        var v = Math.Max(0, centerY - (RackScrollViewer.ViewportHeight / 2));
+        var right = (target.X + target.Width + margin.Left + FocusHorizontalPadding) * zoom;
+        var h = !targetIsPort || right <= RackScrollViewer.ViewportWidth
+            ? 0
+            : Math.Max(0, ((target.X + (target.Width / 2) + margin.Left) * zoom) - (RackScrollViewer.ViewportWidth / 2));
+
+        _focusPortToOpen = portToOpen;
+        _focusRequest = null;
+        _focusStage = FocusStage.WaitingView;
+        _focusTicks = 0;
+
+        var needsChange = Math.Abs(RackScrollViewer.ZoomFactor - zoom) > 0.001
+            || Math.Abs(RackScrollViewer.HorizontalOffset - h) > 1
+            || Math.Abs(RackScrollViewer.VerticalOffset - v) > 1;
+        if (!needsChange || !RackScrollViewer.ChangeView(h, v, zoom, disableAnimation: true))
+        {
+            OpenFocusedTooltip();
+        }
+    }
+
+    /// <summary>Resalta el puerto buscado (marco de acento del chasis, Plan B) y abre su tooltip con la traza real.</summary>
+    private void OpenFocusedTooltip()
+    {
+        var portId = _focusPortToOpen;
+        CancelFocus();
+        if (portId is not PortId id || _tooltipHost is null)
+        {
+            return;
+        }
+
+        var anchor = RackCanvasControl.GetPortVisual(id);
+        if (anchor is null || !RackCanvasControl.TryGetPortBounds(id, out var bounds))
+        {
+            return;
+        }
+
+        if (!RackCanvasControl.TryGetTrace(id, out var trace))
+        {
+            trace = new PortTraceDto(id, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
+        }
+
+        RackCanvasControl.SetPortHighlight(id, true);
+        _tooltipHost.Show(trace, anchor, bounds);
+    }
+
+
     // ===================== Zoom (ADR-002 §6) =====================
 
     /// <summary>
@@ -285,6 +514,7 @@ public sealed partial class RackDetailPage : Page
     {
         // ORC-172: el tooltip se ancla en coordenadas de ventana; al desplazar o hacer zoom se cierra ya.
         _tooltipHost?.HideNow();
+        _viewChangeInFlight = true;
 
         if (!_hoverSuspendedByView)
         {
@@ -301,11 +531,18 @@ public sealed partial class RackDetailPage : Page
         }
 
         UpdateZoomLabel(RackScrollViewer.ZoomFactor);
+        _viewChangeInFlight = false;
 
         if (_hoverSuspendedByView)
         {
             _hoverSuspendedByView = false;
             RackCanvasControl.ResumeHover();
+        }
+
+        // ORC-201: el salto de Ctrl+K abre el tooltip cuando la vista ya está en su sitio.
+        if (_focusStage == FocusStage.WaitingView)
+        {
+            OpenFocusedTooltip();
         }
     }
 

@@ -297,6 +297,28 @@ public sealed partial class RackDetailViewModel : ObservableObject
             : device.Ports.OrderBy(p => p.Number).Select(p => new DevicePortItem(p)).ToArray();
     }
 
+    /// <summary>Equipo del rack cargado que contiene <paramref name="portId"/>, o nulo (salto de <c>Ctrl+K</c>, ORC-201).</summary>
+    public DeviceId? FindDeviceForPort(PortId portId)
+    {
+        if (Rack is null)
+        {
+            return null;
+        }
+
+        foreach (var device in Rack.Devices)
+        {
+            foreach (var port in device.Ports)
+            {
+                if (port.Id == portId)
+                {
+                    return device.Id;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private void ComputeStats(RackDetailDto? rack)
     {
         int total = 0, used = 0, free = 0, poe = 0;

@@ -1,0 +1,630 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Search;
+using RackPulse.Core.Traceability;
+using RackPulse.Data.Entities;
+using RackPulse.Data.Persistence;
+
+namespace RackPulse.Data.Services;
+
+/// <summary>
+/// <see cref="IGlobalSearchService"/> sobre SQLite + grafo de trazabilidad (ORC-201, búsqueda <c>Ctrl+K</c>).
+/// </summary>
+/// <remarks>
+/// <para><b>Coincidencia.</b> Sin distinguir mayúsculas ni acentos; la consulta se parte en palabras y todas deben
+/// aparecer en algún campo del elemento. Cada palabra puntúa por el mejor campo: exacta &gt; prefijo &gt; inicio de
+/// palabra &gt; contenida, multiplicado por el peso del campo (código, IP y MAC pesan más que la ubicación). Una MAC
+/// se compara también sin separadores (<c>aabbcc</c> encuentra <c>AA:BB:CC:…</c>) y <c>p.12</c>, <c>p12</c> o
+/// <c>#12</c> buscan el puerto número 12.</para>
+/// <para><b>Datos.</b> Racks, equipos, rosetas y equipos finales son tablas pequeñas: se leen proyectadas y se puntúan
+/// en memoria. Los puertos (miles en RACK-PERF-42U) se prefiltran en SQL antes de puntuar.</para>
+/// <para><b>Salto al rack.</b> Para rosetas y equipos finales se resuelve la cadena con
+/// <see cref="ITraceabilityGraphService"/>, solo para los resultados que se devuelven: se prefiere el puerto del
+/// equipo activo (switch/router) y, si falta latiguillo, el puerto frontal del patch panel.</para>
+/// </remarks>
+public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
+{
+    private const int MaxPortCandidates = 400;
+
+    // Pesos de campo.
+    private const int KeyField = 4;
+    private const int NameField = 3;
+    private const int DetailField = 2;
+    private const int ContextField = 1;
+
+    private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly ITraceabilityGraphService _graph;
+
+    /// <summary>Crea el servicio.</summary>
+    /// <param name="factory">Fábrica de contextos.</param>
+    /// <param name="graph">Grafo de trazabilidad (resuelve rosetas y equipos finales hasta el rack).</param>
+    public SqliteGlobalSearchService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _graph = graph ?? throw new ArgumentNullException(nameof(graph));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<GlobalSearchGroupDto>> SearchAsync(string query, int maxPerCategory = 6, CancellationToken ct = default)
+    {
+        var parsed = ParsedQuery.Parse(query);
+        if (parsed is null || maxPerCategory <= 0)
+        {
+            return Array.Empty<GlobalSearchGroupDto>();
+        }
+
+        var snapshot = await _factory.ReadAsync((db, token) => LoadAsync(db, parsed, token), ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+
+        var groups = new List<GlobalSearchGroupDto>(5);
+        AddGroup(groups, GlobalSearchCategory.Rack, Top(ScoreRacks(snapshot, parsed), maxPerCategory));
+        AddGroup(groups, GlobalSearchCategory.Device, Top(ScoreDevices(snapshot, parsed), maxPerCategory));
+        AddGroup(groups, GlobalSearchCategory.Port, Top(DedupePanelFaces(ScorePorts(snapshot, parsed)), maxPerCategory));
+        AddGroup(groups, GlobalSearchCategory.Outlet, await ResolveOutletsAsync(Top(ScoreOutlets(snapshot, parsed), maxPerCategory), ct).ConfigureAwait(false));
+        AddGroup(groups, GlobalSearchCategory.Endpoint, await ResolveEndpointsAsync(Top(ScoreEndpoints(snapshot, parsed), maxPerCategory), ct).ConfigureAwait(false));
+        return groups;
+    }
+
+    // ===================== Carga =====================
+
+    private static async Task<Snapshot> LoadAsync(RackPulseDbContext db, ParsedQuery q, CancellationToken ct)
+    {
+        var racks = await db.Racks
+            .Select(r => new RackRow(r.Id, r.Name, r.Location, r.HeightU, r.Floor != null ? r.Floor.Name : null))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        var devices = await db.Devices
+            .Select(d => new DeviceRow(
+                d.Id, d.RackId, d.Name, d.Kind, d.Model, d.PositionU, d.HeightU,
+                d.Template != null ? d.Template.Vendor : null))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        var outlets = await db.Outlets
+            .Select(o => new OutletRow(o.Id, o.Code, o.Location, o.Label, o.Workstation, o.Room != null ? o.Room.Name : null))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        var endpoints = await db.Endpoints
+            .Select(e => new EndpointRow(e.Id, e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, e.Status))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        // Roseta (código y puesto) de cada equipo final, para encontrar un PC por su puesto.
+        var drops = await db.Connections
+            .Where(c => c.Kind == ConnectionKind.UserDrop && c.ToEndpointId != null && c.FromOutlet != null)
+            .Select(c => new { EndpointId = c.ToEndpointId!.Value, c.FromOutlet!.Code, c.FromOutlet.Workstation })
+            .ToListAsync(ct).ConfigureAwait(false);
+        var dropByEndpoint = new Dictionary<Guid, (string Code, string? Workstation)>();
+        foreach (var d in drops)
+        {
+            dropByEndpoint.TryAdd(d.EndpointId, (d.Code, d.Workstation));
+        }
+
+        var ports = await LoadPortCandidatesAsync(db, q, ct).ConfigureAwait(false);
+
+        // Puertos traseros de patch panel → su frontal (el que pinta RackCanvas).
+        var panelBackDevices = ports.Where(p => p.Face == RackFace.Back && p.DeviceKind == DeviceKind.PatchPanel)
+            .Select(p => p.DeviceId).Distinct().ToArray();
+        var panelFront = new Dictionary<(Guid DeviceId, int Number), Guid>();
+        if (panelBackDevices.Length > 0)
+        {
+            var fronts = await db.Ports
+                .Where(p => panelBackDevices.Contains(p.DeviceId) && p.Face == RackFace.Front)
+                .Select(p => new { p.Id, p.DeviceId, p.Number })
+                .ToListAsync(ct).ConfigureAwait(false);
+            foreach (var f in fronts)
+            {
+                panelFront.TryAdd((f.DeviceId, f.Number), f.Id);
+            }
+        }
+
+        return new Snapshot(racks, devices, ports, outlets, endpoints, dropByEndpoint, panelFront);
+    }
+
+    /// <summary>Prefiltro SQL de puertos: la palabra más larga (o el número de puerto) en cualquier campo.</summary>
+    private static async Task<List<PortRow>> LoadPortCandidatesAsync(RackPulseDbContext db, ParsedQuery q, CancellationToken ct)
+    {
+        var baseQuery = db.Ports.AsNoTracking();
+
+        var textToken = q.Tokens
+            .Where(t => t.PortNumber is null)
+            .OrderByDescending(t => t.Text.Length)
+            .Select(t => t.Text)
+            .FirstOrDefault();
+
+        if (textToken is not null)
+        {
+            // SQLite lower() solo pliega ASCII: suficiente para etiquetas de puertos, equipos y cables.
+            var like = textToken;
+            baseQuery = baseQuery.Where(p =>
+                (p.Label != null && p.Label.ToLower().Contains(like))
+                || (p.VlanLabel != null && p.VlanLabel.ToLower().Contains(like))
+                || (p.SpeedLabel != null && p.SpeedLabel.ToLower().Contains(like))
+                || p.Device!.Name.ToLower().Contains(like)
+                || p.Device.Rack!.Name.ToLower().Contains(like)
+                || db.Connections.Any(c => (c.FromPortId == p.Id || c.ToPortId == p.Id) && c.Label != null && c.Label.ToLower().Contains(like)));
+        }
+        else
+        {
+            var numbers = q.Tokens.Select(t => t.PortNumber!.Value).Distinct().ToArray();
+            baseQuery = baseQuery.Where(p => numbers.Contains(p.Number));
+        }
+
+        var rows = await baseQuery
+            .OrderBy(p => p.Device!.Rack!.Name).ThenByDescending(p => p.Device!.PositionU).ThenBy(p => p.Face).ThenBy(p => p.Number)
+            .Take(MaxPortCandidates)
+            .Select(p => new PortRow(
+                p.Id, p.DeviceId, p.Device!.RackId, p.Device.Rack!.Name, p.Device.Name, p.Device.Kind, p.Device.PositionU,
+                p.Face, p.Number, p.Label, p.VlanLabel, p.SpeedLabel, p.State,
+                db.Connections
+                    .Where(c => (c.FromPortId == p.Id || c.ToPortId == p.Id) && c.Label != null)
+                    .Select(c => c.Label)
+                    .FirstOrDefault()))
+            .ToListAsync(ct).ConfigureAwait(false);
+        return rows;
+    }
+
+    // ===================== Puntuación por categoría =====================
+
+    private static IEnumerable<GlobalSearchResultDto> ScoreRacks(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Rack;
+        var deviceCount = s.Devices.GroupBy(d => d.RackId).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var r in s.Racks)
+        {
+            var score = Score(q,
+                new Field(r.Name, KeyField),
+                new Field(r.Location, DetailField),
+                new Field(r.FloorName, ContextField));
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(r.Location, $"{r.HeightU}U · {deviceCount.GetValueOrDefault(r.Id)} equipos");
+            yield return new GlobalSearchResultDto(cat, Label(cat), r.Id, r.Name, subtitle, $"{r.HeightU}U", r.Id, null, null, score);
+        }
+    }
+
+    private static IEnumerable<GlobalSearchResultDto> ScoreDevices(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Device;
+        var rackNames = s.Racks.ToDictionary(r => r.Id, r => r.Name);
+        foreach (var d in s.Devices)
+        {
+            var rackName = rackNames.GetValueOrDefault(d.RackId) ?? string.Empty;
+            var kind = DeviceKindLabel(d.Kind);
+            var score = Score(q,
+                new Field(d.Name, KeyField),
+                new Field(d.Model, NameField),
+                new Field(d.Vendor, DetailField),
+                new Field(kind, DetailField),
+                new Field(rackName, ContextField));
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(Join(d.Vendor, d.Model), $"{kind} · {rackName} · U{d.PositionU}");
+            yield return new GlobalSearchResultDto(cat, Label(cat), d.Id, d.Name, subtitle, rackName, d.RackId, d.Id, null, score);
+        }
+    }
+
+    private static IEnumerable<GlobalSearchResultDto> ScorePorts(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Port;
+        foreach (var p in s.Ports)
+        {
+            var number = p.Number.ToString(CultureInfo.InvariantCulture);
+            var score = Score(q,
+                new[]
+                {
+                    new Field(number, NameField),
+                    new Field(p.Label, KeyField),
+                    new Field(p.CableLabel, KeyField),
+                    new Field(p.VlanLabel, DetailField),
+                    new Field(p.SpeedLabel, ContextField),
+                    new Field(p.DeviceName, NameField),
+                    new Field(p.RackName, ContextField),
+                },
+                p.Number,
+                null);
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            Guid? target = p.Face == RackFace.Front
+                ? p.Id
+                : p.DeviceKind == DeviceKind.PatchPanel && s.PanelFront.TryGetValue((p.DeviceId, p.Number), out var front) ? front : null;
+
+            var title = string.IsNullOrWhiteSpace(p.Label)
+                ? $"{p.DeviceName} · Puerto {number}"
+                : $"{p.DeviceName} · {p.Label} ({number})";
+            var face = p.Face == RackFace.Back ? "Trasera" : "Frontal";
+            var subtitle = Join($"{p.RackName} · U{p.DevicePositionU} · {face} · {PortStateLabel(p.State)}", p.CableLabel is null ? null : $"Cable {p.CableLabel}");
+            var badge = p.VlanLabel ?? p.SpeedLabel;
+            yield return new GlobalSearchResultDto(cat, Label(cat), p.Id, title, subtitle, badge, p.RackId, p.DeviceId, target, score);
+        }
+    }
+
+    private static IEnumerable<GlobalSearchResultDto> ScoreOutlets(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Outlet;
+        foreach (var o in s.Outlets)
+        {
+            var score = Score(q,
+                new Field(o.Code, KeyField),
+                new Field(o.Workstation, NameField),
+                new Field(o.Label, DetailField),
+                new Field(o.Location, DetailField),
+                new Field(o.RoomName, ContextField));
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(o.Location, o.Workstation is null ? null : $"Puesto {o.Workstation}");
+            yield return new GlobalSearchResultDto(cat, Label(cat), o.Id, o.Code, subtitle, o.Code, null, null, null, score);
+        }
+    }
+
+    private static IEnumerable<GlobalSearchResultDto> ScoreEndpoints(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Endpoint;
+        foreach (var e in s.Endpoints)
+        {
+            var hasDrop = s.DropByEndpoint.TryGetValue(e.Id, out var drop);
+            var kind = EndpointKindLabel(e.Kind);
+            var score = Score(q,
+                new[]
+                {
+                    new Field(e.Name, KeyField),
+                    new Field(e.Ip, KeyField),
+                    new Field(e.Mac, KeyField),
+                    new Field(e.AssignedTo, NameField),
+                    new Field(drop.Code, DetailField),
+                    new Field(drop.Workstation, DetailField),
+                    new Field(kind, ContextField),
+                    new Field(e.Status, ContextField),
+                },
+                null,
+                e.Mac);
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(Join(kind, e.AssignedTo), hasDrop ? $"Roseta {drop.Code}" : null);
+            var badge = e.Ip ?? e.Mac;
+            yield return new GlobalSearchResultDto(cat, Label(cat), e.Id, e.Name, subtitle, badge, null, null, null, score);
+        }
+    }
+
+    /// <summary>
+    /// Frontal y trasero de un mismo puerto de patch panel apuntan al mismo puerto del lienzo: se deja uno solo
+    /// (el de mayor puntuación; a igualdad, el frontal).
+    /// </summary>
+    private static IEnumerable<GlobalSearchResultDto> DedupePanelFaces(IEnumerable<GlobalSearchResultDto> items) =>
+        items
+            .GroupBy(i => i.TargetPortId ?? i.EntityId)
+            .Select(g => g
+                .OrderByDescending(i => i.MatchScore)
+                .ThenByDescending(i => i.EntityId == i.TargetPortId)
+                .First());
+
+    // ===================== Resolución por grafo =====================
+
+    private async Task<IReadOnlyList<GlobalSearchResultDto>> ResolveOutletsAsync(IReadOnlyList<GlobalSearchResultDto> items, CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
+        var resolved = new List<GlobalSearchResultDto>(items.Count);
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            var trace = await TryResolveAsync(() => _graph.ResolveFromOutletAsync(new OutletId(item.EntityId), ct)).ConfigureAwait(false);
+            resolved.Add(WithTarget(item, trace));
+        }
+
+        return resolved;
+    }
+
+    private async Task<IReadOnlyList<GlobalSearchResultDto>> ResolveEndpointsAsync(IReadOnlyList<GlobalSearchResultDto> items, CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            return items;
+        }
+
+        var resolved = new List<GlobalSearchResultDto>(items.Count);
+        foreach (var item in items)
+        {
+            ct.ThrowIfCancellationRequested();
+            var trace = await TryResolveAsync(() => _graph.ResolveFromEndpointAsync(new EndpointId(item.EntityId), ct)).ConfigureAwait(false);
+            resolved.Add(WithTarget(item, trace));
+        }
+
+        return resolved;
+    }
+
+    private static async Task<TraceResolutionResult?> TryResolveAsync(Func<ValueTask<TraceResolutionResult>> resolve)
+    {
+        try
+        {
+            return await resolve().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Un grafo inconsistente no debe dejar la búsqueda sin resultados: el elemento se muestra sin salto.
+            System.Diagnostics.Debug.WriteLine($"SqliteGlobalSearchService: no se pudo resolver la traza: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Puerto de salto: equipo activo del rack; si falta latiguillo, el puerto frontal del patch panel.</summary>
+    private static GlobalSearchResultDto WithTarget(GlobalSearchResultDto item, TraceResolutionResult? trace)
+    {
+        var port = trace is { IsFound: true } ? trace.SourceDevicePort ?? trace.PatchPanelPort : null;
+        if (port is null)
+        {
+            return item with { Subtitle = Join(item.Subtitle, "Sin conexión a rack") };
+        }
+
+        var where = $"{port.RackName} · {port.DeviceName} p.{port.PortNumber.ToString(CultureInfo.InvariantCulture)}";
+        return item with
+        {
+            Subtitle = Join(item.Subtitle, $"→ {where}"),
+            TargetRackId = port.RackId.Value,
+            TargetDeviceId = port.DeviceId.Value,
+            TargetPortId = port.PortId.Value,
+        };
+    }
+
+    // ===================== Puntuación =====================
+
+    private static int Score(ParsedQuery q, params Field[] fields) => Score(q, fields, null, null);
+
+    /// <summary>
+    /// Suma, por palabra, la mejor coincidencia ponderada; 0 si alguna palabra no aparece. Bonus si la consulta
+    /// completa coincide exactamente con un campo clave (código de roseta, IP, MAC, nombre).
+    /// </summary>
+    private static int Score(ParsedQuery q, Field[] fields, int? portNumber, string? mac)
+    {
+        var normalized = new string?[fields.Length];
+        for (var i = 0; i < fields.Length; i++)
+        {
+            normalized[i] = fields[i].Value is { Length: > 0 } v ? Normalize(v) : null;
+        }
+
+        var macHex = mac is { Length: > 0 } ? HexOnly(mac) : null;
+        var total = 0;
+        foreach (var token in q.Tokens)
+        {
+            var best = 0;
+            for (var i = 0; i < fields.Length; i++)
+            {
+                if (normalized[i] is { } value)
+                {
+                    best = Math.Max(best, Match(value, token.Text) * fields[i].Weight);
+                }
+            }
+
+            if (portNumber is int n && token.PortNumber == n)
+            {
+                best = Math.Max(best, 100 * NameField);
+            }
+
+            if (macHex is not null && token.Hex is { Length: >= 4 } hex)
+            {
+                var m = Match(macHex, hex);
+                best = Math.Max(best, m * KeyField);
+            }
+
+            if (best == 0)
+            {
+                return 0;
+            }
+
+            total += best;
+        }
+
+        // Coincidencia exacta de la consulta completa con un campo de peso alto: R-108, 10.0.20.15, una MAC…
+        for (var i = 0; i < fields.Length; i++)
+        {
+            if (fields[i].Weight >= NameField && normalized[i] == q.Full)
+            {
+                total += 1000;
+                break;
+            }
+        }
+
+        if (macHex is not null && q.FullHex is { Length: 12 } fullHex && macHex == fullHex)
+        {
+            total += 1000;
+        }
+
+        return total;
+    }
+
+    /// <summary>100 exacta · 60 prefijo · 40 inicio de palabra · 20 contenida · 0 nada.</summary>
+    private static int Match(string value, string token)
+    {
+        if (value.Length == token.Length)
+        {
+            return value == token ? 100 : 0;
+        }
+
+        var index = value.IndexOf(token, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            return 0;
+        }
+
+        if (index == 0)
+        {
+            return 60;
+        }
+
+        return char.IsLetterOrDigit(value[index - 1]) ? 20 : 40;
+    }
+
+    private static IReadOnlyList<GlobalSearchResultDto> Top(IEnumerable<GlobalSearchResultDto> items, int max) =>
+        items
+            .OrderByDescending(i => i.MatchScore)
+            .ThenBy(i => i.Title.Length)
+            .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
+            .Take(max)
+            .ToArray();
+
+    private static void AddGroup(List<GlobalSearchGroupDto> groups, GlobalSearchCategory category, IReadOnlyList<GlobalSearchResultDto> items)
+    {
+        if (items.Count > 0)
+        {
+            groups.Add(new GlobalSearchGroupDto(category, Label(category), items));
+        }
+    }
+
+    // ===================== Utilidades =====================
+
+    private static string Label(GlobalSearchCategory category) => GlobalSearchCategoryLabels.For(category);
+
+    private static string Join(string? a, string? b)
+    {
+        var hasA = !string.IsNullOrWhiteSpace(a);
+        var hasB = !string.IsNullOrWhiteSpace(b);
+        return hasA && hasB ? $"{a} · {b}" : hasA ? a! : hasB ? b! : string.Empty;
+    }
+
+    /// <summary>Minúsculas invariantes y sin diacríticos («Recepción» → «recepcion»).</summary>
+    internal static string Normalize(string value)
+    {
+        var decomposed = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var c in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                sb.Append(c);
+            }
+        }
+
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
+
+    private static string HexOnly(string value)
+    {
+        var sb = new StringBuilder(value.Length);
+        foreach (var c in value)
+        {
+            if (char.IsAsciiHexDigit(c))
+            {
+                sb.Append(char.ToLowerInvariant(c));
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static string DeviceKindLabel(DeviceKind kind) => kind switch
+    {
+        DeviceKind.Switch => "Switch",
+        DeviceKind.PatchPanel => "Patch panel",
+        DeviceKind.Router => "Router",
+        DeviceKind.Server => "Servidor",
+        DeviceKind.Ups => "SAI",
+        DeviceKind.Firewall => "Firewall",
+        DeviceKind.Accessory => "Accesorio",
+        _ => kind.ToString(),
+    };
+
+    private static string EndpointKindLabel(EndpointKind kind) => kind switch
+    {
+        EndpointKind.Pc => "PC",
+        EndpointKind.AccessPoint => "Punto de acceso",
+        EndpointKind.IpCamera => "Cámara IP",
+        EndpointKind.Printer => "Impresora",
+        _ => "Otro",
+    };
+
+    private static string PortStateLabel(PortLinkState state) => state switch
+    {
+        PortLinkState.Up => "Activo",
+        PortLinkState.Down => "Caído",
+        PortLinkState.Disabled => "Deshabilitado",
+        _ => "Libre",
+    };
+
+    [GeneratedRegex(@"^(?:p\.?|#|puerto)?(\d{1,4})$", RegexOptions.CultureInvariant)]
+    private static partial Regex PortNumberRegex();
+
+    [GeneratedRegex(@"^[0-9a-f]{2}([:\-.]?[0-9a-f]{2})+$", RegexOptions.CultureInvariant)]
+    private static partial Regex MacLikeRegex();
+
+    // ===================== Tipos internos =====================
+
+    private readonly record struct Field(string? Value, int Weight);
+
+    private sealed record Token(string Text, int? PortNumber, string? Hex);
+
+    private sealed record ParsedQuery(string Full, string? FullHex, IReadOnlyList<Token> Tokens)
+    {
+        public static ParsedQuery? Parse(string? query)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return null;
+            }
+
+            var full = Normalize(query);
+            var tokens = full
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Distinct(StringComparer.Ordinal)
+                .Select(t =>
+                {
+                    var m = PortNumberRegex().Match(t);
+                    int? number = m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+                    var hex = MacLikeRegex().IsMatch(t) ? HexOnly(t) : null;
+                    return new Token(t, number, hex);
+                })
+                .ToArray();
+
+            if (tokens.Length == 0)
+            {
+                return null;
+            }
+
+            var fullHex = MacLikeRegex().IsMatch(full) ? HexOnly(full) : null;
+            return new ParsedQuery(full, fullHex, tokens);
+        }
+    }
+
+    private sealed record Snapshot(
+        IReadOnlyList<RackRow> Racks,
+        IReadOnlyList<DeviceRow> Devices,
+        IReadOnlyList<PortRow> Ports,
+        IReadOnlyList<OutletRow> Outlets,
+        IReadOnlyList<EndpointRow> Endpoints,
+        IReadOnlyDictionary<Guid, (string Code, string? Workstation)> DropByEndpoint,
+        IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront);
+
+    private sealed record RackRow(Guid Id, string Name, string Location, int HeightU, string? FloorName);
+
+    private sealed record DeviceRow(Guid Id, Guid RackId, string Name, DeviceKind Kind, string Model, int PositionU, int HeightU, string? Vendor);
+
+    private sealed record PortRow(
+        Guid Id, Guid DeviceId, Guid RackId, string RackName, string DeviceName, DeviceKind DeviceKind, int DevicePositionU,
+        RackFace Face, int Number, string? Label, string? VlanLabel, string? SpeedLabel, PortLinkState State, string? CableLabel);
+
+    private sealed record OutletRow(Guid Id, string Code, string Location, string? Label, string? Workstation, string? RoomName);
+
+    private sealed record EndpointRow(Guid Id, string Name, EndpointKind Kind, string? Ip, string? Mac, string? AssignedTo, string? Status);
+}
