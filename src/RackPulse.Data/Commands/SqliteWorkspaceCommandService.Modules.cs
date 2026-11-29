@@ -1,0 +1,350 @@
+using Microsoft.EntityFrameworkCore;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Data.Entities;
+using RackPulse.Data.Services;
+
+namespace RackPulse.Data.Commands;
+
+/// <summary>Redes, librería, proyectos, usuarios/roles y configuración.</summary>
+public sealed partial class SqliteWorkspaceCommandService
+{
+    private static readonly string[] Themes = { "Dark", "Light", "System" };
+
+    // =================================================================================================
+    // Redes LAN/VLAN, WLAN y asignación de puertos
+    // =================================================================================================
+
+    /// <inheritdoc />
+    public Task<CommandResult<NetworkDto>> SaveNetworkAsync(NetworkDto network, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(network);
+        if (string.IsNullOrWhiteSpace(network.Name)) return Task.FromResult(CommandGuard.Required<NetworkDto>("El nombre de la red"));
+        if (string.IsNullOrWhiteSpace(network.Cidr)) return Task.FromResult(CommandGuard.Required<NetworkDto>("La subred (CIDR)"));
+        return CommandGuard.DelegateAsync(() => _networks.SaveNetworkAsync(network with { Name = network.Name.Trim(), Cidr = network.Cidr.Trim() }, ct));
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeleteNetworkAsync(NetworkId networkId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            var tag = await _factory.ReadAsync((db, token) => db.Networks.Where(n => n.Id == networkId.Value)
+                .Select(n => new { n.VlanTag }).FirstOrDefaultAsync(token), ct).ConfigureAwait(false);
+            if (tag is null) return CommandResult.NotFound("La red no existe.", networkId.Value);
+            var portIds = await _factory.ReadAsync((db, token) => db.PortAssignments
+                .Where(a => a.NetworkId == networkId.Value && a.PortId != null).Select(a => a.PortId!.Value).Distinct().ToListAsync(token), ct).ConfigureAwait(false);
+            var result = await CommandGuard.DelegateAsync(() => _networks.DeleteNetworkAsync(networkId, ct)).ConfigureAwait(false);
+            if (result.Succeeded && portIds.Count > 0) await SyncPortVlanLabelsAsync(portIds, ct).ConfigureAwait(false);
+            return result;
+        });
+
+    /// <inheritdoc />
+    public Task<CommandResult<WlanDto>> SaveWlanAsync(WlanDto wlan, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(wlan);
+        if (string.IsNullOrWhiteSpace(wlan.Ssid)) return Task.FromResult(CommandGuard.Required<WlanDto>("El SSID"));
+        return CommandGuard.DelegateAsync(() => _networks.SaveWlanAsync(wlan with { Ssid = wlan.Ssid.Trim() }, ct));
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeleteWlanAsync(WlanId wlanId, CancellationToken ct = default)
+        => CommandGuard.DelegateAsync(() => _networks.DeleteWlanAsync(wlanId, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult> AssignPortAsync(FloorId floorId, PortAssignmentDto assignment, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        return CommandGuard.RunAsync(async () =>
+        {
+            if (assignment.PortId is { } p
+                && !await _factory.ReadAsync((db, token) => db.Ports.AnyAsync(x => x.Id == p.Value, token), ct).ConfigureAwait(false))
+            {
+                return CommandResult.NotFound("El puerto no existe.", p.Value);
+            }
+            if (assignment.OutletId is { } o
+                && !await _factory.ReadAsync((db, token) => db.Outlets.AnyAsync(x => x.Id == o.Value, token), ct).ConfigureAwait(false))
+            {
+                return CommandResult.NotFound("La roseta no existe.", o.Value);
+            }
+            var result = await CommandGuard.DelegateAsync(() => _networks.AssignAsync(floorId, assignment, ct)).ConfigureAwait(false);
+            if (result.Succeeded && assignment.PortId is { } port) await SyncPortVlanLabelsAsync(new[] { port.Value }, ct).ConfigureAwait(false);
+            return result;
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> UnassignPortAsync(FloorId floorId, PortId? portId, OutletId? outletId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            if (portId is null && outletId is null) return CommandResult.Fail(CommandErrorCode.InvalidInput, "Indica un puerto o una roseta.");
+            var result = await CommandGuard.DelegateAsync(() => _networks.UnassignAsync(floorId, portId, outletId, ct)).ConfigureAwait(false);
+            if (result.Succeeded && portId is { } port) await SyncPortVlanLabelsAsync(new[] { port.Value }, ct).ConfigureAwait(false);
+            return result;
+        });
+
+    /// <summary>
+    /// Refleja en <see cref="PortEntity.VlanLabel"/> la VLAN cableada asignada al puerto («VLAN 20»), o la quita si ya no
+    /// tiene asignación. Invalida el grafo si algún puerto cambia (el tooltip muestra la VLAN).
+    /// </summary>
+    private async Task SyncPortVlanLabelsAsync(IReadOnlyCollection<Guid> portIds, CancellationToken ct)
+    {
+        var changed = await _factory.WriteAsync(async (db, token) =>
+        {
+            var ids = portIds.ToList();
+            var ports = await db.Ports.Where(p => ids.Contains(p.Id)).ToListAsync(token).ConfigureAwait(false);
+            var nullable = ids.Select(i => (Guid?)i).ToList();
+            var tags = await db.PortAssignments.Where(a => !a.IsWireless && nullable.Contains(a.PortId))
+                .OrderByDescending(a => a.SortOrder)
+                .Select(a => new { PortId = a.PortId!.Value, a.Network!.VlanTag, a.Network.Name })
+                .ToListAsync(token).ConfigureAwait(false);
+            var count = 0;
+            foreach (var port in ports)
+            {
+                var latest = tags.FirstOrDefault(t => t.PortId == port.Id);
+                var label = latest is null ? null : latest.VlanTag is { } tag ? $"VLAN {tag}" : latest.Name;
+                if (label == port.VlanLabel || (latest is null && port.VlanLabel is null)) continue;
+                port.VlanLabel = label;
+                count++;
+            }
+            if (count > 0) await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return count;
+        }, ct).ConfigureAwait(false);
+        if (changed > 0) _graph.Invalidate();
+    }
+
+    // =================================================================================================
+    // Librería de plantillas Front/Back
+    // =================================================================================================
+
+    /// <inheritdoc />
+    public Task<CommandResult<DeviceTemplateDto>> SaveTemplateAsync(DeviceTemplateDto template, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        if (string.IsNullOrWhiteSpace(template.Vendor) || string.IsNullOrWhiteSpace(template.Model))
+            return Task.FromResult(CommandGuard.Required<DeviceTemplateDto>("El fabricante y el modelo"));
+        if (template.Kind == DeviceKind.PatchPanel && template.Ports.Any(p => p.Medium != PortMedium.Rj45))
+            return Task.FromResult(CommandGuard.Invalid<DeviceTemplateDto>("Un patch panel solo admite puertos RJ45."));
+        return CommandGuard.DelegateAsync(() => _library.SaveTemplateAsync(template with { Vendor = template.Vendor.Trim(), Model = template.Model.Trim() }, ct));
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeleteTemplateAsync(DeviceTemplateId templateId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            var exists = await _factory.ReadAsync((db, token) => db.DeviceTemplates.AnyAsync(t => t.Id == templateId.Value, token), ct).ConfigureAwait(false);
+            if (!exists) return CommandResult.NotFound("La plantilla no existe.", templateId.Value);
+            return await CommandGuard.DelegateAsync(() => _library.DeleteTemplateAsync(templateId, ct)).ConfigureAwait(false);
+        });
+
+    /// <inheritdoc />
+    public Task<CommandResult<RackDeviceDto>> ApplyTemplateToRackAsync(RackId rackId, DeviceTemplateId templateId, int positionU, string? deviceName = null, CancellationToken ct = default)
+        // Pasa por IRackCommandService.CreateDeviceAsync: misma validación de U/nombre, puertos Front/Back, Actividad e invalidación.
+        => _racks.CreateDeviceAsync(new CreateDeviceCommand(rackId, DeviceKind.Accessory, positionU, Name: deviceName, TemplateId: templateId), ct);
+
+    // =================================================================================================
+    // Proyectos
+    // =================================================================================================
+
+    /// <inheritdoc />
+    public Task<CommandResult<ProjectDto>> SaveProjectAsync(ProjectDto project, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return CommandGuard.RunAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(project.Name)) return CommandGuard.Required<ProjectDto>("El nombre del proyecto");
+            var code = CommandGuard.Clean(project.Code);
+            if (code is not null)
+            {
+                var selfId = project.Id.Value;
+                var clash = await _factory.ReadAsync((db, token) => db.Projects.AnyAsync(p => p.Id != selfId && p.Code == code, token), ct).ConfigureAwait(false);
+                if (clash) return CommandGuard.Conflict<ProjectDto>($"Ya existe un proyecto con el código '{code}'.");
+            }
+            var saved = await _projects.SaveProjectAsync(project with { Name = project.Name.Trim(), Code = code ?? string.Empty }, ct).ConfigureAwait(false);
+            return CommandResult<ProjectDto>.Ok(saved);
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeleteProjectAsync(ProjectId projectId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        {
+            var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
+            if (project is null) return CommandResult.NotFound("El proyecto no existe.", projectId.Value);
+            db.Projects.Remove(project); // vínculos con locales y racks en cascada
+            await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, "Proyecto eliminado", $"{project.Code} · {project.Name}", ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return CommandResult.Ok();
+        }, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult> LinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
+        => CommandGuard.DelegateAsync(() => _projects.LinkSiteAsync(projectId, siteId, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult> UnlinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
+        => CommandGuard.DelegateAsync(() => _projects.UnlinkSiteAsync(projectId, siteId, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult> LinkRackAsync(ProjectId projectId, RackId rackId, CancellationToken ct = default)
+        => RelinkRackAsync(projectId, rackId, link: true, ct);
+
+    /// <inheritdoc />
+    public Task<CommandResult> UnlinkRackAsync(ProjectId projectId, RackId rackId, CancellationToken ct = default)
+        => RelinkRackAsync(projectId, rackId, link: false, ct);
+
+    private Task<CommandResult> RelinkRackAsync(ProjectId projectId, RackId rackId, bool link, CancellationToken ct)
+        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        {
+            var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
+            if (project is null) return CommandResult.NotFound("El proyecto no existe.", projectId.Value);
+            var rack = await db.Racks.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rackId.Value, token).ConfigureAwait(false);
+            if (rack is null) return CommandResult.NotFound("El rack no existe.", rackId.Value);
+            var existing = await db.ProjectRacks.FirstOrDefaultAsync(l => l.ProjectId == project.Id && l.RackId == rack.Id, token).ConfigureAwait(false);
+            if ((existing is not null) == link) return CommandResult.Ok();
+            if (link)
+            {
+                var order = await db.ProjectRacks.Where(l => l.ProjectId == project.Id).Select(l => (int?)l.SortOrder).MaxAsync(token).ConfigureAwait(false) ?? -1;
+                db.ProjectRacks.Add(new ProjectRackEntity { ProjectId = project.Id, RackId = rack.Id, SortOrder = order + 1 });
+            }
+            else
+            {
+                db.ProjectRacks.Remove(existing!);
+            }
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+                link ? $"Rack vinculado: {rack.Name}" : $"Rack desvinculado: {rack.Name}", $"{project.Code} · {project.Name}", ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return CommandResult.Ok();
+        }, ct));
+
+    // =================================================================================================
+    // Usuarios, roles y permisos
+    // =================================================================================================
+
+    /// <inheritdoc />
+    public Task<CommandResult<UserDto>> InviteUserAsync(UserDto user, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return CommandGuard.DelegateAsync(() => _users.InviteAsync(user with { Name = user.Name.Trim(), Email = user.Email.Trim() }, ct));
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult<UserDto>> UpdateUserAsync(UserDto user, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return CommandGuard.RunAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(user.Name) || !user.Email.Contains('@', StringComparison.Ordinal))
+                return CommandGuard.Invalid<UserDto>("El usuario necesita nombre y un correo válido.", user.Id.Value);
+            var email = user.Email.Trim();
+            var clash = await _factory.ReadAsync(async (db, token) =>
+                (await db.Users.Where(u => u.Id != user.Id.Value).Select(u => u.Email).ToListAsync(token).ConfigureAwait(false))
+                    .Any(e => string.Equals(e, email, StringComparison.OrdinalIgnoreCase)), ct).ConfigureAwait(false);
+            if (clash) return CommandGuard.Conflict<UserDto>($"Ya existe otro usuario con el correo {email}.", user.Id.Value);
+            var saved = user with { Name = user.Name.Trim(), Email = email };
+            await _users.UpdateUserAsync(saved, ct).ConfigureAwait(false);
+            return CommandResult<UserDto>.Ok(saved);
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeactivateUserAsync(UserId userId, CancellationToken ct = default)
+        => CommandGuard.DelegateAsync(() => _users.DeactivateAsync(userId, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult> DeleteUserAsync(UserId userId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, token).ConfigureAwait(false);
+            if (user is null) return CommandResult.NotFound("El usuario no existe.", userId.Value);
+            if (user.Role == UserRole.Owner && user.Active
+                && await db.Users.CountAsync(u => u.Role == UserRole.Owner && u.Active, token).ConfigureAwait(false) == 1)
+            {
+                return CommandResult.Fail(CommandErrorCode.InUse, "No se puede borrar al único propietario activo de la organización.", user.Id);
+            }
+            db.Users.Remove(user); // la actividad conserva UserName (FK a NULL)
+            await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.User, "Usuario eliminado", user.Name, ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return CommandResult.Ok();
+        }, ct));
+
+    /// <inheritdoc />
+    public Task<CommandResult<RoleDto>> UpdateRoleAsync(UserRole role, Permission defaults, string? displayName = null, bool applyToExistingUsers = false, CancellationToken ct = default)
+        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        {
+            if (role == UserRole.Owner && !defaults.HasFlag(Permission.ManageUsers))
+                return CommandGuard.Invalid<RoleDto>("El rol Propietario debe conservar el permiso de gestionar usuarios.");
+            var entity = await db.Roles.FirstOrDefaultAsync(r => r.Role == role, token).ConfigureAwait(false);
+            if (entity is null)
+            {
+                entity = new RoleEntity { Id = Guid.NewGuid(), Role = role, DisplayName = role.ToString() };
+                db.Roles.Add(entity);
+            }
+            entity.DefaultPermissions = defaults;
+            if (CommandGuard.Clean(displayName) is { } name) entity.DisplayName = name;
+            var affected = 0;
+            if (applyToExistingUsers)
+            {
+                foreach (var u in await db.Users.Where(u => u.Role == role).ToListAsync(token).ConfigureAwait(false))
+                {
+                    u.Permissions = defaults;
+                    affected++;
+                }
+            }
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.User,
+                $"Permisos por defecto del rol actualizados: {defaults}{(applyToExistingUsers ? $" · aplicados a {affected} usuario(s)" : string.Empty)}",
+                entity.DisplayName, ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return CommandResult<RoleDto>.Ok(new RoleDto(new RoleId(entity.Id), entity.Role, entity.DisplayName, entity.DefaultPermissions));
+        }, ct));
+
+    // =================================================================================================
+    // Configuración
+    // =================================================================================================
+
+    /// <inheritdoc />
+    public Task<CommandResult<MapSettingsDto>> SaveMapSettingsAsync(MapSettingsDto settings, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.DefaultZoom is < 0 or > 22) return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>("El zoom por defecto debe estar entre 0 y 22."));
+        if (settings.DefaultCenter.Lat is < -90 or > 90 || settings.DefaultCenter.Lon is < -180 or > 180)
+            return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>("El centro del mapa no es válido."));
+        return CommandGuard.RunAsync(async () =>
+        {
+            await _settings.SaveMapSettingsAsync(settings, ct).ConfigureAwait(false);
+            return CommandResult<MapSettingsDto>.Ok(settings);
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<CommandResult> SetThemeAsync(string theme, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            var match = Themes.FirstOrDefault(t => string.Equals(t, theme?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (match is null) return CommandResult.Fail(CommandErrorCode.InvalidInput, $"Tema no admitido. Usa {string.Join(", ", Themes)}.");
+            return await _factory.WriteAsync(async (db, token) =>
+            {
+                var s = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, token).ConfigureAwait(false);
+                if (s is null)
+                {
+                    var defaults = SqliteAppSettingsService.DefaultMapSettings;
+                    s = new AppSettingsEntity
+                    {
+                        MapProvider = defaults.Provider,
+                        MapStyleUrl = defaults.StyleUrl,
+                        MapTileUrlTemplate = defaults.TileUrlTemplate,
+                        MapAttribution = defaults.Attribution,
+                        MapCenterLatitude = defaults.DefaultCenter.Lat,
+                        MapCenterLongitude = defaults.DefaultCenter.Lon,
+                        MapDefaultZoom = defaults.DefaultZoom,
+                    };
+                    db.AppSettings.Add(s);
+                }
+                if (s.Theme == match && db.Entry(s).State != EntityState.Added) return CommandResult.Ok();
+                s.Theme = match;
+                await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings, $"Tema: {match}", "Configuración · Apariencia y mapa", ct: token).ConfigureAwait(false);
+                await db.SaveChangesAsync(token).ConfigureAwait(false);
+                return CommandResult.Ok();
+            }, ct).ConfigureAwait(false);
+        });
+}
