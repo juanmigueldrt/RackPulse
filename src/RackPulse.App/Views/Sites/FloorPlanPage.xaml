@@ -249,6 +249,65 @@
                 <TextBlock Style="{StaticResource MetricLabelStyle}" Text="Rosetas" />
             </StackPanel>
 
+            <!--  P1 · ORC-208: escala + plano de fondo (subir / quitar / opacidad) + calibrar escala.  -->
+            <StackPanel
+                Grid.Column="4"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <floor:PlanScaleBar x:Name="ScaleBar" Margin="0,0,8,0" />
+                <Slider
+                    x:Name="PlanOpacitySlider"
+                    Width="96"
+                    VerticalAlignment="Center"
+                    Maximum="100"
+                    Minimum="10"
+                    StepFrequency="5"
+                    Value="65"
+                    Visibility="Collapsed"
+                    ValueChanged="PlanOpacitySlider_ValueChanged"
+                    ToolTipService.ToolTip="Opacidad del plano de fondo"
+                    AutomationProperties.Name="Opacidad del plano de fondo" />
+                <Button
+                    x:Name="UploadPlanButton"
+                    AutomationProperties.Name="Subir plano"
+                    Click="UploadPlanButton_Click"
+                    IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    FontFamily="{StaticResource RpFontFamily}"
+                    ToolTipService.ToolTip="Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE898;" />
+                        <TextBlock Text="Subir plano" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="RemovePlanButton"
+                    AutomationProperties.Name="Quitar plano"
+                    Click="RemovePlanButton_Click"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    Visibility="Collapsed"
+                    ToolTipService.ToolTip="Quitar el plano de fondo de esta planta">
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
+                </Button>
+                <ToggleButton
+                    x:Name="CalibrateScaleButton"
+                    Height="30"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Calibrar escala"
+                    Click="CalibrateScaleButton_Click"
+                    CornerRadius="{StaticResource RpCornerRadius}"
+                    FontSize="12"
+                    ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xECC6;" />
+                        <TextBlock Text="Calibrar escala" />
+                    </StackPanel>
+                </ToggleButton>
+            </StackPanel>
+
             <StackPanel
                 Grid.Column="5"
                 VerticalAlignment="Center"
@@ -309,6 +368,29 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+            <!--  P1 · ORC-208: pista de la herramienta «Calibrar escala».  -->
+            <Border
+                x:Name="CalibrationBanner"
+                Margin="16"
+                Padding="12,6"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource RpElevatedBrush}"
+                BorderBrush="{ThemeResource RpPoeBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RpCornerRadius}"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
+                    <TextBlock
+                        x:Name="CalibrationBannerText"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource RpTextPrimaryBrush}"
+                        Style="{StaticResource RpCaptionTextStyle}" />
+                </StackPanel>
+            </Border>
             <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"

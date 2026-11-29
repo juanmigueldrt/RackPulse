@@ -32,6 +32,7 @@ public sealed partial class FloorPlanPage : Page
     private readonly RoomLayer _rooms = new();
     private readonly PlanRackMarkerLayer _racks = new();
     private readonly OutletLayer _outlets = new();
+    private readonly ScaleCalibrationLayer _calibration = new();
     private readonly PageGate _gate;
     private bool _fitPending;
 
@@ -43,11 +44,19 @@ public sealed partial class FloorPlanPage : Page
         // P1 · ORC-207 / ORC-210: «+ Planta» sobre el local activo y «+ Sala» sobre la planta activa.
         _gate = new PageGate(this)
             .Add(NewFloorButton, Permission.EditRacks, () => ViewModel.ActiveSite is { } site ? ResourceScopeTarget.Of(site.Id) : ResourceScopeTarget.Organization, "crear plantas en este local")
-            .Add(NewRoomButton, Permission.EditRacks, RoomTarget, "crear salas en esta planta");
+            .Add(NewRoomButton, Permission.EditRacks, RoomTarget, "crear salas en esta planta")
+            .Add(UploadPlanButton, Permission.EditRacks, RoomTarget, "subir el plano de esta planta")
+            .Add(RemovePlanButton, Permission.EditRacks, RoomTarget, "quitar el plano de esta planta")
+            .Add(CalibrateScaleButton, Permission.EditRacks, RoomTarget, "calibrar la escala de esta planta");
 
         PlanCanvas.AddLayer(_rooms);
         PlanCanvas.AddLayer(_racks);
         PlanCanvas.AddLayer(_outlets);
+        PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
+        _calibration.PhaseChanged += Calibration_PhaseChanged;
+        _calibration.Measured += Calibration_Measured;
+        _calibration.TooClose += Calibration_TooClose;
+        PreviewKeyDown += Page_PreviewKeyDown;
 
         _outlets.OutletClicked += OnOutletClicked;
         _rooms.RoomClicked += OnRoomClicked;
@@ -70,6 +79,7 @@ public sealed partial class FloorPlanPage : Page
         base.OnNavigatedFrom(e);
         ViewModel.PlanLoaded -= OnPlanLoaded;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _calibration.Stop();
     }
 
     // El objetivo de «+ Planta» / «+ Sala» depende del local y la planta activos.
@@ -84,6 +94,7 @@ public sealed partial class FloorPlanPage : Page
     private void OnPlanLoaded(object? sender, FloorPlanDto plan)
     {
         PlanCanvas.Load(plan);
+        UpdatePlanBackgroundUi(plan);
         _rooms.HighlightRoom(null);
         _outlets.SelectOutlet(null);
 
@@ -119,6 +130,7 @@ public sealed partial class FloorPlanPage : Page
         factor = Math.Clamp(factor, MinZoom, MaxZoom);
         PlanScroller.ChangeView(0, 0, factor, disableAnimation: true);
         UpdateZoomText(factor);
+        ScaleBar.Zoom = factor;
     }
 
     private void SetZoom(float factor)
@@ -139,8 +151,14 @@ public sealed partial class FloorPlanPage : Page
     private void UpdateZoomText(float factor) =>
         ZoomText.Text = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Round(factor * 100):0} %");
 
-    private void PlanScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) =>
+    private void PlanScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
         UpdateZoomText(PlanScroller.ZoomFactor);
+        if (!e.IsIntermediate)
+        {
+            ScaleBar.Zoom = PlanScroller.ZoomFactor;
+        }
+    }
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetZoom(PlanScroller.ZoomFactor * ZoomStep);
 
@@ -201,6 +219,130 @@ public sealed partial class FloorPlanPage : Page
         if (SelectedRoomOnActiveFloor is { } room)
         {
             await PdfExportPresenter.ExportAsync(PdfInfoBar, ExportPdfButton, PdfReportScopeKind.Room, room.Room.Id.Value, room.Name);
+        }
+    }
+
+    // ===================== P1 · ORC-208: plano de fondo y escala =====================
+
+    private void UpdatePlanBackgroundUi(FloorPlanDto plan)
+    {
+        ScaleBar.PxPerMeter = plan.PxPerMeter;
+        ScaleBar.Zoom = PlanScroller.ZoomFactor;
+        var hasImage = plan.PlanImage is not null;
+        RemovePlanButton.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
+        PlanOpacitySlider.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(UploadPlanButton, hasImage
+            ? "Reemplazar el plano de fondo (" + FloorPlanBackgroundPresenter.Describe(plan.PlanImage) + ")"
+            : "Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)");
+    }
+
+    private async void UploadPlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PlanCanvas.CurrentPlan is not { } plan
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(plan.FloorId), "subir el plano de esta planta"))
+        {
+            return;
+        }
+
+        _calibration.Stop();
+        if (await FloorPlanBackgroundPresenter.UploadAsync(this, PdfInfoBar, plan) is { } floor)
+        {
+            _selectedRoom = null;
+            await ViewModel.LoadAsync(floor.Id);
+        }
+    }
+
+    private async void RemovePlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PlanCanvas.CurrentPlan is not { } plan
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(plan.FloorId), "quitar el plano de esta planta"))
+        {
+            return;
+        }
+
+        _calibration.Stop();
+        if (await FloorPlanBackgroundPresenter.RemoveAsync(this, PdfInfoBar, plan) is { } floor)
+        {
+            _selectedRoom = null;
+            await ViewModel.LoadAsync(floor.Id);
+        }
+    }
+
+    private async void CalibrateScaleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_calibration.IsActive)
+        {
+            _calibration.Cancel();
+            return;
+        }
+
+        CalibrateScaleButton.IsChecked = false;
+        if (PlanCanvas.CurrentPlan is not { } plan
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(plan.FloorId), "calibrar la escala de esta planta"))
+        {
+            return;
+        }
+
+        _calibration.Start();
+        PlanScroller.Focus(FocusState.Programmatic);
+    }
+
+    private void Page_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && _calibration.IsActive)
+        {
+            _calibration.Cancel();
+            e.Handled = true;
+        }
+    }
+
+    private void Calibration_PhaseChanged(object? sender, EventArgs e)
+    {
+        var active = _calibration.IsActive;
+        CalibrateScaleButton.IsChecked = active;
+        CalibrationBanner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        CalibrationBannerText.Text = _calibration.HintText;
+    }
+
+    private void Calibration_TooClose(object? sender, EventArgs e)
+    {
+        PdfInfoBar.ActionButton = null;
+        Dialogs.CommandFeedback.Show(
+            PdfInfoBar,
+            InfoBarSeverity.Warning,
+            "Puntos demasiado juntos",
+            $"Marca dos puntos separados al menos {ScaleCalibrationLayer.MinDistancePx:0} px. Vuelve a marcar el punto A.");
+    }
+
+    private async void Calibration_Measured(object? sender, ScaleMeasurement measurement)
+    {
+        if (PlanCanvas.CurrentPlan is not { } plan)
+        {
+            _calibration.Stop();
+            return;
+        }
+
+        var (outcome, floor) = await FloorPlanBackgroundPresenter.CalibrateAsync(this, PdfInfoBar, plan, measurement);
+        switch (outcome)
+        {
+            case ScaleCalibrationOutcome.Retry:
+                _calibration.Restart();
+                break;
+            case ScaleCalibrationOutcome.Applied when floor is not null:
+                _calibration.Stop();
+                await ViewModel.LoadAsync(floor.Id);
+                break;
+            default:
+                _calibration.Stop();
+                break;
+        }
+    }
+
+    private void PlanOpacitySlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (PlanCanvas is not null)
+        {
+            PlanCanvas.PlanImageOpacity = e.NewValue / 100.0;
         }
     }
 

@@ -31,6 +31,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly RackPlanBackdropLayer _backdrop = new();
     private readonly CableRoutingLayer _cables = new();
     private readonly RackPlacementLayer _racks = new() { IsEditable = true };
+    private readonly ScaleCalibrationLayer _calibration = new();
     private CancellationTokenSource? _loadCts;
     private bool _syncingFloor;
     private bool _syncingCable;
@@ -46,6 +47,7 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_cables);
         PlanCanvas.AddLayer(_racks);
+        PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
         _cables.Tool.EditService = ViewModel.EditService;
 
         PlanScrollViewer.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanScrollViewer_PointerPressed), true);
@@ -56,7 +58,10 @@ public sealed partial class FloorPlanEditorPage : Page
             .Add(NewFloorButton, Permission.EditRacks, SiteTarget, "crear plantas en este local")
             .Add(NewRoomButton, Permission.EditRacks, FloorTarget, "crear salas en esta planta")
             .Add(SelectToolButton, Permission.EditRacks, FloorTarget, "mover racks en esta planta")
-            .Add(CableToolButton, Permission.EditCabling, FloorTarget, "trazar cables en esta planta");
+            .Add(CableToolButton, Permission.EditCabling, FloorTarget, "trazar cables en esta planta")
+            .Add(UploadPlanButton, Permission.EditRacks, FloorTarget, "subir el plano de esta planta")
+            .Add(RemovePlanButton, Permission.EditRacks, FloorTarget, "quitar el plano de esta planta")
+            .Add(CalibrateScaleButton, Permission.EditRacks, FloorTarget, "calibrar la escala de esta planta");
         _gate.Changed += (_, _) => _ = ApplyEditPermissionsAsync();
     }
 
@@ -87,6 +92,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _loadCts?.Dispose();
         _loadCts = null;
         _cables.Tool.Cancel();
+        _calibration.Stop();
         Detach();
     }
 
@@ -108,6 +114,9 @@ public sealed partial class FloorPlanEditorPage : Page
         _cables.DeleteRequested += Cables_DeleteRequested;
         _racks.RackMoveRequested += Racks_RackMoveRequested;
         _racks.SelectedRackChanged += Racks_SelectedRackChanged;
+        _calibration.PhaseChanged += Calibration_PhaseChanged;
+        _calibration.Measured += Calibration_Measured;
+        _calibration.TooClose += Calibration_TooClose;
     }
 
     private void Detach()
@@ -126,6 +135,9 @@ public sealed partial class FloorPlanEditorPage : Page
         _cables.DeleteRequested -= Cables_DeleteRequested;
         _racks.RackMoveRequested -= Racks_RackMoveRequested;
         _racks.SelectedRackChanged -= Racks_SelectedRackChanged;
+        _calibration.PhaseChanged -= Calibration_PhaseChanged;
+        _calibration.Measured -= Calibration_Measured;
+        _calibration.TooClose -= Calibration_TooClose;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -167,6 +179,11 @@ public sealed partial class FloorPlanEditorPage : Page
 
             _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable;
             _racks.IsEditable = canRacks;
+            if (!canRacks && _calibration.IsActive)
+            {
+                _calibration.Stop();
+            }
+
             if (!canCable && !canRacks)
             {
                 ViewModel.StatusText = "Solo lectura: " + _gate.DeniedReason(Permission.EditCabling | Permission.EditRacks, "editar esta planta");
@@ -240,7 +257,134 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         PlanCanvas.Load(plan);
+        UpdatePlanBackgroundUi(plan);
         FitToView(animate: false);
+    }
+
+    // ===================== P1 · ORC-208: plano de fondo y escala =====================
+
+    private void UpdatePlanBackgroundUi(FloorPlanDto plan)
+    {
+        ScaleBar.PxPerMeter = plan.PxPerMeter;
+        ScaleBar.Zoom = PlanScrollViewer.ZoomFactor;
+        var image = plan.PlanImage;
+        RemovePlanButton.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        OpacityRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        PlanImageInfoText.Text = FloorPlanBackgroundPresenter.Describe(image);
+        ToolTipService.SetToolTip(PlanImageInfoText, image?.ImagePath);
+    }
+
+    private async void UploadPlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Plan is not { } plan
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "subir el plano de esta planta"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        _calibration.Stop();
+        if (await FloorPlanBackgroundPresenter.UploadAsync(this, StructureInfoBar, plan) is { } floor)
+        {
+            await ReloadAsync(floor.Id);
+        }
+    }
+
+    private async void RemovePlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Plan is not { } plan
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "quitar el plano de esta planta"))
+        {
+            return;
+        }
+
+        _calibration.Stop();
+        if (await FloorPlanBackgroundPresenter.RemoveAsync(this, StructureInfoBar, plan) is { } floor)
+        {
+            await ReloadAsync(floor.Id);
+        }
+    }
+
+    private async void CalibrateScaleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_calibration.IsActive)
+        {
+            _calibration.Cancel();
+            return;
+        }
+
+        CalibrateScaleButton.IsChecked = false;
+        if (ViewModel.Plan is null
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "calibrar la escala de esta planta"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        _calibration.Start();
+        PlanScrollViewer.Focus(FocusState.Programmatic);
+    }
+
+    private void Calibration_PhaseChanged(object? sender, EventArgs e)
+    {
+        var active = _calibration.IsActive;
+        CalibrateScaleButton.IsChecked = active;
+        CalibrationBanner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        CalibrationBannerText.Text = _calibration.HintText;
+        if (active)
+        {
+            _cables.Tool.IsActive = false;
+            ViewModel.StatusText = _calibration.HintText;
+        }
+        else
+        {
+            ApplyTool(ViewModel.Tool);
+            _ = ApplyEditPermissionsAsync();
+        }
+    }
+
+    private void Calibration_TooClose(object? sender, EventArgs e)
+    {
+        StructureInfoBar.ActionButton = null;
+        Dialogs.CommandFeedback.Show(
+            StructureInfoBar,
+            InfoBarSeverity.Warning,
+            "Puntos demasiado juntos",
+            string.Create(CultureInfo.CurrentCulture, $"Marca dos puntos separados al menos {ScaleCalibrationLayer.MinDistancePx:0} px. Vuelve a marcar el punto A."));
+    }
+
+    private async void Calibration_Measured(object? sender, ScaleMeasurement measurement)
+    {
+        if (ViewModel.Plan is not { } plan)
+        {
+            _calibration.Stop();
+            return;
+        }
+
+        var (outcome, floor) = await FloorPlanBackgroundPresenter.CalibrateAsync(this, StructureInfoBar, plan, measurement);
+        switch (outcome)
+        {
+            case ScaleCalibrationOutcome.Retry:
+                _calibration.Restart();
+                break;
+            case ScaleCalibrationOutcome.Applied when floor is not null:
+                _calibration.Stop();
+                await ReloadAsync(floor.Id);
+                break;
+            default:
+                _calibration.Stop();
+                break;
+        }
+
+        PlanScrollViewer.Focus(FocusState.Programmatic);
+    }
+
+    private void PlanOpacitySlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (PlanCanvas is not null)
+        {
+            PlanCanvas.PlanImageOpacity = e.NewValue / 100.0;
+        }
     }
 
     private void SyncFloorCombo()
@@ -476,6 +620,7 @@ public sealed partial class FloorPlanEditorPage : Page
         var zoom = (float)Math.Clamp(Math.Min(viewportWidth / contentWidth, viewportHeight / contentHeight), MinZoom, 2);
         PlanScrollViewer.ChangeView(0, 0, zoom, !animate);
         UpdateZoomLabel(zoom);
+        ScaleBar.Zoom = zoom;
     }
 
     private void ZoomBy(double factor)
@@ -508,6 +653,7 @@ public sealed partial class FloorPlanEditorPage : Page
         if (!e.IsIntermediate)
         {
             UpdateZoomLabel(PlanScrollViewer.ZoomFactor);
+            ScaleBar.Zoom = PlanScrollViewer.ZoomFactor;
         }
     }
 }

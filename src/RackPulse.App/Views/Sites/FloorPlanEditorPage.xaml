@@ -290,6 +290,29 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+                    <!--  P1 · ORC-208: pista de la herramienta «Calibrar escala».  -->
+                    <Border
+                        x:Name="CalibrationBanner"
+                        Margin="12"
+                        Padding="12,6"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpPoeBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
+                            <TextBlock
+                                x:Name="CalibrationBannerText"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -310,7 +333,10 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <!--  P1 · ORC-208: escala actual + barra de referencia (cambia con la calibración y el zoom).  -->
+                <fp:PlanScaleBar x:Name="ScaleBar" Grid.Column="2" />
                 <TextBlock
                     Style="{StaticResource RpCaptionTextStyle}"
                     FontWeight="SemiBold"
@@ -387,6 +413,75 @@
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="Espacio invierte H→V/V→H · Retroceso quita vértice · Esc cancela · Supr borra el cable seleccionado" />
                         </StackPanel>
                     </Border>
+
+                    <!--  P1 · ORC-208: plano de fondo (imagen / PDF) y calibración de escala.  -->
+                    <TextBlock Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,4" Text="PLANO DE FONDO Y ESCALA" />
+                    <TextBlock
+                        x:Name="PlanImageInfoText"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        TextTrimming="CharacterEllipsis"
+                        Text="Sin plano de fondo" />
+                    <Grid Margin="0,6,0,0" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="UploadPlanButton"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="UploadPlanButton_Click"
+                            ToolTipService.ToolTip="Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)"
+                            AutomationProperties.Name="Subir plano">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE898;" />
+                                <TextBlock Text="Subir plano" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="RemovePlanButton"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="RemovePlanButton_Click"
+                            Visibility="Collapsed"
+                            ToolTipService.ToolTip="Quitar el plano de fondo de esta planta"
+                            AutomationProperties.Name="Quitar plano">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
+                                <TextBlock Text="Quitar plano" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <ToggleButton
+                        x:Name="CalibrateScaleButton"
+                        Margin="0,6,0,0"
+                        HorizontalAlignment="Stretch"
+                        Style="{StaticResource ToolButtonStyle}"
+                        Click="CalibrateScaleButton_Click"
+                        ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales"
+                        AutomationProperties.Name="Calibrar escala">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xECC6;" />
+                            <TextBlock Text="Calibrar escala" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid x:Name="OpacityRow" Margin="0,4,0,0" ColumnSpacing="8" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Opacidad del fondo" />
+                        <Slider
+                            x:Name="PlanOpacitySlider"
+                            Grid.Column="1"
+                            Minimum="10"
+                            Maximum="100"
+                            StepFrequency="5"
+                            Value="65"
+                            ValueChanged="PlanOpacitySlider_ValueChanged"
+                            AutomationProperties.Name="Opacidad del plano de fondo" />
+                    </Grid>
 
                     <!-- Cables trazados -->
                     <Grid Margin="0,12,0,0">

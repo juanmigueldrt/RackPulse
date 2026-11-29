@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Path = Microsoft.UI.Xaml.Shapes.Path;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts.Dtos;
@@ -27,10 +28,21 @@ public sealed partial class FloorPlanCanvas : Canvas
     private readonly Path _minorGrid = new() { StrokeThickness = 1, IsHitTestVisible = false };
     private readonly Path _majorGrid = new() { StrokeThickness = 1, IsHitTestVisible = false };
 
+    // P1 · ORC-208: plano de fondo subido (imagen o PDF rasterizado), debajo de la rejilla y de todas las capas.
+    private readonly Image _planImage = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private double _planImageOpacity = DefaultPlanImageOpacity;
+    private string? _planImagePath;
+    private int _planImageVersion;
+
+    /// <summary>Opacidad por defecto del plano de fondo.</summary>
+    public const double DefaultPlanImageOpacity = 0.65;
+
     public FloorPlanCanvas()
     {
         _minorGrid.Opacity = MinorGridOpacity;
         _majorGrid.Opacity = MajorGridOpacity;
+        _planImage.Opacity = _planImageOpacity;
+        Children.Add(_planImage);
         Children.Add(_minorGrid);
         Children.Add(_majorGrid);
 
@@ -45,6 +57,23 @@ public sealed partial class FloorPlanCanvas : Canvas
     /// <summary>Plano cargado, o nulo antes de <see cref="Load"/>.</summary>
     public FloorPlanDto? CurrentPlan { get; private set; }
 
+    /// <summary>Opacidad (0..1) del plano de fondo subido.</summary>
+    public double PlanImageOpacity
+    {
+        get => _planImageOpacity;
+        set
+        {
+            _planImageOpacity = Math.Clamp(value, 0, 1);
+            _planImage.Opacity = _planImageOpacity;
+        }
+    }
+
+    /// <summary>Indica si hay un plano de fondo cargado y visible.</summary>
+    public bool HasPlanImage => _planImage.Visibility == Visibility.Visible && _planImage.Source is not null;
+
+    /// <summary>Se lanza tras intentar cargar el plano de fondo: verdadero si se cargó, falso si faltaba o estaba dañado.</summary>
+    public event EventHandler<bool>? PlanImageLoaded;
+
     /// <summary>Capas en orden Z (la última está encima).</summary>
     public IReadOnlyList<FloorPlanLayer> Layers => _layers;
 
@@ -58,6 +87,7 @@ public sealed partial class FloorPlanCanvas : Canvas
 
         BuildGrid(plan);
         ApplyTheme();
+        _ = LoadPlanImageAsync(plan);
 
         foreach (var layer in _layers)
         {
@@ -140,6 +170,87 @@ public sealed partial class FloorPlanCanvas : Canvas
 
         layer.Width = CurrentPlan.PlanWidthPx;
         layer.Height = CurrentPlan.PlanHeightPx;
+    }
+
+    /// <summary>
+    /// Carga la imagen de fondo sin bloquear el archivo (se lee a memoria) y sin lanzar si falta o está dañada.
+    /// Se estira de forma uniforme sobre todo el plano, así comparte coordenadas, pan y zoom con las capas.
+    /// </summary>
+    private async Task LoadPlanImageAsync(FloorPlanDto plan)
+    {
+        var version = ++_planImageVersion;
+        _planImage.Width = plan.PlanWidthPx;
+        _planImage.Height = plan.PlanHeightPx;
+        var path = plan.PlanImage?.ImagePath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            ClearPlanImage();
+            PlanImageLoaded?.Invoke(this, false);
+            return;
+        }
+
+        if (string.Equals(path, _planImagePath, StringComparison.OrdinalIgnoreCase) && _planImage.Source is not null)
+        {
+            _planImage.Visibility = Visibility.Visible;
+            PlanImageLoaded?.Invoke(this, true);
+            return;
+        }
+
+        var loaded = false;
+        try
+        {
+            if (File.Exists(path))
+            {
+                var bytes = await File.ReadAllBytesAsync(path).ConfigureAwait(true);
+                if (version != _planImageVersion)
+                {
+                    return;
+                }
+
+                using var memory = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                using (var writer = new Windows.Storage.Streams.DataWriter(memory.GetOutputStreamAt(0)))
+                {
+                    writer.WriteBytes(bytes);
+                    await writer.StoreAsync();
+                    await writer.FlushAsync();
+                    writer.DetachStream();
+                }
+
+                memory.Seek(0);
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(memory);
+                if (version != _planImageVersion)
+                {
+                    return;
+                }
+
+                _planImage.Source = bitmap;
+                _planImage.Visibility = Visibility.Visible;
+                _planImagePath = path;
+                loaded = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanCanvas: no se pudo cargar el plano de fondo «{path}»: {ex.Message}");
+        }
+
+        if (!loaded && version == _planImageVersion)
+        {
+            ClearPlanImage();
+        }
+
+        if (version == _planImageVersion)
+        {
+            PlanImageLoaded?.Invoke(this, loaded);
+        }
+    }
+
+    private void ClearPlanImage()
+    {
+        _planImage.Source = null;
+        _planImage.Visibility = Visibility.Collapsed;
+        _planImagePath = null;
     }
 
     private void BuildGrid(FloorPlanDto plan)
