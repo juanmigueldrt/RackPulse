@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  P1 · ORC-207: alta de local (sitio). Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.SiteEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nuevo local"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    PrimaryButtonText="Crear local">
+
+    <ContentDialog.Resources>
+        <Style
+            x:Key="FieldLabelStyle"
+            BasedOn="{StaticResource RpBodyTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="460" Spacing="16">
+            <TextBlock
+                Margin="0,-8,0,0"
+                FontSize="12"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="Da de alta un local (sede, edificio o CPD). Después podrás añadirle plantas y salas."
+                TextWrapping="WrapWholeWords" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        AutomationProperties.Name="Nombre del local"
+                        MaxLength="96"
+                        PlaceholderText="Oficina central" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Estado" />
+                    <ComboBox
+                        x:Name="StatusCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Estado del local"
+                        IsEditable="True" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Dirección" />
+                <TextBox
+                    x:Name="AddressBox"
+                    AutomationProperties.Name="Dirección"
+                    MaxLength="160"
+                    PlaceholderText="Calle Mayor 1" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ciudad / país" />
+                <TextBox
+                    x:Name="CityBox"
+                    AutomationProperties.Name="Ciudad"
+                    MaxLength="96"
+                    PlaceholderText="Madrid, España" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Latitud" />
+                    <NumberBox
+                        x:Name="LatBox"
+                        AutomationProperties.Name="Latitud"
+                        Maximum="90"
+                        Minimum="-90"
+                        PlaceholderText="40.4168"
+                        SpinButtonPlacementMode="Hidden"
+                        ValidationMode="Disabled" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Longitud" />
+                    <NumberBox
+                        x:Name="LonBox"
+                        AutomationProperties.Name="Longitud"
+                        Maximum="180"
+                        Minimum="-180"
+                        PlaceholderText="-3.7038"
+                        SpinButtonPlacementMode="Hidden"
+                        ValidationMode="Disabled" />
+                </StackPanel>
+            </Grid>
+            <TextBlock
+                Margin="0,-10,0,0"
+                FontSize="11"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="Opcionales. Sin coordenadas el local se sitúa en el centro por defecto del mapa (Madrid)."
+                TextWrapping="WrapWholeWords" />
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Notas" />
+                <TextBox
+                    x:Name="NotesBox"
+                    MinHeight="64"
+                    AcceptsReturn="True"
+                    AutomationProperties.Name="Notas"
+                    MaxLength="1000"
+                    PlaceholderText="Horario de acceso, contacto, observaciones…"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="False"
+                Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

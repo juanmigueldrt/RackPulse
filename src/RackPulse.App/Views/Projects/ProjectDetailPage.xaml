@@ -183,7 +183,7 @@
                         Grid.Column="1"
                         Style="{StaticResource RpPrimaryButtonStyle}"
                         IsEnabled="{x:Bind ViewModel.CanLinkSite, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.LinkSiteCommand}">
+                        Click="LinkSiteButton_Click">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE71B;" FontSize="12" />
                             <TextBlock Text="Vincular local" />

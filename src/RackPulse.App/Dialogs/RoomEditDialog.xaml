@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  P1 · ORC-207: alta de sala (habitación rectangular). Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.RoomEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nueva sala"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    PrimaryButtonText="Crear sala">
+
+    <ContentDialog.Resources>
+        <Style
+            x:Key="FieldLabelStyle"
+            BasedOn="{StaticResource RpBodyTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="460" Spacing="16">
+            <TextBlock
+                Margin="0,-8,0,0"
+                FontSize="12"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="Crea una sala rectangular en el plano. Podrás ajustar su contorno después en «Editar plano»."
+                TextWrapping="WrapWholeWords" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Local *" />
+                    <ComboBox
+                        x:Name="SiteCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Local"
+                        PlaceholderText="Elige un local"
+                        SelectionChanged="SiteCombo_SelectionChanged" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Planta *" />
+                    <ComboBox
+                        x:Name="FloorCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Planta"
+                        PlaceholderText="Elige una planta"
+                        SelectionChanged="FloorCombo_SelectionChanged" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        AutomationProperties.Name="Nombre de la sala"
+                        MaxLength="64"
+                        PlaceholderText="CPD principal" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Categoría / uso" />
+                    <ComboBox
+                        x:Name="CategoryCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Categoría de la sala"
+                        IsEditable="True" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Posición y tamaño (m)" />
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <NumberBox
+                        x:Name="XBox"
+                        AutomationProperties.Name="Posición X en metros"
+                        Header="X"
+                        Minimum="0"
+                        SpinButtonPlacementMode="Hidden"
+                        ValueChanged="Geometry_ValueChanged" />
+                    <NumberBox
+                        x:Name="YBox"
+                        Grid.Column="1"
+                        AutomationProperties.Name="Posición Y en metros"
+                        Header="Y"
+                        Minimum="0"
+                        SpinButtonPlacementMode="Hidden"
+                        ValueChanged="Geometry_ValueChanged" />
+                    <NumberBox
+                        x:Name="WBox"
+                        Grid.Column="2"
+                        AutomationProperties.Name="Ancho en metros"
+                        Header="Ancho"
+                        Minimum="0.5"
+                        SpinButtonPlacementMode="Hidden"
+                        ValueChanged="Geometry_ValueChanged" />
+                    <NumberBox
+                        x:Name="HBox"
+                        Grid.Column="3"
+                        AutomationProperties.Name="Fondo en metros"
+                        Header="Fondo"
+                        Minimum="0.5"
+                        SpinButtonPlacementMode="Hidden"
+                        ValueChanged="Geometry_ValueChanged" />
+                </Grid>
+                <TextBlock
+                    x:Name="GeometryHintText"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    FontSize="11"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="False"
+                Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

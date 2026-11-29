@@ -8,7 +8,9 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.FloorPlan;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using Windows.System;
 
 namespace RackPulse.App.Views.Sites;
@@ -25,6 +27,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private const float MaxZoom = 4f;
 
     private readonly INavigationService _navigation;
+    private readonly PageGate _gate;
     private readonly RackPlanBackdropLayer _backdrop = new();
     private readonly CableRoutingLayer _cables = new();
     private readonly RackPlacementLayer _racks = new() { IsEditable = true };
@@ -47,6 +50,14 @@ public sealed partial class FloorPlanEditorPage : Page
 
         PlanScrollViewer.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanScrollViewer_PointerPressed), true);
         ApplyTool(ViewModel.Tool);
+
+        // P1 · ORC-210 / ORC-207: herramientas y altas gateadas por ámbito (local / planta activos).
+        _gate = new PageGate(this)
+            .Add(NewFloorButton, Permission.EditRacks, SiteTarget, "crear plantas en este local")
+            .Add(NewRoomButton, Permission.EditRacks, FloorTarget, "crear salas en esta planta")
+            .Add(SelectToolButton, Permission.EditRacks, FloorTarget, "mover racks en esta planta")
+            .Add(CableToolButton, Permission.EditCabling, FloorTarget, "trazar cables en esta planta");
+        _gate.Changed += (_, _) => _ = ApplyEditPermissionsAsync();
     }
 
     public FloorPlanEditorViewModel ViewModel { get; }
@@ -65,6 +76,7 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             SyncFloorCombo();
             LoadCanvas();
+            await ApplyEditPermissionsAsync();
         }
     }
 
@@ -121,6 +133,102 @@ public sealed partial class FloorPlanEditorPage : Page
         if (e.PropertyName == nameof(FloorPlanEditorViewModel.Plan))
         {
             LoadCanvas();
+            _ = ApplyEditPermissionsAsync();
+        }
+    }
+
+    // ===================== P1 · ORC-210: permisos del editor =====================
+
+    private ResourceScopeTarget? SiteTarget() => ViewModel.SelectedFloor is { } option
+        ? ResourceScopeTarget.Of(option.Floor.SiteId)
+        : ResourceScopeTarget.Organization;
+
+    private ResourceScopeTarget? FloorTarget() => ViewModel.SelectedFloor is { } option
+        ? ResourceScopeTarget.Of(option.Floor.Id)
+        : ViewModel.Plan is { } plan ? ResourceScopeTarget.Of(plan.FloorId) : ResourceScopeTarget.Organization;
+
+    /// <summary>
+    /// Reevalúa los botones y desactiva las herramientas que el usuario no puede usar en la planta activa (sin
+    /// <see cref="Permission.EditCabling"/> no se trazan cables; sin <see cref="Permission.EditRacks"/> no se mueven racks).
+    /// </summary>
+    private async Task ApplyEditPermissionsAsync()
+    {
+        try
+        {
+            await _gate.RefreshAsync();
+            var target = FloorTarget();
+            var canCable = await _gate.CanAsync(Permission.EditCabling, target);
+            var canRacks = await _gate.CanAsync(Permission.EditRacks, target);
+            if (!canCable && ViewModel.Tool == FloorPlanEditorTool.Cable)
+            {
+                _cables.Tool.Cancel();
+                ApplyTool(FloorPlanEditorTool.Select);
+            }
+
+            _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable;
+            _racks.IsEditable = canRacks;
+            if (!canCable && !canRacks)
+            {
+                ViewModel.StatusText = "Solo lectura: " + _gate.DeniedReason(Permission.EditCabling | Permission.EditRacks, "editar esta planta");
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al aplicar permisos: {ex}");
+        }
+    }
+
+    // ===================== P1 · ORC-207: alta de planta y sala =====================
+
+    private async void NewFloorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var siteId = ViewModel.SelectedFloor?.Floor.SiteId;
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, SiteTarget(), "crear plantas en este local"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        if (await SiteStructurePresenter.CreateFloorAsync(this, StructureInfoBar, siteId) is { } floor)
+        {
+            await ReloadAsync(floor.Id);
+        }
+    }
+
+    private async void NewRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        var floor = ViewModel.SelectedFloor?.Floor;
+        if (floor is null)
+        {
+            StructureInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(StructureInfoBar, InfoBarSeverity.Informational, "Sin planta activa", "Crea primero una planta con «+ Planta».");
+            return;
+        }
+
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "crear salas en esta planta"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        if (await SiteStructurePresenter.CreateRoomAsync(this, StructureInfoBar, floor.SiteId, floor.Id) is { } room)
+        {
+            await ReloadAsync(room.FloorId);
+        }
+    }
+
+    /// <summary>Recarga el selector de plantas y el lienzo dejando activa <paramref name="floorId"/>.</summary>
+    private async Task ReloadAsync(FloorId floorId)
+    {
+        _loadCts?.Cancel();
+        _loadCts = new CancellationTokenSource();
+        var ct = _loadCts.Token;
+        await ViewModel.LoadAsync(floorId, ct);
+        if (!ct.IsCancellationRequested)
+        {
+            SyncFloorCombo();
+            LoadCanvas();
+            await ApplyEditPermissionsAsync();
         }
     }
 
@@ -247,6 +355,11 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private async void Cables_DeleteRequested(object? sender, CableRunDto run)
     {
+        if (!await _gate.EnsureAsync(this, Permission.EditCabling, FloorTarget(), "eliminar cables de esta planta"))
+        {
+            return;
+        }
+
         if (await ViewModel.DeleteCableAsync(run.Id))
         {
             _cables.RemoveRun(run.Id);
@@ -281,6 +394,12 @@ public sealed partial class FloorPlanEditorPage : Page
     private async void Racks_RackMoveRequested(object? sender, RackMoveRequestedEventArgs e)
     {
         var placement = e.Placement with { Position = e.Position, RotationDeg = e.RotationDeg };
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "mover racks en esta planta"))
+        {
+            _racks.UpdatePlacement(e.Placement);
+            return;
+        }
+
         if (await ViewModel.MoveRackAsync(e.Placement.RackId, e.Position, e.RotationDeg))
         {
             _racks.UpdatePlacement(placement);

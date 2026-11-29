@@ -143,6 +143,29 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="8">
+                <!--  P1 · ORC-207: altas rápidas (gateadas con EditRacks sobre el local / la planta activa).  -->
+                <Button
+                    x:Name="NewFloorButton"
+                    AutomationProperties.Name="Nueva planta"
+                    Click="NewFloorButton_Click"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    ToolTipService.ToolTip="Crear una planta en este local">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                        <TextBlock Text="Planta" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="NewRoomButton"
+                    AutomationProperties.Name="Nueva sala"
+                    Click="NewRoomButton_Click"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    ToolTipService.ToolTip="Crear una sala en la planta activa">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                        <TextBlock Text="Sala" />
+                    </StackPanel>
+                </Button>
                 <!--  P1 · ORC-209: informes PDF de la planta activa y de la sala seleccionada.  -->
                 <DropDownButton
                     x:Name="ExportPdfButton"
@@ -181,7 +204,8 @@
                     </StackPanel>
                 </Button>
                 <Button
-                    Command="{x:Bind ViewModel.OpenEditorCommand}"
+                    x:Name="EditPlanButton"
+                    Click="EditPlanButton_Click"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
                     Style="{StaticResource RpPrimaryButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="8">

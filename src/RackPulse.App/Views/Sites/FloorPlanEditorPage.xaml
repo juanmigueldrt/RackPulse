@@ -106,6 +106,29 @@
                         DisplayMemberPath="Name"
                         SelectionChanged="FloorCombo_SelectionChanged"
                         AutomationProperties.Name="Selector de planta" />
+                    <!--  P1 · ORC-207: altas rápidas (gateadas con EditRacks sobre el local / la planta).  -->
+                    <Button
+                        x:Name="NewFloorButton"
+                        Style="{StaticResource BarButtonStyle}"
+                        Click="NewFloorButton_Click"
+                        ToolTipService.ToolTip="Crear una planta en este local"
+                        AutomationProperties.Name="Nueva planta">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                            <TextBlock Text="Planta" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="NewRoomButton"
+                        Style="{StaticResource BarButtonStyle}"
+                        Click="NewRoomButton_Click"
+                        ToolTipService.ToolTip="Crear una sala en esta planta"
+                        AutomationProperties.Name="Nueva sala">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                            <TextBlock Text="Sala" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -271,6 +294,18 @@
             </Border>
 
             <!-- Pie: resumen -->
+            <!--  P1 · ORC-207: resultado de las altas de planta / sala, flotando sobre el lienzo.  -->
+            <InfoBar
+                x:Name="StructureInfoBar"
+                Grid.Row="3"
+                MaxWidth="560"
+                Margin="0,12,0,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Canvas.ZIndex="10"
+                IsClosable="True"
+                IsOpen="False" />
+
             <Grid Grid.Row="4" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />

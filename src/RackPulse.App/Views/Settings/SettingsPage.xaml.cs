@@ -28,7 +28,25 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         InitializeComponent();
-        _gate = new PageGate(this);
+        // P1 · ORC-210: el backend exige ManageUsers sobre la organización para guardar la configuración del mapa.
+        _gate = new PageGate(this).Add(SaveMapButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "cambiar la configuración del mapa");
+    }
+
+    private async void SaveMapButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await _gate.EnsureAsync(this, Permission.ManageUsers, ResourceScopeTarget.Organization, "cambiar la configuración del mapa"))
+        {
+            return;
+        }
+
+        try
+        {
+            await ViewModel.SaveMapSettingsCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SettingsPage: error al guardar el mapa: {ex}");
+        }
     }
 
     public SettingsViewModel ViewModel { get; }

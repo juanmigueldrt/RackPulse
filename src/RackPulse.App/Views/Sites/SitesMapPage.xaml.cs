@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Map;
 using RackPulse.App.Services;
@@ -8,6 +9,7 @@ using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Reports;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Sites;
 
@@ -17,13 +19,18 @@ namespace RackPulse.App.Views.Sites;
 /// </summary>
 public sealed partial class SitesMapPage : Page
 {
+    private readonly PageGate _gate;
     private SiteLocationTooltipHost? _tooltip;
+    private SiteCardItem? _structureTarget;
     private bool _wired;
 
     public SitesMapPage()
     {
         ViewModel = App.Services.GetRequiredService<SitesMapViewModel>();
         InitializeComponent();
+
+        // P1 · ORC-207 / ORC-210: alta de local sobre la organización; planta/sala sobre el local de la tarjeta.
+        _gate = new PageGate(this).Add(NewSiteButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, "crear locales");
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         ActualThemeChanged += (_, _) => MapHost.SetTheme(ActualTheme);
@@ -222,5 +229,92 @@ public sealed partial class SitesMapPage : Page
     {
         _tooltip?.CloseNow();
         MapHost.FitAllSites();
+    }
+
+    // ===================== P1 · ORC-207: alta de local, planta y sala =====================
+
+    private async void NewSiteButton_Click(object sender, RoutedEventArgs e)
+    {
+        _tooltip?.CloseNow();
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, "crear locales"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateSiteAsync(this, PdfInfoBar) is { } site)
+        {
+            await ReloadAndFocusAsync(site.Id);
+        }
+    }
+
+    private void AddStructureButton_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditRacks, t => t is SiteCardItem i ? ResourceScopeTarget.Of(i.Id) : null, "añadir plantas o salas a este local");
+
+    private void AddStructureFlyout_Opening(object sender, object e)
+    {
+        _tooltip?.CloseNow();
+        _structureTarget = (sender as FlyoutBase)?.Target is FrameworkElement { Tag: SiteCardItem item } ? item : null;
+        if (sender is MenuFlyout flyout && flyout.Items.Count > 1 && flyout.Items[1] is MenuFlyoutItem roomItem)
+        {
+            var hasFloors = _structureTarget?.HasFloors == true;
+            roomItem.IsEnabled = hasFloors;
+            roomItem.Text = hasFloors ? "Nueva sala" : "Nueva sala (crea antes una planta)";
+        }
+    }
+
+    private async void NewFloorItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_structureTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "crear plantas en este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateFloorAsync(this, PdfInfoBar, item.Id) is { } floor)
+        {
+            await ReloadAndFocusAsync(floor.SiteId);
+            AddOpenPlanAction(floor.SiteId, floor.Id);
+        }
+    }
+
+    private async void NewRoomItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_structureTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "crear salas en este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateRoomAsync(this, PdfInfoBar, item.Id, null) is { } room)
+        {
+            await ReloadAndFocusAsync(item.Id);
+            AddOpenPlanAction(item.Id, room.FloorId);
+        }
+    }
+
+    /// <summary>Recarga la lista y el mapa y deja enfocado el local indicado.</summary>
+    private async Task ReloadAndFocusAsync(SiteId siteId)
+    {
+        ViewModel.SearchText = string.Empty;
+        await ViewModel.LoadCommand.ExecuteAsync(null);
+        if (ViewModel.Sites.FirstOrDefault(s => s.Id == siteId) is { } card)
+        {
+            ViewModel.FocusSiteCommand.Execute(card);
+            SitesList.ScrollIntoView(card);
+        }
+
+        await _gate.RefreshAsync();
+    }
+
+    /// <summary>Botón «Abrir plano» en la InfoBar tras crear planta o sala.</summary>
+    private void AddOpenPlanAction(SiteId siteId, FloorId floorId)
+    {
+        var button = new Button { Content = "Abrir plano", Style = (Style)Application.Current.Resources["RpSubtleButtonStyle"] };
+        button.Click += (_, _) =>
+        {
+            PdfInfoBar.IsOpen = false;
+            App.Services.GetRequiredService<INavigationService>().NavigateTo(PageKeys.FloorPlan, floorId);
+        };
+        PdfInfoBar.ActionButton = button;
     }
 }

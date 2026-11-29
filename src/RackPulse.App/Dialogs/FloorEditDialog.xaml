@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  P1 · ORC-207: alta de planta. Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.FloorEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nueva planta"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    PrimaryButtonText="Crear planta">
+
+    <ContentDialog.Resources>
+        <Style
+            x:Key="FieldLabelStyle"
+            BasedOn="{StaticResource RpBodyTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="460" Spacing="16">
+            <TextBlock
+                Margin="0,-8,0,0"
+                FontSize="12"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="La planta nace con su sala DEFAULT (zona sin asignar) y un plano vacío del tamaño indicado."
+                TextWrapping="WrapWholeWords" />
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Local *" />
+                <ComboBox
+                    x:Name="SiteCombo"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Local"
+                    PlaceholderText="Elige un local"
+                    SelectionChanged="SiteCombo_SelectionChanged" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="120" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        AutomationProperties.Name="Nombre de la planta"
+                        MaxLength="64"
+                        PlaceholderText="Planta 2" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nivel *" />
+                    <NumberBox
+                        x:Name="LevelBox"
+                        AutomationProperties.Name="Nivel de la planta"
+                        Maximum="200"
+                        Minimum="-20"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Compact"
+                        ValueChanged="LevelBox_ValueChanged" />
+                </StackPanel>
+            </Grid>
+            <TextBlock
+                x:Name="LevelHintText"
+                Margin="0,-10,0,0"
+                FontSize="11"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="0 = planta baja · negativos = sótanos. El nivel es único en cada local."
+                TextWrapping="WrapWholeWords" />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ancho (m) *" />
+                    <NumberBox
+                        x:Name="WidthBox"
+                        AutomationProperties.Name="Ancho del plano en metros"
+                        Maximum="2000"
+                        Minimum="1"
+                        SpinButtonPlacementMode="Compact"
+                        ValueChanged="Size_ValueChanged" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Fondo (m) *" />
+                    <NumberBox
+                        x:Name="HeightBox"
+                        AutomationProperties.Name="Fondo del plano en metros"
+                        Maximum="2000"
+                        Minimum="1"
+                        SpinButtonPlacementMode="Compact"
+                        ValueChanged="Size_ValueChanged" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Escala (px/m) *" />
+                    <NumberBox
+                        x:Name="ScaleBox"
+                        AutomationProperties.Name="Escala en píxeles por metro"
+                        Maximum="400"
+                        Minimum="1"
+                        SpinButtonPlacementMode="Compact"
+                        ValueChanged="Size_ValueChanged" />
+                </StackPanel>
+            </Grid>
+            <TextBlock
+                x:Name="SizeHintText"
+                Margin="0,-10,0,0"
+                FontFamily="{StaticResource RpMonoFontFamily}"
+                FontSize="11"
+                Style="{StaticResource RpCaptionTextStyle}" />
+
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="False"
+                Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

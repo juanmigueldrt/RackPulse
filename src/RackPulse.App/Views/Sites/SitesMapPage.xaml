@@ -59,15 +59,34 @@
                 IsClosable="True"
                 IsOpen="False" />
 
-            <!-- Cabecera: título y contador. -->
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Locales" />
-                <TextBlock
-                    VerticalAlignment="Bottom"
-                    Margin="0,0,0,4"
-                    Style="{StaticResource RpCaptionTextStyle}"
-                    Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
-            </StackPanel>
+            <!-- Cabecera: título, contador y alta de local (P1 · ORC-207). -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Locales" />
+                    <TextBlock
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,4"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+                </StackPanel>
+                <Button
+                    x:Name="NewSiteButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Nuevo local"
+                    Click="NewSiteButton_Click"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    ToolTipService.ToolTip="Dar de alta un local (sitio)">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                        <TextBlock Text="Nuevo local" />
+                    </StackPanel>
+                </Button>
+            </Grid>
 
             <!-- Búsqueda en vivo. -->
             <TextBox
@@ -208,6 +227,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Button
                                             HorizontalAlignment="Stretch"
@@ -235,6 +255,29 @@
                                             ToolTipService.ToolTip="Exportar PDF del local">
                                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xEA90;" />
                                         </Button>
+                                        <!--  P1 · ORC-207: alta de planta / sala en este local (gateado con EditRacks sobre el local).  -->
+                                        <DropDownButton
+                                            Grid.Column="3"
+                                            AutomationProperties.Name="Añadir planta o sala"
+                                            Loaded="AddStructureButton_Loaded"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="Añadir planta o sala a este local">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
+                                            <DropDownButton.Flyout>
+                                                <MenuFlyout Opening="AddStructureFlyout_Opening" Placement="BottomEdgeAlignedRight">
+                                                    <MenuFlyoutItem Click="NewFloorItem_Click" Text="Nueva planta">
+                                                        <MenuFlyoutItem.Icon>
+                                                            <FontIcon Glyph="&#xE8A1;" />
+                                                        </MenuFlyoutItem.Icon>
+                                                    </MenuFlyoutItem>
+                                                    <MenuFlyoutItem Click="NewRoomItem_Click" Text="Nueva sala">
+                                                        <MenuFlyoutItem.Icon>
+                                                            <FontIcon Glyph="&#xE80F;" />
+                                                        </MenuFlyoutItem.Icon>
+                                                    </MenuFlyoutItem>
+                                                </MenuFlyout>
+                                            </DropDownButton.Flyout>
+                                        </DropDownButton>
                                     </Grid>
                                 </StackPanel>
                             </Border>

@@ -13,6 +13,7 @@ using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Reports;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Sites;
 
@@ -31,12 +32,18 @@ public sealed partial class FloorPlanPage : Page
     private readonly RoomLayer _rooms = new();
     private readonly PlanRackMarkerLayer _racks = new();
     private readonly OutletLayer _outlets = new();
+    private readonly PageGate _gate;
     private bool _fitPending;
 
     public FloorPlanPage()
     {
         ViewModel = App.Services.GetRequiredService<FloorPlanViewModel>();
         InitializeComponent();
+
+        // P1 · ORC-207 / ORC-210: «+ Planta» sobre el local activo y «+ Sala» sobre la planta activa.
+        _gate = new PageGate(this)
+            .Add(NewFloorButton, Permission.EditRacks, () => ViewModel.ActiveSite is { } site ? ResourceScopeTarget.Of(site.Id) : ResourceScopeTarget.Organization, "crear plantas en este local")
+            .Add(NewRoomButton, Permission.EditRacks, RoomTarget, "crear salas en esta planta");
 
         PlanCanvas.AddLayer(_rooms);
         PlanCanvas.AddLayer(_racks);
@@ -54,6 +61,7 @@ public sealed partial class FloorPlanPage : Page
     {
         base.OnNavigatedTo(e);
         ViewModel.PlanLoaded += OnPlanLoaded;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         await ViewModel.LoadAsync(e.Parameter);
     }
 
@@ -61,6 +69,16 @@ public sealed partial class FloorPlanPage : Page
     {
         base.OnNavigatedFrom(e);
         ViewModel.PlanLoaded -= OnPlanLoaded;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    // El objetivo de «+ Planta» / «+ Sala» depende del local y la planta activos.
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(FloorPlanViewModel.ActiveFloor) or nameof(FloorPlanViewModel.ActiveSite))
+        {
+            _ = _gate.RefreshAsync();
+        }
     }
 
     private void OnPlanLoaded(object? sender, FloorPlanDto plan)
@@ -184,6 +202,69 @@ public sealed partial class FloorPlanPage : Page
         {
             await PdfExportPresenter.ExportAsync(PdfInfoBar, ExportPdfButton, PdfReportScopeKind.Room, room.Room.Id.Value, room.Name);
         }
+    }
+
+    // ===================== P1 · ORC-207: alta de planta y sala =====================
+
+    private ResourceScopeTarget? RoomTarget() => ViewModel.ActiveFloor is { } floor
+        ? ResourceScopeTarget.Of(floor.Id)
+        : ViewModel.ActiveSite is { } site ? ResourceScopeTarget.Of(site.Id) : ResourceScopeTarget.Organization;
+
+    private async void NewFloorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var siteId = ViewModel.ActiveSite?.Id;
+        var target = siteId is { } sid ? ResourceScopeTarget.Of(sid) : ResourceScopeTarget.Organization;
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, target, "crear plantas en este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateFloorAsync(this, PdfInfoBar, siteId) is { } floor)
+        {
+            // Recarga el selector de plantas y abre la nueva en el lienzo.
+            _selectedRoom = null;
+            await ViewModel.LoadAsync(floor.Id);
+        }
+    }
+
+    private async void NewRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ActiveFloor is null)
+        {
+            PdfInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Informational, "Sin planta activa", "Crea primero una planta en este local con «+ Planta».");
+            return;
+        }
+
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, RoomTarget(), "crear salas en esta planta"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateRoomAsync(this, PdfInfoBar, ViewModel.ActiveSite?.Id, ViewModel.ActiveFloor.Id) is { } room)
+        {
+            // Refresca el plano y la lista de habitaciones, y resalta la sala nueva.
+            await ViewModel.LoadAsync(room.FloorId);
+            if (ViewModel.Rooms.FirstOrDefault(r => r.Room.Id == room.Id) is { } item)
+            {
+                _selectedRoom = item;
+                RoomsList.SelectedItem = item;
+                RoomsList.ScrollIntoView(item);
+                _rooms.HighlightRoom(room.Id);
+            }
+        }
+    }
+
+    // Antes enlazado a OpenEditorCommand: el CanExecute pisaba IsEnabled y no se podía gatear (nota de P1-A).
+    private async void EditPlanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ActiveFloor is not { } floor
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(floor.Id), "editar el plano de esta planta"))
+        {
+            return;
+        }
+
+        ViewModel.OpenEditorCommand.Execute(null);
     }
 
     private void RoomsList_ItemClick(object sender, ItemClickEventArgs e)
