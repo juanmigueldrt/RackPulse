@@ -207,6 +207,10 @@ public sealed class P1InventoryAndSitesTests
         Assert.True(empty.Failed);
         var reserved = await sites.CreateRoomAsync(new RoomDraft(floor.Id, "DEFAULT", "Oficina", P1TestHelpers.Rect(0, 0, 100, 100)));
         Assert.True(reserved.Failed, "El nombre reservado DEFAULT debe rechazarse.");
+        Assert.Equal(CommandErrorCode.InvalidInput, reserved.ErrorCode); // validación explícita, no un Conflict por duplicado
+        Assert.Contains("reservado", reserved.ErrorMessage);
+        var reservedVariant = await sites.CreateRoomAsync(new RoomDraft(floor.Id, "  default ", "Oficina", P1TestHelpers.Rect(0, 0, 100, 100)));
+        Assert.Equal(CommandErrorCode.InvalidInput, reservedVariant.ErrorCode);
         var tooFewVertices = await sites.CreateRoomAsync(new RoomDraft(floor.Id, "Línea", "Oficina", new[] { new PlanPoint(0, 0), new PlanPoint(10, 0) }));
         Assert.True(tooFewVertices.Failed);
 

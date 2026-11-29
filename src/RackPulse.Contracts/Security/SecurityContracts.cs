@@ -131,9 +131,19 @@ public interface ICurrentUserService
     /// <summary>Se lanza al iniciar/cerrar sesión o cambiar de usuario (puede llegar desde cualquier hilo).</summary>
     event EventHandler<CurrentUserChangedEventArgs>? CurrentUserChanged;
 
-    /// <summary>Abre la sesión por defecto (primer administrador activo; si no hay, el propietario) si no hay ninguna abierta.</summary>
+    /// <summary>
+    /// Indica si la sesión se cerró explícitamente con <see cref="SignOutAsync"/> (y no se ha vuelto a abrir con
+    /// <see cref="SignInAsync"/> o <see cref="SwitchUserAsync"/>). Mientras sea verdadero <see cref="EnsureDefaultSessionAsync"/>
+    /// no reabre la sesión por defecto.
+    /// </summary>
+    bool IsExplicitlySignedOut { get; }
+
+    /// <summary>
+    /// Abre la sesión por defecto (primer administrador activo; si no hay, el propietario) si no hay ninguna abierta y la
+    /// sesión no se cerró explícitamente (<see cref="IsExplicitlySignedOut"/>).
+    /// </summary>
     /// <param name="ct">Token de cancelación.</param>
-    /// <returns>El usuario de la sesión, o nulo si no hay usuarios activos.</returns>
+    /// <returns>El usuario de la sesión, o nulo si no hay usuarios activos o la sesión se cerró explícitamente.</returns>
     Task<UserDto?> EnsureDefaultSessionAsync(CancellationToken ct = default);
 
     /// <summary>Inicia sesión validando la contraseña local (PBKDF2).</summary>

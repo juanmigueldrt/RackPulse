@@ -272,6 +272,10 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         return SaveRoomAsync(roomId, draft, ct);
     }
 
+    /// <summary>Indica si <paramref name="name"/> es el nombre reservado de la sala por defecto (sin distinguir mayúsculas ni espacios).</summary>
+    internal static bool IsReservedRoomName(string? name)
+        => string.Equals(name?.Trim(), RoomAssignment.DefaultRoomName, StringComparison.OrdinalIgnoreCase);
+
     private Task<CommandResult<RoomDto>> SaveRoomAsync(RoomId? roomId, RoomDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
@@ -279,6 +283,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 return denied;
             var name = CommandGuard.Clean(draft.Name);
             if (name is null) return CommandGuard.Required<RoomDto>("El nombre de la habitación");
+            if (IsReservedRoomName(name))
+                return CommandGuard.Invalid<RoomDto>($"El nombre '{name}' está reservado para la sala por defecto de la planta. Elige otro nombre para la habitación.");
             if (draft.Outline is null || draft.Outline.Count < 3) return CommandGuard.Invalid<RoomDto>("El contorno de la habitación necesita al menos 3 vértices.");
 
             var result = await _factory.WriteAsync(async (db, token) =>

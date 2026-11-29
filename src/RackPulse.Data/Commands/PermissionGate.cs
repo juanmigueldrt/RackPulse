@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
@@ -30,20 +29,18 @@ public sealed class PermissionDeniedException : UnauthorizedAccessException
 /// antes de abrir ninguna unidad de trabajo, así un rechazo nunca escribe en SQLite.
 /// <list type="bullet">
 /// <item>Sin <see cref="IPermissionService"/> (servicio construido a mano) no aplica restricciones.</item>
-/// <item>Si la sesión <b>nunca</b> se ha abierto en este proceso (tests o herramientas que no pasan por
-/// <c>InitializeRackPulseDatabase</c>), abre la sesión por defecto igual que el arranque de la app. Tras un
-/// <c>SignOutAsync</c> explícito no la reabre: las escrituras fallan con <see cref="PermissionErrorCode.NotAuthenticated"/>.</item>
+/// <item>Si no hay sesión abierta (tests o herramientas que no pasan por <c>InitializeRackPulseDatabase</c>), delega en
+/// <see cref="ICurrentUserService.EnsureDefaultSessionAsync"/> igual que el arranque de la app. Tras un <c>SignOutAsync</c>
+/// explícito (<see cref="ICurrentUserService.IsExplicitlySignedOut"/>) la sesión no se reabre, sea cual sea el momento en que
+/// se construyó el servicio de escritura: las escrituras fallan con <see cref="PermissionErrorCode.NotAuthenticated"/>.</item>
 /// <item>Si el recurso no existe (cadena de ancestros vacía) solo se comprueban los flags y el comando devuelve su NotFound.</item>
 /// <item>Un equipo final sin roseta no cuelga de ninguna planta: solo se comprueban los flags.</item>
 /// </list>
 /// </summary>
 internal sealed class PermissionGate
 {
-    private static readonly ConditionalWeakTable<ICurrentUserService, SessionTracker> Trackers = new();
-
     private readonly IPermissionService? _permissions;
     private readonly ICurrentUserService? _session;
-    private readonly SessionTracker? _tracker;
 
     /// <summary>Crea la puerta.</summary>
     /// <param name="permissions">Servicio de permisos, o nulo para no restringir.</param>
@@ -52,7 +49,6 @@ internal sealed class PermissionGate
     {
         _permissions = permissions;
         _session = session;
-        if (session is not null) _tracker = Trackers.GetValue(session, s => new SessionTracker(s));
     }
 
     /// <summary>Puerta sin restricciones.</summary>
@@ -113,20 +109,17 @@ internal sealed class PermissionGate
     public bool Enforced => _permissions is not null;
 
     /// <summary>
-    /// Abre la sesión por defecto si la sesión nunca se abrió. Devuelve verdadero (sin restricciones) solo si, además, la
-    /// base no tiene ningún usuario activo (instalación recién creada o base de pruebas sin sembrar): no hay a quién
-    /// pedir credenciales y la Actividad se firma como <see cref="Services.ActivityRecorder.SystemUserName"/>.
+    /// Abre la sesión por defecto (vía <see cref="ICurrentUserService.EnsureDefaultSessionAsync"/>) si no hay sesión y no se
+    /// cerró explícitamente. Devuelve verdadero (sin restricciones) solo si, además, la base no tiene ningún usuario activo
+    /// (instalación recién creada o base de pruebas sin sembrar): no hay a quién pedir credenciales y la Actividad se firma
+    /// como <see cref="Services.ActivityRecorder.SystemUserName"/>.
     /// </summary>
     private async Task<bool> BootstrapAsync(CancellationToken ct)
     {
-        if (_session is null || _tracker is null) return false;
-        if (_session.CurrentUser is not null)
-        {
-            _tracker.Observed = true;
-            return false;
-        }
-        if (_tracker.Observed) return false; // cierre de sesión explícito: no se reabre
-        return await _session.EnsureDefaultSessionAsync(ct).ConfigureAwait(false) is null;
+        if (_session is null || _session.CurrentUser is not null) return false;
+        if (_session.IsExplicitlySignedOut) return false; // cierre de sesión explícito: no se reabre
+        return await _session.EnsureDefaultSessionAsync(ct).ConfigureAwait(false) is null
+            && !_session.IsExplicitlySignedOut;
     }
 
     private async Task<ResourceScopeTarget?> EffectiveTargetAsync(ResourceScopeTarget? target, CancellationToken ct)
@@ -144,18 +137,6 @@ internal sealed class PermissionGate
             return null; // equipo final suelto: no cuelga de ningún ámbito estructural
         }
         return target;
-    }
-
-    /// <summary>Recuerda si la sesión de un <see cref="ICurrentUserService"/> se abrió o cambió alguna vez.</summary>
-    private sealed class SessionTracker
-    {
-        public SessionTracker(ICurrentUserService session)
-        {
-            Observed = session.CurrentUser is not null;
-            session.CurrentUserChanged += (_, _) => Observed = true;
-        }
-
-        public volatile bool Observed;
     }
 }
 

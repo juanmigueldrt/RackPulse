@@ -79,6 +79,36 @@ public sealed class P1PermissionsTests
     }
 
     [Fact]
+    public async Task SignOut_BeforeResolvingWriteServices_DoesNotSilentlyReopenAdminSession()
+    {
+        await using var fx = await SqliteTestFixture.CreateAsync();
+        var session = fx.Get<ICurrentUserService>();
+        // Regresión: SignOutAsync primero y DESPUÉS se instancian los servicios de escritura. Antes, su PermissionGate no
+        // había visto la sesión y la reabría en silencio con el administrador por defecto.
+        await session.SignOutAsync();
+        Assert.False(session.IsAuthenticated);
+        Assert.True(session.IsExplicitlySignedOut);
+
+        var sites = fx.Get<ISiteCommandService>();
+        AssertDenied(await sites.CreateSiteAsync(new SiteDraft("Sede Fantasma", "C/ 2", "Madrid", "Operativo", new GeoPoint(40, -3))), PermissionErrorCode.NotAuthenticated);
+        AssertDenied(await fx.Get<IRackCommandService>().CreateRackAsync(new CreateRackCommand("RACK-FANTASMA", "x", 12)), PermissionErrorCode.NotAuthenticated);
+        Assert.Null(await session.EnsureDefaultSessionAsync());
+        Assert.False(session.IsAuthenticated);
+        Assert.Null(session.CurrentUser);
+
+        await using (var db = fx.CreateDbContext())
+        {
+            Assert.False(await db.Sites.AnyAsync(s => s.Name == "Sede Fantasma"));
+            Assert.False(await db.Racks.AnyAsync(r => r.Name == "RACK-FANTASMA"));
+        }
+
+        // Un inicio de sesión explícito vuelve a habilitar las escrituras.
+        Assert.True((await session.SignInAsync("laura.gomez", "admin")).Succeeded);
+        Assert.False(session.IsExplicitlySignedOut);
+        Assert.True((await sites.CreateSiteAsync(new SiteDraft("Sede Fantasma", "C/ 2", "Madrid", "Operativo", new GeoPoint(40, -3)))).Succeeded);
+    }
+
+    [Fact]
     public async Task SetPassword_OwnUserOrAdmin_Succeeds_NonAdminOnOtherUser_IsForbidden()
     {
         await using var fx = await SqliteTestFixture.CreateAsync();

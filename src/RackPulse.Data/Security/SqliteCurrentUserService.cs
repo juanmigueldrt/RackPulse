@@ -20,6 +20,7 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly object _gate = new();
     private UserDto? _current;
+    private bool _explicitlySignedOut;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -39,12 +40,25 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
     public bool IsAuthenticated => CurrentUser is not null;
 
     /// <inheritdoc />
+    public bool IsExplicitlySignedOut
+    {
+        get
+        {
+            lock (_gate) return _explicitlySignedOut && _current is null;
+        }
+    }
+
+    /// <inheritdoc />
     public event EventHandler<CurrentUserChangedEventArgs>? CurrentUserChanged;
 
     /// <inheritdoc />
     public async Task<UserDto?> EnsureDefaultSessionAsync(CancellationToken ct = default)
     {
-        if (CurrentUser is { } existing) return existing;
+        lock (_gate)
+        {
+            if (_current is not null) return _current;
+            if (_explicitlySignedOut) return null; // cierre de sesión explícito: no se reabre la sesión por defecto
+        }
         var user = await _factory.ReadAsync(async (db, token) =>
         {
             var active = await db.Users.AsNoTracking().Where(u => u.Active).OrderBy(u => u.SortOrder).ToListAsync(token).ConfigureAwait(false);
@@ -59,6 +73,7 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
         lock (_gate)
         {
             if (_current is not null) return _current;
+            if (_explicitlySignedOut) return null; // SignOutAsync concurrente
             previous = _current;
             _current = dto;
         }
@@ -117,6 +132,7 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
         {
             previous = _current;
             _current = null;
+            _explicitlySignedOut = true;
         }
         if (previous is not null) Raise(previous, null);
         return Task.CompletedTask;
@@ -193,6 +209,7 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
         {
             previous = _current;
             _current = user;
+            _explicitlySignedOut = false;
         }
         Raise(previous, user);
     }
