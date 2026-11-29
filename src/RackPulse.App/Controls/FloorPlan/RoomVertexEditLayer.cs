@@ -1,0 +1,609 @@
+using System.Globalization;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using RackPulse.App.Controls.Ports;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Geometry;
+using Windows.Foundation;
+using Windows.System;
+
+namespace RackPulse.App.Controls.FloorPlan;
+
+/// <summary>Tipo de cambio de geometría hecho en el editor de vértices.</summary>
+public enum RoomGeometryEditKind
+{
+    /// <summary>Se arrastró un vértice.</summary>
+    MoveVertex,
+
+    /// <summary>Se insertó un vértice en una arista.</summary>
+    InsertVertex,
+
+    /// <summary>Se eliminó un vértice.</summary>
+    RemoveVertex,
+
+    /// <summary>Se trasladó la sala completa.</summary>
+    Translate,
+}
+
+/// <summary>Edición de contorno lista para guardar (o revertir).</summary>
+/// <param name="Room">Sala editada (con su contorno original).</param>
+/// <param name="Outline">Nuevo contorno.</param>
+/// <param name="Kind">Tipo de cambio.</param>
+/// <param name="Overlaps">Salas con las que solapa el nuevo contorno.</param>
+public sealed record RoomGeometryEditedEventArgs(RoomDto Room, IReadOnlyList<PlanPoint> Outline, RoomGeometryEditKind Kind, IReadOnlyList<RoomDto> Overlaps)
+{
+    /// <summary>Forma del nuevo contorno.</summary>
+    public RoomShapeKind ShapeKind => RoomGeometryHelper.ShapeOf(Outline);
+}
+
+/// <summary>
+/// Modo «Editar salas / vértices» (P1 · ORC-212), capa del <see cref="FloorPlanCanvas"/>. Con una sala (no DEFAULT)
+/// seleccionada muestra asas en cada vértice y puntos medios tenues (+) en cada arista:
+/// arrastrar un vértice lo mueve, clic en un punto medio inserta un vértice, clic derecho o Supr sobre un vértice lo
+/// elimina (si quedan ≥ 3) y arrastrar el interior traslada la sala. Durante el cambio resalta en rojo los solapes
+/// (<see cref="RoomGeometryHelper.FindOverlaps"/>) y muestra el área en m². Al soltar lanza <see cref="GeometryEdited"/>
+/// y espera a que la página confirme (<see cref="AcceptPending"/>) o revierta (<see cref="RevertPending"/>).
+/// Inactiva no consume ningún evento.
+/// </summary>
+public sealed partial class RoomVertexEditLayer : FloorPlanLayer
+{
+    private const double HandleSize = 10;
+    private const double MidpointRadius = 6;
+    private const double HitRadius = 9;
+    private const double DragThresholdPx = 2;
+
+    private readonly Polygon _outline = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Miter, IsHitTestVisible = false };
+    private readonly Canvas _handles = new() { IsHitTestVisible = false };
+    private readonly Border _badge = new() { Padding = new Thickness(6, 2, 6, 2), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), IsHitTestVisible = false };
+    private readonly TextBlock _badgeText = new() { FontSize = 12, FontWeight = FontWeights.SemiBold };
+    private PortBrushPalette? _palette;
+    private FloorPlanDto? _plan;
+    private RoomDto? _room;
+    private List<PlanPoint> _working = new();
+    private IReadOnlyList<RoomDto> _overlaps = Array.Empty<RoomDto>();
+    private int _selectedVertex = -1;
+    private DragKind _drag;
+    private int _dragIndex = -1;
+    private PlanPoint _dragStart;
+    private IReadOnlyList<PlanPoint> _dragOrigin = Array.Empty<PlanPoint>();
+    private bool _dragMoved;
+    private RoomGeometryEditKind _dragEditKind;
+    private RoomId? _restoreSelection;
+
+    public RoomVertexEditLayer()
+    {
+        IsHitTestVisible = false;
+        _badge.Child = _badgeText;
+        Children.Add(_outline);
+        Children.Add(_handles);
+        Children.Add(_badge);
+        Loaded += (_, _) => ApplyTheme();
+        Clear();
+    }
+
+    private enum DragKind
+    {
+        None,
+        Vertex,
+        Body,
+    }
+
+    /// <summary>Indica si el modo está activo.</summary>
+    public bool IsActive { get; private set; }
+
+    /// <summary>Indica si permite editar (falso con permisos de solo lectura: solo selecciona).</summary>
+    public bool IsEditable { get; set; } = true;
+
+    /// <summary>Hay un cambio lanzado esperando a que la página lo guarde o revierta.</summary>
+    public bool IsPending { get; private set; }
+
+    /// <summary>Sala seleccionada, o nula.</summary>
+    public RoomDto? SelectedRoom => _room;
+
+    /// <summary>Texto de ayuda (para el banner de la página).</summary>
+    public string HintText => !IsActive
+        ? string.Empty
+        : _room is null
+            ? "Editar salas: clic en una sala para seleccionarla (Esc para salir)"
+            : !IsEditable
+                ? $"«{_room.Name}» · solo lectura"
+                : $"«{_room.Name}» · arrastra vértices o el interior · clic en (+) inserta vértice · clic derecho / Supr borra vértice · Esc deselecciona";
+
+    /// <summary>Cambió la selección o el estado.</summary>
+    public event EventHandler? SelectionChanged;
+
+    /// <summary>Se terminó un cambio de geometría (al soltar).</summary>
+    public event EventHandler<RoomGeometryEditedEventArgs>? GeometryEdited;
+
+    /// <summary>Un cambio no era válido y se revirtió solo (polígono cruzado, &lt; 3 vértices…).</summary>
+    public event EventHandler<string>? Rejected;
+
+    /// <summary>Activa el modo (sin selección).</summary>
+    public void Start()
+    {
+        IsActive = true;
+        IsHitTestVisible = true;
+        Select(null);
+    }
+
+    /// <summary>Apaga el modo y quita la selección.</summary>
+    public void Stop()
+    {
+        IsActive = false;
+        IsHitTestVisible = false;
+        IsPending = false;
+        _drag = DragKind.None;
+        Select(null);
+    }
+
+    /// <summary>Selecciona una sala (no DEFAULT) del plano, o ninguna.</summary>
+    /// <param name="roomId">Sala, o nulo.</param>
+    public void SelectRoom(RoomId? roomId)
+    {
+        if (!IsActive)
+        {
+            return;
+        }
+
+        Select(roomId is { } id ? _plan?.Rooms.FirstOrDefault(r => r.Id == id && !r.IsDefault) : null);
+    }
+
+    /// <summary>La página guardó el cambio: el contorno de trabajo pasa a ser el de la sala (hasta la recarga del plano).</summary>
+    public void AcceptPending()
+    {
+        if (_room is not null && IsPending)
+        {
+            _room = _room with { Outline = _working.ToArray(), ShapeKind = RoomGeometryHelper.ShapeOf(_working) };
+        }
+
+        IsPending = false;
+        Redraw();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>La página descartó el cambio: vuelve al contorno original.</summary>
+    public void RevertPending()
+    {
+        if (_room is not null)
+        {
+            _working = _room.Outline.ToList();
+        }
+
+        IsPending = false;
+        _selectedVertex = -1;
+        Redraw();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public override void OnPlanLoaded(FloorPlanDto plan)
+    {
+        _plan = plan;
+        IsPending = false;
+        _drag = DragKind.None;
+        var keep = _room?.Id ?? _restoreSelection;
+        _restoreSelection = null;
+        if (IsActive && keep is { } id && plan.Rooms.FirstOrDefault(r => r.Id == id && !r.IsDefault) is { } room)
+        {
+            Select(room);
+        }
+        else
+        {
+            Select(null);
+        }
+    }
+
+    /// <summary>Recuerda la sala a seleccionar tras la próxima recarga del plano (p. ej. una sala recién creada).</summary>
+    /// <param name="roomId">Sala.</param>
+    public void SelectAfterReload(RoomId roomId) => _restoreSelection = roomId;
+
+    public override void OnThemeChanged() => ApplyTheme();
+
+    public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        if (IsPending)
+        {
+            return true;
+        }
+
+        var props = e.GetCurrentPoint(this).Properties;
+        var vertex = _room is null ? -1 : HitVertex(p);
+        if (props.IsRightButtonPressed)
+        {
+            if (vertex >= 0 && IsEditable)
+            {
+                RemoveVertexAt(vertex);
+            }
+
+            return true;
+        }
+
+        if (!props.IsLeftButtonPressed)
+        {
+            return true;
+        }
+
+        if (_room is not null && IsEditable)
+        {
+            if (vertex >= 0)
+            {
+                BeginDrag(DragKind.Vertex, vertex, p, RoomGeometryEditKind.MoveVertex, e);
+                _selectedVertex = vertex;
+                Redraw();
+                return true;
+            }
+
+            var mid = HitMidpoint(p);
+            if (mid >= 0)
+            {
+                // Inserta el vértice en la arista y lo deja arrastrable en el mismo gesto.
+                var midpoint = RoomGeometryHelper.EdgeMidpoints(_working)[mid];
+                _working = RoomGeometryHelper.InsertVertex(_working, mid, midpoint).ToList();
+                _selectedVertex = mid + 1;
+                BeginDrag(DragKind.Vertex, mid + 1, p, RoomGeometryEditKind.InsertVertex, e);
+                _dragOrigin = _room.Outline.ToArray();
+                _dragMoved = true; // insertar ya es un cambio aunque no se mueva
+                Redraw();
+                return true;
+            }
+
+            if (RoomGeometryHelper.PointInPolygon(_working, p))
+            {
+                _selectedVertex = -1;
+                BeginDrag(DragKind.Body, -1, p, RoomGeometryEditKind.Translate, e);
+                Redraw();
+                return true;
+            }
+        }
+
+        // Selección por clic (otra sala o vacío).
+        var hit = HitRoom(p);
+        Select(hit);
+        return true;
+    }
+
+    public override bool HandlePointerMoved(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        if (_drag == DragKind.None || _room is null)
+        {
+            return true;
+        }
+
+        var dx = p.X - _dragStart.X;
+        var dy = p.Y - _dragStart.Y;
+        if (!_dragMoved && Math.Abs(dx) < DragThresholdPx && Math.Abs(dy) < DragThresholdPx)
+        {
+            return true;
+        }
+
+        _dragMoved = true;
+        if (_drag == DragKind.Vertex && _dragIndex >= 0 && _dragIndex < _working.Count)
+        {
+            _working[_dragIndex] = Clamp(p);
+        }
+        else if (_drag == DragKind.Body)
+        {
+            var box = RoomGeometryHelper.ComputeBoundingBox(_dragOrigin);
+            if (_plan is not null)
+            {
+                dx = Math.Clamp(dx, -box.X, _plan.PlanWidthPx - box.Right);
+                dy = Math.Clamp(dy, -box.Y, _plan.PlanHeightPx - box.Bottom);
+            }
+
+            _working = RoomGeometryHelper.Translate(_dragOrigin, dx, dy).ToList();
+        }
+
+        Redraw();
+        return true;
+    }
+
+    public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        if (_drag != DragKind.None)
+        {
+            ReleasePointerCaptures();
+            var kind = _dragEditKind;
+            var moved = _dragMoved;
+            _drag = DragKind.None;
+            if (moved)
+            {
+                Commit(kind);
+            }
+        }
+
+        return true;
+    }
+
+    public override bool HandleKeyDown(VirtualKey key)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        switch (key)
+        {
+            case VirtualKey.Escape:
+                if (_drag != DragKind.None && _room is not null)
+                {
+                    _drag = DragKind.None;
+                    ReleasePointerCaptures();
+                    _working = _room.Outline.ToList();
+                    Redraw();
+                }
+                else if (_room is not null && !IsPending)
+                {
+                    Select(null);
+                }
+                else
+                {
+                    return false; // deja que la página salga del modo
+                }
+
+                return true;
+
+            case VirtualKey.Delete:
+                if (_selectedVertex >= 0 && IsEditable && !IsPending)
+                {
+                    RemoveVertexAt(_selectedVertex);
+                    return true;
+                }
+
+                return _room is not null; // con una sala seleccionada, Supr no borra cables ni racks
+
+            case VirtualKey.Back:
+            case VirtualKey.Space:
+            case VirtualKey.R:
+                return true; // atajos del trazado UTP / racks desactivados en este modo
+        }
+
+        return false;
+    }
+
+    private void BeginDrag(DragKind kind, int index, PlanPoint p, RoomGeometryEditKind editKind, PointerRoutedEventArgs e)
+    {
+        _drag = kind;
+        _dragIndex = index;
+        _dragStart = p;
+        _dragOrigin = _working.ToArray();
+        _dragMoved = false;
+        _dragEditKind = editKind;
+        CapturePointer(e.Pointer);
+    }
+
+    private void RemoveVertexAt(int index)
+    {
+        if (_room is null)
+        {
+            return;
+        }
+
+        if (_working.Count <= 3)
+        {
+            Rejected?.Invoke(this, "Una sala necesita al menos 3 vértices.");
+            return;
+        }
+
+        _working = RoomGeometryHelper.RemoveVertex(_working, index).ToList();
+        _selectedVertex = -1;
+        Redraw();
+        Commit(RoomGeometryEditKind.RemoveVertex);
+    }
+
+    private void Commit(RoomGeometryEditKind kind)
+    {
+        if (_room is null)
+        {
+            return;
+        }
+
+        if (SameOutline(_working, _room.Outline))
+        {
+            Redraw();
+            return;
+        }
+
+        if (!RoomGeometryHelper.IsSimplePolygon(_working) || RoomGeometryHelper.Area(_working) <= RoomGeometryHelper.Epsilon)
+        {
+            _working = _room.Outline.ToList();
+            _selectedVertex = -1;
+            Redraw();
+            Rejected?.Invoke(this, "El contorno resultante se cruza consigo mismo o no tiene superficie: se ha revertido.");
+            return;
+        }
+
+        IsPending = true;
+        Redraw();
+        GeometryEdited?.Invoke(this, new RoomGeometryEditedEventArgs(_room, _working.ToArray(), kind, _overlaps));
+    }
+
+    private void Select(RoomDto? room)
+    {
+        _room = room;
+        _working = room?.Outline.ToList() ?? new List<PlanPoint>();
+        _selectedVertex = -1;
+        _drag = DragKind.None;
+        Redraw();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private RoomDto? HitRoom(PlanPoint p)
+    {
+        if (_plan is null)
+        {
+            return null;
+        }
+
+        for (var i = _plan.Rooms.Count - 1; i >= 0; i--)
+        {
+            var r = _plan.Rooms[i];
+            if (!r.IsDefault && RoomGeometryHelper.PointInPolygon(r.Outline, p))
+            {
+                return r;
+            }
+        }
+
+        return null;
+    }
+
+    private int HitVertex(PlanPoint p)
+    {
+        for (var i = 0; i < _working.Count; i++)
+        {
+            if (RoomGeometryHelper.Distance(_working[i], p) <= HitRadius)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private int HitMidpoint(PlanPoint p)
+    {
+        var mids = RoomGeometryHelper.EdgeMidpoints(_working);
+        for (var i = 0; i < mids.Count; i++)
+        {
+            if (RoomGeometryHelper.Distance(mids[i], p) <= HitRadius)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void Redraw()
+    {
+        _handles.Children.Clear();
+        if (_room is null || _working.Count < 3)
+        {
+            Clear();
+            return;
+        }
+
+        var palette = Palette;
+        _overlaps = _plan is null ? Array.Empty<RoomDto>() : RoomGeometryHelper.FindOverlaps(_working, _plan.Rooms.Where(r => r.Id != _room.Id));
+        var overlap = _overlaps.Count > 0;
+        var stroke = overlap ? palette.LinkDown : palette.Accent;
+
+        var points = new PointCollection();
+        foreach (var v in _working)
+        {
+            points.Add(new Point(v.X, v.Y));
+        }
+
+        _outline.Points = points;
+        _outline.Stroke = stroke;
+        _outline.Fill = RoomDrawingLayer.Translucent(stroke, overlap ? 0.2 : 0.12);
+        _outline.Visibility = Visibility.Visible;
+
+        if (IsEditable)
+        {
+            foreach (var mid in RoomGeometryHelper.EdgeMidpoints(_working))
+            {
+                var dot = new Grid { Width = MidpointRadius * 2, Height = MidpointRadius * 2, Opacity = 0.55, IsHitTestVisible = false };
+                dot.Children.Add(new Ellipse { Fill = palette.Elevated, Stroke = stroke, StrokeThickness = 1 });
+                dot.Children.Add(new TextBlock
+                {
+                    Text = "+",
+                    FontSize = 10,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = stroke,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, -2, 0, 0),
+                });
+                SetLeft(dot, mid.X - MidpointRadius);
+                SetTop(dot, mid.Y - MidpointRadius);
+                _handles.Children.Add(dot);
+            }
+
+            for (var i = 0; i < _working.Count; i++)
+            {
+                var v = _working[i];
+                var selected = i == _selectedVertex;
+                var handle = new Rectangle
+                {
+                    Width = HandleSize,
+                    Height = HandleSize,
+                    Fill = selected ? stroke : palette.Surface,
+                    Stroke = stroke,
+                    StrokeThickness = 2,
+                    IsHitTestVisible = false,
+                };
+                SetLeft(handle, v.X - (HandleSize / 2));
+                SetTop(handle, v.Y - (HandleSize / 2));
+                _handles.Children.Add(handle);
+            }
+        }
+
+        // Área y aviso de solape.
+        var pxPerM = _plan?.PxPerMeter ?? 0;
+        var area = RoomGeometryHelper.Area(_working);
+        var text = pxPerM > 0
+            ? string.Create(CultureInfo.CurrentCulture, $"{_room.Name} · {area / (pxPerM * pxPerM):0.#} m²")
+            : string.Create(CultureInfo.CurrentCulture, $"{_room.Name} · {area:0} px²");
+        if (overlap)
+        {
+            text += _overlaps.Count == 1 ? $" · ⚠ solapa con «{_overlaps[0].Name}»" : $" · ⚠ solapa con {_overlaps.Count} salas";
+        }
+        else if (IsPending)
+        {
+            text += " · guardando…";
+        }
+
+        _badgeText.Text = text;
+        _badge.BorderBrush = stroke;
+        _badge.Visibility = Visibility.Visible;
+        _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var box = RoomGeometryHelper.ComputeBoundingBox(_working);
+        SetLeft(_badge, box.X + (box.Width / 2) - (_badge.DesiredSize.Width / 2));
+        SetTop(_badge, Math.Max(0, box.Y - _badge.DesiredSize.Height - 8));
+    }
+
+    private void Clear()
+    {
+        _handles.Children.Clear();
+        _outline.Visibility = Visibility.Collapsed;
+        _badge.Visibility = Visibility.Collapsed;
+        _overlaps = Array.Empty<RoomDto>();
+    }
+
+    private PlanPoint Clamp(PlanPoint p) => _plan is null
+        ? p
+        : new PlanPoint(Math.Clamp(p.X, 0, _plan.PlanWidthPx), Math.Clamp(p.Y, 0, _plan.PlanHeightPx));
+
+    private static bool SameOutline(IReadOnlyList<PlanPoint> a, IReadOnlyList<PlanPoint> b) =>
+        a.Count == b.Count && a.Zip(b).All(t => Math.Abs(t.First.X - t.Second.X) < 0.01 && Math.Abs(t.First.Y - t.Second.Y) < 0.01);
+
+    private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
+
+    private void ApplyTheme()
+    {
+        _palette = PortBrushPalette.Resolve(this);
+        _badge.Background = _palette.Elevated;
+        _badgeText.Foreground = _palette.TextPrimary;
+        _badgeText.FontFamily = _palette.MonoFont;
+        Redraw();
+    }
+}

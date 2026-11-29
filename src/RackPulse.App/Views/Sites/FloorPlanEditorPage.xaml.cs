@@ -9,8 +9,10 @@ using RackPulse.App.Controls.FloorPlan;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
+using RackPulse.Core.Geometry;
 using Windows.System;
 
 namespace RackPulse.App.Views.Sites;
@@ -32,11 +34,16 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly CableRoutingLayer _cables = new();
     private readonly RackPlacementLayer _racks = new() { IsEditable = true };
     private readonly ScaleCalibrationLayer _calibration = new();
+    private readonly RoomVertexEditLayer _roomEdit = new();
+    private readonly RoomDrawingLayer _roomDrawing = new();
+    private bool _syncingRoom;
+    private bool _roomBusy;
     private CancellationTokenSource? _loadCts;
     private bool _syncingFloor;
     private bool _syncingCable;
     private bool _fitPending;
     private bool _attached;
+    private bool _keepViewOnReload;
 
     public FloorPlanEditorPage()
     {
@@ -47,6 +54,8 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_cables);
         PlanCanvas.AddLayer(_racks);
+        PlanCanvas.AddLayer(_roomEdit);    // P1 · ORC-212: edición de vértices; inactiva no consume eventos.
+        PlanCanvas.AddLayer(_roomDrawing); // P1 · ORC-212: dibujo de salas; inactiva no consume eventos.
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
         _cables.Tool.EditService = ViewModel.EditService;
 
@@ -61,7 +70,16 @@ public sealed partial class FloorPlanEditorPage : Page
             .Add(CableToolButton, Permission.EditCabling, FloorTarget, "trazar cables en esta planta")
             .Add(UploadPlanButton, Permission.EditRacks, FloorTarget, "subir el plano de esta planta")
             .Add(RemovePlanButton, Permission.EditRacks, FloorTarget, "quitar el plano de esta planta")
-            .Add(CalibrateScaleButton, Permission.EditRacks, FloorTarget, "calibrar la escala de esta planta");
+            .Add(CalibrateScaleButton, Permission.EditRacks, FloorTarget, "calibrar la escala de esta planta")
+            // P1 · ORC-212: dibujo/edición de salas y reasignación, en el ámbito de la planta activa.
+            .Add(RoomRectToolButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
+            .Add(RoomPolygonToolButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
+            .Add(RoomEditToolButton, Permission.EditRacks, FloorTarget, "editar las salas de esta planta")
+            .Add(ClosePolygonButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
+            .Add(DeleteRoomButton, Permission.EditRacks, FloorTarget, "borrar salas de esta planta")
+            .Add(ReassignRoomsButton, Permission.EditRacks, FloorTarget, "reasignar los elementos de esta planta")
+            .Add(AutoReassignToggle, Permission.EditRacks, FloorTarget, "reasignar los elementos de esta planta");
+        AutoReassignToggle.IsOn = ViewModel.AutoReassign;
         _gate.Changed += (_, _) => _ = ApplyEditPermissionsAsync();
     }
 
@@ -93,6 +111,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _loadCts = null;
         _cables.Tool.Cancel();
         _calibration.Stop();
+        StopRoomTools();
         Detach();
     }
 
@@ -117,6 +136,13 @@ public sealed partial class FloorPlanEditorPage : Page
         _calibration.PhaseChanged += Calibration_PhaseChanged;
         _calibration.Measured += Calibration_Measured;
         _calibration.TooClose += Calibration_TooClose;
+        _roomDrawing.PhaseChanged += RoomDrawing_PhaseChanged;
+        _roomDrawing.ShapeDrawn += RoomDrawing_ShapeDrawn;
+        _roomDrawing.Rejected += RoomTool_Rejected;
+        _roomDrawing.Canceled += RoomDrawing_Canceled;
+        _roomEdit.SelectionChanged += RoomEdit_SelectionChanged;
+        _roomEdit.GeometryEdited += RoomEdit_GeometryEdited;
+        _roomEdit.Rejected += RoomTool_Rejected;
     }
 
     private void Detach()
@@ -138,6 +164,13 @@ public sealed partial class FloorPlanEditorPage : Page
         _calibration.PhaseChanged -= Calibration_PhaseChanged;
         _calibration.Measured -= Calibration_Measured;
         _calibration.TooClose -= Calibration_TooClose;
+        _roomDrawing.PhaseChanged -= RoomDrawing_PhaseChanged;
+        _roomDrawing.ShapeDrawn -= RoomDrawing_ShapeDrawn;
+        _roomDrawing.Rejected -= RoomTool_Rejected;
+        _roomDrawing.Canceled -= RoomDrawing_Canceled;
+        _roomEdit.SelectionChanged -= RoomEdit_SelectionChanged;
+        _roomEdit.GeometryEdited -= RoomEdit_GeometryEdited;
+        _roomEdit.Rejected -= RoomTool_Rejected;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -177,12 +210,21 @@ public sealed partial class FloorPlanEditorPage : Page
                 ApplyTool(FloorPlanEditorTool.Select);
             }
 
-            _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable;
+            _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable && !RoomToolActive;
             _racks.IsEditable = canRacks;
             if (!canRacks && _calibration.IsActive)
             {
                 _calibration.Stop();
             }
+
+            // P1 · ORC-212: sin EditRacks no se dibujan salas y los vértices quedan en solo lectura.
+            if (!canRacks && _roomDrawing.IsActive)
+            {
+                _roomDrawing.Stop();
+            }
+
+            _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
+            UpdateRoomPanel();
 
             if (!canCable && !canRacks)
             {
@@ -234,6 +276,20 @@ public sealed partial class FloorPlanEditorPage : Page
         }
     }
 
+    /// <summary>Recarga sin reajustar el zoom (tras editar salas en el lienzo).</summary>
+    private async Task ReloadKeepingViewAsync(FloorId floorId)
+    {
+        _keepViewOnReload = true;
+        try
+        {
+            await ReloadAsync(floorId);
+        }
+        finally
+        {
+            _keepViewOnReload = false;
+        }
+    }
+
     /// <summary>Recarga el selector de plantas y el lienzo dejando activa <paramref name="floorId"/>.</summary>
     private async Task ReloadAsync(FloorId floorId)
     {
@@ -258,7 +314,11 @@ public sealed partial class FloorPlanEditorPage : Page
 
         PlanCanvas.Load(plan);
         UpdatePlanBackgroundUi(plan);
-        FitToView(animate: false);
+        UpdateRoomPanel();
+        if (!_keepViewOnReload)
+        {
+            FitToView(animate: false);
+        }
     }
 
     // ===================== P1 · ORC-208: plano de fondo y escala =====================
@@ -321,6 +381,7 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         _cables.Tool.Cancel();
+        StopRoomTools();
         _calibration.Start();
         PlanScrollViewer.Focus(FocusState.Programmatic);
     }
@@ -394,10 +455,528 @@ public sealed partial class FloorPlanEditorPage : Page
         _syncingFloor = false;
     }
 
+    // ===================== P1 · ORC-212: dibujo y edición de salas =====================
+
+    /// <summary>Hay una herramienta de salas activa (dibujo o vértices).</summary>
+    private bool RoomToolActive => _roomDrawing.IsActive || _roomEdit.IsActive;
+
+    private async void RoomRectToolButton_Click(object sender, RoutedEventArgs e) =>
+        await StartRoomDrawingAsync(RoomDrawingMode.Rectangle);
+
+    private async void RoomPolygonToolButton_Click(object sender, RoutedEventArgs e) =>
+        await StartRoomDrawingAsync(RoomDrawingMode.Polygon);
+
+    private async Task StartRoomDrawingAsync(RoomDrawingMode mode)
+    {
+        if (_roomDrawing.Mode == mode)
+        {
+            _roomDrawing.Cancel();
+            return;
+        }
+
+        SyncRoomToolButtons();
+        if (ViewModel.Plan is null || !await EnsureRoomToolsAsync("dibujar salas en esta planta"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        _calibration.Stop();
+        _roomEdit.Stop();
+        _roomDrawing.Start(mode);
+        EnterRoomToolMode();
+    }
+
+    private async void RoomEditToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_roomEdit.IsActive)
+        {
+            StopRoomTools();
+            return;
+        }
+
+        SyncRoomToolButtons();
+        if (ViewModel.Plan is null)
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        _calibration.Stop();
+        _roomDrawing.Stop();
+        _roomEdit.IsEditable = ViewModel.CanEditRooms && await _gate.CanAsync(Permission.EditRacks, FloorTarget());
+        _roomEdit.Start();
+        EnterRoomToolMode();
+        if (RoomList.SelectedItem is RoomListItem { IsDefault: false, Id: { } id })
+        {
+            _roomEdit.SelectRoom(id);
+        }
+    }
+
+    /// <summary>Comprueba servicio de comandos y permiso antes de dibujar o editar.</summary>
+    private async Task<bool> EnsureRoomToolsAsync(string action)
+    {
+        if (!ViewModel.CanEditRooms)
+        {
+            ShowStructure(InfoBarSeverity.Warning, "No disponible", "Dibujar y editar salas requiere la base de datos (no está disponible con datos simulados).");
+            return false;
+        }
+
+        return await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), action);
+    }
+
+    private void EnterRoomToolMode()
+    {
+        _cables.Tool.IsActive = false;
+        _racks.IsInteractive = false;
+        SelectToolButton.IsChecked = false;
+        CableToolButton.IsChecked = false;
+        UpdateRoomToolUi();
+        PlanScrollViewer.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Apaga las herramientas de salas y devuelve el lienzo a la herramienta de racks / cables.</summary>
+    private void StopRoomTools()
+    {
+        var wasActive = RoomToolActive;
+        _roomDrawing.Stop();
+        _roomEdit.Stop();
+        _backdrop.EditingRoomId = null;
+        UpdateRoomToolUi();
+        if (wasActive)
+        {
+            var tool = ViewModel.Tool;
+            var cable = tool == FloorPlanEditorTool.Cable;
+            _cables.Tool.IsActive = cable;
+            _racks.IsInteractive = !cable;
+            SelectToolButton.IsChecked = !cable;
+            CableToolButton.IsChecked = cable;
+            ViewModel.StatusText = cable ? "Esperando clic en origen (rack o roseta)" : "Selecciona un rack o un cable";
+            _ = ApplyEditPermissionsAsync();
+        }
+    }
+
+    private void CancelRoomToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_roomDrawing.IsActive)
+        {
+            _roomDrawing.Cancel();
+        }
+        else
+        {
+            StopRoomTools();
+        }
+    }
+
+    private void ClosePolygonButton_Click(object sender, RoutedEventArgs e)
+    {
+        _roomDrawing.ClosePolygon();
+        PlanScrollViewer.Focus(FocusState.Programmatic);
+    }
+
+    private void SyncRoomToolButtons()
+    {
+        RoomRectToolButton.IsChecked = _roomDrawing.Mode == RoomDrawingMode.Rectangle;
+        RoomPolygonToolButton.IsChecked = _roomDrawing.Mode == RoomDrawingMode.Polygon;
+        RoomEditToolButton.IsChecked = _roomEdit.IsActive;
+    }
+
+    private void UpdateRoomToolUi()
+    {
+        SyncRoomToolButtons();
+        var hint = _roomDrawing.IsActive ? _roomDrawing.HintText : _roomEdit.HintText;
+        RoomToolBanner.Visibility = RoomToolActive ? Visibility.Visible : Visibility.Collapsed;
+        RoomToolBannerText.Text = hint;
+        RoomToolBanner.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            _roomDrawing.HasLiveOverlap ? "RpLinkDownBrush" : "RpAccentBrush"];
+        ClosePolygonButton.Visibility = _roomDrawing.Mode == RoomDrawingMode.Polygon ? Visibility.Visible : Visibility.Collapsed;
+        ClosePolygonButton.Opacity = _roomDrawing.CanClose ? 1 : 0.5;
+        if (RoomToolActive && !string.IsNullOrEmpty(hint))
+        {
+            ViewModel.StatusText = hint;
+        }
+    }
+
+    private void RoomDrawing_PhaseChanged(object? sender, EventArgs e) => UpdateRoomToolUi();
+
+    private void RoomDrawing_Canceled(object? sender, EventArgs e) => StopRoomTools();
+
+    private void RoomTool_Rejected(object? sender, string message) =>
+        ShowStructure(InfoBarSeverity.Warning, "Contorno no válido", message);
+
+    private async void RoomDrawing_ShapeDrawn(object? sender, RoomShapeDrawnEventArgs e)
+    {
+        if (ViewModel.Plan is not { } plan || ViewModel.SelectedFloor?.Floor is not { } floor)
+        {
+            _roomDrawing.Restart();
+            return;
+        }
+
+        try
+        {
+            var created = await SiteStructurePresenter.CreateDrawnRoomAsync(
+                this, StructureInfoBar, floor.SiteId, plan.FloorId, e.ShapeKind, e.Outline, plan.PxPerMeter, plan.Rooms);
+            if (created is null)
+            {
+                // Cancelado: se puede volver a dibujar con la misma herramienta.
+                _roomDrawing.Restart();
+                PlanScrollViewer.Focus(FocusState.Programmatic);
+                return;
+            }
+
+            _roomDrawing.Stop();
+            UpdateRoomToolUi();
+            var overlapNote = e.Overlaps.Count > 0
+                ? " · solapa con " + string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»"))
+                : string.Empty;
+            await AfterRoomsChangedAsync(
+                plan.FloorId,
+                $"Sala «{created.Name}» creada",
+                string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : "Polígono")} · {e.AreaM2:0.#} m²{overlapNote}"),
+                "crear la sala",
+                e.Overlaps.Count > 0);
+            StopRoomTools();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al crear la sala dibujada: {ex}");
+            ShowStructure(InfoBarSeverity.Error, "No se pudo crear la sala", ex.Message);
+            _roomDrawing.Restart();
+        }
+    }
+
+    private void RoomEdit_SelectionChanged(object? sender, EventArgs e)
+    {
+        var room = _roomEdit.SelectedRoom;
+        _backdrop.EditingRoomId = room?.Id;
+        if (!_syncingRoom)
+        {
+            _syncingRoom = true;
+            RoomList.SelectedItem = room is null ? null : ViewModel.RoomItems.FirstOrDefault(r => r.Id == room.Id);
+            _syncingRoom = false;
+        }
+
+        UpdateRoomToolUi();
+    }
+
+    private void RoomList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingRoom)
+        {
+            return;
+        }
+
+        _syncingRoom = true;
+        try
+        {
+            if (RoomList.SelectedItem is RoomListItem { IsDefault: false, Id: { } id })
+            {
+                if (_roomEdit.IsActive && !_roomEdit.IsPending)
+                {
+                    _roomEdit.SelectRoom(id);
+                }
+            }
+            else if (RoomList.SelectedItem is RoomListItem { IsDefault: true } item)
+            {
+                _roomEdit.SelectRoom(null);
+                ViewModel.StatusText = $"{RoomListItem.DefaultDisplayName}: sala lógica sin contorno · {item.CountsText}";
+            }
+        }
+        finally
+        {
+            _syncingRoom = false;
+        }
+    }
+
+    /// <summary>Al soltar un vértice / la sala: guarda, o pregunta si hay solape.</summary>
+    private async void RoomEdit_GeometryEdited(object? sender, RoomGeometryEditedEventArgs e)
+    {
+        if (_roomBusy || ViewModel.Plan is not { } plan)
+        {
+            _roomEdit.RevertPending();
+            return;
+        }
+
+        _roomBusy = true;
+        try
+        {
+            if (!await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "editar las salas de esta planta"))
+            {
+                _roomEdit.RevertPending();
+                return;
+            }
+
+            var allowOverlap = false;
+            if (e.Overlaps.Count > 0)
+            {
+                allowOverlap = await ConfirmOverlapAsync(e.Room.Name, e.Overlaps.Select(o => o.Name).ToArray());
+                if (!allowOverlap)
+                {
+                    _roomEdit.RevertPending();
+                    ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
+                    return;
+                }
+            }
+
+            var result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap);
+            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+            {
+                // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
+                var names = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
+                if (await ConfirmOverlapAsync(e.Room.Name, names, namesAreMessages: true))
+                {
+                    allowOverlap = true;
+                    result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap: true);
+                }
+                else
+                {
+                    _roomEdit.RevertPending();
+                    ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
+                    return;
+                }
+            }
+
+            if (result.Failed || result.Value is null)
+            {
+                _roomEdit.RevertPending();
+                StructureInfoBar.ActionButton = null;
+                Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
+                return;
+            }
+
+            _roomEdit.AcceptPending();
+            var area = plan.PxPerMeter > 0 ? RoomGeometryHelper.Area(e.Outline) / (plan.PxPerMeter * plan.PxPerMeter) : 0;
+            var action = e.Kind switch
+            {
+                RoomGeometryEditKind.Translate => "movida",
+                RoomGeometryEditKind.InsertVertex => "con un vértice nuevo",
+                RoomGeometryEditKind.RemoveVertex => "con un vértice menos",
+                _ => "redimensionada",
+            };
+            var overlapNote = result.Value.OverlappingRooms.Count > 0 ? $" · solape permitido con {result.Value.OverlappingRooms.Count} sala(s)" : string.Empty;
+            await AfterRoomsChangedAsync(
+                plan.FloorId,
+                $"Sala «{e.Room.Name}» {action}",
+                string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : $"Polígono de {e.Outline.Count} vértices")} · {area:0.#} m²{overlapNote}"),
+                "editar la sala",
+                result.Value.OverlappingRooms.Count > 0);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al guardar la geometría: {ex}");
+            _roomEdit.RevertPending();
+            ShowStructure(InfoBarSeverity.Error, "No se pudo guardar la sala", ex.Message);
+        }
+        finally
+        {
+            _roomBusy = false;
+            UpdateRoomToolUi();
+            PlanScrollViewer.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>Código de error de solape de <c>UpdateRoomGeometryAsync</c>.</summary>
+    private const string RoomOverlapCode = "RoomOverlap";
+
+    /// <summary>Diálogo de solape: «Revertir cambio» (por defecto) o «Guardar permitiendo solape».</summary>
+    private async Task<bool> ConfirmOverlapAsync(string roomName, IReadOnlyList<string> others, bool namesAreMessages = false)
+    {
+        var list = namesAreMessages ? string.Join(Environment.NewLine, others) : string.Join(", ", others.Select(n => $"«{n}»"));
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock
+        {
+            Text = namesAreMessages
+                ? $"El nuevo contorno de «{roomName}» se solapa con otras salas:"
+                : $"El nuevo contorno de «{roomName}» se solapa con {(others.Count == 1 ? "la sala" : "las salas")}:",
+            TextWrapping = TextWrapping.WrapWholeWords,
+            Style = (Style)Application.Current.Resources["RpBodyTextStyle"],
+        });
+        body.Children.Add(new TextBlock
+        {
+            Text = list,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpLinkDownBrush"],
+            TextWrapping = TextWrapping.WrapWholeWords,
+        });
+        body.Children.Add(new TextBlock
+        {
+            Text = "Los racks y rosetas de la zona común podrán quedar asignados a cualquiera de ellas. ¿Revertir el cambio o guardarlo permitiendo el solape?",
+            TextWrapping = TextWrapping.WrapWholeWords,
+            Style = (Style)Application.Current.Resources["RpCaptionTextStyle"],
+        });
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = "Solape de salas (RoomOverlap)",
+            Content = body,
+            PrimaryButtonText = "Guardar permitiendo solape",
+            CloseButtonText = "Revertir cambio",
+            DefaultButton = ContentDialogButton.Close,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["RpSubtleButtonStyle"],
+            CloseButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
+        };
+
+        return await Dialogs.CommandFeedback.ShowSafeAsync(dialog) == ContentDialogResult.Primary;
+    }
+
+    private async void DeleteRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        var room = _roomEdit.SelectedRoom ?? (RoomList.SelectedItem as RoomListItem)?.Room;
+        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede borrar ni editar.");
+            return;
+        }
+
+        if (room is null || ViewModel.Plan is not { } plan)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sin sala seleccionada", "Selecciona una sala en la lista o con «Vértices» para borrarla.");
+            return;
+        }
+
+        if (!await EnsureRoomToolsAsync("borrar salas de esta planta")
+            || XamlRoot is not { } root
+            || !await Dialogs.CommandFeedback.ConfirmAsync(root, ActualTheme, $"¿Borrar la sala «{room.Name}»?",
+                "Sus racks y rosetas pasarán a la sala DEFAULT (o a la sala que los contenga si se reasignan). Esta acción no se puede deshacer.",
+                "Borrar sala"))
+        {
+            return;
+        }
+
+        var result = await ViewModel.DeleteRoomAsync(room.Id);
+        if (result.Failed)
+        {
+            StructureInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
+            return;
+        }
+
+        _roomEdit.SelectRoom(null);
+        await AfterRoomsChangedAsync(plan.FloorId, $"Sala «{room.Name}» borrada", string.Empty, "borrar la sala", hadOverlap: false);
+    }
+
+    private void AutoReassignToggle_Toggled(object sender, RoutedEventArgs e) => ViewModel.AutoReassign = AutoReassignToggle.IsOn;
+
+    private async void ReassignRoomsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Plan is not { } plan || !await EnsureRoomToolsAsync("reasignar los elementos de esta planta"))
+        {
+            return;
+        }
+
+        await ReassignNowAsync(plan.FloorId, RoomReassignMode.All);
+    }
+
+    /// <summary>
+    /// Tras crear, editar, mover o borrar una sala: con «Auto-reasignar» reasigna los desfasados (StaleOnly) y lo informa;
+    /// si no, recarga y, si quedaron elementos desfasados, ofrece «Reasignar ahora» (All).
+    /// </summary>
+    private async Task AfterRoomsChangedAsync(FloorId floorId, string title, string detail, string what, bool hadOverlap)
+    {
+        var severity = hadOverlap ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+        if (ViewModel.AutoReassign && ViewModel.CanEditRooms && await _gate.CanAsync(Permission.EditRacks, ResourceScopeTarget.Of(floorId)))
+        {
+            var result = await ViewModel.ReassignAsync(RoomReassignMode.StaleOnly);
+            await ReloadKeepingViewAsync(floorId);
+            if (result.Failed || result.Value is not { } ra)
+            {
+                StructureInfoBar.ActionButton = null;
+                Dialogs.CommandFeedback.Show(StructureInfoBar, InfoBarSeverity.Warning, title, "La sala se guardó, pero no se pudieron reasignar los elementos: " + Dialogs.CommandFeedback.FormatErrors(result));
+                return;
+            }
+
+            var moved = ra.RacksReassigned + ra.OutletsReassigned;
+            var summary = moved == 0
+                ? "Sin elementos que reasignar."
+                : string.Create(CultureInfo.CurrentCulture, $"Reasignados {ra.RacksReassigned} racks y {ra.OutletsReassigned} rosetas.");
+            ShowStructure(severity, title, JoinDetail(detail, summary));
+            return;
+        }
+
+        await ReloadKeepingViewAsync(floorId);
+        if (ViewModel.Occupancy is { HasStale: true } occupancy && ViewModel.CanEditRooms)
+        {
+            var stale = occupancy.StaleSummary;
+            var button = new Button { Content = "Reasignar ahora", Style = (Style)Application.Current.Resources["RpPrimaryButtonStyle"] };
+            button.Click += async (_, _) =>
+            {
+                if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(floorId), "reasignar los elementos de esta planta"))
+                {
+                    await ReassignNowAsync(floorId, RoomReassignMode.All);
+                }
+            };
+            StructureInfoBar.ActionButton = button;
+            Dialogs.CommandFeedback.Show(StructureInfoBar, InfoBarSeverity.Warning, title,
+                JoinDetail(detail, $"{stale} quedaron fuera/dentro tras {what}: su sala asignada ya no coincide con su posición."));
+            return;
+        }
+
+        ShowStructure(severity, title, detail);
+    }
+
+    /// <summary>Reasigna, recarga plano y contadores (incluida DEFAULT) e informa en la InfoBar.</summary>
+    private async Task ReassignNowAsync(FloorId floorId, RoomReassignMode mode)
+    {
+        var result = await ViewModel.ReassignAsync(mode);
+        if (result.Failed || result.Value is not { } ra)
+        {
+            StructureInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
+            return;
+        }
+
+        await ReloadKeepingViewAsync(floorId);
+        var moved = ra.RacksReassigned + ra.OutletsReassigned;
+        ShowStructure(
+            InfoBarSeverity.Success,
+            moved == 0 ? "Elementos al día" : "Elementos reasignados",
+            moved == 0
+                ? "Todos los racks y rosetas ya estaban en su sala."
+                : string.Create(CultureInfo.CurrentCulture, $"Reasignados {ra.RacksReassigned} racks y {ra.OutletsReassigned} rosetas{(ra.EndpointsAffected > 0 ? $" ({ra.EndpointsAffected} equipos finales siguen a su roseta)" : string.Empty)}."));
+    }
+
+    /// <summary>Contadores de la lista de salas y aviso de elementos desfasados.</summary>
+    private void UpdateRoomPanel()
+    {
+        if (ViewModel.Occupancy is { HasStale: true } occupancy)
+        {
+            StaleRoomsText.Text = $"⚠ {occupancy.StaleSummary} con sala desfasada respecto a su posición. Usa «Reasignar elementos».";
+            StaleRoomsText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            StaleRoomsText.Visibility = Visibility.Collapsed;
+        }
+
+        if (_roomEdit.SelectedRoom is { } selected)
+        {
+            _syncingRoom = true;
+            RoomList.SelectedItem = ViewModel.RoomItems.FirstOrDefault(r => r.Id == selected.Id);
+            _syncingRoom = false;
+        }
+    }
+
+    private void ShowStructure(InfoBarSeverity severity, string title, string message)
+    {
+        StructureInfoBar.ActionButton = null;
+        Dialogs.CommandFeedback.Show(StructureInfoBar, severity, title, message);
+    }
+
+    private static string JoinDetail(string a, string b) =>
+        string.IsNullOrWhiteSpace(a) ? b : string.IsNullOrWhiteSpace(b) ? a : $"{a} · {b}";
+
     // ===================== Herramientas =====================
 
     private void ApplyTool(FloorPlanEditorTool tool)
     {
+        if (RoomToolActive)
+        {
+            StopRoomTools();
+        }
+
         ViewModel.Tool = tool;
         var cable = tool == FloorPlanEditorTool.Cable;
         _cables.Tool.IsActive = cable;
@@ -449,7 +1028,19 @@ public sealed partial class FloorPlanEditorPage : Page
                 {
                     e.Handled = true;
                 }
+                else if (e.Key == VirtualKey.Escape && _roomEdit.IsActive)
+                {
+                    // Esc sin selección: sale del modo «Editar salas».
+                    StopRoomTools();
+                    e.Handled = true;
+                }
 
+                break;
+
+            case VirtualKey.Enter when _roomDrawing.IsActive:
+                // P1 · ORC-212: Enter cierra el polígono en curso.
+                PlanCanvas.RouteKeyDown(e.Key);
+                e.Handled = true;
                 break;
         }
     }
@@ -572,6 +1163,7 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         _cables.Tool.Cancel();
+        StopRoomTools();
         await ViewModel.SelectFloorAsync(option, _loadCts?.Token ?? CancellationToken.None);
     }
 

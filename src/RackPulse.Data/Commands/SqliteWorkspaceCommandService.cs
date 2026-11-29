@@ -379,12 +379,12 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 rack.FootprintDepthPx = placement.DepthPx;
                 // P1 · ORC-212: habitación por geometría o la sala DEFAULT.
                 var floorRooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == floor.Id).OrderBy(r => r.SortOrder).ToListAsync(token).ConfigureAwait(false);
-                rack.RoomId = RoomAssignment.RoomFor(floorRooms, placement.Position.X, placement.Position.Y)?.Id;
+                rack.RoomId = await RoomAssignment.RoomOrDefaultAsync(db, floorRooms, floor.Id, placement.Position.X, placement.Position.Y, token).ConfigureAwait(false);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     $"Rack {(moved ? "movido" : "colocado")} en {floor.Name} ({placement.Position.X:0}, {placement.Position.Y:0}) · giro {placement.RotationDeg:0}°",
                     rack.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
-                return CommandResult<RackPlacementDto>.Ok(placement with { RackName = rack.Name });
+                return CommandResult<RackPlacementDto>.Ok(placement with { RackName = rack.Name, RoomId = rack.RoomId is { } placedRoom ? new RoomId(placedRoom) : null });
             }, ct).ConfigureAwait(false);
             if (result.Succeeded) _graph.Invalidate();
             return result;
@@ -432,7 +432,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 Guid? room = roomId?.Value;
                 if (room is { } r && rooms.All(x => x.Id != r))
                     return CommandResult<OutletPlacementDto>.NotFound("La habitación no existe en esa planta.", r);
-                room ??= PlanGeometry.RoomAt(rooms, position.X, position.Y)?.Id;
+                // P1 · ORC-212: fuera de toda sala dibujada → sala DEFAULT de la planta.
+                room ??= await RoomAssignment.RoomOrDefaultAsync(db, rooms, floor.Id, position.X, position.Y, token).ConfigureAwait(false);
 
                 outlet.FloorId = floor.Id;
                 outlet.PlanX = position.X;

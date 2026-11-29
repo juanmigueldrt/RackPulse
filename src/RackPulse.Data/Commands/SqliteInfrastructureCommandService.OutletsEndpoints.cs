@@ -67,7 +67,8 @@ public sealed partial class SqliteInfrastructureCommandService
                     {
                         var rooms = await db.Rooms.AsNoTracking().Where(x => x.FloorId == floorId.Value).OrderBy(x => x.SortOrder)
                             .ToListAsync(token).ConfigureAwait(false);
-                        roomId = PlanGeometry.RoomAt(rooms, pos.X, pos.Y)?.Id;
+                        // P1 · ORC-212: fuera de toda sala dibujada → sala DEFAULT de la planta.
+                        roomId = await RoomAssignment.RoomOrDefaultAsync(db, rooms, floorId.Value, pos.X, pos.Y, token).ConfigureAwait(false);
                     }
                 }
                 else if (roomId is { } r && !await db.Rooms.AnyAsync(x => x.Id == r, token).ConfigureAwait(false))

@@ -1,0 +1,633 @@
+using System.Globalization;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using RackPulse.App.Controls.Ports;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Geometry;
+using Windows.Foundation;
+using Windows.System;
+
+namespace RackPulse.App.Controls.FloorPlan;
+
+/// <summary>Herramienta de dibujo de salas.</summary>
+public enum RoomDrawingMode
+{
+    /// <summary>Apagada (no consume eventos).</summary>
+    Inactive,
+
+    /// <summary>Rectángulo: clic en la esquina A, clic en la esquina opuesta.</summary>
+    Rectangle,
+
+    /// <summary>Polígono: clic por vértice; se cierra en el primer vértice, con doble clic, Enter o «Cerrar polígono».</summary>
+    Polygon,
+}
+
+/// <summary>Contorno dibujado y validado, listo para el diálogo de alta.</summary>
+/// <param name="ShapeKind">Forma.</param>
+/// <param name="Outline">Vértices (px de plano).</param>
+/// <param name="Overlaps">Salas existentes con las que solapa.</param>
+/// <param name="AreaM2">Área en m² (0 si la planta no tiene escala).</param>
+public sealed record RoomShapeDrawnEventArgs(RoomShapeKind ShapeKind, IReadOnlyList<PlanPoint> Outline, IReadOnlyList<RoomDto> Overlaps, double AreaM2);
+
+/// <summary>
+/// Herramienta interactiva «Sala rectángulo» / «Sala polígono» (P1 · ORC-212), capa del <see cref="FloorPlanCanvas"/> encima
+/// de racks y cables. Sigue el patrón de <see cref="ScaleCalibrationLayer"/>: inactiva no consume ningún evento, así no
+/// interfiere con el pan/zoom, el trazado UTP en L ni la calibración. Muestra una vista previa con medidas en metros
+/// (según <see cref="FloorPlanDto.PxPerMeter"/>) y la pinta en rojo si solapa con otra sala (<see cref="RoomGeometryHelper.FindOverlaps"/>).
+/// </summary>
+public sealed partial class RoomDrawingLayer : FloorPlanLayer
+{
+    /// <summary>Lado mínimo de una sala (m).</summary>
+    public const double MinSideMeters = 0.5;
+
+    /// <summary>Área mínima de una sala (m²).</summary>
+    public const double MinAreaM2 = 0.25;
+
+    /// <summary>Lado mínimo absoluto (px) aunque la escala sea muy pequeña.</summary>
+    public const double MinSidePx = 6;
+
+    /// <summary>Radio (px de plano) del imán al primer vértice.</summary>
+    public const double SnapRadiusPx = 12;
+
+    private const double VertexRadius = 4;
+    private const double DoubleClickMs = 450;
+    private const double DoubleClickDistancePx = 6;
+
+    private readonly Polygon _preview = new() { StrokeThickness = 2, IsHitTestVisible = false, StrokeLineJoin = PenLineJoin.Miter };
+    private readonly Polyline _path = new() { StrokeThickness = 2, IsHitTestVisible = false, StrokeLineJoin = PenLineJoin.Miter };
+    private readonly Line _guide = new() { StrokeThickness = 2, IsHitTestVisible = false, StrokeDashArray = new DoubleCollection { 4, 3 } };
+    private readonly Ellipse _snapRing = new() { Width = SnapRadiusPx * 2, Height = SnapRadiusPx * 2, StrokeThickness = 2, IsHitTestVisible = false };
+    private readonly Canvas _vertices = new() { IsHitTestVisible = false };
+    private readonly Border _badge = new() { Padding = new Thickness(6, 2, 6, 2), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), IsHitTestVisible = false };
+    private readonly TextBlock _badgeText = new() { FontSize = 12, FontWeight = FontWeights.SemiBold };
+    private readonly List<PlanPoint> _points = new();
+    private PortBrushPalette? _palette;
+    private FloorPlanDto? _plan;
+    private PlanPoint _hover;
+    private bool _hasHover;
+    private DateTime _lastClick = DateTime.MinValue;
+    private PlanPoint _lastClickPoint;
+    private IReadOnlyList<RoomDto> _liveOverlaps = Array.Empty<RoomDto>();
+
+    public RoomDrawingLayer()
+    {
+        IsHitTestVisible = false;
+        _badge.Child = _badgeText;
+        Children.Add(_preview);
+        Children.Add(_path);
+        Children.Add(_guide);
+        Children.Add(_snapRing);
+        Children.Add(_vertices);
+        Children.Add(_badge);
+        Loaded += (_, _) => ApplyTheme();
+        Reset();
+    }
+
+    /// <summary>Herramienta activa.</summary>
+    public RoomDrawingMode Mode { get; private set; } = RoomDrawingMode.Inactive;
+
+    /// <summary>Indica si la herramienta está activa.</summary>
+    public bool IsActive => Mode != RoomDrawingMode.Inactive;
+
+    /// <summary>Vértices fijados (polígono) o la esquina A (rectángulo).</summary>
+    public int VertexCount => _points.Count;
+
+    /// <summary>Indica si el polígono puede cerrarse (≥ 3 vértices).</summary>
+    public bool CanClose => Mode == RoomDrawingMode.Polygon && _points.Count >= 3;
+
+    /// <summary>Indica si la vista previa solapa ahora mismo con otra sala.</summary>
+    public bool HasLiveOverlap => _liveOverlaps.Count > 0;
+
+    /// <summary>Texto de ayuda de la fase actual (para el banner de la página).</summary>
+    public string HintText => Mode switch
+    {
+        RoomDrawingMode.Rectangle when _points.Count == 0 => "Sala rectángulo: clic en la primera esquina (Esc para cancelar)",
+        RoomDrawingMode.Rectangle => "Sala rectángulo: clic en la esquina opuesta (Esc o clic derecho para cancelar)",
+        RoomDrawingMode.Polygon when _points.Count == 0 => "Sala polígono: clic para colocar el primer vértice (Esc para cancelar)",
+        RoomDrawingMode.Polygon when _points.Count < 3 => "Sala polígono: clic para añadir vértices · Retroceso / clic derecho quita el último · Esc cancela",
+        RoomDrawingMode.Polygon => "Sala polígono: clic en el primer vértice, doble clic, Enter o «Cerrar polígono» para terminar",
+        _ => string.Empty,
+    };
+
+    /// <summary>Cambió la fase, el número de vértices o el estado de solape.</summary>
+    public event EventHandler? PhaseChanged;
+
+    /// <summary>Se completó un contorno válido.</summary>
+    public event EventHandler<RoomShapeDrawnEventArgs>? ShapeDrawn;
+
+    /// <summary>El contorno no era válido (demasiado pequeño, degenerado o cruzado); la herramienta sigue activa.</summary>
+    public event EventHandler<string>? Rejected;
+
+    /// <summary>El usuario canceló (Esc / clic derecho sin vértices).</summary>
+    public event EventHandler? Canceled;
+
+    /// <summary>Escala de la planta (px/m), o 0 si no hay plano.</summary>
+    public double PxPerMeter => _plan?.PxPerMeter ?? 0;
+
+    /// <summary>Activa la herramienta.</summary>
+    /// <param name="mode">Rectángulo o polígono.</param>
+    public void Start(RoomDrawingMode mode)
+    {
+        Reset();
+        if (mode == RoomDrawingMode.Inactive)
+        {
+            Stop();
+            return;
+        }
+
+        IsHitTestVisible = true;
+        Mode = mode;
+        RaisePhase();
+    }
+
+    /// <summary>Apaga la herramienta y borra la vista previa.</summary>
+    public void Stop()
+    {
+        Reset();
+        IsHitTestVisible = false;
+        Mode = RoomDrawingMode.Inactive;
+        RaisePhase();
+    }
+
+    /// <summary>Cancela el dibujo y avisa con <see cref="Canceled"/>.</summary>
+    public void Cancel()
+    {
+        if (!IsActive)
+        {
+            return;
+        }
+
+        Stop();
+        Canceled?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Tras cerrar el diálogo de alta: vuelve a empezar con la misma herramienta.</summary>
+    public void Restart()
+    {
+        var mode = Mode;
+        if (mode != RoomDrawingMode.Inactive)
+        {
+            Start(mode);
+        }
+    }
+
+    /// <summary>Quita el último vértice (polígono) o la esquina A (rectángulo).</summary>
+    /// <returns>Verdadero si quitó alguno.</returns>
+    public bool UndoLastVertex()
+    {
+        if (!IsActive || _points.Count == 0)
+        {
+            return false;
+        }
+
+        _points.RemoveAt(_points.Count - 1);
+        Redraw();
+        RaisePhase();
+        return true;
+    }
+
+    /// <summary>Cierra el polígono (≥ 3 vértices) y lo valida.</summary>
+    /// <returns>Verdadero si se cerró y era válido.</returns>
+    public bool ClosePolygon()
+    {
+        if (!CanClose)
+        {
+            if (Mode == RoomDrawingMode.Polygon)
+            {
+                Rejected?.Invoke(this, "Un polígono necesita al menos 3 vértices.");
+            }
+
+            return false;
+        }
+
+        return Complete(RoomShapeKind.Polygon, _points.ToArray());
+    }
+
+    public override void OnPlanLoaded(FloorPlanDto plan)
+    {
+        _plan = plan;
+        if (IsActive)
+        {
+            Stop();
+        }
+    }
+
+    public override void OnThemeChanged() => ApplyTheme();
+
+    public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        p = Clamp(p);
+        var props = e.GetCurrentPoint(this).Properties;
+        if (props.IsRightButtonPressed)
+        {
+            if (Mode == RoomDrawingMode.Polygon && _points.Count > 0)
+            {
+                UndoLastVertex();
+            }
+            else
+            {
+                Cancel();
+            }
+
+            return true;
+        }
+
+        if (!props.IsLeftButtonPressed)
+        {
+            return true;
+        }
+
+        var now = DateTime.UtcNow;
+        var isDoubleClick = (now - _lastClick).TotalMilliseconds <= DoubleClickMs && RoomGeometryHelper.Distance(_lastClickPoint, p) <= DoubleClickDistancePx;
+        _lastClick = now;
+        _lastClickPoint = p;
+
+        switch (Mode)
+        {
+            case RoomDrawingMode.Rectangle when _points.Count == 0:
+                _points.Add(p);
+                _hover = p;
+                _hasHover = true;
+                Redraw();
+                RaisePhase();
+                break;
+
+            case RoomDrawingMode.Rectangle:
+                Complete(RoomShapeKind.Rectangle, RoomGeometryHelper.RectToPolygon(RectOf(_points[0], p)));
+                break;
+
+            case RoomDrawingMode.Polygon:
+                if (isDoubleClick && _points.Count > 0)
+                {
+                    // El primer clic del doble clic ya fijó el último vértice: el segundo cierra (o se ignora si aún no hay 3).
+                    if (_points.Count >= 3)
+                    {
+                        ClosePolygon();
+                    }
+
+                    _lastClick = DateTime.MinValue;
+                    break;
+                }
+
+                if (_points.Count >= 3 && RoomGeometryHelper.Distance(_points[0], p) <= SnapRadiusPx)
+                {
+                    ClosePolygon();
+                    break;
+                }
+
+                if (_points.Count > 0 && RoomGeometryHelper.Distance(_points[^1], p) < 1)
+                {
+                    break; // clic repetido en el mismo punto
+                }
+
+                _points.Add(p);
+                _hover = p;
+                _hasHover = true;
+                Redraw();
+                RaisePhase();
+                break;
+        }
+
+        return true;
+    }
+
+    public override bool HandlePointerMoved(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        _hover = Clamp(p);
+        _hasHover = true;
+        Redraw();
+        return true;
+    }
+
+    public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e) => IsActive;
+
+    public override bool HandleKeyDown(VirtualKey key)
+    {
+        if (!IsActive)
+        {
+            return false;
+        }
+
+        switch (key)
+        {
+            case VirtualKey.Escape:
+                Cancel();
+                break;
+            case VirtualKey.Back:
+                UndoLastVertex();
+                break;
+            case VirtualKey.Enter:
+                ClosePolygon();
+                break;
+        }
+
+        // Mientras se dibuja, el resto de atajos del lienzo (Supr, R, Espacio…) no deben actuar.
+        return true;
+    }
+
+    /// <summary>Valida el contorno (tamaño mínimo, no degenerado, no cruzado) y lanza <see cref="ShapeDrawn"/>.</summary>
+    private bool Complete(RoomShapeKind kind, IReadOnlyList<PlanPoint> outline)
+    {
+        if (Validate(kind, outline) is { } error)
+        {
+            if (kind == RoomShapeKind.Rectangle)
+            {
+                // Clic accidental: vuelve a esperar la primera esquina.
+                _points.Clear();
+                Redraw();
+                RaisePhase();
+            }
+
+            Rejected?.Invoke(this, error);
+            return false;
+        }
+
+        var overlaps = _plan is null ? Array.Empty<RoomDto>() : RoomGeometryHelper.FindOverlaps(outline, _plan.Rooms);
+        var areaM2 = PxPerMeter > 0 ? RoomGeometryHelper.Area(outline) / (PxPerMeter * PxPerMeter) : 0;
+
+        // Deja la forma cerrada a la vista mientras se abre el diálogo.
+        _points.Clear();
+        _points.AddRange(outline);
+        _hasHover = false;
+        DrawClosed(outline, overlaps.Count > 0);
+        ShapeDrawn?.Invoke(this, new RoomShapeDrawnEventArgs(kind, outline, overlaps, areaM2));
+        return true;
+    }
+
+    /// <summary>Mensaje de error del contorno, o nulo si es válido.</summary>
+    /// <param name="kind">Forma.</param>
+    /// <param name="outline">Vértices.</param>
+    /// <returns>Error, o nulo.</returns>
+    public string? Validate(RoomShapeKind kind, IReadOnlyList<PlanPoint> outline)
+    {
+        var s = PxPerMeter > 0 ? PxPerMeter : 1;
+        var minSide = Math.Max(MinSidePx, MinSideMeters * s);
+        var minArea = Math.Max(MinSidePx * MinSidePx, MinAreaM2 * s * s);
+        var box = RoomGeometryHelper.ComputeBoundingBox(outline);
+        if (box.Width < minSide || box.Height < minSide)
+        {
+            return string.Create(CultureInfo.CurrentCulture, $"La sala es demasiado pequeña: cada lado debe medir al menos {MinSideMeters:0.##} m.");
+        }
+
+        if (kind == RoomShapeKind.Polygon && !RoomGeometryHelper.IsSimplePolygon(outline))
+        {
+            return "El polígono se cruza consigo mismo o repite vértices: redibuja el contorno sin aristas cruzadas.";
+        }
+
+        if (RoomGeometryHelper.Area(outline) < minArea)
+        {
+            return string.Create(CultureInfo.CurrentCulture, $"El contorno es degenerado: el área debe ser de al menos {MinAreaM2:0.##} m².");
+        }
+
+        return null;
+    }
+
+    private void Redraw()
+    {
+        var palette = Palette;
+        _vertices.Children.Clear();
+        _preview.Visibility = Visibility.Collapsed;
+        _path.Visibility = Visibility.Collapsed;
+        _guide.Visibility = Visibility.Collapsed;
+        _snapRing.Visibility = Visibility.Collapsed;
+        _badge.Visibility = Visibility.Collapsed;
+        if (!IsActive || _points.Count == 0)
+        {
+            SetOverlaps(Array.Empty<RoomDto>());
+            return;
+        }
+
+        if (Mode == RoomDrawingMode.Rectangle)
+        {
+            var corner = _hasHover ? _hover : _points[0];
+            var rect = RectOf(_points[0], corner);
+            var outline = RoomGeometryHelper.RectToPolygon(rect);
+            SetOverlaps(OverlapsOf(outline));
+            SetPolygon(_preview, outline);
+            _preview.Visibility = Visibility.Visible;
+            AddVertexMarker(_points[0], palette);
+            var label = string.Create(CultureInfo.CurrentCulture, $"{Meters(rect.Width)} × {Meters(rect.Height)} m");
+            if (PxPerMeter > 0)
+            {
+                label += string.Create(CultureInfo.CurrentCulture, $" · {rect.Width * rect.Height / (PxPerMeter * PxPerMeter):0.#} m²");
+            }
+
+            ShowBadge(label + OverlapSuffix(), new PlanPoint(rect.X + (rect.Width / 2), rect.Y), above: true);
+            ApplyStroke();
+            return;
+        }
+
+        // Polígono: tramos fijados + guía viva + relleno provisional (si hay ≥ 2 vértices).
+        var pts = new PointCollection();
+        foreach (var v in _points)
+        {
+            pts.Add(new Point(v.X, v.Y));
+        }
+
+        _path.Points = pts;
+        _path.Visibility = Visibility.Visible;
+        foreach (var v in _points)
+        {
+            AddVertexMarker(v, palette);
+        }
+
+        var snapped = _points.Count >= 3 && _hasHover && RoomGeometryHelper.Distance(_points[0], _hover) <= SnapRadiusPx;
+        var live = snapped ? _points[0] : _hover;
+        if (_hasHover)
+        {
+            _guide.X1 = _points[^1].X;
+            _guide.Y1 = _points[^1].Y;
+            _guide.X2 = live.X;
+            _guide.Y2 = live.Y;
+            _guide.Visibility = Visibility.Visible;
+        }
+
+        if (_points.Count >= 3 || (_points.Count >= 2 && _hasHover))
+        {
+            var candidate = _points.ToList();
+            if (_hasHover && !snapped)
+            {
+                candidate.Add(live);
+            }
+
+            SetOverlaps(candidate.Count >= 3 ? OverlapsOf(candidate) : Array.Empty<RoomDto>());
+            SetPolygon(_preview, candidate);
+            _preview.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SetOverlaps(Array.Empty<RoomDto>());
+        }
+
+        if (snapped)
+        {
+            SetLeft(_snapRing, _points[0].X - SnapRadiusPx);
+            SetTop(_snapRing, _points[0].Y - SnapRadiusPx);
+            _snapRing.Visibility = Visibility.Visible;
+        }
+
+        if (_hasHover)
+        {
+            var segment = RoomGeometryHelper.Distance(_points[^1], live);
+            var text = PxPerMeter > 0
+                ? string.Create(CultureInfo.CurrentCulture, $"{segment / PxPerMeter:0.00} m")
+                : string.Create(CultureInfo.CurrentCulture, $"{segment:0} px");
+            if (snapped)
+            {
+                text += " · cerrar";
+            }
+
+            ShowBadge(text + OverlapSuffix(), new PlanPoint((_points[^1].X + live.X) / 2, (_points[^1].Y + live.Y) / 2), above: true);
+        }
+
+        ApplyStroke();
+    }
+
+    private void DrawClosed(IReadOnlyList<PlanPoint> outline, bool overlap)
+    {
+        _vertices.Children.Clear();
+        _guide.Visibility = Visibility.Collapsed;
+        _snapRing.Visibility = Visibility.Collapsed;
+        _path.Visibility = Visibility.Collapsed;
+        _badge.Visibility = Visibility.Collapsed;
+        SetPolygon(_preview, outline);
+        _preview.Visibility = Visibility.Visible;
+        foreach (var v in outline)
+        {
+            AddVertexMarker(v, Palette);
+        }
+
+        _liveOverlaps = overlap && _plan is not null ? RoomGeometryHelper.FindOverlaps(outline, _plan.Rooms) : Array.Empty<RoomDto>();
+        ApplyStroke();
+    }
+
+    private IReadOnlyList<RoomDto> OverlapsOf(IReadOnlyList<PlanPoint> outline) =>
+        _plan is null || outline.Count < 3 || RoomGeometryHelper.Area(outline) <= RoomGeometryHelper.Epsilon
+            ? Array.Empty<RoomDto>()
+            : RoomGeometryHelper.FindOverlaps(outline, _plan.Rooms);
+
+    private void SetOverlaps(IReadOnlyList<RoomDto> overlaps)
+    {
+        var changed = (overlaps.Count > 0) != (_liveOverlaps.Count > 0);
+        _liveOverlaps = overlaps;
+        if (changed)
+        {
+            RaisePhase();
+        }
+    }
+
+    private string OverlapSuffix() => _liveOverlaps.Count switch
+    {
+        0 => string.Empty,
+        1 => $" · ⚠ solapa con «{_liveOverlaps[0].Name}»",
+        _ => $" · ⚠ solapa con {_liveOverlaps.Count} salas",
+    };
+
+    private string Meters(double px) => PxPerMeter > 0
+        ? string.Create(CultureInfo.CurrentCulture, $"{px / PxPerMeter:0.00}")
+        : string.Create(CultureInfo.CurrentCulture, $"{px:0}px");
+
+    private void ShowBadge(string text, PlanPoint anchor, bool above)
+    {
+        _badgeText.Text = text;
+        _badge.Visibility = Visibility.Visible;
+        _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        SetLeft(_badge, anchor.X - (_badge.DesiredSize.Width / 2));
+        SetTop(_badge, above ? anchor.Y - _badge.DesiredSize.Height - 6 : anchor.Y + 6);
+        _badge.BorderBrush = _liveOverlaps.Count > 0 ? Palette.LinkDown : Palette.Accent;
+    }
+
+    private void AddVertexMarker(PlanPoint p, PortBrushPalette palette)
+    {
+        var marker = new Ellipse
+        {
+            Width = VertexRadius * 2,
+            Height = VertexRadius * 2,
+            StrokeThickness = 2,
+            Fill = palette.Surface,
+            Stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Accent,
+            IsHitTestVisible = false,
+        };
+        SetLeft(marker, p.X - VertexRadius);
+        SetTop(marker, p.Y - VertexRadius);
+        _vertices.Children.Add(marker);
+    }
+
+    private void ApplyStroke()
+    {
+        var palette = Palette;
+        var stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Accent;
+        _preview.Stroke = stroke;
+        _preview.Fill = Translucent(stroke, 0.14);
+        _path.Stroke = stroke;
+        _guide.Stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Poe;
+        _snapRing.Stroke = palette.Poe;
+        foreach (var child in _vertices.Children.OfType<Ellipse>())
+        {
+            child.Stroke = stroke;
+        }
+    }
+
+    private void Reset()
+    {
+        _points.Clear();
+        _hasHover = false;
+        _liveOverlaps = Array.Empty<RoomDto>();
+        _vertices.Children.Clear();
+        _preview.Visibility = Visibility.Collapsed;
+        _path.Visibility = Visibility.Collapsed;
+        _guide.Visibility = Visibility.Collapsed;
+        _snapRing.Visibility = Visibility.Collapsed;
+        _badge.Visibility = Visibility.Collapsed;
+    }
+
+    private void RaisePhase() => PhaseChanged?.Invoke(this, EventArgs.Empty);
+
+    private PlanPoint Clamp(PlanPoint p) => _plan is null
+        ? p
+        : new PlanPoint(Math.Clamp(p.X, 0, _plan.PlanWidthPx), Math.Clamp(p.Y, 0, _plan.PlanHeightPx));
+
+    private static RackPulse.Contracts.Dtos.PlanRect RectOf(PlanPoint a, PlanPoint b) =>
+        new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
+
+    private static void SetPolygon(Polygon polygon, IReadOnlyList<PlanPoint> outline)
+    {
+        var points = new PointCollection();
+        foreach (var p in outline)
+        {
+            points.Add(new Point(p.X, p.Y));
+        }
+
+        polygon.Points = points;
+    }
+
+    private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
+
+    private void ApplyTheme()
+    {
+        _palette = PortBrushPalette.Resolve(this);
+        _badge.Background = _palette.Elevated;
+        _badgeText.Foreground = _palette.TextPrimary;
+        _badgeText.FontFamily = _palette.MonoFont;
+        _snapRing.Fill = Translucent(_palette.Poe, 0.18);
+        ApplyStroke();
+    }
+
+    /// <summary>Copia el color del token con opacidad propia (no altera el pincel compartido del tema).</summary>
+    internal static Brush Translucent(Brush brush, double opacity) =>
+        brush is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = opacity } : brush;
+}

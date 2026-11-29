@@ -197,7 +197,7 @@ public sealed partial class FloorPlanPage : Page
     private RoomSummaryItem? _selectedRoom;
 
     private RoomSummaryItem? SelectedRoomOnActiveFloor
-        => _selectedRoom is { } room && ViewModel.Rooms.Contains(room) ? room : null;
+        => _selectedRoom is { IsDefault: false } room && ViewModel.Rooms.Contains(room) ? room : null;
 
     private void ExportPdfFlyout_Opening(object sender, object e)
     {
@@ -414,7 +414,7 @@ public sealed partial class FloorPlanPage : Page
         if (e.ClickedItem is RoomSummaryItem item)
         {
             _selectedRoom = item;
-            _rooms.HighlightRoom(item.Room.Id);
+            _rooms.HighlightRoom(item.IsDefault ? null : item.Room.Id); // DEFAULT no tiene contorno
             _outlets.SelectOutlet(null);
         }
     }

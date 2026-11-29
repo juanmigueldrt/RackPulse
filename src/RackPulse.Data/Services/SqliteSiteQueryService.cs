@@ -100,7 +100,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             // La sala DEFAULT no tiene contorno: no se pinta y va aparte en DefaultRoomId.
             rooms.Where(r => !r.IsDefault).Select(ToDto).ToArray(),
             racks.OrderBy(r => r.Name, StringComparer.Ordinal)
-                .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx))
+                .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx, r.RoomId is { } rackRoom ? new RoomId(rackRoom) : null))
                 .ToArray(),
             outlets.OrderBy(o => o.Code, StringComparer.Ordinal)
                 .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName))

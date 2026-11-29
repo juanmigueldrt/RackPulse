@@ -7,13 +7,15 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="RotationDeg">Giro en grados (múltiplos de 90).</param>
 /// <param name="WidthPx">Ancho de la huella en píxeles.</param>
 /// <param name="DepthPx">Fondo de la huella en píxeles.</param>
+/// <param name="RoomId">Habitación asignada (sala DEFAULT si no cae en ninguna), o nulo si se desconoce (P1 · ORC-212).</param>
 public sealed record RackPlacementDto(
     RackId RackId,
     string RackName,
     PlanPoint Position,
     double RotationDeg,
     double WidthPx = 44,
-    double DepthPx = 56);
+    double DepthPx = 56,
+    RoomId? RoomId = null);
 
 /// <summary>Roseta colocada en un plano de planta.</summary>
 /// <param name="OutletId">Identificador de la roseta.</param>

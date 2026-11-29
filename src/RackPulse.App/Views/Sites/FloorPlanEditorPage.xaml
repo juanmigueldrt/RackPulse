@@ -313,6 +313,55 @@
                                 Foreground="{ThemeResource RpTextPrimaryBrush}" />
                         </StackPanel>
                     </Border>
+
+                    <!--  P1 · ORC-212: pista de las herramientas de salas (dibujo y vértices).  -->
+                    <Border
+                        x:Name="RoomToolBanner"
+                        Margin="12"
+                        Padding="12,6"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpAccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
+                                FontSize="14"
+                                Foreground="{ThemeResource RpAccentBrush}"
+                                Glyph="&#xE70F;" />
+                            <TextBlock
+                                x:Name="RoomToolBannerText"
+                                MaxWidth="640"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                TextWrapping="WrapWholeWords" />
+                            <Button
+                                x:Name="ClosePolygonButton"
+                                Padding="10,2"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Cerrar polígono"
+                                Click="ClosePolygonButton_Click"
+                                Content="Cerrar polígono"
+                                Style="{StaticResource RpPrimaryButtonStyle}"
+                                ToolTipService.ToolTip="Cierra el polígono (Enter · requiere al menos 3 vértices)"
+                                Visibility="Collapsed" />
+                            <Button
+                                x:Name="CancelRoomToolButton"
+                                Padding="10,2"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Salir de la herramienta de salas"
+                                Click="CancelRoomToolButton_Click"
+                                Content="Esc"
+                                FontFamily="{StaticResource RpMonoFontFamily}"
+                                Style="{StaticResource RpSubtleButtonStyle}"
+                                ToolTipService.ToolTip="Cancelar / salir (Esc)" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -482,6 +531,153 @@
                             ValueChanged="PlanOpacitySlider_ValueChanged"
                             AutomationProperties.Name="Opacidad del plano de fondo" />
                     </Grid>
+
+                    <!--  P1 · ORC-212: dibujo y edición de salas, sala DEFAULT y reasignación.  -->
+                    <TextBlock Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,4" Text="SALAS DEL PLANO" />
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton
+                            x:Name="RoomRectToolButton"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource ToolButtonStyle}"
+                            Click="RoomRectToolButton_Click"
+                            ToolTipService.ToolTip="Sala rectángulo: clic en una esquina y clic en la opuesta"
+                            AutomationProperties.Name="Dibujar sala rectangular">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE739;" />
+                                <TextBlock Text="Rectángulo" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton
+                            x:Name="RoomPolygonToolButton"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource ToolButtonStyle}"
+                            Click="RoomPolygonToolButton_Click"
+                            ToolTipService.ToolTip="Sala polígono: clic por vértice; cierra en el primer vértice, doble clic, Enter o «Cerrar polígono»"
+                            AutomationProperties.Name="Dibujar sala poligonal">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE879;" />
+                                <TextBlock Text="Polígono" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton
+                            x:Name="RoomEditToolButton"
+                            Grid.Column="2"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource ToolButtonStyle}"
+                            Click="RoomEditToolButton_Click"
+                            ToolTipService.ToolTip="Editar salas: arrastra vértices o el interior, (+) inserta vértice, clic derecho / Supr lo borra"
+                            AutomationProperties.Name="Editar salas y vértices">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
+                                <TextBlock Text="Vértices" />
+                            </StackPanel>
+                        </ToggleButton>
+                    </Grid>
+                    <ToggleSwitch
+                        x:Name="AutoReassignToggle"
+                        Margin="0,4,0,0"
+                        Header="Auto-reasignar elementos"
+                        OffContent="Preguntar tras cada cambio"
+                        OnContent="Reasignar al guardar salas"
+                        Toggled="AutoReassignToggle_Toggled"
+                        ToolTipService.ToolTip="Tras crear, editar, mover o borrar una sala, reasigna racks y rosetas desfasados a la sala que los contiene (o a DEFAULT)"
+                        AutomationProperties.Name="Auto-reasignar elementos" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="ReassignRoomsButton"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="ReassignRoomsButton_Click"
+                            ToolTipService.ToolTip="Recalcula la sala de todos los racks y rosetas de la planta según su posición"
+                            AutomationProperties.Name="Reasignar elementos">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE895;" />
+                                <TextBlock Text="Reasignar elementos" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="DeleteRoomButton"
+                            Grid.Column="1"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="DeleteRoomButton_Click"
+                            ToolTipService.ToolTip="Borra la sala seleccionada con «Vértices» (la sala DEFAULT no se puede borrar)"
+                            AutomationProperties.Name="Borrar sala">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <SymbolIcon Symbol="Delete" />
+                                <TextBlock Text="Borrar sala" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <TextBlock
+                        x:Name="StaleRoomsText"
+                        Margin="0,4,0,0"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        Foreground="{ThemeResource RpPoeBrush}"
+                        TextWrapping="WrapWholeWords"
+                        Visibility="Collapsed" />
+                    <ListView
+                        x:Name="RoomList"
+                        MaxHeight="240"
+                        Margin="0,4,0,0"
+                        SelectionMode="Single"
+                        ItemsSource="{x:Bind ViewModel.RoomItems}"
+                        SelectionChanged="RoomList_SelectionChanged"
+                        AutomationProperties.Name="Salas de la planta">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RoomListItem">
+                                <Grid Padding="0,4" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock
+                                                Style="{StaticResource RpBodyTextStyle}"
+                                                FontWeight="SemiBold"
+                                                TextTrimming="CharacterEllipsis"
+                                                Text="{x:Bind Name}" />
+                                            <Border
+                                                Padding="6,0"
+                                                VerticalAlignment="Center"
+                                                Background="{ThemeResource RpElevatedBrush}"
+                                                BorderBrush="{ThemeResource RpPoeBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Visibility="{x:Bind DefaultBadgeVisibility}">
+                                                <TextBlock
+                                                    FontSize="10"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource RpPoeBrush}"
+                                                    Text="Predeterminada" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock
+                                            Style="{StaticResource RpCaptionTextStyle}"
+                                            TextTrimming="CharacterEllipsis"
+                                            Text="{x:Bind Detail}" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource RpMonoTextStyle}"
+                                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                        Text="{x:Bind CountsText}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
 
                     <!-- Cables trazados -->
                     <Grid Margin="0,12,0,0">

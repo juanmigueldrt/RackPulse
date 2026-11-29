@@ -438,11 +438,28 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="1">
-                                            <TextBlock
-                                                FontSize="13"
-                                                Foreground="{ThemeResource RpTextPrimaryBrush}"
-                                                Text="{x:Bind Name}"
-                                                TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock
+                                                    FontSize="13"
+                                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                                    Text="{x:Bind Name}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <!--  P1 · ORC-212: badge de la sala lógica DEFAULT.  -->
+                                                <Border
+                                                    Padding="6,0"
+                                                    VerticalAlignment="Center"
+                                                    Background="{ThemeResource RpElevatedBrush}"
+                                                    BorderBrush="{ThemeResource RpPoeBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8"
+                                                    Visibility="{x:Bind DefaultBadgeVisibility}">
+                                                    <TextBlock
+                                                        FontSize="10"
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{ThemeResource RpPoeBrush}"
+                                                        Text="Predeterminada" />
+                                                </Border>
+                                            </StackPanel>
                                             <TextBlock
                                                 FontSize="11"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"

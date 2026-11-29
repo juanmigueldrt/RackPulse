@@ -90,6 +90,42 @@ public static class SiteStructurePresenter
         return dialog.Created;
     }
 
+    /// <summary>
+    /// P1 · ORC-212: alta de una sala dibujada en el plano (rectángulo o polígono). Abre <see cref="RoomEditDialog"/>
+    /// pre-rellenado con la forma; el resultado se publica en la InfoBar.
+    /// </summary>
+    /// <param name="owner">Elemento de la página.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <param name="siteId">Local.</param>
+    /// <param name="floorId">Planta del plano.</param>
+    /// <param name="kind">Forma dibujada.</param>
+    /// <param name="outline">Contorno (px de plano).</param>
+    /// <param name="pxPerMeter">Escala de la planta.</param>
+    /// <param name="otherRooms">Salas existentes (para el aviso de solape).</param>
+    /// <returns>La sala creada, o nulo.</returns>
+    public static async Task<RoomDto?> CreateDrawnRoomAsync(
+        FrameworkElement owner,
+        InfoBar? infoBar,
+        SiteId? siteId,
+        FloorId floorId,
+        RoomShapeKind kind,
+        IReadOnlyList<PlanPoint> outline,
+        double pxPerMeter,
+        IReadOnlyList<RoomDto> otherRooms)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (!TryGetServices(infoBar, out var commands, out var queries))
+        {
+            return null;
+        }
+
+        var dialog = new RoomEditDialog(commands, queries, owner.ActualTheme) { XamlRoot = owner.XamlRoot };
+        await dialog.InitializeAsync(siteId, floorId).ConfigureAwait(true);
+        dialog.PresetGeometry(kind, outline, pxPerMeter, otherRooms);
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        return dialog.Created;
+    }
+
     private static bool TryGetServices(InfoBar? infoBar, out ISiteCommandService commands, out ISiteQueryService queries)
     {
         commands = App.Services.GetService<ISiteCommandService>()!;

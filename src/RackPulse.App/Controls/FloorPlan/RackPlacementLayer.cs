@@ -470,6 +470,20 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
     }
 
+    /// <summary>Sala que no se pinta porque se está editando (P1 · ORC-212), o nula.</summary>
+    public RoomId? EditingRoomId
+    {
+        get => _editingRoomId;
+        set
+        {
+            if (_editingRoomId != value)
+            {
+                _editingRoomId = value;
+                Render();
+            }
+        }
+    }
+
     /// <inheritdoc />
     public override void OnPlanLoaded(FloorPlanDto plan)
     {
@@ -484,6 +498,8 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         Render();
     }
 
+    private RoomId? _editingRoomId;
+
     private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
 
     private void Render()
@@ -497,7 +513,8 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         var palette = Palette;
         foreach (var room in _plan.Rooms)
         {
-            if (room.Outline.Count < 3)
+            // P1 · ORC-212: la sala en edición la pinta RoomVertexEditLayer con su contorno de trabajo.
+            if (room.Outline.Count < 3 || room.IsDefault || room.Id == _editingRoomId)
             {
                 continue;
             }

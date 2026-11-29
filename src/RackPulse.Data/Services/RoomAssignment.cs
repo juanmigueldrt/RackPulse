@@ -79,6 +79,24 @@ internal static class RoomAssignment
     public static RoomEntity? RoomFor(IEnumerable<RoomEntity> rooms, double x, double y)
         => RoomGeometryHelper.FindContainingRoom(rooms, r => PlanGeometry.ToPoints(r.Outline), r => r.IsDefault, new PlanPoint(x, y));
 
+    /// <summary>
+    /// Habitación de un punto de la planta: la primera no DEFAULT que lo contiene o, si ninguna, la sala DEFAULT (creándola
+    /// en el contexto, sin guardar, si aún no existía). Así ningún elemento colocado queda con <c>RoomId</c> nulo.
+    /// </summary>
+    /// <param name="db">Contexto.</param>
+    /// <param name="rooms">Habitaciones de la planta en orden.</param>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="x">X (px).</param>
+    /// <param name="y">Y (px).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Identificador de la habitación.</returns>
+    public static async Task<Guid> RoomOrDefaultAsync(RackPulseDbContext db, IEnumerable<RoomEntity> rooms, Guid floorId, double x, double y, CancellationToken ct)
+    {
+        if (RoomFor(rooms, x, y) is { } room) return room.Id;
+        var (defaultRoom, _) = await EnsureDefaultRoomAsync(db, floorId, ct).ConfigureAwait(false);
+        return defaultRoom.Id;
+    }
+
     /// <summary>Reasigna racks y rosetas colocados en la planta (sin guardar).</summary>
     /// <param name="db">Contexto.</param>
     /// <param name="floorId">Planta.</param>

@@ -6,6 +6,7 @@ using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Geometry;
 
 namespace RackPulse.App.ViewModels.Sites;
 
@@ -35,11 +36,29 @@ public sealed class RoomSummaryItem
         CountsText = $"{outlets} {(outlets == 1 ? "roseta" : "rosetas")}" + (racks > 0 ? $" · {racks} {(racks == 1 ? "rack" : "racks")}" : string.Empty);
     }
 
+    /// <summary>P1 · ORC-212: fila de la sala lógica DEFAULT (sin contorno, sin acciones).</summary>
+    /// <param name="defaultRoomId">Sala DEFAULT, o nula.</param>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="outlets">Rosetas asignadas (incluidas las sin sala).</param>
+    /// <param name="racks">Racks asignados (incluidos los sin sala).</param>
+    /// <returns>Fila.</returns>
+    public static RoomSummaryItem ForDefault(RoomId? defaultRoomId, FloorId floorId, int outlets, int racks)
+    {
+        var room = new RoomDto(defaultRoomId ?? default, floorId, "DEFAULT (Sin asignar)", "Sala lógica sin contorno", Array.Empty<PlanPoint>(), RoomShapeKind.Polygon, IsDefault: true);
+        return new RoomSummaryItem(room, 0, outlets, racks) { AreaText = "sin contorno" };
+    }
+
     public RoomDto Room { get; }
     public string Name => Room.Name;
     public string Category => Room.Category;
-    public string AreaText { get; }
+    public string AreaText { get; private init; }
     public string CountsText { get; }
+
+    /// <summary>Es la sala lógica DEFAULT.</summary>
+    public bool IsDefault => Room.IsDefault;
+
+    /// <summary>Visibilidad del badge «Predeterminada».</summary>
+    public Microsoft.UI.Xaml.Visibility DefaultBadgeVisibility => IsDefault ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 }
 
 /// <summary>Fila del resumen de rosetas del panel lateral.</summary>
@@ -409,14 +428,25 @@ public sealed partial class FloorPlanViewModel : ObservableObject
         OutletsDetailText = $"{connected} conectadas · {plan.Outlets.Count - connected} libres";
 
         Rooms.Clear();
-        foreach (var room in plan.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+        // P1 · ORC-212: la sala lógica DEFAULT va primero, con su recuento real (sala asignada; si falta, por geometría).
+        var occupancy = RoomOccupancy.Compute(plan);
+        int RacksIn(RoomDto room) => plan.Racks.Count(r => r.RoomId is { } id ? id == room.Id : Contains(room.Outline, r.Position));
+        var defaultRacks = plan.Racks.Count(r => r.RoomId is { } id
+            ? id == plan.DefaultRoomId || plan.Rooms.All(x => x.Id != id)
+            : plan.Rooms.All(x => !Contains(x.Outline, r.Position)));
+        var defaultOutlets = plan.Outlets.Count(o => o.RoomId is not { } id || id == plan.DefaultRoomId || plan.Rooms.All(x => x.Id != id));
+        Rooms.Add(RoomSummaryItem.ForDefault(plan.DefaultRoomId, plan.FloorId, defaultOutlets, defaultRacks));
+        foreach (var room in plan.Rooms.Where(r => !r.IsDefault).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var outlets = plan.Outlets.Count(o => o.RoomId == room.Id);
-            var racks = plan.Racks.Count(r => Contains(room.Outline, r.Position));
-            Rooms.Add(new RoomSummaryItem(room, roomAreas[room.Id], outlets, racks));
+            var outlets = occupancy.CountOf(room.Id).Outlets;
+            Rooms.Add(new RoomSummaryItem(room, roomAreas[room.Id], outlets, RacksIn(room)));
         }
 
         var roomNames = plan.Rooms.ToDictionary(r => r.Id, r => r.Name);
+        if (plan.DefaultRoomId is { } defaultId)
+        {
+            roomNames[defaultId] = "DEFAULT (Sin asignar)";
+        }
         Outlets.Clear();
         foreach (var outlet in plan.Outlets.OrderBy(o => o.Code, StringComparer.OrdinalIgnoreCase))
         {

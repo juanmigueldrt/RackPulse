@@ -210,6 +210,99 @@ public static class RoomGeometryHelper
         return null;
     }
 
+    /// <summary>
+    /// Indica si el polígono es simple: ≥ 3 vértices, sin vértices consecutivos repetidos y sin aristas no contiguas que se
+    /// crucen (un contorno en «8» no es una sala válida).
+    /// </summary>
+    /// <param name="polygon">Vértices.</param>
+    /// <returns>Verdadero si es simple.</returns>
+    public static bool IsSimplePolygon(IReadOnlyList<PlanPoint> polygon)
+    {
+        if (polygon is null || polygon.Count < 3) return false;
+        var n = polygon.Count;
+        for (var i = 0; i < n; i++)
+        {
+            var a = polygon[i];
+            var b = polygon[(i + 1) % n];
+            if (Math.Abs(a.X - b.X) < Epsilon && Math.Abs(a.Y - b.Y) < Epsilon) return false;
+        }
+
+        if (n == 3) return Area(polygon) > Epsilon;
+        for (var i = 0; i < n; i++)
+        {
+            var a1 = polygon[i];
+            var a2 = polygon[(i + 1) % n];
+            for (var j = i + 1; j < n; j++)
+            {
+                // Aristas contiguas (comparten vértice) no cuentan.
+                if (j == i || (j + 1) % n == i || (i + 1) % n == j) continue;
+                var b1 = polygon[j];
+                var b2 = polygon[(j + 1) % n];
+                if (SegmentsProperlyCross(a1, a2, b1, b2)) return false;
+                if (OnSegment(a1, a2, b1) || OnSegment(a1, a2, b2) || OnSegment(b1, b2, a1) || OnSegment(b1, b2, a2)) return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Traslada todos los vértices.</summary>
+    /// <param name="polygon">Vértices.</param>
+    /// <param name="dx">Desplazamiento X (px).</param>
+    /// <param name="dy">Desplazamiento Y (px).</param>
+    /// <returns>Nuevo polígono.</returns>
+    public static IReadOnlyList<PlanPoint> Translate(IReadOnlyList<PlanPoint> polygon, double dx, double dy)
+        => polygon.Select(p => new PlanPoint(p.X + dx, p.Y + dy)).ToArray();
+
+    /// <summary>Inserta un vértice tras <paramref name="edgeStart"/> (en la arista <c>edgeStart → edgeStart+1</c>).</summary>
+    /// <param name="polygon">Vértices.</param>
+    /// <param name="edgeStart">Índice del vértice inicial de la arista.</param>
+    /// <param name="point">Nuevo vértice.</param>
+    /// <returns>Nuevo polígono.</returns>
+    public static IReadOnlyList<PlanPoint> InsertVertex(IReadOnlyList<PlanPoint> polygon, int edgeStart, PlanPoint point)
+    {
+        ArgumentNullException.ThrowIfNull(polygon);
+        if (edgeStart < 0 || edgeStart >= polygon.Count) throw new ArgumentOutOfRangeException(nameof(edgeStart));
+        var list = polygon.ToList();
+        list.Insert(edgeStart + 1, point);
+        return list;
+    }
+
+    /// <summary>Quita un vértice si quedan al menos 3; si no, devuelve el polígono sin cambios.</summary>
+    /// <param name="polygon">Vértices.</param>
+    /// <param name="index">Índice del vértice.</param>
+    /// <returns>Nuevo polígono.</returns>
+    public static IReadOnlyList<PlanPoint> RemoveVertex(IReadOnlyList<PlanPoint> polygon, int index)
+    {
+        ArgumentNullException.ThrowIfNull(polygon);
+        if (polygon.Count <= 3 || index < 0 || index >= polygon.Count) return polygon;
+        var list = polygon.ToList();
+        list.RemoveAt(index);
+        return list;
+    }
+
+    /// <summary>Punto medio de cada arista (la i-ésima es la de <c>i → i+1</c>).</summary>
+    /// <param name="polygon">Vértices.</param>
+    /// <returns>Puntos medios.</returns>
+    public static IReadOnlyList<PlanPoint> EdgeMidpoints(IReadOnlyList<PlanPoint> polygon)
+    {
+        if (polygon is null || polygon.Count < 2) return Array.Empty<PlanPoint>();
+        var result = new PlanPoint[polygon.Count];
+        for (var i = 0; i < polygon.Count; i++)
+        {
+            var a = polygon[i];
+            var b = polygon[(i + 1) % polygon.Count];
+            result[i] = new PlanPoint((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+        }
+        return result;
+    }
+
+    /// <summary>Distancia euclídea entre dos puntos.</summary>
+    /// <param name="a">A.</param>
+    /// <param name="b">B.</param>
+    /// <returns>Distancia (px).</returns>
+    public static double Distance(PlanPoint a, PlanPoint b) => Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+
     private static bool AnyProbeInside(IReadOnlyList<PlanPoint> probe, IReadOnlyList<PlanPoint> container)
     {
         for (int i = 0, j = probe.Count - 1; i < probe.Count; j = i++)

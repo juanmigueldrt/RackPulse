@@ -5,6 +5,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Geometry;
 
 namespace RackPulse.App.Dialogs;
 
@@ -28,6 +29,14 @@ public sealed partial class RoomEditDialog : ContentDialog
     private FloorId? _preferredFloor;
     private FloorDto? _floor;
 
+    // P1 · ORC-212: geometría dibujada en el plano (rectángulo o polígono) en lugar del alta numérica.
+    private RoomShapeKind? _presetKind;
+    private IReadOnlyList<PlanPoint>? _presetOutline;
+    private PlanRect _presetRectMeters;
+    private IReadOnlyList<RoomDto> _otherRooms = Array.Empty<RoomDto>();
+    private bool _applyingPreset;
+    private double _presetScale = 1;
+
     /// <param name="commands">Servicio de comandos de locales.</param>
     /// <param name="queries">Consulta de locales y plantas.</param>
     /// <param name="theme">Tema real de la página que abre el diálogo.</param>
@@ -47,6 +56,55 @@ public sealed partial class RoomEditDialog : ContentDialog
         YBox.Value = 1;
         WBox.Value = 8;
         HBox.Value = 6;
+    }
+
+    /// <summary>Indica si el diálogo usa una forma dibujada en el plano.</summary>
+    public bool HasPresetGeometry => _presetOutline is not null;
+
+    /// <summary>
+    /// P1 · ORC-212: pre-rellena el diálogo con la forma dibujada en el plano. Con un rectángulo, X/Y/ancho/fondo quedan
+    /// editables con sus medidas en metros; con un polígono se usa el contorno tal cual. Local y planta quedan fijados a
+    /// la planta del plano. Si la forma solapa con otras salas, se exige marcar la confirmación explícita.
+    /// Llamar después de <see cref="InitializeAsync"/>.
+    /// </summary>
+    /// <param name="kind">Forma.</param>
+    /// <param name="outline">Contorno (px de plano).</param>
+    /// <param name="pxPerMeter">Escala de la planta.</param>
+    /// <param name="otherRooms">Salas existentes de la planta (para recalcular solapes).</param>
+    public void PresetGeometry(RoomShapeKind kind, IReadOnlyList<PlanPoint> outline, double pxPerMeter, IReadOnlyList<RoomDto> otherRooms)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        _presetKind = kind;
+        _presetOutline = outline.ToArray();
+        _otherRooms = otherRooms ?? Array.Empty<RoomDto>();
+        Title = kind == RoomShapeKind.Rectangle ? "Nueva sala · rectángulo" : "Nueva sala · polígono";
+        DescriptionText.Text = kind == RoomShapeKind.Rectangle
+            ? "Sala dibujada en el plano. Ajusta nombre, categoría y, si quieres, las medidas. Podrás editar sus vértices después con «Editar salas»."
+            : "Sala poligonal dibujada en el plano. Ponle nombre y categoría. Podrás editar sus vértices después con «Editar salas».";
+        SiteCombo.IsEnabled = false;
+        FloorCombo.IsEnabled = false;
+        ShapePanel.Visibility = Visibility.Visible;
+        ShapeKindText.Text = kind == RoomShapeKind.Rectangle ? "Rectángulo" : "Polígono";
+
+        var s = _presetScale = pxPerMeter > 0 ? pxPerMeter : 1;
+        if (kind == RoomShapeKind.Rectangle)
+        {
+            var box = RoomGeometryHelper.ComputeBoundingBox(outline);
+            _presetRectMeters = new PlanRect(box.X / s, box.Y / s, box.Width / s, box.Height / s);
+            _applyingPreset = true;
+            XBox.Value = Math.Round(_presetRectMeters.X, 2);
+            YBox.Value = Math.Round(_presetRectMeters.Y, 2);
+            WBox.Value = Math.Round(_presetRectMeters.Width, 2);
+            HBox.Value = Math.Round(_presetRectMeters.Height, 2);
+            _applyingPreset = false;
+            GeometryPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            GeometryPanel.Visibility = Visibility.Collapsed;
+        }
+
+        UpdatePresetInfo();
     }
 
     /// <summary>Sala creada, o nulo si se canceló.</summary>
@@ -188,7 +246,7 @@ public sealed partial class RoomEditDialog : ContentDialog
     private void FloorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         _floor = (FloorCombo.SelectedItem as ComboBoxItem)?.Tag as FloorDto;
-        if (_floor is { } floor && floor.PxPerMeter > 0)
+        if (_floor is { } floor && floor.PxPerMeter > 0 && _presetOutline is null)
         {
             // Mantiene los valores por defecto dentro de un plano pequeño.
             var maxW = floor.PlanWidthPx / floor.PxPerMeter;
@@ -207,9 +265,71 @@ public sealed partial class RoomEditDialog : ContentDialog
         }
 
         UpdateGeometryHint();
+        UpdatePresetInfo();
     }
 
-    private void Geometry_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => UpdateGeometryHint();
+    private void Geometry_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        UpdateGeometryHint();
+        if (_presetOutline is not null && !_applyingPreset)
+        {
+            UpdatePresetInfo();
+        }
+    }
+
+    /// <summary>Contorno que se guardará: el dibujado (o el rectángulo de las cajas si se cambiaron).</summary>
+    private IReadOnlyList<PlanPoint>? EffectiveOutline(out string? error)
+    {
+        error = null;
+        if (_presetOutline is null)
+        {
+            return _floor is null ? null : BuildOutline(_floor, XBox.Value, YBox.Value, WBox.Value, HBox.Value, out error);
+        }
+
+        if (_presetKind == RoomShapeKind.Rectangle && _floor is not null && RectEdited())
+        {
+            return BuildOutline(_floor, XBox.Value, YBox.Value, WBox.Value, HBox.Value, out error);
+        }
+
+        return _presetOutline;
+    }
+
+    private bool RectEdited() =>
+        Math.Abs(XBox.Value - Math.Round(_presetRectMeters.X, 2)) > 0.001
+        || Math.Abs(YBox.Value - Math.Round(_presetRectMeters.Y, 2)) > 0.001
+        || Math.Abs(WBox.Value - Math.Round(_presetRectMeters.Width, 2)) > 0.001
+        || Math.Abs(HBox.Value - Math.Round(_presetRectMeters.Height, 2)) > 0.001;
+
+    private IReadOnlyList<RoomDto> CurrentOverlaps(IReadOnlyList<PlanPoint>? outline) =>
+        outline is null || outline.Count < 3 ? Array.Empty<RoomDto>() : RoomGeometryHelper.FindOverlaps(outline, _otherRooms);
+
+    private void UpdatePresetInfo()
+    {
+        if (_presetOutline is null || ShapeInfoText is null)
+        {
+            return;
+        }
+
+        var outline = EffectiveOutline(out _) ?? _presetOutline;
+        var s = _presetScale;
+        var box = RoomGeometryHelper.ComputeBoundingBox(outline);
+        var area = RoomGeometryHelper.Area(outline) / (s * s);
+        ShapeInfoText.Text = _presetKind == RoomShapeKind.Rectangle
+            ? string.Create(CultureInfo.CurrentCulture, $"{box.Width / s:0.00} × {box.Height / s:0.00} m · {area:0.#} m²")
+            : string.Create(CultureInfo.CurrentCulture, $"{outline.Count} vértices · {area:0.#} m² · caja {box.Width / s:0.00} × {box.Height / s:0.00} m");
+
+        var overlaps = CurrentOverlaps(outline);
+        OverlapPanel.Visibility = overlaps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (overlaps.Count > 0)
+        {
+            OverlapBar.Message = "Solapa con " + string.Join(", ", overlaps.Select(o => $"«{o.Name}»"))
+                + ". Los racks y rosetas de la zona común podrán quedar asignados a cualquiera de ellas.";
+        }
+        else
+        {
+            AllowOverlapCheck.IsChecked = false;
+        }
+    }
 
     private void UpdateGeometryHint()
     {
@@ -251,7 +371,14 @@ public sealed partial class RoomEditDialog : ContentDialog
         }
         else
         {
-            outline = BuildOutline(_floor, XBox.Value, YBox.Value, WBox.Value, HBox.Value, out error);
+            outline = EffectiveOutline(out error);
+            if (error is null && outline is not null && _presetOutline is not null
+                && CurrentOverlaps(outline) is { Count: > 0 } overlaps && AllowOverlapCheck.IsChecked != true)
+            {
+                OverlapPanel.Visibility = Visibility.Visible;
+                error = "La sala se solapa con " + string.Join(", ", overlaps.Select(o => $"«{o.Name}»"))
+                    + ". Marca «Entiendo el solape» para crearla igualmente, o cancela y vuelve a dibujarla.";
+            }
         }
 
         if (error is not null || outline is null || _floor is null)

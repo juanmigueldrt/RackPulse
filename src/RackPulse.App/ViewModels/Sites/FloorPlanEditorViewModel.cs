@@ -7,6 +7,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Geometry;
 
 namespace RackPulse.App.ViewModels.Sites;
 
@@ -18,6 +19,73 @@ public enum FloorPlanEditorTool
 
     /// <summary>Trazar cable UTP (clic, mover, clic).</summary>
     Cable,
+}
+
+/// <summary>
+/// Fila de la lista de salas del editor (P1 · ORC-212). La sala lógica <c>DEFAULT</c> va primero, marcada con su badge,
+/// sin contorno y sin acciones destructivas.
+/// </summary>
+public sealed class RoomListItem
+{
+    /// <summary>Nombre visible de la sala DEFAULT.</summary>
+    public const string DefaultDisplayName = "DEFAULT (Sin asignar)";
+
+    private RoomListItem(RoomId? id, RoomDto? room, string name, string detail, RoomElementCount count, bool isDefault)
+    {
+        Id = id;
+        Room = room;
+        Name = name;
+        Detail = detail;
+        IsDefault = isDefault;
+        CountsText = count.Total == 0
+            ? "Vacía"
+            : RoomOccupancy.Describe(count.Racks, count.Outlets);
+    }
+
+    /// <summary>Sala dibujada.</summary>
+    /// <param name="room">Sala.</param>
+    /// <param name="pxPerMeter">Escala.</param>
+    /// <param name="count">Recuento.</param>
+    /// <returns>Fila.</returns>
+    public static RoomListItem ForRoom(RoomDto room, double pxPerMeter, RoomElementCount count)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var area = pxPerMeter > 0 ? RoomGeometryHelper.Area(room.Outline) / (pxPerMeter * pxPerMeter) : 0;
+        var shape = room.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : $"Polígono · {room.Outline.Count} vértices";
+        var detail = string.Create(CultureInfo.CurrentCulture, $"{shape} · {area:0.#} m²");
+        if (!string.IsNullOrWhiteSpace(room.Category))
+        {
+            detail = room.Category + " · " + detail;
+        }
+
+        return new RoomListItem(room.Id, room, room.Name, detail, count, isDefault: false);
+    }
+
+    /// <summary>Sala lógica DEFAULT.</summary>
+    /// <param name="id">Sala DEFAULT, o nula.</param>
+    /// <param name="count">Recuento (incluidos los elementos sin sala).</param>
+    /// <returns>Fila.</returns>
+    public static RoomListItem ForDefault(RoomId? id, RoomElementCount count) =>
+        new(id, null, DefaultDisplayName, "Sala lógica sin contorno · recoge lo que no cae en ninguna sala", count, isDefault: true);
+
+    /// <summary>Sala, o nula si es DEFAULT sin identificador.</summary>
+    public RoomId? Id { get; }
+
+    /// <summary>Sala dibujada, o nula para DEFAULT.</summary>
+    public RoomDto? Room { get; }
+
+    public string Name { get; }
+
+    public string Detail { get; }
+
+    /// <summary>«2 racks y 3 rosetas».</summary>
+    public string CountsText { get; }
+
+    /// <summary>Es la sala lógica DEFAULT.</summary>
+    public bool IsDefault { get; }
+
+    /// <summary>Visibilidad del badge DEFAULT.</summary>
+    public Microsoft.UI.Xaml.Visibility DefaultBadgeVisibility => IsDefault ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 }
 
 /// <summary>Opción del selector de planta.</summary>
@@ -187,6 +255,31 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
     /// <summary>Racks y rosetas disponibles como extremos.</summary>
     public ObservableCollection<PlanEquipmentItem> Equipment { get; } = new();
+
+    /// <summary>Salas de la planta, con la sala DEFAULT primero (P1 · ORC-212).</summary>
+    public ObservableCollection<RoomListItem> RoomItems { get; } = new();
+
+    /// <summary>Ocupación y elementos desfasados del plano actual, o nula.</summary>
+    public RoomOccupancy? Occupancy { get; private set; }
+
+    /// <summary>Indica si hay servicio de comandos (no con datos simulados): dibujar y editar salas lo requiere.</summary>
+    public bool CanEditRooms => _siteCommands is not null;
+
+    /// <summary>Tras guardar geometría de salas, reasignar automáticamente los elementos desfasados (se recuerda en la sesión).</summary>
+    public bool AutoReassign
+    {
+        get => s_autoReassign;
+        set
+        {
+            if (s_autoReassign != value)
+            {
+                s_autoReassign = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    private static bool s_autoReassign = true;
 
     /// <summary>Plano cargado, o nulo.</summary>
     public FloorPlanDto? Plan
@@ -497,11 +590,77 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
     public void SelectCable(CableRunId? id) =>
         SelectedCable = id is CableRunId runId ? Cables.FirstOrDefault(c => c.Id == runId) : null;
 
+    // ===================== P1 · ORC-212: geometría de salas y reasignación =====================
+
+    /// <summary>Guarda el nuevo contorno de una sala (sin reasignar: la página decide según «Auto-reasignar»).</summary>
+    /// <param name="roomId">Sala.</param>
+    /// <param name="outline">Contorno.</param>
+    /// <param name="allowOverlap">Guardar aunque solape (falso: el solape es error <c>RoomOverlap</c>).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomGeometryResultDto>> SaveRoomGeometryAsync(RoomId roomId, IReadOnlyList<PlanPoint> outline, bool allowOverlap, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult<RoomGeometryResultDto>.Fail(CommandErrorCode.InvalidInput, "Editar salas requiere la base de datos (no está disponible con datos simulados).");
+        }
+
+        var draft = RoomGeometryHelper.ShapeOf(outline) == RoomShapeKind.Rectangle
+            ? new RoomGeometryDraft(RoomShapeKind.Rectangle, Rectangle: RoomGeometryHelper.ComputeBoundingBox(outline), RejectOverlaps: !allowOverlap, ReassignElements: false)
+            : new RoomGeometryDraft(RoomShapeKind.Polygon, Polygon: outline, RejectOverlaps: !allowOverlap, ReassignElements: false);
+        return await commands.UpdateRoomGeometryAsync(roomId, draft, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Reasigna racks y rosetas de la planta actual a su sala por geometría (o a DEFAULT).</summary>
+    /// <param name="mode">Todos o solo los desfasados.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomReassignmentDto>> ReassignAsync(RoomReassignMode mode, CancellationToken ct = default)
+    {
+        if (_siteCommands is not { } commands || _plan is null)
+        {
+            return CommandResult<RoomReassignmentDto>.Fail(CommandErrorCode.InvalidInput, "Reasignar elementos requiere la base de datos (no está disponible con datos simulados).");
+        }
+
+        return await commands.ReassignRoomElementsAsync(_plan.FloorId, mode, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Borra una sala dibujada (la DEFAULT está protegida en el backend).</summary>
+    /// <param name="roomId">Sala.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult> DeleteRoomAsync(RoomId roomId, CancellationToken ct = default)
+    {
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult.Fail(CommandErrorCode.InvalidInput, "Borrar salas requiere la base de datos (no está disponible con datos simulados).");
+        }
+
+        return await commands.DeleteRoomAsync(roomId, ct).ConfigureAwait(true);
+    }
+
+    private void RebuildRooms(FloorPlanDto plan)
+    {
+        RoomItems.Clear();
+        var occupancy = RoomOccupancy.Compute(plan);
+        Occupancy = occupancy;
+        RoomItems.Add(RoomListItem.ForDefault(plan.DefaultRoomId, occupancy.DefaultCount));
+        foreach (var room in plan.Rooms.Where(r => !r.IsDefault).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            RoomItems.Add(RoomListItem.ForRoom(room, plan.PxPerMeter, occupancy.CountOf(room.Id)));
+        }
+
+        OnPropertyChanged(nameof(Occupancy));
+    }
+
     private async Task LoadPlanAsync(FloorId floorId, CancellationToken ct)
     {
         var plan = await _sites.GetFloorPlanAsync(floorId, ct).ConfigureAwait(true);
         Cables.Clear();
         Equipment.Clear();
+        RoomItems.Clear();
+        Occupancy = null;
         SelectedCable = null;
 
         if (plan is null)
@@ -530,6 +689,7 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
             Equipment.Add(new PlanEquipmentItem(outlet.Code, "Roseta", outlet.EndpointName ?? "Sin equipo", outletId: outlet.OutletId));
         }
 
+        RebuildRooms(plan);
         Plan = plan;
         StatusText = IsCableTool ? "Esperando clic en origen (rack o roseta)" : "Listo";
     }
