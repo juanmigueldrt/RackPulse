@@ -107,12 +107,47 @@ public sealed class P1FoundationTests
                 await RackPulseDatabaseInitializer.MigrateAndSeedAsync(db);
                 Assert.Equal(1, await db.Rooms.CountAsync(r => r.IsDefault));
             }
+
+            // 5) Integridad física del archivo migrado y esquema P1 presente (columnas e índices nuevos).
+            await using (var raw = new SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                await raw.OpenAsync();
+                Assert.Equal(new[] { "ok" }, await QueryColumnAsync(raw, "PRAGMA integrity_check"));
+                Assert.Empty(await QueryColumnAsync(raw, "PRAGMA foreign_key_check"));
+
+                var expectedColumns = new Dictionary<string, string[]>
+                {
+                    ["Devices"] = new[] { "Manufacturer", "SerialNumber", "PurchaseDate", "CommissionDate" },
+                    ["Users"] = new[] { "PasswordHash", "ScopeLevel", "ScopeResourceId" },
+                    ["Rooms"] = new[] { "IsDefault", "ShapeKind" },
+                    ["Racks"] = new[] { "RoomId" },
+                    ["Floors"] = new[] { "FloorPlanImagePath", "FloorPlanSourceFileName", "FloorPlanMediaType", "FloorPlanWidthPx", "FloorPlanHeightPx" },
+                };
+                foreach (var (table, columns) in expectedColumns)
+                {
+                    var actual = await QueryColumnAsync(raw, $"SELECT name FROM pragma_table_info('{table}')");
+                    Assert.All(columns, c => Assert.Contains(c, actual));
+                }
+                var indexes = await QueryColumnAsync(raw, "SELECT name FROM sqlite_master WHERE type = 'index'");
+                Assert.Contains("IX_Rooms_FloorId_Default", indexes);
+                Assert.Contains("IX_Racks_RoomId", indexes);
+            }
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             try { File.Delete(path); } catch (IOException) { }
         }
+    }
+
+    private static async Task<List<string>> QueryColumnAsync(SqliteConnection connection, string sql)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var values = new List<string>();
+        while (await reader.ReadAsync()) values.Add(Convert.ToString(reader.GetValue(0), System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+        return values;
     }
 
     // =====================================================================================================

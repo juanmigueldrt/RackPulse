@@ -9,8 +9,14 @@ using RackPulse.Data.Seeding;
 namespace RackPulse.Tests;
 
 /// <summary>
-/// Base SQLite <c>:memory:</c> aislada por test: una conexión viva propia (cada <c>:memory:</c> es una base distinta),
-/// un <see cref="ServiceProvider"/> con <c>AddSqliteData(conn)</c>, migraciones aplicadas y, opcionalmente, la semilla demo.
+/// Base SQLite en memoria aislada por test: una base con nombre único en modo <c>Mode=Memory;Cache=Shared</c> que vive
+/// mientras su conexión ancla (<see cref="Connection"/>) siga abierta, un <see cref="ServiceProvider"/> con
+/// <c>AddSqliteData</c>, migraciones aplicadas y, opcionalmente, la semilla demo.
+/// <para>
+/// Cada <c>DbContext</c> abre <b>su propia</b> conexión (igual que la app con el archivo real): los servicios de lectura
+/// lanzan consultas en paralelo (<c>Task.WhenAll</c>) y una única <see cref="SqliteConnection"/> compartida entre hilos
+/// no es segura (provocaba fallos intermitentes «database is locked» / «unable to delete/modify user-function»).
+/// </para>
 /// </summary>
 public sealed class SqliteTestFixture : IAsyncDisposable
 {
@@ -20,7 +26,7 @@ public sealed class SqliteTestFixture : IAsyncDisposable
         Services = services;
     }
 
-    /// <summary>Conexión abierta compartida por todos los contextos de este fixture.</summary>
+    /// <summary>Conexión ancla abierta (misma base en memoria que todos los contextos de este fixture).</summary>
     public SqliteConnection Connection { get; }
 
     /// <summary>Contenedor con todos los servicios de RackPulse.Data.</summary>
@@ -31,12 +37,21 @@ public sealed class SqliteTestFixture : IAsyncDisposable
     /// <param name="includePerfRack">Incluir RACK-PERF-42U en la semilla (independiente de RACKPULSE_PERF).</param>
     public static async Task<SqliteTestFixture> CreateAsync(bool seed = true, bool includePerfRack = false)
     {
-        var connection = new SqliteConnection("Data Source=:memory:");
-        await connection.OpenAsync();
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = $"rackpulse-test-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false,
+            DefaultTimeout = 30,
+        }.ToString();
+        var connection = new SqliteConnection(connectionString);
+        await connection.OpenAsync(); // ancla: mantiene viva la base en memoria compartida
 
         var services = new ServiceCollection();
         services.AddSingleton(new RackPulseSeedOptions { IncludePerfRack = includePerfRack });
-        services.AddSqliteData(connection);
+        services.AddSqliteData(options => options.UseSqlite(connectionString,
+            sqlite => sqlite.MigrationsAssembly(typeof(RackPulseDbContext).Assembly.GetName().Name)));
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = false, ValidateScopes = true });
 
         var fixture = new SqliteTestFixture(connection, provider);
@@ -48,7 +63,7 @@ public sealed class SqliteTestFixture : IAsyncDisposable
         return fixture;
     }
 
-    /// <summary>Contexto nuevo sobre la conexión compartida (el llamador lo libera).</summary>
+    /// <summary>Contexto nuevo sobre la base del fixture, con su propia conexión (el llamador lo libera).</summary>
     public RackPulseDbContext CreateDbContext() =>
         Services.GetRequiredService<IDbContextFactory<RackPulseDbContext>>().CreateDbContext();
 
