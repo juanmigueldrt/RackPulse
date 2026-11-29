@@ -8,9 +8,11 @@ using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.FloorPlan;
 using RackPulse.App.Controls.Ports;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Reports;
 
 namespace RackPulse.App.Views.Sites;
 
@@ -153,10 +155,42 @@ public sealed partial class FloorPlanPage : Page
 
     private void OnRackClicked(object? sender, RackPlacementDto rack) => ViewModel.OpenRackOnPlanCommand.Execute(null);
 
+    // ===================== P1 · ORC-209: exportación PDF =====================
+
+    /// <summary>Sala elegida en la lista (para «Informe de sala seleccionada»).</summary>
+    private RoomSummaryItem? _selectedRoom;
+
+    private RoomSummaryItem? SelectedRoomOnActiveFloor
+        => _selectedRoom is { } room && ViewModel.Rooms.Contains(room) ? room : null;
+
+    private void ExportPdfFlyout_Opening(object sender, object e)
+    {
+        var room = SelectedRoomOnActiveFloor;
+        ExportRoomPdfItem.IsEnabled = room is not null;
+        ExportRoomPdfItem.Text = room is null ? "Informe de sala seleccionada (elige una sala)" : $"Informe de sala: {room.Name}";
+    }
+
+    private async void ExportFloorPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.ActiveFloor is { } floor)
+        {
+            await PdfExportPresenter.ExportAsync(PdfInfoBar, ExportPdfButton, PdfReportScopeKind.Floor, floor.Id.Value, floor.Name);
+        }
+    }
+
+    private async void ExportRoomPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRoomOnActiveFloor is { } room)
+        {
+            await PdfExportPresenter.ExportAsync(PdfInfoBar, ExportPdfButton, PdfReportScopeKind.Room, room.Room.Id.Value, room.Name);
+        }
+    }
+
     private void RoomsList_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is RoomSummaryItem item)
         {
+            _selectedRoom = item;
             _rooms.HighlightRoom(item.Room.Id);
             _outlets.SelectOutlet(null);
         }

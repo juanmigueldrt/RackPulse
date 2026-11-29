@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
@@ -13,6 +14,7 @@ using RackPulse.Core.Validation;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Export;
 using RackPulse.Data.Persistence;
+using RackPulse.Data.Reports;
 using RackPulse.Data.Repositories;
 using RackPulse.Data.Security;
 using RackPulse.Data.Seeding;
@@ -135,6 +137,9 @@ public static class ServiceCollectionExtensions
         // P1 · ORC-210: sesión local (singleton, abierta por defecto con el administrador) y permisos en cascada.
         services.TryAddSingleton<ICurrentUserService, SqliteCurrentUserService>();
         services.TryAddSingleton<IPermissionService, SqlitePermissionService>();
+
+        // P1 · ORC-209: informes PDF (QuestPDF + QRCoder) de local, planta, sala y rack.
+        services.TryAddSingleton<IPdfReportService, PdfReportService>();
         return services;
     }
 

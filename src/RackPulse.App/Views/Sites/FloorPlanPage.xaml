@@ -143,6 +143,34 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="8">
+                <!--  P1 · ORC-209: informes PDF de la planta activa y de la sala seleccionada.  -->
+                <DropDownButton
+                    x:Name="ExportPdfButton"
+                    AutomationProperties.Name="Exportar PDF"
+                    IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
+                    ToolTipService.ToolTip="Exportar informe PDF de la planta o de la sala seleccionada">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpAccentBrush}" Glyph="&#xEA90;" />
+                        <TextBlock Text="Exportar PDF" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Opening="ExportPdfFlyout_Opening" Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Click="ExportFloorPdf_Click" Text="Informe de planta">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8A1;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem
+                                x:Name="ExportRoomPdfItem"
+                                Click="ExportRoomPdf_Click"
+                                Text="Informe de sala seleccionada">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE80F;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
                 <Button
                     Command="{x:Bind ViewModel.OpenRackOnPlanCommand}"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
@@ -387,5 +415,16 @@
                 </ScrollViewer>
             </Grid>
         </Grid>
+        <!--  P1 · ORC-209: resultado de «Exportar PDF» flotando sobre el plano (cerrada no ocupa espacio).  -->
+        <InfoBar
+            x:Name="PdfInfoBar"
+            Grid.Row="2"
+            MaxWidth="560"
+            Margin="24,12,24,0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            Canvas.ZIndex="10"
+            IsClosable="True"
+            IsOpen="False" />
     </Grid>
 </Page>

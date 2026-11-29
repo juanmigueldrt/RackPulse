@@ -3,9 +3,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Map;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Reports;
 
 namespace RackPulse.App.Views.Sites;
 
@@ -190,6 +192,16 @@ public sealed partial class SitesMapPage : Page
         if (sender is FrameworkElement { DataContext: SiteCardItem item })
         {
             ViewModel.OpenFloorPlanCommand.Execute(item);
+        }
+    }
+
+    // P1 · ORC-209: informe PDF del local (selector de Windows + InfoBar con «Abrir PDF»).
+    private async void ExportSitePdfButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SiteCardItem item })
+        {
+            _tooltip?.CloseNow();
+            await PdfExportPresenter.ExportAsync(PdfInfoBar, sender as Control, PdfReportScopeKind.Site, item.Id.Value, item.Site.Name);
         }
     }
 

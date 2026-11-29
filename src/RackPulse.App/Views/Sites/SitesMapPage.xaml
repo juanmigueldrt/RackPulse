@@ -49,7 +49,15 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+
+            <!--  P1 · ORC-209: resultado de «Exportar PDF» con «Abrir PDF». Cerrada no ocupa espacio.  -->
+            <InfoBar
+                x:Name="PdfInfoBar"
+                Grid.Row="4"
+                IsClosable="True"
+                IsOpen="False" />
 
             <!-- Cabecera: título y contador. -->
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -199,6 +207,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Button
                                             HorizontalAlignment="Stretch"
@@ -216,6 +225,15 @@
                                             Style="{StaticResource RpSubtleButtonStyle}"
                                             ToolTipService.ToolTip="Centrar en el mapa">
                                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE81D;" />
+                                        </Button>
+                                        <!--  P1 · ORC-209: informe PDF del local  -->
+                                        <Button
+                                            Grid.Column="2"
+                                            AutomationProperties.Name="Exportar PDF del local"
+                                            Click="ExportSitePdfButton_Click"
+                                            Style="{StaticResource RpSubtleButtonStyle}"
+                                            ToolTipService.ToolTip="Exportar PDF del local">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xEA90;" />
                                         </Button>
                                     </Grid>
                                 </StackPanel>

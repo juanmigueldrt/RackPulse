@@ -72,6 +72,12 @@
                                 <FontIcon Glyph="&#xE70F;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <!-- P1 · ORC-209: informe PDF del rack. -->
+                        <MenuFlyoutItem Text="Exportar PDF…" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xEA90;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click">
                             <MenuFlyoutItem.Icon>

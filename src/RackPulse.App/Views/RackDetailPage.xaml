@@ -87,7 +87,7 @@
             </StackPanel>
 
             <!-- Reservado para ORC-173: PerfSweepButton (solo con RACKPULSE_PERF=1). -->
-            <!-- Acciones del rack (ORC-198): alta de equipo, editar rack y exportar JSON. -->
+            <!-- Acciones del rack (ORC-198): alta de equipo, exportar PDF (ORC-209), editar rack y exportar JSON. -->
             <StackPanel
                 Grid.Column="2"
                 Orientation="Horizontal"
@@ -105,6 +105,20 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
                         <TextBlock Text="Añadir equipo" />
+                    </StackPanel>
+                </Button>
+                <!-- P1 · ORC-209: informe PDF del rack (alzados, trazas, VLAN/WLAN, QR). -->
+                <Button
+                    x:Name="ExportPdfButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    FontFamily="{StaticResource RpFontFamily}"
+                    Padding="10,0"
+                    Click="ExportPdfButton_Click"
+                    ToolTipService.ToolTip="Exportar el informe PDF de este rack"
+                    AutomationProperties.Name="Exportar PDF">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xEA90;" Foreground="{ThemeResource RpAccentBrush}" />
+                        <TextBlock Text="Exportar PDF" />
                     </StackPanel>
                 </Button>
                 <Button

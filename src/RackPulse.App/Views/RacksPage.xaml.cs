@@ -7,6 +7,7 @@ using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views;
@@ -50,6 +51,15 @@ public sealed partial class RacksPage : Page
         if (sender is FrameworkElement { Tag: RackCardItem item })
         {
             ViewModel.OpenRackCommand.Execute(item.Rack);
+        }
+    }
+
+    // P1 · ORC-209: informe PDF del rack desde el menú contextual de la tarjeta.
+    private async void ExportPdfMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RackCardItem item })
+        {
+            await PdfExportPresenter.ExportAsync(StatusInfoBar, null, PdfReportScopeKind.Rack, item.Rack.Id.Value, item.Rack.Name);
         }
     }
 
