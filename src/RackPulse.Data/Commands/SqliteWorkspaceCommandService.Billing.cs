@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Services;
 
@@ -31,6 +32,8 @@ public sealed partial class SqliteWorkspaceCommandService
     private Task<CommandResult<CustomerDto>> SaveCustomerAsync(CustomerId? customerId, CustomerDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await BillingGuardAsync<CustomerDto>(ct).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(draft.Name);
             if (name is null) return CommandGuard.Required<CustomerDto>("El nombre del cliente");
             var email = CommandGuard.Clean(draft.Email);
@@ -69,11 +72,12 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult<CustomerDto>> UpdateCustomerNotesAsync(CustomerId customerId, string specialCareNotes, string siteLocation, CancellationToken ct = default)
-        => CommandGuard.DelegateAsync(() => _billing.UpdateCustomerNotesAsync(customerId, specialCareNotes ?? string.Empty, siteLocation ?? string.Empty, ct));
+        => CommandGuard.RunAsync(async () => await BillingGuardAsync<CustomerDto>(ct).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _billing.UpdateCustomerNotesAsync(customerId, specialCareNotes ?? string.Empty, siteLocation ?? string.Empty, ct)).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteCustomerAsync(CustomerId customerId, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await BillingGuardAsync(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId.Value, token).ConfigureAwait(false);
             if (customer is null) return CommandResult.NotFound("El cliente no existe.", customerId.Value);
@@ -104,7 +108,7 @@ public sealed partial class SqliteWorkspaceCommandService
     }
 
     private Task<CommandResult<SubscriptionDto>> SaveSubscriptionAsync(SubscriptionId? subscriptionId, SubscriptionDraft draft, CancellationToken ct)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await BillingGuardAsync<SubscriptionDto>(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var customerName = await db.Customers.Where(c => c.Id == draft.CustomerId.Value).Select(c => c.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
             if (customerName is null) return CommandResult<SubscriptionDto>.NotFound("El cliente no existe.", draft.CustomerId.Value);
@@ -141,7 +145,7 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteSubscriptionAsync(SubscriptionId subscriptionId, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await BillingGuardAsync(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var sub = await db.Subscriptions.FirstOrDefaultAsync(s => s.Id == subscriptionId.Value, token).ConfigureAwait(false);
             if (sub is null) return CommandResult.NotFound("La suscripción no existe.", subscriptionId.Value);
@@ -162,7 +166,7 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(draft);
         if (draft.Amount < 0) return Task.FromResult(CommandGuard.Invalid<InvoiceDto>("El importe no puede ser negativo."));
         if (string.IsNullOrWhiteSpace(draft.Status)) return Task.FromResult(CommandGuard.Required<InvoiceDto>("El estado de la factura"));
-        return CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        return CommandGuard.RunAsync(async () => await BillingGuardAsync<InvoiceDto>(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var customerName = await db.Customers.Where(c => c.Id == draft.CustomerId.Value).Select(c => c.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
             if (customerName is null) return CommandResult<InvoiceDto>.NotFound("El cliente no existe.", draft.CustomerId.Value);
@@ -201,7 +205,7 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult<InvoiceDto>> UpdateInvoiceStatusAsync(InvoiceId invoiceId, string status, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(status)) return Task.FromResult(CommandGuard.Required<InvoiceDto>("El estado de la factura"));
-        return CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        return CommandGuard.RunAsync(async () => await BillingGuardAsync<InvoiceDto>(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId.Value, token).ConfigureAwait(false);
             if (invoice is null) return CommandResult<InvoiceDto>.NotFound("La factura no existe.", invoiceId.Value);
@@ -217,7 +221,7 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteInvoiceAsync(InvoiceId invoiceId, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await BillingGuardAsync(ct).ConfigureAwait(false) ?? await _factory.WriteAsync(async (db, token) =>
         {
             var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.Id == invoiceId.Value, token).ConfigureAwait(false);
             if (invoice is null) return CommandResult.NotFound("La factura no existe.", invoiceId.Value);
@@ -227,6 +231,13 @@ public sealed partial class SqliteWorkspaceCommandService
             await db.SaveChangesAsync(token).ConfigureAwait(false);
             return CommandResult.Ok();
         }, ct));
+
+    /// <summary>Clientes, suscripciones y facturas: <see cref="Permission.ManageBilling"/> sobre la organización.</summary>
+    private Task<CommandResult?> BillingGuardAsync(CancellationToken ct)
+        => _gate.CheckAsync(Permission.ManageBilling, "gestionar clientes y pagos", ct, ResourceScopeTarget.Organization);
+
+    private Task<CommandResult<T>?> BillingGuardAsync<T>(CancellationToken ct)
+        => _gate.CheckAsync<T>(Permission.ManageBilling, "gestionar clientes y pagos", ct, ResourceScopeTarget.Organization);
 
     private static InvoiceDto ToDto(InvoiceEntity i)
         => new(new InvoiceId(i.Id), new CustomerId(i.CustomerId), i.Number, i.IssuedOn, i.Amount, i.Status);

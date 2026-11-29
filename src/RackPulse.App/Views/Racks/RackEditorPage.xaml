@@ -340,6 +340,7 @@
                             <Button
                                 HorizontalAlignment="Stretch"
                                 Style="{StaticResource RpSubtleButtonStyle}"
+                                Loaded="GatedRackButton_Loaded"
                                 Click="MoveUpButton_Click"
                                 AutomationProperties.Name="Subir una U">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -351,6 +352,7 @@
                                 Grid.Column="1"
                                 HorizontalAlignment="Stretch"
                                 Style="{StaticResource RpSubtleButtonStyle}"
+                                Loaded="GatedRackButton_Loaded"
                                 Click="MoveDownButton_Click"
                                 AutomationProperties.Name="Bajar una U">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -363,6 +365,7 @@
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Foreground="{ThemeResource RpLinkDownBrush}"
+                            Loaded="GatedRackButton_Loaded"
                             Click="RemoveButton_Click"
                             AutomationProperties.Name="Retirar equipo del rack">
                             <StackPanel Orientation="Horizontal" Spacing="6">

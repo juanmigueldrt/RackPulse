@@ -154,15 +154,15 @@
 
                 <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
                 <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="ConnectButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="ConnectButton_Click"
                             ToolTipService.ToolTip="Conectar a roseta" AutomationProperties.Name="Conectar a roseta">
                         <FontIcon FontSize="12" Glyph="&#xE71B;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="EditButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click"
                             ToolTipService.ToolTip="Editar equipo final" AutomationProperties.Name="Editar equipo final">
                         <FontIcon FontSize="12" Glyph="&#xE70F;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="DeleteButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click"
                             ToolTipService.ToolTip="Eliminar equipo final" AutomationProperties.Name="Eliminar equipo final">
                         <FontIcon FontSize="12" Glyph="&#xE74D;" />
                     </Button>
@@ -184,6 +184,7 @@
             HorizontalAlignment="Right"
             VerticalAlignment="Bottom"
             Style="{StaticResource RpPrimaryButtonStyle}"
+            x:Name="NewEndpointButton"
             Click="NewButton_Click"
             AutomationProperties.Name="Nuevo equipo final">
             <StackPanel Orientation="Horizontal" Spacing="6">

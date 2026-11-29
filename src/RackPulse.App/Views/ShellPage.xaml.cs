@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.App.Views;
 
@@ -9,6 +12,7 @@ namespace RackPulse.App.Views;
 public sealed partial class ShellPage : Page
 {
     private readonly INavigationService _navigation;
+    private PermissionUiHelper? _permissions;
 
     public ShellPage()
     {
@@ -18,13 +22,91 @@ public sealed partial class ShellPage : Page
         _navigation = App.Services.GetRequiredService<INavigationService>();
         _navigation.Navigated += Navigation_Navigated;
         _navigation.Initialize(ContentFrame);
-        Unloaded += (_, _) => _navigation.Navigated -= Navigation_Navigated;
+        Loaded += ShellPage_Loaded;
+        Unloaded += ShellPage_Unloaded;
 
         // Compatibilidad con M2-11: la app arranca en Racks; Locales queda a un clic.
         ViewModel.NavigateCommand.Execute(PageKeys.Racks);
     }
 
     public ShellViewModel ViewModel { get; }
+
+    // P1 · ORC-210: el chip refleja la sesión real (Admin por defecto tras InitializeRackPulseDatabase).
+    private void ShellPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_permissions is null)
+        {
+            _permissions = PermissionUiHelper.TryCreate();
+            if (_permissions is not null)
+            {
+                _permissions.Changed += Permissions_Changed;
+            }
+        }
+
+        UpdateUserChip();
+    }
+
+    private void ShellPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        _navigation.Navigated -= Navigation_Navigated;
+        if (_permissions is not null)
+        {
+            _permissions.Changed -= Permissions_Changed;
+            _permissions.Dispose();
+            _permissions = null;
+        }
+    }
+
+    private void Permissions_Changed(object? sender, RackPulse.Contracts.Security.CurrentUserChangedEventArgs e) => UpdateUserChip();
+
+    private void UpdateUserChip()
+    {
+        if (_permissions is null)
+        {
+            return; // datos simulados: se queda la ficha estática del ViewModel
+        }
+
+        var user = _permissions.CurrentUser;
+        if (user is null)
+        {
+            UserInitialsText.Text = "?";
+            UserNameText.Text = "Sin sesión";
+            UserRoleText.Text = "Pulsa para iniciar sesión";
+            ToolTipService.SetToolTip(UserChipButton, "Iniciar sesión");
+            return;
+        }
+
+        var scope = PermissionUiHelper.DescribeScope(user);
+        UserInitialsText.Text = Initials(user);
+        UserNameText.Text = user.Name;
+        UserRoleText.Text = $"{PermissionUiHelper.RoleLabel(user.Role)} · {scope}";
+        ToolTipService.SetToolTip(UserChipButton, $"{user.Name} ({PermissionUiHelper.RoleLabel(user.Role)}) · {scope}. Pulsa para cambiar de usuario o cerrar sesión.");
+    }
+
+    private static string Initials(UserDto user)
+    {
+        var parts = user.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => string.Concat(parts[0][..1], parts[1][..1]).ToUpperInvariant(),
+        };
+    }
+
+    private async void UserChipButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await LoginDialog.ShowForAsync(this);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"ShellPage: error al abrir el inicio de sesión: {ex}");
+        }
+
+        UpdateUserChip();
+    }
 
     // ItemInvoked solo salta por acción del usuario: la selección programática no vuelve a navegar.
     private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)

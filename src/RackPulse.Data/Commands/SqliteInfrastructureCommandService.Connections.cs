@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
@@ -46,6 +47,9 @@ public sealed partial class SqliteInfrastructureCommandService
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<ConnectionDto>(Permission.EditCabling, "conectar este cable", ct, CableTargets(command.Source, command.Target)).ConfigureAwait(false) is { } denied)
+                return denied;
+
             // 1) Validación: con errores bloqueantes no se toca SQLite.
             var validation = await _validation.ValidateConnectionAsync(new ConnectionValidationRequest(
                 command.Kind, command.Source, command.Target, command.SourceFace, command.TargetFace), ct).ConfigureAwait(false);
@@ -95,6 +99,10 @@ public sealed partial class SqliteInfrastructureCommandService
 
             var kind = MapKind(existing.Kind);
             var (source, target) = EndpointsOf(existing);
+            // Extremos actuales y, si se re-parchea, también los nuevos.
+            if (await _gate.CheckAsync<ConnectionDto>(Permission.EditCabling, "editar este cable", ct,
+                    CableTargets(source, target, command.NewSource, command.NewTarget)).ConfigureAwait(false) is { } denied)
+                return denied;
             var rewired = (command.NewSource is { } ns && ns != source) || (command.NewTarget is { } nt && nt != target);
             source = command.NewSource ?? source;
             target = command.NewTarget ?? target;
@@ -158,6 +166,13 @@ public sealed partial class SqliteInfrastructureCommandService
     public Task<CommandResult> DisconnectConnectionAsync(Guid connectionId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            var ends = await _factory.ReadAsync((db, token) => db.Connections.AsNoTracking().FirstOrDefaultAsync(c => c.Id == connectionId, token), ct).ConfigureAwait(false);
+            if (ends is not null)
+            {
+                var (endA, endB) = EndpointsOf(ends);
+                if (await _gate.CheckAsync(Permission.EditCabling, "desconectar este cable", ct, CableTargets(endA, endB)).ConfigureAwait(false) is { } denied)
+                    return denied;
+            }
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var entity = await db.Connections.FirstOrDefaultAsync(c => c.Id == connectionId, token).ConfigureAwait(false);
@@ -184,6 +199,8 @@ public sealed partial class SqliteInfrastructureCommandService
     public Task<CommandResult<int>> FreePortAsync(PortId portId, RackFace? face = null, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<int>(Permission.EditCabling, "liberar este puerto", ct, ResourceScopeTarget.Of(portId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var port = await db.Ports.Where(p => p.Id == portId.Value)
@@ -230,6 +247,10 @@ public sealed partial class SqliteInfrastructureCommandService
     // =================================================================================================
 
     private sealed record ConnectionDescription(string Label, string? Target);
+
+    /// <summary>Objetivos de permiso de un cable: todos sus extremos (los nulos se ignoran).</summary>
+    private static ResourceScopeTarget?[] CableTargets(params TopologyNodeRef?[] nodes)
+        => nodes.Where(n => n is not null).Select(n => (ResourceScopeTarget?)PermissionTargets.Of(n!.Value)).ToArray();
 
     /// <summary>Rellena los extremos de la entidad según el tipo, aceptando origen/destino en cualquier orden.</summary>
     private static void SetEndpoints(ConnectionEntity e, TopologyConnectionKind kind, TopologyNodeRef source, TopologyNodeRef target, RackFace? sourceFace, RackFace? targetFace)

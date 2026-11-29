@@ -198,36 +198,63 @@
                     </Grid>
                 </Button>
 
-                <Grid Padding="6,4" ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border
-                        Width="28"
-                        Height="28"
-                        Background="{ThemeResource RpAccentBrush}"
-                        CornerRadius="14">
-                        <TextBlock
-                            HorizontalAlignment="Center"
+                <!--  P1 · ORC-210: chip de usuario activo (abre LoginDialog; se repinta con CurrentUserChanged)  -->
+                <Button
+                    x:Name="UserChipButton"
+                    Padding="6,4"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    AutomationProperties.Name="Usuario activo"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="1"
+                    Click="UserChipButton_Click"
+                    CornerRadius="6"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    ToolTipService.ToolTip="Cambiar de usuario o iniciar sesión">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border
+                            x:Name="UserAvatar"
+                            Width="28"
+                            Height="28"
+                            Background="{ThemeResource RpAccentBrush}"
+                            CornerRadius="14">
+                            <TextBlock
+                                x:Name="UserInitialsText"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="11"
+                                FontWeight="Bold"
+                                Foreground="{ThemeResource RpOnAccentBrush}"
+                                Text="{x:Bind ViewModel.UserInitials}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="UserNameText"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Text="{x:Bind ViewModel.UserName}"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                x:Name="UserRoleText"
+                                FontSize="11"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Text="{x:Bind ViewModel.UserRole}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <FontIcon
+                            Grid.Column="2"
                             VerticalAlignment="Center"
-                            FontSize="11"
-                            FontWeight="Bold"
-                            Foreground="{ThemeResource RpOnAccentBrush}"
-                            Text="{x:Bind ViewModel.UserInitials}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock
                             FontSize="12"
-                            FontWeight="SemiBold"
-                            Foreground="{ThemeResource RpTextPrimaryBrush}"
-                            Text="{x:Bind ViewModel.UserName}" />
-                        <TextBlock
-                            FontSize="11"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
-                            Text="{x:Bind ViewModel.UserRole}" />
-                    </StackPanel>
-                </Grid>
+                            Glyph="&#xE8FA;" />
+                    </Grid>
+                </Button>
             </StackPanel>
         </NavigationView.PaneFooter>
 

@@ -177,6 +177,11 @@ public sealed partial class RackDetailPage
 
     private async Task OpenWiringDialogAsync(PortId portId)
     {
+        if (!await EnsureAllowedAsync(Permission.EditCabling, "cablear este puerto"))
+        {
+            return;
+        }
+
         if (ViewModel.Rack is not { } rack || ViewModel.FindPort(portId) is not { } hit)
         {
             return;
@@ -192,6 +197,11 @@ public sealed partial class RackDetailPage
 
     private async Task FreePortAsync(PortId portId, bool fromMenu)
     {
+        if (!await EnsureAllowedAsync(Permission.EditCabling, "liberar este puerto"))
+        {
+            return;
+        }
+
         if (ViewModel.FindPort(portId) is not { } hit)
         {
             return;
@@ -232,6 +242,11 @@ public sealed partial class RackDetailPage
 
     private async Task OpenPortEditAsync(PortId portId)
     {
+        if (!await EnsureAllowedAsync(Permission.EditRacks, "editar este puerto"))
+        {
+            return;
+        }
+
         if (ViewModel.FindPort(portId) is not { } hit)
         {
             return;
@@ -246,6 +261,11 @@ public sealed partial class RackDetailPage
 
     private async Task OpenDeviceEditAsync(RackDeviceDto? device)
     {
+        if (!await EnsureAllowedAsync(Permission.EditRacks, "añadir o editar equipos de este rack"))
+        {
+            return;
+        }
+
         if (ViewModel.Rack is not { } rack)
         {
             return;
@@ -276,6 +296,11 @@ public sealed partial class RackDetailPage
 
     private async Task DeleteDeviceAsync(RackDeviceDto device)
     {
+        if (!await EnsureAllowedAsync(Permission.EditRacks, "eliminar equipos de este rack"))
+        {
+            return;
+        }
+
         if (!await ConfirmAsync(
                 "Eliminar equipo",
                 $"Se eliminará {device.Name} (U{device.PositionU} · {device.HeightU}U) con sus {device.Ports.Count} puertos y todas sus conexiones. Esta acción no se puede deshacer.",
@@ -302,6 +327,11 @@ public sealed partial class RackDetailPage
 
     private async Task OpenRackEditAsync()
     {
+        if (!await EnsureAllowedAsync(Permission.EditRacks, "editar este rack"))
+        {
+            return;
+        }
+
         if (ViewModel.Rack is not { } rack)
         {
             return;
@@ -316,6 +346,11 @@ public sealed partial class RackDetailPage
 
     private async Task ExportRackAsync()
     {
+        if (!await EnsureAllowedAsync(Permission.ImportExport, "exportar este rack"))
+        {
+            return;
+        }
+
         if (ViewModel.Rack is not { } rack)
         {
             return;

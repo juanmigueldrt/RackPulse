@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Validation;
 using RackPulse.Data.Entities;
@@ -33,6 +34,11 @@ public sealed partial class SqliteInfrastructureCommandService
     private Task<CommandResult<WallOutletDto>> SaveOutletAsync(OutletId? outletId, OutletDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            // Edición: la roseta actual y su nueva ubicación; alta: la habitación/planta indicada o la organización.
+            var place = PermissionTargets.Of(draft.RoomId) ?? PermissionTargets.Of(draft.FloorId);
+            if (await _gate.CheckAsync<WallOutletDto>(Permission.EditCabling, outletId is null ? "crear rosetas aquí" : "editar esta roseta", ct,
+                    outletId is { } gateOutlet ? ResourceScopeTarget.Of(gateOutlet) : place ?? ResourceScopeTarget.Organization, outletId is null ? null : place).ConfigureAwait(false) is { } denied)
+                return denied;
             var code = CommandGuard.Clean(draft.Code);
             if (code is null) return CommandGuard.Required<WallOutletDto>("El código de la roseta");
             if (draft.PlanPosition is not null && draft.FloorId is null)
@@ -100,6 +106,8 @@ public sealed partial class SqliteInfrastructureCommandService
     public Task<CommandResult> DeleteOutletAsync(OutletId outletId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditCabling, "eliminar esta roseta", ct, ResourceScopeTarget.Of(outletId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var outlet = await db.Outlets.AsNoTracking().FirstOrDefaultAsync(o => o.Id == outletId.Value, token).ConfigureAwait(false);
@@ -133,6 +141,9 @@ public sealed partial class SqliteInfrastructureCommandService
         ArgumentNullException.ThrowIfNull(draft);
         return CommandGuard.RunAsync(async () =>
         {
+            // Con roseta: el ámbito de la roseta; equipo final suelto: solo los flags.
+            if (await _gate.CheckAsync<EndpointDeviceDto>(Permission.EditCabling, "crear equipos finales aquí", ct, PermissionTargets.Of(outletId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(draft.Name) ?? string.Empty;
             var validation = await _validation.ValidateEndpointAsync(new EndpointValidationRequest(
                 null, name, CommandGuard.Clean(draft.Ip), CommandGuard.Clean(draft.Mac), draft.PoeDrawWatts is > 0, outletId), ct).ConfigureAwait(false);
@@ -182,6 +193,9 @@ public sealed partial class SqliteInfrastructureCommandService
 
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<EndpointDeviceDto>(Permission.EditCabling, "editar este equipo final", ct,
+                    ResourceScopeTarget.Of(endpointId), outletChange == EndpointOutletChange.Connect ? PermissionTargets.Of(outletId) : null).ConfigureAwait(false) is { } denied)
+                return denied;
             var exists = await _factory.ReadAsync((db, token) => db.Endpoints.AnyAsync(e => e.Id == endpointId.Value, token), ct).ConfigureAwait(false);
             if (!exists) return CommandResult<EndpointDeviceDto>.NotFound("El equipo final no existe.", endpointId.Value);
 
@@ -251,6 +265,8 @@ public sealed partial class SqliteInfrastructureCommandService
     public Task<CommandResult> DeleteEndpointAsync(EndpointId endpointId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditCabling, "eliminar este equipo final", ct, ResourceScopeTarget.Of(endpointId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var endpoint = await db.Endpoints.AsNoTracking().FirstOrDefaultAsync(e => e.Id == endpointId.Value, token).ConfigureAwait(false);

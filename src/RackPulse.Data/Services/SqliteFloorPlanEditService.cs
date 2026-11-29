@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -17,12 +19,16 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITraceabilityGraphService _graph;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Motor de trazabilidad (se invalida tras cambios de cableado).</param>
-    public SqliteFloorPlanEditService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph)
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteFloorPlanEditService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
     }
@@ -33,6 +39,7 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
         ArgumentNullException.ThrowIfNull(placement);
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "colocar este rack en el plano", token, ResourceScopeTarget.Of(floorId), ResourceScopeTarget.Of(placement.RackId)).ConfigureAwait(false);
             var floor = await RequireFloorAsync(db, floorId, token).ConfigureAwait(false);
             var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == placement.RackId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException($"No existe el rack {placement.RackId.Value}.");
@@ -52,6 +59,7 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
     public Task MoveRackAsync(FloorId floorId, RackId rackId, PlanPoint position, double rotationDeg, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "mover este rack en el plano", token, ResourceScopeTarget.Of(floorId), ResourceScopeTarget.Of(rackId)).ConfigureAwait(false);
             await RequireFloorAsync(db, floorId, token).ConfigureAwait(false);
             var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == rackId.Value && r.FloorId == floorId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("El rack no está colocado en esta planta.");
@@ -67,6 +75,7 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
     public async Task<CableRunDto> AddCableRunAsync(FloorId floorId, CableRunDto run, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(run);
+        await _gate.ThrowIfDeniedAsync(Permission.EditCabling, "trazar cables en esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false);
         Validate(run);
         var saved = await _factory.WriteAsync(async (db, token) =>
         {
@@ -93,6 +102,7 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
     public async Task UpdateCableRunAsync(FloorId floorId, CableRunDto run, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(run);
+        await _gate.ThrowIfDeniedAsync(Permission.EditCabling, "editar cables de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false);
         Validate(run);
         await _factory.WriteAsync(async (db, token) =>
         {
@@ -108,6 +118,7 @@ public sealed class SqliteFloorPlanEditService : IFloorPlanEditService
     /// <inheritdoc />
     public async Task RemoveCableRunAsync(FloorId floorId, CableRunId runId, CancellationToken ct = default)
     {
+        await _gate.ThrowIfDeniedAsync(Permission.EditCabling, "eliminar cables de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false);
         var removed = await _factory.WriteAsync(async (db, token) =>
         {
             var entity = await db.CableRuns.FirstOrDefaultAsync(r => r.Id == runId.Value && r.FloorId == floorId.Value, token).ConfigureAwait(false);

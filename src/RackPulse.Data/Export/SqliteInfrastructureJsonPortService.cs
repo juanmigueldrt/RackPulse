@@ -2,7 +2,9 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Security;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -30,12 +32,20 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
 
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITraceabilityGraphService _graph;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Motor de trazabilidad (se invalida tras importar).</param>
-    public SqliteInfrastructureJsonPortService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph)
+    /// <param name="permissions">Permisos (P1 · ORC-210): importar/exportar exige <see cref="Permission.ImportExport"/>; nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteInfrastructureJsonPortService(
+        IDbContextFactory<RackPulseDbContext> factory,
+        ITraceabilityGraphService graph,
+        IPermissionService? permissions = null,
+        ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
     }
@@ -43,6 +53,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
     /// <inheritdoc />
     public async Task<string> ExportAllToJsonAsync(CancellationToken ct = default)
     {
+        await _gate.ThrowIfDeniedAsync(Permission.ImportExport, "exportar la infraestructura", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         var full = await _factory.ReadAsync(LoadAsync, ct).ConfigureAwait(false);
         var package = full with { ExportedAtUtc = DateTimeOffset.UtcNow, Scope = InfrastructureExportScope.FullInfrastructure, SourceRackId = null };
         var json = InfrastructurePackageReader.Serialize(package);
@@ -54,6 +65,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
     /// <inheritdoc />
     public async Task<string> ExportRackToJsonAsync(Guid rackId, CancellationToken ct = default)
     {
+        await _gate.ThrowIfDeniedAsync(Permission.ImportExport, "exportar este rack", ct, new ResourceScopeTarget(ResourceScopeKind.Rack, rackId)).ConfigureAwait(false);
         var full = await _factory.ReadAsync(LoadAsync, ct).ConfigureAwait(false);
         var package = InfrastructureRackSlicer.Slice(full with { ExportedAtUtc = DateTimeOffset.UtcNow }, rackId);
         var json = InfrastructurePackageReader.Serialize(package);
@@ -91,6 +103,13 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
         {
             var rejected = InfrastructureImportAnalyzer.Analyze(new InfrastructureExportPackage(), read, mode).Summary;
             return new InfrastructureImportApplyResult(false, rejected, "El archivo no se puede importar: " + string.Join(" ", rejected.FormatErrors));
+        }
+
+        // Importar reescribe la infraestructura de toda la organización: sin permiso no se abre ninguna transacción.
+        if (await _gate.CheckAsync(Permission.ImportExport, "importar infraestructura", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+        {
+            var summaryOnly = InfrastructureImportAnalyzer.Analyze(new InfrastructureExportPackage(), read, mode).Summary;
+            return new InfrastructureImportApplyResult(false, summaryOnly, denied.ErrorMessage);
         }
 
         var result = await _factory.WriteAsync(async (db, token) =>

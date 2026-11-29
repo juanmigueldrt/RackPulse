@@ -6,8 +6,10 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Settings;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Security;
 using Windows.Storage.Pickers;
 
 namespace RackPulse.App.Views.Settings;
@@ -18,6 +20,7 @@ namespace RackPulse.App.Views.Settings;
 /// </summary>
 public sealed partial class SettingsPage : Page
 {
+    private readonly PageGate _gate;
     private readonly NativeJsonFilePickerService _jsonPicker = new();
     private bool _dialogOpen;
 
@@ -25,6 +28,7 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         InitializeComponent();
+        _gate = new PageGate(this);
     }
 
     public SettingsViewModel ViewModel { get; }
@@ -59,6 +63,12 @@ public sealed partial class SettingsPage : Page
 
     private async void Export_Click(object sender, RoutedEventArgs e)
     {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (!await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, "exportar datos"))
+        {
+            return;
+        }
+
         var suggestedName = "rackpulse-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         string? path = null;
         try
@@ -105,6 +115,12 @@ public sealed partial class SettingsPage : Page
 
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (!await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, "importar datos"))
+        {
+            return;
+        }
+
         string path;
         try
         {
@@ -150,6 +166,12 @@ public sealed partial class SettingsPage : Page
 
     private async void ExportInfrastructure_Click(object sender, RoutedEventArgs e)
     {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (!await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, "exportar la infraestructura"))
+        {
+            return;
+        }
+
         var suggested = NativeJsonFilePickerService.SuggestBackupFileName(DateTime.Now);
         var file = await PickSaveAsync(suggested);
         if (file is null)
@@ -166,6 +188,12 @@ public sealed partial class SettingsPage : Page
 
     private async void ExportRack_Click(object sender, RoutedEventArgs e)
     {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (!await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, "exportar racks"))
+        {
+            return;
+        }
+
         if (RackCombo.SelectedItem is not RackSummaryDto rack)
         {
             ViewModel.SetExchangeMessage("Elige primero el rack que quieres exportar.", isError: true);
@@ -188,6 +216,12 @@ public sealed partial class SettingsPage : Page
 
     private async void ImportInfrastructure_Click(object sender, RoutedEventArgs e)
     {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (!await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, "importar la infraestructura"))
+        {
+            return;
+        }
+
         if (_dialogOpen || XamlRoot is null)
         {
             return;

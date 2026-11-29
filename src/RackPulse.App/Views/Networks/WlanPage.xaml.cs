@@ -4,19 +4,24 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.FloorPlan;
 using RackPulse.App.Controls.Networks;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Networks;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Networks;
 
 /// <summary>Redes WLAN / Wi-Fi (ORC-188, D17): tabla UniFi con filtro por banda y editor modal.</summary>
 public sealed partial class WlanPage : Page
 {
+    private readonly PageGate _gate;
     private bool _dialogOpen;
 
     public WlanPage()
     {
         ViewModel = App.Services.GetRequiredService<WlanViewModel>();
         InitializeComponent();
+        _gate = new PageGate(this).Add(NewWlanButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "crear redes WLAN");
         ViewModel.BrushResolver = key => key is null ? null : NetworkTokenBrushes.Resolve(key, this);
         ActualThemeChanged += (_, _) => ViewModel.RefreshBrushes();
     }
@@ -100,4 +105,8 @@ public sealed partial class WlanPage : Page
             await ViewModel.LoadCommand.ExecuteAsync(null);
         }
     }
+
+    // P1 · ORC-210: las redes son de la organización (EditNetworks).
+    private void GatedRow_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditNetworks, _ => ResourceScopeTarget.Organization, "modificar redes WLAN");
 }

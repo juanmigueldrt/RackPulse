@@ -141,12 +141,41 @@ public sealed class SqliteCurrentUserService : ICurrentUserService
             {
                 var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, token).ConfigureAwait(false);
                 if (user is null) return CommandResult.NotFound("El usuario no existe.", userId.Value);
+                var denied = await CheckPasswordPermissionAsync(db, user, token).ConfigureAwait(false);
+                if (denied is not null) return denied;
                 user.PasswordHash = hash;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.User, "Contraseña cambiada", user.Name, CurrentUser?.Name, token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
         });
+
+    /// <summary>
+    /// Regla de permisos de <see cref="SetPasswordAsync"/>: el propio usuario puede cambiar su contraseña; el propietario
+    /// cualquiera; un administrador con <see cref="Permission.ManageUsers"/> de ámbito organización/global la de cualquiera
+    /// salvo la de un propietario. Sin usuarios activos (base vacía) no hay restricción.
+    /// </summary>
+    private async Task<CommandResult?> CheckPasswordPermissionAsync(RackPulseDbContext db, UserEntity target, CancellationToken ct)
+    {
+        var actor = CurrentUser;
+        if (actor is null)
+        {
+            var anyActive = await db.Users.AnyAsync(u => u.Active, ct).ConfigureAwait(false);
+            return anyActive
+                ? CommandResult.Fail(PermissionErrorCode.NotAuthenticated, "Permiso denegado: no puedes cambiar la contraseña. No hay ninguna sesión abierta.", target.Id)
+                : null;
+        }
+        if (actor.Id.Value == target.Id || actor.Role == UserRole.Owner) return null;
+        var level = actor.ScopeLevel ?? ScopeLevel.Global;
+        var canManage = actor.Active
+            && (actor.Permissions & Permission.ManageUsers) == Permission.ManageUsers
+            && level is ScopeLevel.Global or ScopeLevel.Organization;
+        if (!canManage)
+            return CommandResult.Fail(PermissionErrorCode.Forbidden, $"Permiso denegado: no puedes cambiar la contraseña de '{target.Name}'. '{actor.Name}' no puede gestionar usuarios.", target.Id);
+        if (target.Role == UserRole.Owner)
+            return CommandResult.Fail(PermissionErrorCode.Forbidden, $"Permiso denegado: solo el propietario puede cambiar su contraseña.", target.Id);
+        return null;
+    }
 
     /// <summary>Alias de inicio de sesión: parte local del correo.</summary>
     /// <param name="email">Correo.</param>

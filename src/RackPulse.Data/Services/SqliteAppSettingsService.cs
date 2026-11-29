@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -11,11 +13,17 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteAppSettingsService : IAppSettingsService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteAppSettingsService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteAppSettingsService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <summary>Configuración por defecto (MapLibre GL + OpenStreetMap, centrada en Madrid), igual que la Fase 1.</summary>
     public static MapSettingsDto DefaultMapSettings { get; } = new(
@@ -52,6 +60,7 @@ public sealed class SqliteAppSettingsService : IAppSettingsService
         }
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.ManageUsers, "cambiar la configuración del mapa", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var s = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettingsEntity.SingletonId, token).ConfigureAwait(false);
             if (s is null)
             {

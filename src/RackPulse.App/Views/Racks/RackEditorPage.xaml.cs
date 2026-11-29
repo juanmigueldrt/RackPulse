@@ -10,6 +10,7 @@ using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Racks;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
@@ -21,6 +22,7 @@ namespace RackPulse.App.Views.Racks;
 /// </summary>
 public sealed partial class RackEditorPage : Page
 {
+    private readonly PageGate _gate;
     private const double ZoomStep = 1.25;
     private const float MinZoom = 0.25f;
     private const float MaxZoom = 4f;
@@ -36,6 +38,7 @@ public sealed partial class RackEditorPage : Page
         ViewModel = App.Services.GetRequiredService<RackEditorViewModel>();
         _navigation = App.Services.GetRequiredService<INavigationService>();
         InitializeComponent();
+        _gate = new PageGate(this);
     }
 
     public RackEditorViewModel ViewModel { get; }
@@ -54,6 +57,7 @@ public sealed partial class RackEditorPage : Page
         {
             SyncFaceButtons();
             RenderFace(fit: true);
+            _ = _gate.RefreshAsync();
         }
     }
 
@@ -272,7 +276,14 @@ public sealed partial class RackEditorPage : Page
     private void RestorePendingTemplateHeight() =>
         FaceCanvas.PendingTemplateHeightU = ViewModel.HasSelectedDevice ? 0 : ViewModel.SelectedTemplate?.HeightU ?? 0;
 
-    private async void AddTemplateButton_Click(object sender, RoutedEventArgs e) => await ViewModel.AddTemplateAsync(ct: Token);
+    private async void AddTemplateButton_Click(object sender, RoutedEventArgs e)
+    {
+        // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
+        if (await _gate.EnsureAsync(this, Permission.EditRacks, CurrentRackTarget(), "añadir equipos a este rack"))
+        {
+            await ViewModel.AddTemplateAsync(ct: Token);
+        }
+    }
 
     // ===================== Ficha =====================
 
@@ -372,6 +383,17 @@ public sealed partial class RackEditorPage : Page
         if (!e.IsIntermediate)
         {
             UpdateZoomLabel(RackScrollViewer.ZoomFactor);
+        }
+    }
+
+    // P1 · ORC-210: mover / retirar equipos exige EditRacks sobre este rack.
+    private ResourceScopeTarget? CurrentRackTarget() => ViewModel.CurrentRackId is RackId id ? ResourceScopeTarget.Of(id) : null;
+
+    private void GatedRackButton_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Control control)
+        {
+            _gate.Add(control, Permission.EditRacks, CurrentRackTarget, "modificar este rack");
         }
     }
 }

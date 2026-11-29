@@ -42,6 +42,68 @@
                 HorizontalAlignment="Stretch"
                 SelectionChanged="OnRoleChanged" />
 
+            <!-- P1 · ORC-210: ámbito estructurado (ScopeLevel + ScopeResourceId) con permisos en cascada. -->
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Ámbito (alcance)" />
+                <TextBlock
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Text="Los permisos se aplican al recurso elegido y a todo lo que cuelga de él (local → plantas → habitaciones → racks → equipos), nunca a sus padres ni a recursos hermanos." />
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox
+                        x:Name="ScopeLevelCombo"
+                        Header="Nivel"
+                        HorizontalAlignment="Stretch"
+                        SelectionChanged="OnScopeLevelChanged"
+                        AutomationProperties.Name="Nivel del ámbito" />
+                    <Grid Grid.Column="1">
+                        <ComboBox
+                            x:Name="ScopeResourceCombo"
+                            Header="Recurso"
+                            HorizontalAlignment="Stretch"
+                            PlaceholderText="Selecciona el recurso"
+                            SelectionChanged="OnScopeResourceChanged"
+                            AutomationProperties.Name="Recurso del ámbito" />
+                        <ProgressRing
+                            x:Name="ScopeProgress"
+                            Width="16"
+                            Height="16"
+                            Margin="0,0,36,8"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            IsActive="False" />
+                    </Grid>
+                </Grid>
+                <TextBox
+                    x:Name="ScopeTextBox"
+                    Header="Texto del ámbito"
+                    PlaceholderText="Se rellena con el recurso elegido"
+                    AutomationProperties.Name="Texto del ámbito" />
+            </StackPanel>
+
+            <!-- P1 · ORC-210: contraseña local (ICurrentUserService.SetPasswordAsync). -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="PasswordTitle" Style="{StaticResource RpSubtitleTextStyle}" Text="Contraseña" />
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="NewPasswordBox" Header="Nueva contraseña" PlaceholderText="Vacío = no cambiar" AutomationProperties.Name="Nueva contraseña" />
+                    <PasswordBox x:Name="ConfirmPasswordBox" Grid.Column="1" Header="Repetir contraseña" AutomationProperties.Name="Repetir contraseña" />
+                </Grid>
+                <TextBlock
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Text="Mínimo 4 caracteres. Déjala vacía para conservar la contraseña actual." />
+            </StackPanel>
+
             <StackPanel Spacing="8">
                 <Grid>
                     <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Permisos granulares" />

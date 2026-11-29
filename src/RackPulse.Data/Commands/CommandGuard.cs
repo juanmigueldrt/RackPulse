@@ -64,6 +64,7 @@ internal static class CommandGuard
     {
         var issue = ex switch
         {
+            PermissionDeniedException pd => TopologyIssue.Error(pd.Code, pd.Message),
             KeyNotFoundException => TopologyIssue.Error(CommandErrorCode.NotFound, ex.Message),
             ArgumentException ae => TopologyIssue.Error(CommandErrorCode.InvalidInput, StripParam(ae)),
             InvalidOperationException => TopologyIssue.Error(CommandErrorCode.Conflict, ex.Message),

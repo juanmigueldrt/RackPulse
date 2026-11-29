@@ -94,6 +94,7 @@
 
                 <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                     <Button
+                        x:Name="EditButton"
                         Padding="8"
                         Background="Transparent"
                         BorderThickness="0"
@@ -104,6 +105,7 @@
                         <FontIcon Glyph="&#xE70F;" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                     <Button
+                        x:Name="ToggleButton"
                         Padding="8"
                         Background="Transparent"
                         BorderThickness="0"
@@ -169,6 +171,72 @@
                     Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
             </StackPanel>
 
+            <!-- P1 · ORC-210: sesión activa, cambio de usuario y cierre de sesión. -->
+            <Border Style="{StaticResource RpCardStyle}" Padding="16,12">
+                <Grid ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" CornerRadius="20" Background="{ThemeResource RpAccentBrush}" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="SessionInitialsText"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource RpOnAccentBrush}"
+                            Text="?" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Sesión activa" />
+                            <Border
+                                x:Name="SessionRoleBadge"
+                                CornerRadius="10"
+                                Padding="8,1"
+                                BorderThickness="1"
+                                BorderBrush="{ThemeResource RpAccentBrush}"
+                                Visibility="Collapsed">
+                                <TextBlock x:Name="SessionRoleText" Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="SessionNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Sin sesión" />
+                        <TextBlock x:Name="SessionDetailText" Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Style="{StaticResource RpPrimaryButtonStyle}" Click="SwitchUser_Click" AutomationProperties.Name="Cambiar usuario o iniciar sesión">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE748;" FontSize="13" />
+                                <TextBlock Text="Cambiar usuario / Login" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SignOutButton" Style="{StaticResource RpSubtleButtonStyle}" Click="SignOut_Click" AutomationProperties.Name="Cerrar sesión">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xF3B1;" FontSize="13" />
+                                <TextBlock Text="Cerrar sesión" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <InfoBar
+                x:Name="PermissionInfoBar"
+                Severity="Warning"
+                IsClosable="False"
+                IsOpen="False"
+                Title="Solo lectura"
+                Message="Tu usuario no tiene el permiso «Gestionar usuarios»: puedes consultar la lista, pero no invitar, editar ni desactivar usuarios." />
+
+            <InfoBar
+                x:Name="ErrorInfoBar"
+                Severity="Error"
+                IsClosable="True"
+                IsOpen="False"
+                Title="No se pudo completar la operación" />
+
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="320" />
@@ -186,7 +254,7 @@
                     ItemsSource="{x:Bind ViewModel.RoleFilterOptions}"
                     SelectedIndex="{x:Bind ViewModel.RoleFilterIndex, Mode=TwoWay}"
                     AutomationProperties.Name="Filtrar por rol" />
-                <Button Grid.Column="3" Style="{StaticResource RpPrimaryButtonStyle}" Click="AddUser_Click">
+                <Button x:Name="AddUserButton" Grid.Column="3" Style="{StaticResource RpPrimaryButtonStyle}" Click="AddUser_Click">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE710;" FontSize="13" />
                         <TextBlock Text="Añadir usuario" />
@@ -222,7 +290,11 @@
                         <TextBlock Grid.Column="6" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Acciones" />
                     </Grid>
 
-                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Users}" ItemTemplate="{StaticResource UserRowTemplate}" />
+                    <ItemsRepeater
+                        x:Name="UsersRepeater"
+                        ItemsSource="{x:Bind ViewModel.Users}"
+                        ItemTemplate="{StaticResource UserRowTemplate}"
+                        ElementPrepared="OnUserRowPrepared" />
 
                     <Grid Padding="16,12" MinHeight="44">
                         <ProgressRing

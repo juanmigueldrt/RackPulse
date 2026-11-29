@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
@@ -19,13 +21,17 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly IRackRepository _racks;
     private readonly ITraceabilityGraphService _graph;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="racks">Repositorio de racks.</param>
     /// <param name="graph">Motor de trazabilidad.</param>
-    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph)
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
@@ -44,6 +50,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     public async Task MoveDeviceAsync(RackDevicePlacementDto placement, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(placement);
+        await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "mover este equipo", ct, ResourceScopeTarget.Of(placement.DeviceId), ResourceScopeTarget.Of(placement.RackId)).ConfigureAwait(false);
         await _factory.WriteAsync(async (db, token) =>
         {
             var rack = await RequireRackAsync(db, placement.RackId, token).ConfigureAwait(false);
@@ -64,6 +71,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     {
         var result = await _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "montar equipos en este rack", token, ResourceScopeTarget.Of(rackId)).ConfigureAwait(false);
             var rack = await RequireRackAsync(db, rackId, token).ConfigureAwait(false);
             var template = await db.DeviceTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == templateId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("No existe la plantilla.");
@@ -127,6 +135,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     {
         var removed = await _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "desmontar este equipo", token, ResourceScopeTarget.Of(deviceId)).ConfigureAwait(false);
             var device = await db.Devices.Where(d => d.Id == deviceId.Value && d.RackId == rackId.Value)
                 .Select(d => new { d.Name, d.PositionU, RackName = d.Rack!.Name })
                 .FirstOrDefaultAsync(token).ConfigureAwait(false);

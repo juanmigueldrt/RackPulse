@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Geometry;
 using RackPulse.Data.Entities;
@@ -28,6 +29,8 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult<FloorDto>> UpdateFloorPlanAsync(FloorId floorId, FloorPlanImageDraft? image, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<FloorDto>(Permission.EditRacks, "cambiar el plano de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             string? path = null;
             if (image is not null)
             {
@@ -78,6 +81,8 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult<FloorDto>> UpdateFloorScaleAsync(FloorId floorId, double pxPerMeter, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<FloorDto>(Permission.EditRacks, "cambiar la escala de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             if (double.IsNaN(pxPerMeter) || double.IsInfinity(pxPerMeter) || pxPerMeter <= 0)
                 return CommandGuard.Invalid<FloorDto>("La escala (px/m) debe ser un número positivo.");
 
@@ -119,6 +124,8 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(geometry);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RoomGeometryResultDto>(Permission.EditRacks, "editar la geometría de esta habitación", ct, ResourceScopeTarget.Of(roomId)).ConfigureAwait(false) is { } denied)
+                return denied;
             IReadOnlyList<PlanPoint> polygon;
             if (geometry.ShapeKind == RoomShapeKind.Rectangle)
             {
@@ -176,6 +183,8 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult<RoomReassignmentDto>> ReassignRoomElementsAsync(FloorId floorId, RoomReassignMode mode = RoomReassignMode.All, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RoomReassignmentDto>(Permission.EditRacks, "reasignar los elementos de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var floor = await db.Floors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == floorId.Value, token).ConfigureAwait(false);

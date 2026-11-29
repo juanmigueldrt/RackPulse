@@ -196,6 +196,7 @@ public sealed partial class RackDetailPage : Page
         RackCanvasControl.CompleteLoadProbe(loadProbe);
 
         FitToHeight(animate: false);
+        _ = ApplyPermissionsAsync();
 
         if (focusRequest is not null)
         {
@@ -207,6 +208,7 @@ public sealed partial class RackDetailPage : Page
     {
         base.OnNavigatedFrom(e);
 
+        DisposePermissions();
         CancelFocus();
         if (_focusTimer is not null)
         {

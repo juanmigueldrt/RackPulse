@@ -121,6 +121,7 @@
                     <Button
                         Style="{StaticResource PaIconButtonStyle}"
                         Tag="{x:Bind}"
+                        Loaded="GatedRow_Loaded"
                         Click="OnAssignClick"
                         ToolTipService.ToolTip="Asignar a la red activa"
                         AutomationProperties.Name="Asignar a la red activa">
@@ -129,6 +130,7 @@
                     <Button
                         Style="{StaticResource PaIconButtonStyle}"
                         Tag="{x:Bind}"
+                        Loaded="GatedRow_Loaded"
                         Click="OnUnassignClick"
                         IsEnabled="{x:Bind IsAssigned, Mode=OneWay}"
                         ToolTipService.ToolTip="Quitar asignación"

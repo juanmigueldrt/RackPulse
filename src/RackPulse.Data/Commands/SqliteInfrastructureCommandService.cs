@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
@@ -28,16 +29,22 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITopologyValidationService _validation;
     private readonly ITraceabilityGraphService _graph;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="validation">Validación topológica.</param>
     /// <param name="graph">Motor de trazabilidad (se invalida tras cada cambio).</param>
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual (arranque de la sesión por defecto).</param>
     public SqliteInfrastructureCommandService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITopologyValidationService validation,
-        ITraceabilityGraphService graph)
+        ITraceabilityGraphService graph,
+        IPermissionService? permissions = null,
+        ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _validation = validation ?? throw new ArgumentNullException(nameof(validation));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
@@ -53,6 +60,10 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            // Rack en una planta → ámbito de la planta; rack suelto → organización.
+            if (await _gate.CheckAsync<RackSummaryDto>(Permission.EditRacks, "crear racks aquí", ct,
+                    command.FloorId is { } gateFloor ? ResourceScopeTarget.Of(gateFloor) : ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(command.Name);
             if (name is null) return CommandGuard.Required<RackSummaryDto>("El nombre del rack");
             if (command.HeightU is < 1 or > MaxRackHeightU)
@@ -99,6 +110,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RackSummaryDto>(Permission.EditRacks, "editar este rack", ct, ResourceScopeTarget.Of(command.RackId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(command.Name);
             if (name is null) return CommandGuard.Required<RackSummaryDto>("El nombre del rack");
             if (command.HeightU is < 1 or > MaxRackHeightU)
@@ -137,6 +150,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     public Task<CommandResult> DeleteRackAsync(RackId rackId, bool cascade = false, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "eliminar este rack", ct, ResourceScopeTarget.Of(rackId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var rack = await db.Racks.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rackId.Value, token).ConfigureAwait(false);
@@ -175,6 +190,9 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RackDeviceDto>(Permission.EditRacks, "montar equipos en este rack", ct, ResourceScopeTarget.Of(command.RackId)).ConfigureAwait(false) is { } denied)
+                return denied;
+
             // 1) Datos de partida: rack, plantilla y nombre.
             var plan = await _factory.ReadAsync<DevicePlan?>(async (db, token) =>
             {
@@ -276,6 +294,10 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            // Origen (el equipo) y, si se mueve a otro rack, también el destino.
+            if (await _gate.CheckAsync<RackDeviceDto>(Permission.EditRacks, "editar este equipo", ct,
+                    ResourceScopeTarget.Of(command.DeviceId), PermissionTargets.Of(command.TargetRackId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var current = await _factory.ReadAsync((db, token) =>
                 db.Devices.Where(d => d.Id == command.DeviceId.Value)
                     .Select(d => new { d.RackId, d.Name })
@@ -337,6 +359,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     public Task<CommandResult> DeleteDeviceAsync(DeviceId deviceId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "desmontar este equipo", ct, ResourceScopeTarget.Of(deviceId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var device = await db.Devices.Where(d => d.Id == deviceId.Value)
@@ -376,6 +400,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         ArgumentNullException.ThrowIfNull(command);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<PortDto>(Permission.EditRacks, "editar este puerto", ct, ResourceScopeTarget.Of(command.PortId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var port = await db.Ports.FirstOrDefaultAsync(p => p.Id == command.PortId.Value, token).ConfigureAwait(false);

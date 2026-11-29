@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -9,18 +11,58 @@ namespace RackPulse.Data.Services;
 /// <summary>
 /// Escribe entradas del registro de actividad. <see cref="Add"/> las añade al contexto del llamador para que se
 /// guarden en el mismo <c>SaveChanges</c> que el cambio auditado (atómico); <see cref="LogAsync"/> abre su propio contexto.
+/// P1 · ORC-210: cada entrada la firma el usuario con la sesión abierta (<see cref="ICurrentUserService.CurrentUser"/>),
+/// o <see cref="SystemUserName"/> si no hay sesión.
 /// </summary>
 public sealed class ActivityRecorder
 {
-    /// <summary>Usuario que firma los cambios hechos desde la UI mientras no haya inicio de sesión (igual que la Fase 1).</summary>
+    /// <summary>
+    /// Administrador de la demo con el que se abre la sesión por defecto al arrancar
+    /// (<see cref="ICurrentUserService.EnsureDefaultSessionAsync"/>). Ya no firma la Actividad por sí mismo.
+    /// </summary>
     public const string ActingUserName = "Laura Gómez";
 
+    /// <summary>Firma de las entradas registradas sin sesión abierta.</summary>
+    public const string SystemUserName = "Sistema";
+
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly ICurrentUserService? _session;
 
     /// <summary>Crea el registrador.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public ActivityRecorder(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="session">Sesión actual (opcional: sin ella se resuelve desde el contenedor del contexto).</param>
+    public ActivityRecorder(IDbContextFactory<RackPulseDbContext> factory, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _session = session;
+    }
+
+    /// <summary>
+    /// Nombre del usuario con la sesión abierta para el contenedor que creó <paramref name="db"/>, o
+    /// <see cref="SystemUserName"/>. La fábrica de contextos registra el proveedor de la app como
+    /// <c>ApplicationServiceProvider</c>, así cada contenedor (cada test) firma con su propia sesión sin estado estático.
+    /// </summary>
+    /// <param name="db">Contexto.</param>
+    /// <returns>Nombre visible del firmante.</returns>
+    public static string CurrentUserName(RackPulseDbContext db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return SessionOf(db)?.CurrentUser?.Name ?? SystemUserName;
+    }
+
+    private static ICurrentUserService? SessionOf(RackPulseDbContext db)
+    {
+        try
+        {
+            var provider = db.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider;
+            return provider?.GetService(typeof(ICurrentUserService)) as ICurrentUserService;
+        }
+        catch (InvalidOperationException)
+        {
+            // Incluye ObjectDisposedException (deriva de InvalidOperationException).
+            return null;
+        }
+    }
 
     /// <summary>Añade (sin guardar) una entrada firmada al contexto dado.</summary>
     /// <param name="db">Contexto de la unidad de trabajo.</param>
@@ -28,7 +70,7 @@ public sealed class ActivityRecorder
     /// <param name="category">Categoría.</param>
     /// <param name="message">Mensaje.</param>
     /// <param name="target">Recurso afectado, o nulo.</param>
-    /// <param name="userName">Usuario, o nulo para <see cref="ActingUserName"/>.</param>
+    /// <param name="userName">Usuario, o nulo para el de la sesión actual (<see cref="SystemUserName"/> si no hay).</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>La entrada añadida.</returns>
     public static async Task<ActivityEntryEntity> Add(
@@ -41,7 +83,7 @@ public sealed class ActivityRecorder
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var name = userName ?? ActingUserName;
+        var name = userName ?? CurrentUserName(db);
         var userId = await db.Users.AsNoTracking()
             .Where(u => u.Name == name)
             .Select(u => (Guid?)u.Id)
@@ -67,7 +109,7 @@ public sealed class ActivityRecorder
     /// <param name="category">Categoría.</param>
     /// <param name="message">Mensaje.</param>
     /// <param name="target">Recurso afectado, o nulo.</param>
-    /// <param name="userName">Usuario, o nulo para <see cref="ActingUserName"/>.</param>
+    /// <param name="userName">Usuario, o nulo para el de la sesión actual (<see cref="SystemUserName"/> si no hay).</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>La entrada guardada.</returns>
     public Task<ActivityEntryDto> LogAsync(
@@ -79,7 +121,7 @@ public sealed class ActivityRecorder
         CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
-            var entry = await Add(db, severity, category, message, target, userName, token).ConfigureAwait(false);
+            var entry = await Add(db, severity, category, message, target, userName ?? _session?.CurrentUser?.Name, token).ConfigureAwait(false);
             await db.SaveChangesAsync(token).ConfigureAwait(false);
             return ToDto(entry);
         }, ct);

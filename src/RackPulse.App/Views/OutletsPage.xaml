@@ -122,15 +122,15 @@
                     Text="{x:Bind EndpointText}" />
                 <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="WireButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="WireButton_Click"
                             ToolTipService.ToolTip="Cablear (patch panel o equipo final)" AutomationProperties.Name="Cablear roseta">
                         <FontIcon FontSize="12" Glyph="&#xE71B;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="EditButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click"
                             ToolTipService.ToolTip="Editar roseta" AutomationProperties.Name="Editar roseta">
                         <FontIcon FontSize="12" Glyph="&#xE70F;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="DeleteButton_Click"
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click"
                             ToolTipService.ToolTip="Eliminar roseta" AutomationProperties.Name="Eliminar roseta">
                         <FontIcon FontSize="12" Glyph="&#xE74D;" />
                     </Button>
@@ -152,6 +152,7 @@
             HorizontalAlignment="Right"
             VerticalAlignment="Bottom"
             Style="{StaticResource RpPrimaryButtonStyle}"
+            x:Name="NewOutletButton"
             Click="NewButton_Click"
             AutomationProperties.Name="Nueva roseta">
             <StackPanel Orientation="Horizontal" Spacing="6">

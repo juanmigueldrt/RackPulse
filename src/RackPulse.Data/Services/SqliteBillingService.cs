@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -11,11 +13,17 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteBillingService : IBillingService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteBillingService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteBillingService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<PlanDto>> GetPlansAsync(CancellationToken ct = default)
@@ -57,6 +65,7 @@ public sealed class SqliteBillingService : IBillingService
     {
         ArgumentNullException.ThrowIfNull(specialCareNotes);
         ArgumentNullException.ThrowIfNull(siteLocation);
+        await _gate.ThrowIfDeniedAsync(Permission.ManageBilling, "gestionar clientes y pagos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         await _factory.WriteAsync(async (db, token) =>
         {
             var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId.Value, token).ConfigureAwait(false)

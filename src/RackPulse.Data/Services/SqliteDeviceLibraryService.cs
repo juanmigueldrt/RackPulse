@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -11,11 +13,17 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteDeviceLibraryService : IDeviceLibraryService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteDeviceLibraryService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteDeviceLibraryService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DeviceTemplateDto>> GetTemplatesAsync(CancellationToken ct = default)
@@ -36,6 +44,7 @@ public sealed class SqliteDeviceLibraryService : IDeviceLibraryService
         }
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "editar la librería de equipos", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var saved = template.Id.Value == Guid.Empty ? template with { Id = new DeviceTemplateId(Guid.NewGuid()) } : template;
             if (await db.DeviceTemplates.AnyAsync(t => t.Id != saved.Id.Value && t.Vendor == saved.Vendor && t.Model == saved.Model, token).ConfigureAwait(false))
             {
@@ -87,6 +96,7 @@ public sealed class SqliteDeviceLibraryService : IDeviceLibraryService
     public Task DeleteTemplateAsync(DeviceTemplateId templateId, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "editar la librería de equipos", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var template = await db.DeviceTemplates.FirstOrDefaultAsync(t => t.Id == templateId.Value, token).ConfigureAwait(false);
             if (template is null) return;
             db.DeviceTemplates.Remove(template); // puertos de plantilla en cascada; equipos montados conservan TemplateId = null

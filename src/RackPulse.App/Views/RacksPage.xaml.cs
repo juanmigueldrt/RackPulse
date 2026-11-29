@@ -3,8 +3,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views;
 
@@ -14,6 +17,7 @@ namespace RackPulse.App.Views;
 /// </summary>
 public sealed partial class RacksPage : Page
 {
+    private readonly PageGate _gate;
     private readonly IRackCommandService _commands;
     private bool _dialogOpen;
 
@@ -22,6 +26,7 @@ public sealed partial class RacksPage : Page
         ViewModel = App.Services.GetRequiredService<RacksViewModel>();
         _commands = App.Services.GetRequiredService<IRackCommandService>();
         InitializeComponent();
+        _gate = new PageGate(this).Add(NewRackButton, Permission.EditRacks, null, "crear racks");
     }
 
     public RacksViewModel ViewModel { get; }
@@ -150,4 +155,8 @@ public sealed partial class RacksPage : Page
             CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar el rack", ex.Message);
         }
     }
+
+    // P1 · ORC-210: editar / eliminar cada rack según su ámbito (cascada Local → Planta → Sala → Rack).
+    private void RackMenuItem_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditRacks, t => t is RackCardItem i ? ResourceScopeTarget.Of(i.Rack.Id) : null, "editar o eliminar este rack");
 }

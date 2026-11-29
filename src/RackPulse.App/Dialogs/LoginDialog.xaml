@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.LoginDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RackPulse.App.Dialogs"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    Title="Sesión y cambio de usuario"
+    PrimaryButtonText="Iniciar sesión"
+    CloseButtonText="Cerrar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+
+        <DataTemplate x:Key="DemoAccountTemplate" x:DataType="local:LoginAccountItem">
+            <Grid Padding="4,6" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="28" Height="28" CornerRadius="14" Background="{ThemeResource RpAccentBrush}" VerticalAlignment="Center">
+                    <TextBlock
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource RpOnAccentBrush}"
+                        Text="{x:Bind Initials}" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{x:Bind Name}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind Detail}" />
+                </StackPanel>
+                <Border
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    CornerRadius="10"
+                    Padding="8,1"
+                    BorderThickness="1"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    Background="{ThemeResource RpElevatedBrush}">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="{x:Bind RoleText}" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </ContentDialog.Resources>
+
+    <!-- P1 · ORC-210: sesión local, inicio de sesión y selector rápido de cuentas demo. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="540" Spacing="16">
+
+            <!-- Sesión actual -->
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Sesión actual" />
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="CurrentAvatar" Width="40" Height="40" CornerRadius="20" Background="{ThemeResource RpAccentBrush}" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="CurrentInitialsText"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpOnAccentBrush}"
+                                Text="?" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock x:Name="CurrentNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Sin sesión" />
+                            <TextBlock x:Name="CurrentRoleText" Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="CurrentEmailText" Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Button
+                            x:Name="SignOutButton"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="OnSignOutClick"
+                            AutomationProperties.Name="Cerrar sesión">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xF3B1;" FontSize="13" />
+                                <TextBlock Text="Cerrar sesión" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+                <TextBlock
+                    x:Name="NoSessionHint"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed"
+                    Text="No hay ninguna sesión abierta: las operaciones de escritura se rechazarán hasta que inicies sesión." />
+            </StackPanel>
+
+            <!-- Iniciar sesión -->
+            <StackPanel Spacing="8">
+                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Iniciar sesión" />
+                <TextBox
+                    x:Name="LoginBox"
+                    Header="Usuario (email, nombre o alias)"
+                    PlaceholderText="p. ej. hugo.medina"
+                    InputScope="EmailSmtpAddress"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    TextChanged="OnCredentialsChanged"
+                    AutomationProperties.Name="Usuario" />
+                <PasswordBox
+                    x:Name="PasswordInput"
+                    Header="Contraseña"
+                    PasswordChanged="OnCredentialsChanged"
+                    KeyDown="OnPasswordKeyDown"
+                    AutomationProperties.Name="Contraseña" />
+                <InfoBar
+                    x:Name="ErrorInfoBar"
+                    Severity="Error"
+                    IsClosable="True"
+                    IsOpen="False"
+                    Title="No se pudo iniciar sesión" />
+                <InfoBar
+                    x:Name="SuccessInfoBar"
+                    Severity="Success"
+                    IsClosable="True"
+                    IsOpen="False" />
+            </StackPanel>
+
+            <!-- Selector rápido -->
+            <StackPanel Spacing="8">
+                <Grid>
+                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Cuentas demo / Cambio de usuario" />
+                    <ProgressRing x:Name="AccountsProgress" Width="16" Height="16" HorizontalAlignment="Right" IsActive="False" />
+                </Grid>
+                <TextBlock
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Text="Elige una cuenta para rellenar el usuario; después escribe su contraseña. Cada cuenta muestra su rol y su ámbito." />
+                <Border Style="{StaticResource RpCardStyle}" Padding="4">
+                    <ListView
+                        x:Name="AccountsList"
+                        MaxHeight="240"
+                        SelectionMode="Single"
+                        IsItemClickEnabled="True"
+                        ItemClick="OnAccountClick"
+                        ItemTemplate="{StaticResource DemoAccountTemplate}"
+                        AutomationProperties.Name="Cuentas disponibles" />
+                </Border>
+                <Border
+                    CornerRadius="4"
+                    Padding="10,6"
+                    BorderThickness="1"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    Background="{ThemeResource RpElevatedBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8D7;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap">
+                            <Run Text="Contraseñas demo:" />
+                            <Run Text="Propietario / Administrador" />
+                            <Run FontFamily="{StaticResource RpMonoFontFamily}" Text="admin" />
+                            <Run Text="· Técnico" />
+                            <Run FontFamily="{StaticResource RpMonoFontFamily}" Text="editor" />
+                            <Run Text="· Lector" />
+                            <Run FontFamily="{StaticResource RpMonoFontFamily}" Text="viewer" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

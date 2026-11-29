@@ -3,8 +3,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Networks;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Networks;
 
@@ -14,6 +17,7 @@ namespace RackPulse.App.Views.Networks;
 /// </summary>
 public sealed partial class PortAssignmentPage : Page
 {
+    private readonly PageGate _gate;
     private const float ZoomStep = 1.25f;
 
     private readonly PortAssignmentLayer _layer = new();
@@ -23,6 +27,7 @@ public sealed partial class PortAssignmentPage : Page
     {
         ViewModel = App.Services.GetRequiredService<PortAssignmentViewModel>();
         InitializeComponent();
+        _gate = new PageGate(this);
 
         PlanCanvas.AddLayer(_layer);
         _layer.MarkerSelected += OnMarkerSelected;
@@ -148,4 +153,8 @@ public sealed partial class PortAssignmentPage : Page
         factor = Math.Clamp(factor * 0.98f, PlanScroller.MinZoomFactor, PlanScroller.MaxZoomFactor);
         PlanScroller.ChangeView(0, 0, factor, disableAnimation: true);
     }
+
+    // P1 · ORC-210: asignar / liberar redes de puertos exige EditNetworks.
+    private void GatedRow_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditNetworks, null, "asignar redes a puertos");
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
@@ -29,6 +30,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private readonly IUserDirectoryService _users;
     private readonly IAppSettingsService _settings;
     private readonly IBillingService _billing;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -40,6 +42,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     /// <param name="users">Servicio de usuarios existente.</param>
     /// <param name="settings">Servicio de configuración existente.</param>
     /// <param name="billing">Servicio de pagos existente.</param>
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual (arranque de la sesión por defecto y protección del propio usuario).</param>
     public SqliteWorkspaceCommandService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITraceabilityGraphService graph,
@@ -49,8 +53,11 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         IProjectService projects,
         IUserDirectoryService users,
         IAppSettingsService settings,
-        IBillingService billing)
+        IBillingService billing,
+        IPermissionService? permissions = null,
+        ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
@@ -83,6 +90,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private Task<CommandResult<SiteDto>> SaveSiteAsync(SiteId? siteId, SiteDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<SiteDto>(Permission.EditRacks, siteId is null ? "crear locales" : "editar este local", ct, siteId is { } gateSite ? ResourceScopeTarget.Of(gateSite) : ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(draft.Name);
             if (name is null) return CommandGuard.Required<SiteDto>("El nombre del local");
             if (draft.Location.Lat is < -90 or > 90 || draft.Location.Lon is < -180 or > 180)
@@ -125,6 +134,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> DeleteSiteAsync(SiteId siteId, bool force = false, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "eliminar este local", ct, ResourceScopeTarget.Of(siteId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId.Value, token).ConfigureAwait(false);
@@ -171,6 +182,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private Task<CommandResult<FloorDto>> SaveFloorAsync(FloorId? floorId, FloorDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<FloorDto>(Permission.EditRacks, floorId is null ? "crear plantas en este local" : "editar esta planta", ct, floorId is { } gateFloor ? ResourceScopeTarget.Of(gateFloor) : ResourceScopeTarget.Of(draft.SiteId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(draft.Name);
             if (name is null) return CommandGuard.Required<FloorDto>("El nombre de la planta");
             if (draft.PlanWidthPx <= 0 || draft.PlanHeightPx <= 0 || draft.PxPerMeter <= 0)
@@ -217,6 +230,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> DeleteFloorAsync(FloorId floorId, bool force = false, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "eliminar esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var floor = await db.Floors.AsNoTracking().Where(f => f.Id == floorId.Value)
@@ -260,6 +275,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private Task<CommandResult<RoomDto>> SaveRoomAsync(RoomId? roomId, RoomDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RoomDto>(Permission.EditRacks, roomId is null ? "crear habitaciones en esta planta" : "editar esta habitación", ct, roomId is { } gateRoom ? ResourceScopeTarget.Of(gateRoom) : ResourceScopeTarget.Of(draft.FloorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var name = CommandGuard.Clean(draft.Name);
             if (name is null) return CommandGuard.Required<RoomDto>("El nombre de la habitación");
             if (draft.Outline is null || draft.Outline.Count < 3) return CommandGuard.Invalid<RoomDto>("El contorno de la habitación necesita al menos 3 vértices.");
@@ -304,6 +321,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> DeleteRoomAsync(RoomId roomId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "eliminar esta habitación", ct, ResourceScopeTarget.Of(roomId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == roomId.Value, token).ConfigureAwait(false);
@@ -337,6 +356,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         ArgumentNullException.ThrowIfNull(placement);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<RackPlacementDto>(Permission.EditRacks, "colocar este rack en el plano", ct, ResourceScopeTarget.Of(floorId), ResourceScopeTarget.Of(placement.RackId)).ConfigureAwait(false) is { } denied)
+                return denied;
             if (placement.WidthPx <= 0 || placement.DepthPx <= 0) return CommandGuard.Invalid<RackPlacementDto>("La huella del rack debe ser positiva.");
             if (Math.Abs(placement.RotationDeg % 90) > 0.001) return CommandGuard.Invalid<RackPlacementDto>("El giro del rack debe ser múltiplo de 90°.");
 
@@ -374,6 +395,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> RemoveRackFromPlanAsync(RackId rackId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "retirar este rack del plano", ct, ResourceScopeTarget.Of(rackId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == rackId.Value, token).ConfigureAwait(false);
@@ -394,6 +417,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult<OutletPlacementDto>> PlaceOutletAsync(FloorId floorId, OutletId outletId, PlanPoint position, RoomId? roomId = null, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<OutletPlacementDto>(Permission.EditCabling, "colocar esta roseta en el plano", ct, ResourceScopeTarget.Of(floorId), ResourceScopeTarget.Of(outletId), PermissionTargets.Of(roomId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var floor = await db.Floors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == floorId.Value, token).ConfigureAwait(false);
@@ -430,6 +455,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> RemoveOutletFromPlanAsync(OutletId outletId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditCabling, "retirar esta roseta del plano", ct, ResourceScopeTarget.Of(outletId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == outletId.Value, token).ConfigureAwait(false);
@@ -467,6 +494,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private Task<CommandResult<CableRunDto>> SaveCableRunAsync(FloorId floorId, CableRunId? runId, CableRunDraft draft, CancellationToken ct)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<CableRunDto>(Permission.EditCabling, "trazar cables en esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var vertices = draft.Vertices is { Count: > 0 } explicitVertices
                 ? CableRouteBuilder.Simplify(explicitVertices)
                 : CableRouteBuilder.BuildL(draft.Start, draft.End, draft.FirstBend, draft.SeparationPx);
@@ -523,6 +552,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     public Task<CommandResult> DeleteCableRunAsync(FloorId floorId, CableRunId runId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditCabling, "eliminar cables de esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var run = await db.CableRuns.FirstOrDefaultAsync(r => r.Id == runId.Value && r.FloorId == floorId.Value, token).ConfigureAwait(false);

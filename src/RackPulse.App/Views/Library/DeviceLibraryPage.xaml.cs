@@ -3,7 +3,10 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Library;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Library;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Library;
 
@@ -14,12 +17,14 @@ namespace RackPulse.App.Views.Library;
 /// </summary>
 public sealed partial class DeviceLibraryPage : Page
 {
+    private readonly PageGate _gate;
     private bool _dialogOpen;
 
     public DeviceLibraryPage()
     {
         ViewModel = App.Services.GetRequiredService<DeviceLibraryViewModel>();
         InitializeComponent();
+        _gate = new PageGate(this).Add(NewTemplateButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, "crear plantillas de la librería");
     }
 
     public DeviceLibraryViewModel ViewModel { get; }
@@ -106,4 +111,8 @@ public sealed partial class DeviceLibraryPage : Page
             _dialogOpen = false;
         }
     }
+
+    // P1 · ORC-210: la librería es de la organización (EditRacks).
+    private void GatedRow_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditRacks, _ => ResourceScopeTarget.Organization, "modificar la librería de dispositivos");
 }

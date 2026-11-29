@@ -3,6 +3,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -15,11 +16,17 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
         | Permission.ManageUsers | Permission.ManageBilling | Permission.ImportExport;
 
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteUserDirectoryService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteUserDirectoryService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<UserDto>> GetUsersAsync(CancellationToken ct = default)
@@ -47,6 +54,7 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
         }
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.ManageUsers, "invitar usuarios", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var emails = await db.Users.Select(u => u.Email).ToListAsync(token).ConfigureAwait(false);
             if (emails.Any(e => string.Equals(e, user.Email, StringComparison.OrdinalIgnoreCase)))
             {
@@ -75,6 +83,7 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
         ArgumentNullException.ThrowIfNull(user);
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.ManageUsers, "editar usuarios", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var entity = await db.Users.FirstOrDefaultAsync(u => u.Id == user.Id.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("No existe el usuario.");
             var beforeRole = entity.Role;
@@ -94,6 +103,7 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
     public Task DeactivateAsync(UserId userId, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.ManageUsers, "desactivar usuarios", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var entity = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("No existe el usuario.");
             if (!entity.Active) return;

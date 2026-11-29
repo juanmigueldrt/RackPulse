@@ -154,6 +154,7 @@
                     <Button
                         Style="{StaticResource WlanIconButtonStyle}"
                         Tag="{x:Bind}"
+                        Loaded="GatedRow_Loaded"
                         Click="OnEditClick"
                         ToolTipService.ToolTip="Editar"
                         AutomationProperties.Name="Editar WLAN">
@@ -162,6 +163,7 @@
                     <Button
                         Style="{StaticResource WlanIconButtonStyle}"
                         Tag="{x:Bind}"
+                        Loaded="GatedRow_Loaded"
                         Click="OnDeleteClick"
                         ToolTipService.ToolTip="Eliminar"
                         AutomationProperties.Name="Eliminar WLAN">
@@ -226,6 +228,7 @@
             <Button
                 Grid.Column="3"
                 Style="{StaticResource RpPrimaryButtonStyle}"
+                x:Name="NewWlanButton"
                 Click="OnNewWlanClick"
                 AutomationProperties.Name="Nueva WLAN">
                 <StackPanel Orientation="Horizontal" Spacing="8">

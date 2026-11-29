@@ -3,8 +3,10 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -33,12 +35,16 @@ public sealed class SqliteDataExchangeService : IDataExchangeService
 
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITraceabilityGraphService _graph;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Motor de trazabilidad (se invalida tras importar).</param>
-    public SqliteDataExchangeService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph)
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteDataExchangeService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null)
     {
+        _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
     }
@@ -47,6 +53,7 @@ public sealed class SqliteDataExchangeService : IDataExchangeService
     public async Task<ExportSummaryDto> ExportAsync(Stream destination, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        await _gate.ThrowIfDeniedAsync(Permission.ImportExport, "exportar los datos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         var snapshot = await _factory.ReadAsync(CaptureAsync, ct).ConfigureAwait(false);
         var summary = Summarize(snapshot);
         await JsonSerializer.SerializeAsync(destination, snapshot, JsonOptions, ct).ConfigureAwait(false);
@@ -65,6 +72,7 @@ public sealed class SqliteDataExchangeService : IDataExchangeService
     public async Task<ExportSummaryDto> ImportAsync(Stream source, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        await _gate.ThrowIfDeniedAsync(Permission.ImportExport, "importar datos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         Snapshot? snapshot;
         try
         {

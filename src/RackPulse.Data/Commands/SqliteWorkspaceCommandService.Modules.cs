@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Services;
 
@@ -22,13 +23,17 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(network);
         if (string.IsNullOrWhiteSpace(network.Name)) return Task.FromResult(CommandGuard.Required<NetworkDto>("El nombre de la red"));
         if (string.IsNullOrWhiteSpace(network.Cidr)) return Task.FromResult(CommandGuard.Required<NetworkDto>("La subred (CIDR)"));
-        return CommandGuard.DelegateAsync(() => _networks.SaveNetworkAsync(network with { Name = network.Name.Trim(), Cidr = network.Cidr.Trim() }, ct));
+        return CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync<NetworkDto>(Permission.EditNetworks, "gestionar redes", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _networks.SaveNetworkAsync(network with { Name = network.Name.Trim(), Cidr = network.Cidr.Trim() }, ct)).ConfigureAwait(false));
     }
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteNetworkAsync(NetworkId networkId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditNetworks, "eliminar redes", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             var tag = await _factory.ReadAsync((db, token) => db.Networks.Where(n => n.Id == networkId.Value)
                 .Select(n => new { n.VlanTag }).FirstOrDefaultAsync(token), ct).ConfigureAwait(false);
             if (tag is null) return CommandResult.NotFound("La red no existe.", networkId.Value);
@@ -44,12 +49,16 @@ public sealed partial class SqliteWorkspaceCommandService
     {
         ArgumentNullException.ThrowIfNull(wlan);
         if (string.IsNullOrWhiteSpace(wlan.Ssid)) return Task.FromResult(CommandGuard.Required<WlanDto>("El SSID"));
-        return CommandGuard.DelegateAsync(() => _networks.SaveWlanAsync(wlan with { Ssid = wlan.Ssid.Trim() }, ct));
+        return CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync<WlanDto>(Permission.EditNetworks, "gestionar redes WLAN", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _networks.SaveWlanAsync(wlan with { Ssid = wlan.Ssid.Trim() }, ct)).ConfigureAwait(false));
     }
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteWlanAsync(WlanId wlanId, CancellationToken ct = default)
-        => CommandGuard.DelegateAsync(() => _networks.DeleteWlanAsync(wlanId, ct));
+        => CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync(Permission.EditNetworks, "eliminar redes WLAN", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _networks.DeleteWlanAsync(wlanId, ct)).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<CommandResult> AssignPortAsync(FloorId floorId, PortAssignmentDto assignment, CancellationToken ct = default)
@@ -57,6 +66,9 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(assignment);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditNetworks, "asignar redes en esta planta", ct,
+                    ResourceScopeTarget.Of(floorId), PermissionTargets.Of(assignment.PortId), PermissionTargets.Of(assignment.OutletId)).ConfigureAwait(false) is { } denied)
+                return denied;
             if (assignment.PortId is { } p
                 && !await _factory.ReadAsync((db, token) => db.Ports.AnyAsync(x => x.Id == p.Value, token), ct).ConfigureAwait(false))
             {
@@ -78,6 +90,9 @@ public sealed partial class SqliteWorkspaceCommandService
         => CommandGuard.RunAsync(async () =>
         {
             if (portId is null && outletId is null) return CommandResult.Fail(CommandErrorCode.InvalidInput, "Indica un puerto o una roseta.");
+            if (await _gate.CheckAsync(Permission.EditNetworks, "retirar asignaciones de red en esta planta", ct,
+                    ResourceScopeTarget.Of(floorId), PermissionTargets.Of(portId), PermissionTargets.Of(outletId)).ConfigureAwait(false) is { } denied)
+                return denied;
             var result = await CommandGuard.DelegateAsync(() => _networks.UnassignAsync(floorId, portId, outletId, ct)).ConfigureAwait(false);
             if (result.Succeeded && portId is { } port) await SyncPortVlanLabelsAsync(new[] { port.Value }, ct).ConfigureAwait(false);
             return result;
@@ -125,13 +140,17 @@ public sealed partial class SqliteWorkspaceCommandService
             return Task.FromResult(CommandGuard.Required<DeviceTemplateDto>("El fabricante y el modelo"));
         if (template.Kind == DeviceKind.PatchPanel && template.Ports.Any(p => p.Medium != PortMedium.Rj45))
             return Task.FromResult(CommandGuard.Invalid<DeviceTemplateDto>("Un patch panel solo admite puertos RJ45."));
-        return CommandGuard.DelegateAsync(() => _library.SaveTemplateAsync(template with { Vendor = template.Vendor.Trim(), Model = template.Model.Trim() }, ct));
+        return CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync<DeviceTemplateDto>(Permission.EditRacks, "editar la librería de equipos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _library.SaveTemplateAsync(template with { Vendor = template.Vendor.Trim(), Model = template.Model.Trim() }, ct)).ConfigureAwait(false));
     }
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteTemplateAsync(DeviceTemplateId templateId, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync(Permission.EditRacks, "editar la librería de equipos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             var exists = await _factory.ReadAsync((db, token) => db.DeviceTemplates.AnyAsync(t => t.Id == templateId.Value, token), ct).ConfigureAwait(false);
             if (!exists) return CommandResult.NotFound("La plantilla no existe.", templateId.Value);
             return await CommandGuard.DelegateAsync(() => _library.DeleteTemplateAsync(templateId, ct)).ConfigureAwait(false);
@@ -152,6 +171,8 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(project);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<ProjectDto>(Permission.EditRacks, "gestionar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             if (string.IsNullOrWhiteSpace(project.Name)) return CommandGuard.Required<ProjectDto>("El nombre del proyecto");
             var code = CommandGuard.Clean(project.Code);
             if (code is not null)
@@ -167,7 +188,8 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteProjectAsync(ProjectId projectId, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await _gate.CheckAsync(Permission.EditRacks, "eliminar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+            ?? await _factory.WriteAsync(async (db, token) =>
         {
             var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
             if (project is null) return CommandResult.NotFound("El proyecto no existe.", projectId.Value);
@@ -179,11 +201,15 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult> LinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
-        => CommandGuard.DelegateAsync(() => _projects.LinkSiteAsync(projectId, siteId, ct));
+        => CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync(Permission.EditRacks, "vincular este local a proyectos", ct, ResourceScopeTarget.Of(siteId)).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _projects.LinkSiteAsync(projectId, siteId, ct)).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<CommandResult> UnlinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
-        => CommandGuard.DelegateAsync(() => _projects.UnlinkSiteAsync(projectId, siteId, ct));
+        => CommandGuard.RunAsync(async () =>
+            await _gate.CheckAsync(Permission.EditRacks, "desvincular este local de proyectos", ct, ResourceScopeTarget.Of(siteId)).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _projects.UnlinkSiteAsync(projectId, siteId, ct)).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<CommandResult> LinkRackAsync(ProjectId projectId, RackId rackId, CancellationToken ct = default)
@@ -194,7 +220,8 @@ public sealed partial class SqliteWorkspaceCommandService
         => RelinkRackAsync(projectId, rackId, link: false, ct);
 
     private Task<CommandResult> RelinkRackAsync(ProjectId projectId, RackId rackId, bool link, CancellationToken ct)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await _gate.CheckAsync(Permission.EditRacks, link ? "vincular este rack a proyectos" : "desvincular este rack de proyectos", ct, ResourceScopeTarget.Of(rackId)).ConfigureAwait(false)
+            ?? await _factory.WriteAsync(async (db, token) =>
         {
             var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
             if (project is null) return CommandResult.NotFound("El proyecto no existe.", projectId.Value);
@@ -225,7 +252,9 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult<UserDto>> InviteUserAsync(UserDto user, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return CommandGuard.DelegateAsync(() => _users.InviteAsync(user with { Name = user.Name.Trim(), Email = user.Email.Trim() }, ct));
+        return CommandGuard.RunAsync(async () =>
+            await GuardUserChangeAsync<UserDto>("invitar usuarios", null, user.Role, user.Permissions, removal: false, ct).ConfigureAwait(false)
+            ?? await CommandGuard.DelegateAsync(() => _users.InviteAsync(user with { Name = user.Name.Trim(), Email = user.Email.Trim() }, ct)).ConfigureAwait(false));
     }
 
     /// <inheritdoc />
@@ -234,6 +263,8 @@ public sealed partial class SqliteWorkspaceCommandService
         ArgumentNullException.ThrowIfNull(user);
         return CommandGuard.RunAsync(async () =>
         {
+            if (await GuardUserChangeAsync<UserDto>("editar usuarios", user.Id, user.Role, user.Permissions, removal: !user.Active, ct).ConfigureAwait(false) is { } denied)
+                return denied;
             if (string.IsNullOrWhiteSpace(user.Name) || !user.Email.Contains('@', StringComparison.Ordinal))
                 return CommandGuard.Invalid<UserDto>("El usuario necesita nombre y un correo válido.", user.Id.Value);
             var email = user.Email.Trim();
@@ -249,11 +280,14 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult> DeactivateUserAsync(UserId userId, CancellationToken ct = default)
-        => CommandGuard.DelegateAsync(() => _users.DeactivateAsync(userId, ct));
+        => CommandGuard.RunAsync(async () =>
+            await GuardUserChangeAsync("desactivar usuarios", userId, null, null, removal: true, ct).ConfigureAwait(false)
+                ?? await CommandGuard.DelegateAsync(() => _users.DeactivateAsync(userId, ct)).ConfigureAwait(false));
 
     /// <inheritdoc />
     public Task<CommandResult> DeleteUserAsync(UserId userId, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await GuardUserChangeAsync("eliminar usuarios", userId, null, null, removal: true, ct).ConfigureAwait(false)
+            ?? await _factory.WriteAsync(async (db, token) =>
         {
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, token).ConfigureAwait(false);
             if (user is null) return CommandResult.NotFound("El usuario no existe.", userId.Value);
@@ -270,7 +304,8 @@ public sealed partial class SqliteWorkspaceCommandService
 
     /// <inheritdoc />
     public Task<CommandResult<RoleDto>> UpdateRoleAsync(UserRole role, Permission defaults, string? displayName = null, bool applyToExistingUsers = false, CancellationToken ct = default)
-        => CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        => CommandGuard.RunAsync(async () => await GuardUserChangeAsync<RoleDto>("cambiar los permisos de los roles", null, role, defaults, removal: false, ct).ConfigureAwait(false)
+            ?? await _factory.WriteAsync(async (db, token) =>
         {
             if (role == UserRole.Owner && !defaults.HasFlag(Permission.ManageUsers))
                 return CommandGuard.Invalid<RoleDto>("El rol Propietario debe conservar el permiso de gestionar usuarios.");
@@ -298,6 +333,39 @@ public sealed partial class SqliteWorkspaceCommandService
             return CommandResult<RoleDto>.Ok(new RoleDto(new RoleId(entity.Id), entity.Role, entity.DisplayName, entity.DefaultPermissions));
         }, ct));
 
+    /// <summary>
+    /// Gestión de usuarios y roles: requiere <see cref="Permission.ManageUsers"/> sobre la organización y, para quien no
+    /// es propietario, además no tocar propietarios ni conceder permisos que no tiene; nadie puede desactivarse ni
+    /// borrarse a sí mismo con la sesión abierta.
+    /// </summary>
+    private async Task<CommandResult?> GuardUserChangeAsync(string action, UserId? targetUserId, UserRole? newRole, Permission? newPermissions, bool removal, CancellationToken ct)
+    {
+        if (await _gate.CheckAsync(Permission.ManageUsers, action, ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+            return denied;
+        if (!_gate.Enforced || await _gate.CurrentUserAsync(ct).ConfigureAwait(false) is not { } me) return null;
+
+        if (removal && targetUserId is { } self && self == me.Id)
+            return CommandResult.Fail(PermissionErrorCode.Forbidden, $"Permiso denegado: no puedes {action} sobre tu propio usuario con la sesión abierta. Cierra sesión o entra con otro administrador.", self.Value);
+        if (me.Role == UserRole.Owner) return null;
+
+        UserRole? currentRole = null;
+        if (targetUserId is { } id)
+        {
+            currentRole = await _factory.ReadAsync((db, token) => db.Users.AsNoTracking().Where(u => u.Id == id.Value)
+                .Select(u => (UserRole?)u.Role).FirstOrDefaultAsync(token), ct).ConfigureAwait(false);
+        }
+        if (currentRole == UserRole.Owner || newRole == UserRole.Owner)
+            return CommandResult.Fail(PermissionErrorCode.Forbidden, $"Permiso denegado: no puedes {action}. Solo un propietario puede gestionar a los propietarios.", targetUserId?.Value);
+        if (newPermissions is { } granted && (granted & ~me.Permissions) is var extra && extra != Permission.None)
+            return CommandResult.Fail(PermissionErrorCode.Forbidden, $"Permiso denegado: no puedes conceder permisos que tú no tienes ({extra}).", targetUserId?.Value);
+        return null;
+    }
+
+    private async Task<CommandResult<T>?> GuardUserChangeAsync<T>(string action, UserId? targetUserId, UserRole? newRole, Permission? newPermissions, bool removal, CancellationToken ct)
+        => await GuardUserChangeAsync(action, targetUserId, newRole, newPermissions, removal, ct).ConfigureAwait(false) is { } failure
+            ? CommandResult<T>.FromFailure(failure)
+            : null;
+
     // =================================================================================================
     // Configuración
     // =================================================================================================
@@ -311,6 +379,8 @@ public sealed partial class SqliteWorkspaceCommandService
             return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>("El centro del mapa no es válido."));
         return CommandGuard.RunAsync(async () =>
         {
+            if (await _gate.CheckAsync<MapSettingsDto>(Permission.ManageUsers, "cambiar la configuración del mapa", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+                return denied;
             await _settings.SaveMapSettingsAsync(settings, ct).ConfigureAwait(false);
             return CommandResult<MapSettingsDto>.Ok(settings);
         });
@@ -320,6 +390,9 @@ public sealed partial class SqliteWorkspaceCommandService
     public Task<CommandResult> SetThemeAsync(string theme, CancellationToken ct = default)
         => CommandGuard.RunAsync(async () =>
         {
+            // El tema es una preferencia de presentación: basta con tener sesión (solo flags de lectura).
+            if (await _gate.CheckAsync(Permission.View, "cambiar el tema", ct).ConfigureAwait(false) is { } denied)
+                return denied;
             var match = Themes.FirstOrDefault(t => string.Equals(t, theme?.Trim(), StringComparison.OrdinalIgnoreCase));
             if (match is null) return CommandResult.Fail(CommandErrorCode.InvalidInput, $"Tema no admitido. Usa {string.Join(", ", Themes)}.");
             return await _factory.WriteAsync(async (db, token) =>

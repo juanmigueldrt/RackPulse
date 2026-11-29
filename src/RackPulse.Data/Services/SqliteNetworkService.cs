@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -11,11 +13,17 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteNetworkService : INetworkService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteNetworkService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteNetworkService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<NetworkDto>> GetNetworksAsync(CancellationToken ct = default)
@@ -42,6 +50,7 @@ public sealed class SqliteNetworkService : INetworkService
         }
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "gestionar redes", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var saved = network.Id.Value == Guid.Empty ? network with { Id = new NetworkId(Guid.NewGuid()) } : network;
             if (saved.VlanTag is { } tag
                 && await db.Networks.AnyAsync(n => n.Id != saved.Id.Value && n.VlanTag == tag, token).ConfigureAwait(false))
@@ -78,6 +87,7 @@ public sealed class SqliteNetworkService : INetworkService
     public Task DeleteNetworkAsync(NetworkId networkId, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "eliminar redes", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var network = await db.Networks.FirstOrDefaultAsync(n => n.Id == networkId.Value, token).ConfigureAwait(false);
             if (network is null) return;
             var wlan = await db.Wlans.Where(w => w.NetworkId == networkId.Value).Select(w => w.Ssid).FirstOrDefaultAsync(token).ConfigureAwait(false);
@@ -110,6 +120,7 @@ public sealed class SqliteNetworkService : INetworkService
         if (string.IsNullOrWhiteSpace(wlan.Ssid)) throw new ArgumentException("El SSID es obligatorio.", nameof(wlan));
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "gestionar redes WLAN", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var network = await db.Networks.AsNoTracking().FirstOrDefaultAsync(n => n.Id == wlan.NetworkId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("La red vinculada no existe.");
             var id = wlan.Id.Value == Guid.Empty ? Guid.NewGuid() : wlan.Id.Value;
@@ -146,6 +157,7 @@ public sealed class SqliteNetworkService : INetworkService
     public Task DeleteWlanAsync(WlanId wlanId, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "eliminar redes WLAN", token, ResourceScopeTarget.Organization).ConfigureAwait(false);
             var wlan = await db.Wlans.FirstOrDefaultAsync(w => w.Id == wlanId.Value, token).ConfigureAwait(false);
             if (wlan is null) return;
             db.Wlans.Remove(wlan);
@@ -172,6 +184,7 @@ public sealed class SqliteNetworkService : INetworkService
         }
         return _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "asignar redes en esta planta", token, ResourceScopeTarget.Of(floorId), PermissionTargets.Of(assignment.PortId), PermissionTargets.Of(assignment.OutletId)).ConfigureAwait(false);
             if (!await db.Floors.AnyAsync(f => f.Id == floorId.Value, token).ConfigureAwait(false))
             {
                 throw new KeyNotFoundException("No existe la planta.");
@@ -209,6 +222,7 @@ public sealed class SqliteNetworkService : INetworkService
     public Task UnassignAsync(FloorId floorId, PortId? portId, OutletId? outletId, CancellationToken ct = default)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditNetworks, "retirar asignaciones de red en esta planta", token, ResourceScopeTarget.Of(floorId), PermissionTargets.Of(portId), PermissionTargets.Of(outletId)).ConfigureAwait(false);
             var p = portId?.Value;
             var o = outletId?.Value;
             var removed = await db.PortAssignments

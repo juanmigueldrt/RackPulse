@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Views;
@@ -17,6 +19,7 @@ namespace RackPulse.App.Views;
 /// </summary>
 public sealed partial class OutletsPage : Page
 {
+    private readonly PageGate _gate;
     private readonly IInfrastructureCommandService _commands;
     private readonly IRackQueryService _query;
     private bool _dialogOpen;
@@ -27,6 +30,7 @@ public sealed partial class OutletsPage : Page
         _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
         _query = App.Services.GetRequiredService<IRackQueryService>();
         InitializeComponent();
+        _gate = new PageGate(this).Add(NewOutletButton, Permission.EditCabling, null, "crear rosetas");
     }
 
     public OutletsViewModel ViewModel { get; }
@@ -159,4 +163,8 @@ public sealed partial class OutletsPage : Page
             CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar la roseta", ex.Message);
         }
     }
+
+    // P1 · ORC-210: cablear / editar / eliminar cada roseta según su ámbito.
+    private void GatedRow_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditCabling, t => t is OutletRowItem r ? ResourceScopeTarget.Of(r.Outlet.Id) : null, "modificar esta roseta");
 }

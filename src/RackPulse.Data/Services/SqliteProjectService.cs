@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
 
@@ -11,11 +13,17 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteProjectService : IProjectService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly PermissionGate _gate;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteProjectService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
+    /// <param name="session">Sesión actual.</param>
+    public SqliteProjectService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _gate = new PermissionGate(permissions, session);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(CancellationToken ct = default)
@@ -30,6 +38,7 @@ public sealed class SqliteProjectService : IProjectService
     {
         ArgumentNullException.ThrowIfNull(project);
         if (string.IsNullOrWhiteSpace(project.Name)) throw new ArgumentException("El nombre del proyecto es obligatorio.", nameof(project));
+        await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "gestionar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         var id = await _factory.WriteAsync(async (db, token) =>
         {
             var saved = project;
@@ -94,6 +103,7 @@ public sealed class SqliteProjectService : IProjectService
     private Task RelinkAsync(ProjectId projectId, SiteId siteId, bool link, CancellationToken ct)
         => _factory.WriteAsync(async (db, token) =>
         {
+            await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "vincular este local a proyectos", token, ResourceScopeTarget.Of(siteId)).ConfigureAwait(false);
             var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("No existe el proyecto.");
             var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId.Value, token).ConfigureAwait(false)

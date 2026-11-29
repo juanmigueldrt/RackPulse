@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Views;
@@ -17,6 +19,7 @@ namespace RackPulse.App.Views;
 /// </summary>
 public sealed partial class EndpointsPage : Page
 {
+    private readonly PageGate _gate;
     private readonly IInfrastructureCommandService _commands;
     private readonly IRackQueryService _query;
     private bool _dialogOpen;
@@ -27,6 +30,7 @@ public sealed partial class EndpointsPage : Page
         _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
         _query = App.Services.GetRequiredService<IRackQueryService>();
         InitializeComponent();
+        _gate = new PageGate(this).Add(NewEndpointButton, Permission.EditCabling, null, "crear equipos finales");
     }
 
     public EndpointsViewModel ViewModel { get; }
@@ -159,4 +163,8 @@ public sealed partial class EndpointsPage : Page
             CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar el equipo final", ex.Message);
         }
     }
+
+    // P1 · ORC-210: conectar / editar / eliminar cada equipo final según su ámbito.
+    private void GatedRow_Loaded(object sender, RoutedEventArgs e)
+        => _gate.AddRow(sender, Permission.EditCabling, t => t is EndpointRowItem r ? ResourceScopeTarget.Of(r.Endpoint.Id) : null, "modificar este equipo final");
 }
