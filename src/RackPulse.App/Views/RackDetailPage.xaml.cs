@@ -4,12 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Chassis;
-using RackPulse.App.Controls.Rack;
-using RackPulse.App.Controls.Tooltip;
 using RackPulse.App.Diagnostics;
-using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
@@ -17,19 +15,26 @@ using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Services;
-using RackPulse.Contracts.Validation;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace RackPulse.App.Views;
 
 /// <summary>
-/// Detalle de un rack (ADR-002 §6, §8): cabecera con zoom, <c>RackCanvas</c> dentro de un
-/// <c>ScrollViewer</c> con zoom nativo, leyenda y <c>DeviceInfoPanel</c> a la derecha.
+/// Detalle de un rack (ADR-002 §6, §8; ORC-206): cabecera con zoom y, debajo, tres columnas en marcos distintos —
+/// (1) bastidor con su leyenda, (2) <b>Traza física</b> lateral con <c>PortTraceTooltip</c> incrustado y
+/// (3) resumen del rack + equipo seleccionado (<c>DeviceInfoPanel</c>).
 /// </summary>
 /// <remarks>
-/// Puntos de enganche para <c>ORC-172</c> (<c>PortTooltipHost</c>): <see cref="AttachCanvas"/> y
-/// <see cref="DetachCanvas"/> son el único sitio donde se suscriben/desuscriben eventos de
-/// <c>RackCanvasControl</c>; el tooltip se crea allí y se cierra en <see cref="OnNavigatedFrom"/> y al
-/// suspender el hover (zoom/desplazamiento). <c>PerfToolbarSlot</c> queda reservado para <c>ORC-173</c>.
+/// <para>ORC-206: ya no se abre ningún <c>Popup</c> flotante sobre el lienzo; la traza vive en la columna 2 y nunca
+/// sale de cuadro ni tapa el rack, la leyenda o el puntero.</para>
+/// <list type="bullet">
+/// <item>Hover sin puerto fijado: la traza del puerto aparece al instante (O(1), diccionario precalculado); al salir
+/// vuelve el estado vacío tras 80 ms (sin parpadeo al cruzar huecos entre puertos).</item>
+/// <item>Hover con un puerto fijado: «Vista previa» del puerto bajo el cursor; al salir se restaura el fijado.</item>
+/// <item>Clic en un puerto: lo fija (marco de acento persistente en el bastidor) con acciones rápidas. Clic de nuevo,
+/// <c>×</c>, <c>Escape</c> o clic en zona vacía del bastidor: lo suelta.</item>
+/// <item><c>Ctrl+K</c> (<see cref="RackNavigationRequest"/>): centra el puerto y lo deja fijado en la columna 2.</item>
+/// </list>
 /// </remarks>
 public sealed partial class RackDetailPage : Page
 {
@@ -44,22 +49,36 @@ public sealed partial class RackDetailPage : Page
     private const int FocusMaxViewTicks = 30;
     private const double FocusHorizontalPadding = 48;
 
+    // ORC-206: proporciones de las columnas 2 y 3 (normal / compacta por debajo del umbral de ancho de la rejilla).
+    private const double TraceColumnWidth = 320;
+    private const double InfoColumnWidth = 288;
+    private const double TraceColumnCompactWidth = 300;
+    private const double InfoColumnCompactWidth = 264;
+    private const double CompactColumnsThreshold = 1080;
+
+    /// <summary>Retardo con el que la columna de traza vuelve al estado vacío (o al puerto fijado) al salir de un puerto.</summary>
+    private static readonly TimeSpan TraceRestoreDelay = TimeSpan.FromMilliseconds(80);
+
     private readonly INavigationService _navigation;
     private CancellationTokenSource? _loadCts;
     private bool _canvasAttached;
     private bool _hoverSuspendedByView;
     private bool _fitPending;
-    private PortTooltipHost? _tooltipHost;
-    private Window? _hostWindow;
 
-    // ORC-198: comandos reales (SQLite), diálogos y tooltip interactivo.
+    // ORC-198: comandos reales (SQLite) y diálogos.
     private readonly IInfrastructureCommandService _commands;
     private readonly IRackQueryService _rackQuery;
     private readonly IDeviceLibraryService? _library;
     private readonly IInfrastructureJsonPortService? _jsonPort;
     private readonly NativeJsonFilePickerService _jsonPicker = new();
-    private PortId? _tooltipPortId;
     private bool _dialogOpen;
+
+    // ORC-206: estado del marco lateral de Traza física.
+    private readonly KeyEventHandler _rootKeyDownHandler;
+    private UIElement? _keyRoot;
+    private DispatcherQueueTimer? _traceRestoreTimer;
+    private PortId? _shownPortId;
+    private TracePanelMode _traceMode;
 
     // Estado del salto con foco (ORC-201).
     private enum FocusStage { None, WaitingLayout, WaitingView }
@@ -72,6 +91,22 @@ public sealed partial class RackDetailPage : Page
     private bool _viewChangeInFlight;
     private DispatcherQueueTimer? _focusTimer;
 
+    /// <summary>Qué muestra el marco lateral de Traza física.</summary>
+    internal enum TracePanelMode
+    {
+        /// <summary>Estado vacío (ningún puerto en hover ni fijado).</summary>
+        Empty,
+
+        /// <summary>Hover sin puerto fijado.</summary>
+        Hover,
+
+        /// <summary>Puerto fijado (clic o Ctrl+K), con acciones rápidas.</summary>
+        Pinned,
+
+        /// <summary>Hover sobre otro puerto mientras hay uno fijado.</summary>
+        Preview,
+    }
+
     public RackDetailPage()
     {
         ViewModel = App.Services.GetRequiredService<RackDetailViewModel>();
@@ -80,6 +115,7 @@ public sealed partial class RackDetailPage : Page
         _rackQuery = App.Services.GetRequiredService<IRackQueryService>();
         _library = App.Services.GetService<IDeviceLibraryService>();
         _jsonPort = App.Services.GetService<IInfrastructureJsonPortService>();
+        _rootKeyDownHandler = OnRootKeyDown;
         InitializeComponent();
 
         // ORC-173: botón «Barrido de hover», solo con RACKPULSE_PERF=1 (ADR-002 §9).
@@ -95,6 +131,24 @@ public sealed partial class RackDetailPage : Page
     /// <summary>Lienzo del rack (lo usa la verificación automática de M2-11, ORC-173).</summary>
     internal Controls.Rack.RackCanvas Canvas => RackCanvasControl;
 
+    /// <summary>Puerto cuya traza muestra ahora el marco lateral, o nulo (estado vacío). Lo usa AutoVerify (ORC-206).</summary>
+    internal PortId? TracePanelPortId => _shownPortId;
+
+    /// <summary>Modo actual del marco lateral de Traza física (AutoVerify, ORC-206).</summary>
+    internal TracePanelMode TraceMode => _traceMode;
+
+    /// <summary>El <c>PortTraceTooltip</c> incrustado está visible dentro de su marco (AutoVerify, ORC-206).</summary>
+    internal bool IsTracePanelVisible => TracePanel.Visibility == Visibility.Visible && TracePanel.ActualHeight > 0;
+
+    /// <summary>Marco de la columna 2 (AutoVerify comprueba que la traza no sale de él).</summary>
+    internal FrameworkElement TraceFrame => TraceFrameCard;
+
+    /// <summary>Panel incrustado de traza (AutoVerify).</summary>
+    internal FrameworkElement TracePanelElement => TracePanel;
+
+    /// <summary>Fija un puerto como si se hubiera hecho clic en él (AutoVerify, ORC-206).</summary>
+    internal void PinPortForVerification(PortId portId) => PinPort(portId);
+
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
@@ -104,7 +158,7 @@ public sealed partial class RackDetailPage : Page
 
         AttachCanvas();
 
-        // M3-06 / ORC-198: refresco inmediato del lienzo y del tooltip al invalidarse las trazas.
+        // M3-06 / ORC-198: refresco inmediato del lienzo y de la traza al invalidarse las trazas.
         if (DispatcherQueue is { } queue)
         {
             ViewModel.StartListening(queue);
@@ -154,6 +208,11 @@ public sealed partial class RackDetailPage : Page
         base.OnNavigatedFrom(e);
 
         CancelFocus();
+        if (_focusTimer is not null)
+        {
+            _focusTimer.Tick -= FocusTimer_Tick;
+            _focusTimer = null;
+        }
 
         // Sin fugas: el origen de invalidación es un singleton.
         ViewModel.StopListening();
@@ -162,7 +221,6 @@ public sealed partial class RackDetailPage : Page
         _loadCts?.Dispose();
         _loadCts = null;
 
-        // ORC-172: DetachCanvas cierra el tooltip (CloseNow) y lo suelta antes de soltar el lienzo.
         DetachCanvas();
 
         if (_hoverSuspendedByView)
@@ -174,7 +232,7 @@ public sealed partial class RackDetailPage : Page
 
     // ===================== Lienzo y selección =====================
 
-    /// <summary>Suscribe los eventos del lienzo y del ViewModel. ORC-172 engancha aquí <c>PortTooltipHost</c>.</summary>
+    /// <summary>Suscribe los eventos del lienzo, del ViewModel, del marco de traza y de la ficha del equipo.</summary>
     private void AttachCanvas()
     {
         if (_canvasAttached)
@@ -186,29 +244,33 @@ public sealed partial class RackDetailPage : Page
         RackCanvasControl.DeviceInvoked += RackCanvasControl_DeviceInvoked;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
-        // ORC-172: un único PortTooltipHost por lienzo (ADR-002 §1).
-        // ORC-203 / ORC-198: acciones rápidas «Cablear / Editar» y «Liberar» activas en el detalle de rack
-        // (TooltipGalleryPage las mantiene en false).
-        _tooltipHost = new PortTooltipHost(RackCanvasControl) { ShowQuickActions = true };
-        _tooltipHost.Closed += TooltipHost_Closed;
-        _tooltipHost.WirePortRequested += TooltipHost_WirePortRequested;
-        _tooltipHost.FreePortRequested += TooltipHost_FreePortRequested;
+        // ORC-206: la traza vive en el marco lateral (sin Popup). Acciones rápidas «Cablear / Editar» y «Liberar».
+        TracePanel.WirePortRequested += TracePanel_WirePortRequested;
+        TracePanel.FreePortRequested += TracePanel_FreePortRequested;
+        RackCanvasControl.PortHoverStarted += RackCanvasControl_PortHoverStarted;
+        RackCanvasControl.PortHoverEnded += RackCanvasControl_PortHoverEnded;
+        RackCanvasControl.PortClicked += RackCanvasControl_PortClicked;
+        RackCanvasControl.EmptyAreaClicked += RackCanvasControl_EmptyAreaClicked;
         RackCanvasControl.RackContextRequested += RackCanvasControl_ContextRequested;
         ViewModel.Refreshed += ViewModel_Refreshed;
         DeviceInfo.EditDeviceRequested += DeviceInfo_EditDeviceRequested;
         DeviceInfo.DeleteDeviceRequested += DeviceInfo_DeleteDeviceRequested;
-        RackCanvasControl.PortHoverStarted += RackCanvasControl_PortHoverStarted;
-        RackCanvasControl.PortHoverEnded += RackCanvasControl_PortHoverEnded;
+        Loaded += RackDetailPage_Loaded;
         Unloaded += RackDetailPage_Unloaded;
+        AttachKeyRoot();
 
-        _hostWindow = App.MainWindow;
-        if (_hostWindow is not null)
+        if (_traceRestoreTimer is null && (DispatcherQueue ?? DispatcherQueue.GetForCurrentThread()) is { } queue)
         {
-            _hostWindow.Activated += HostWindow_Activated;
+            _traceRestoreTimer = queue.CreateTimer();
+            _traceRestoreTimer.Interval = TraceRestoreDelay;
+            _traceRestoreTimer.IsRepeating = false;
+            _traceRestoreTimer.Tick += TraceRestoreTimer_Tick;
         }
+
+        ShowTraceEmpty();
     }
 
-    /// <summary>Desuscribe todo lo enganchado en <see cref="AttachCanvas"/>.</summary>
+    /// <summary>Desuscribe todo lo enganchado en <see cref="AttachCanvas"/> y suelta el puerto fijado.</summary>
     private void DetachCanvas()
     {
         if (!_canvasAttached)
@@ -219,79 +281,31 @@ public sealed partial class RackDetailPage : Page
         _canvasAttached = false;
         RackCanvasControl.DeviceInvoked -= RackCanvasControl_DeviceInvoked;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
-
-        // ORC-172: cerrar el tooltip, desuscribir todo y soltar PortTooltipHost.
+        TracePanel.WirePortRequested -= TracePanel_WirePortRequested;
+        TracePanel.FreePortRequested -= TracePanel_FreePortRequested;
         RackCanvasControl.PortHoverStarted -= RackCanvasControl_PortHoverStarted;
         RackCanvasControl.PortHoverEnded -= RackCanvasControl_PortHoverEnded;
-        Unloaded -= RackDetailPage_Unloaded;
-
-        if (_hostWindow is not null)
-        {
-            _hostWindow.Activated -= HostWindow_Activated;
-            _hostWindow = null;
-        }
-
+        RackCanvasControl.PortClicked -= RackCanvasControl_PortClicked;
+        RackCanvasControl.EmptyAreaClicked -= RackCanvasControl_EmptyAreaClicked;
         RackCanvasControl.RackContextRequested -= RackCanvasControl_ContextRequested;
         ViewModel.Refreshed -= ViewModel_Refreshed;
         DeviceInfo.EditDeviceRequested -= DeviceInfo_EditDeviceRequested;
         DeviceInfo.DeleteDeviceRequested -= DeviceInfo_DeleteDeviceRequested;
+        Loaded -= RackDetailPage_Loaded;
+        Unloaded -= RackDetailPage_Unloaded;
+        DetachKeyRoot();
 
-        if (_tooltipHost is not null)
+        // Sin fugas: el temporizador nativo retiene su manejador (y con él la página y su lienzo) si no se suelta.
+        if (_traceRestoreTimer is not null)
         {
-            _tooltipHost.Closed -= TooltipHost_Closed;
-            _tooltipHost.WirePortRequested -= TooltipHost_WirePortRequested;
-            _tooltipHost.FreePortRequested -= TooltipHost_FreePortRequested;
-            _tooltipHost.CloseNow();
-            _tooltipHost.Dispose();
-            _tooltipHost = null;
+            _traceRestoreTimer.Stop();
+            _traceRestoreTimer.Tick -= TraceRestoreTimer_Tick;
+            _traceRestoreTimer = null;
         }
 
+        RackCanvasControl.SetPinnedPort(null);
         RackCanvasControl.ClearAllPortHighlights();
-    }
-
-    // ===================== Tooltip de traza (ORC-172) =====================
-
-    // Hover en O(1): diccionario precalculado; si falta la traza, se muestra como puerto libre (ADR-002 §3).
-    private void RackCanvasControl_PortHoverStarted(object? sender, PortHoverEventArgs e)
-    {
-        if (_tooltipHost is null)
-        {
-            return;
-        }
-
-        if (!RackCanvasControl.TryGetTrace(e.PortId, out var trace))
-        {
-            System.Diagnostics.Debug.WriteLine($"RackDetailPage: falta la traza del puerto '{e.PortId}'; se muestra como libre.");
-            trace = new PortTraceDto(e.PortId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
-        }
-
-        _tooltipPortId = e.PortId;
-        _tooltipHost.Show(trace, e.Anchor, e.AnchorBounds);
-    }
-
-    // Cierre diferido de 80 ms: el resaltado se mantiene hasta Closed para no parpadear.
-    private void RackCanvasControl_PortHoverEnded(object? sender, PortHoverEventArgs e) => _tooltipHost?.RequestHide();
-
-    private void TooltipHost_Closed(object? sender, EventArgs e)
-    {
-        _tooltipPortId = null;
-        RackCanvasControl.ClearAllPortHighlights();
-    }
-
-    private void HostWindow_Activated(object sender, WindowActivatedEventArgs args)
-    {
-        if (args.WindowActivationState == WindowActivationState.Deactivated)
-        {
-            CloseTooltipNow();
-        }
-    }
-
-    private void RackDetailPage_Unloaded(object sender, RoutedEventArgs e) => CloseTooltipNow();
-
-    private void CloseTooltipNow()
-    {
-        _tooltipHost?.HideNow();
-        RackCanvasControl.ClearAllPortHighlights();
+        ShowTraceEmpty();
     }
 
     private void RackCanvasControl_DeviceInvoked(object? sender, DeviceId deviceId) => ViewModel.SelectDevice(deviceId);
@@ -305,11 +319,230 @@ public sealed partial class RackDetailPage : Page
         }
     }
 
-    // ===================== Salto con foco desde Ctrl+K (ORC-201) =====================
+    private void RackDetailPage_Loaded(object sender, RoutedEventArgs e) => AttachKeyRoot();
+
+    private void RackDetailPage_Unloaded(object sender, RoutedEventArgs e) => DetachKeyRoot();
+
+    // ===================== Marco lateral de Traza física (ORC-206) =====================
+
+    // Hover en O(1): diccionario precalculado; si falta la traza, se muestra como puerto libre (ADR-002 §3).
+    private void RackCanvasControl_PortHoverStarted(object? sender, PortHoverEventArgs e)
+    {
+        _traceRestoreTimer?.Stop();
+        var pinned = RackCanvasControl.PinnedPortId;
+        ShowTrace(e.PortId, pinned is PortId p && p != e.PortId ? TracePanelMode.Preview : (pinned is null ? TracePanelMode.Hover : TracePanelMode.Pinned));
+    }
+
+    // Retardo de 80 ms: al cruzar huecos entre puertos la columna no parpadea al estado vacío / fijado.
+    private void RackCanvasControl_PortHoverEnded(object? sender, PortHoverEventArgs e)
+    {
+        if (_traceRestoreTimer is null)
+        {
+            RestoreTraceAfterHover();
+            return;
+        }
+
+        _traceRestoreTimer.Stop();
+        _traceRestoreTimer.Start();
+    }
+
+    private void TraceRestoreTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (RackCanvasControl.HoveredPortId is null)
+        {
+            RestoreTraceAfterHover();
+        }
+    }
+
+    /// <summary>Sin hover: muestra el puerto fijado (si lo hay) o el estado vacío, y quita el resaltado del hover.</summary>
+    private void RestoreTraceAfterHover()
+    {
+        RackCanvasControl.ClearAllPortHighlights();
+        if (RackCanvasControl.PinnedPortId is PortId pinned)
+        {
+            ShowTrace(pinned, TracePanelMode.Pinned);
+        }
+        else
+        {
+            ShowTraceEmpty();
+        }
+    }
+
+    private void RackCanvasControl_PortClicked(object? sender, PortId portId)
+    {
+        if (RackCanvasControl.PinnedPortId == portId)
+        {
+            UnpinPort();
+        }
+        else
+        {
+            PinPort(portId);
+        }
+    }
+
+    private void RackCanvasControl_EmptyAreaClicked(object? sender, EventArgs e) => UnpinPort();
+
+    private void ClearPinButton_Click(object sender, RoutedEventArgs e) => UnpinPort();
+
+    /// <summary>Fija un puerto: resaltado persistente en el bastidor, equipo seleccionado y traza con acciones rápidas.</summary>
+    private void PinPort(PortId portId)
+    {
+        _traceRestoreTimer?.Stop();
+        RackCanvasControl.SetPinnedPort(portId);
+        if (RackCanvasControl.PinnedPortId != portId)
+        {
+            return; // El puerto no está en este rack.
+        }
+
+        if (ViewModel.FindDeviceForPort(portId) is DeviceId owner && ViewModel.SelectedDeviceId != owner)
+        {
+            ViewModel.SelectDevice(owner);
+        }
+
+        ShowTrace(portId, TracePanelMode.Pinned);
+    }
+
+    /// <summary>Suelta el puerto fijado; si el puntero sigue sobre un puerto, se muestra su traza en modo hover.</summary>
+    private void UnpinPort()
+    {
+        if (RackCanvasControl.PinnedPortId is null)
+        {
+            return;
+        }
+
+        RackCanvasControl.SetPinnedPort(null);
+        if (RackCanvasControl.HoveredPortId is PortId hovered)
+        {
+            ShowTrace(hovered, TracePanelMode.Hover);
+        }
+        else
+        {
+            RackCanvasControl.ClearAllPortHighlights();
+            ShowTraceEmpty();
+        }
+    }
+
+    /// <summary>
+    /// Vuelca la traza de <paramref name="portId"/> en el <c>PortTraceTooltip</c> incrustado. Solo cambia textos y
+    /// visibilidades de elementos ya creados (mismo coste que el tooltip flotante, sin medir ni colocar un Popup).
+    /// </summary>
+    private void ShowTrace(PortId portId, TracePanelMode mode)
+    {
+        if (!RackCanvasControl.TryGetTrace(portId, out var trace))
+        {
+            System.Diagnostics.Debug.WriteLine($"RackDetailPage: falta la traza del puerto '{portId}'; se muestra como libre.");
+            trace = new PortTraceDto(portId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
+        }
+
+        if (_shownPortId != portId || !ReferenceEquals(TracePanel.Trace, trace))
+        {
+            TracePanel.SetTrace(trace);
+        }
+
+        _shownPortId = portId;
+        SetTraceMode(mode);
+        if (TracePanel.Visibility != Visibility.Visible)
+        {
+            TracePanel.Visibility = Visibility.Visible;
+            TraceEmptyState.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ShowTraceEmpty()
+    {
+        _shownPortId = null;
+        SetTraceMode(TracePanelMode.Empty);
+        if (TracePanel.Visibility != Visibility.Collapsed)
+        {
+            TracePanel.Visibility = Visibility.Collapsed;
+            TracePanel.SetTrace(null);
+        }
+
+        TraceEmptyState.Visibility = Visibility.Visible;
+    }
+
+    private void SetTraceMode(TracePanelMode mode)
+    {
+        _traceMode = mode;
+        SetVisibility(PinnedBadge, mode == TracePanelMode.Pinned);
+        SetVisibility(PreviewBadge, mode == TracePanelMode.Preview);
+        SetVisibility(ClearPinButton, RackCanvasControl.PinnedPortId is not null);
+    }
+
+    // Solo escribe Visibility si cambia (el hover no invalida el layout de la cabecera sin necesidad).
+    private static void SetVisibility(UIElement element, bool visible)
+    {
+        var value = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (element.Visibility != value)
+        {
+            element.Visibility = value;
+        }
+    }
+
+    // Escape suelta el puerto fijado (solo con la página en pantalla y sin diálogos abiertos).
+    private void AttachKeyRoot()
+    {
+        if (_keyRoot is not null || XamlRoot?.Content is not { } content)
+        {
+            return;
+        }
+
+        _keyRoot = content;
+        content.AddHandler(UIElement.KeyDownEvent, _rootKeyDownHandler, true);
+    }
+
+    private void DetachKeyRoot()
+    {
+        if (_keyRoot is null)
+        {
+            return;
+        }
+
+        _keyRoot.RemoveHandler(UIElement.KeyDownEvent, _rootKeyDownHandler);
+        _keyRoot = null;
+    }
+
+    private void OnRootKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && !_dialogOpen && RackCanvasControl.PinnedPortId is not null)
+        {
+            UnpinPort();
+        }
+    }
+
+    /// <summary>
+    /// Sin hover ni diálogo: la columna vuelve al puerto fijado (o al vacío). Lo usan menú contextual y diálogos.
+    /// </summary>
+    private void EndTracePreview()
+    {
+        _traceRestoreTimer?.Stop();
+        RestoreTraceAfterHover();
+    }
+
+    // ===================== Proporciones de columnas (ORC-206) =====================
+
+    // 1280×800 (≈ 1010 px útiles en la rejilla) compacta las columnas 2 y 3 para que el bastidor conserve ≥ 400 px.
+    private void ColumnsGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var compact = e.NewSize.Width < CompactColumnsThreshold;
+        var trace = compact ? TraceColumnCompactWidth : TraceColumnWidth;
+        var info = compact ? InfoColumnCompactWidth : InfoColumnWidth;
+        if (Math.Abs(TraceColumn.Width.Value - trace) > 0.5)
+        {
+            TraceColumn.Width = new GridLength(trace);
+        }
+
+        if (Math.Abs(InfoColumn.Width.Value - info) > 0.5)
+        {
+            InfoColumn.Width = new GridLength(info);
+        }
+    }
+
+    // ===================== Salto con foco desde Ctrl+K (ORC-201 / ORC-206) =====================
 
     /// <summary>
     /// Selecciona el equipo, espera a que el lienzo esté maquetado y el «Ajustar» inicial asentado, centra el puerto
-    /// (o el equipo) con <c>ChangeView</c> y, al terminar el desplazamiento, resalta el puerto y abre su tooltip.
+    /// (o el equipo) con <c>ChangeView</c> y, al terminar el desplazamiento, fija el puerto y expone su traza.
     /// </summary>
     private void BeginFocus(RackNavigationRequest request)
     {
@@ -381,10 +614,10 @@ public sealed partial class RackDetailPage : Page
                 break;
 
             case FocusStage.WaitingView:
-                // Si ChangeView no produjo ViewChanged (la vista ya estaba en su sitio), se abre igualmente.
+                // Si ChangeView no produjo ViewChanged (la vista ya estaba en su sitio), se fija igualmente.
                 if (_focusTicks > FocusMaxViewTicks && !_viewChangeInFlight)
                 {
-                    OpenFocusedTooltip();
+                    PinFocusedPort();
                 }
 
                 break;
@@ -412,21 +645,16 @@ public sealed partial class RackDetailPage : Page
 
         Windows.Foundation.Rect target;
         var zoom = RackScrollViewer.ZoomFactor;
-        PortId? portToOpen = null;
+        PortId? portToPin = null;
         var targetIsPort = false;
         if (request.HighlightPortId is PortId portId)
         {
             if (RackCanvasControl.TryGetPortBoundsInCanvas(portId, out target))
             {
                 targetIsPort = true;
-                if (request.OpenTooltip)
-                {
-                    portToOpen = portId;
-                }
-                else
-                {
-                    RackCanvasControl.SetPortHighlight(portId, true);
-                }
+
+                // ORC-206: el puerto buscado siempre queda fijado con su traza expuesta en la columna lateral.
+                portToPin = portId;
             }
             else if (ViewModel.FindDeviceForPort(portId) is not null)
             {
@@ -458,7 +686,7 @@ public sealed partial class RackDetailPage : Page
             ? 0
             : Math.Max(0, ((target.X + (target.Width / 2) + margin.Left) * zoom) - (RackScrollViewer.ViewportWidth / 2));
 
-        _focusPortToOpen = portToOpen;
+        _focusPortToOpen = portToPin;
         _focusRequest = null;
         _focusStage = FocusStage.WaitingView;
         _focusTicks = 0;
@@ -468,38 +696,20 @@ public sealed partial class RackDetailPage : Page
             || Math.Abs(RackScrollViewer.VerticalOffset - v) > 1;
         if (!needsChange || !RackScrollViewer.ChangeView(h, v, zoom, disableAnimation: true))
         {
-            OpenFocusedTooltip();
+            PinFocusedPort();
         }
     }
 
-    /// <summary>Resalta el puerto buscado (marco de acento del chasis, Plan B) y abre su tooltip con la traza real.</summary>
-    private void OpenFocusedTooltip()
+    /// <summary>Fija el puerto buscado (marco de acento persistente) y deja su traza real expuesta en la columna 2.</summary>
+    private void PinFocusedPort()
     {
         var portId = _focusPortToOpen;
         CancelFocus();
-        if (portId is not PortId id || _tooltipHost is null)
+        if (portId is PortId id && _canvasAttached)
         {
-            return;
+            PinPort(id);
         }
-
-        var anchor = RackCanvasControl.GetPortVisual(id);
-        if (anchor is null || !RackCanvasControl.TryGetPortBounds(id, out var bounds))
-        {
-            return;
-        }
-
-        if (!RackCanvasControl.TryGetTrace(id, out var trace))
-        {
-            trace = new PortTraceDto(id, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
-        }
-
-        RackCanvasControl.SetPortHighlight(id, true);
-
-        // ORC-203: anclado (no se cierra por tiempo) para que el usuario llegue a las acciones rápidas.
-        _tooltipPortId = id;
-        _tooltipHost.ShowPinned(trace, anchor, bounds);
     }
-
 
     // ===================== Zoom (ADR-002 §6) =====================
 
@@ -561,10 +771,9 @@ public sealed partial class RackDetailPage : Page
     }
 
     // Hover suspendido durante zoom/desplazamiento (una sola suspensión por manipulación: RackCanvas la cuenta).
+    // La traza fijada sigue en su columna: el marco del puerto vive en coordenadas del lienzo y escala con el zoom.
     private void RackScrollViewer_ViewChanging(object? sender, ScrollViewerViewChangingEventArgs e)
     {
-        // ORC-172: el tooltip se ancla en coordenadas de ventana; al desplazar o hacer zoom se cierra ya.
-        _tooltipHost?.HideNow();
         _viewChangeInFlight = true;
 
         if (!_hoverSuspendedByView)
@@ -590,10 +799,10 @@ public sealed partial class RackDetailPage : Page
             RackCanvasControl.ResumeHover();
         }
 
-        // ORC-201: el salto de Ctrl+K abre el tooltip cuando la vista ya está en su sitio.
+        // ORC-201 / ORC-206: el salto de Ctrl+K fija el puerto cuando la vista ya está en su sitio.
         if (_focusStage == FocusStage.WaitingView)
         {
-            OpenFocusedTooltip();
+            PinFocusedPort();
         }
     }
 

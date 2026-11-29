@@ -42,8 +42,21 @@ namespace RackPulse.App.Diagnostics;
 internal sealed class AutoVerifyRunner
 {
     private static readonly int WarmOpens = int.TryParse(Environment.GetEnvironmentVariable("RACKPULSE_WARM_OPENS"), out var n) ? n : 10;
-    private const int TargetWidth = 1440;
-    private const int TargetHeight = 900;
+    // Tamaño lógico de la ventana: 1440×900 por defecto; RACKPULSE_WINDOW_SIZE=1280x800 comprueba la maqueta compacta (ORC-206).
+    private static readonly (int Width, int Height) TargetSize = ParseWindowSize(Environment.GetEnvironmentVariable("RACKPULSE_WINDOW_SIZE"));
+    private static int TargetWidth => TargetSize.Width;
+    private static int TargetHeight => TargetSize.Height;
+
+    private static (int Width, int Height) ParseWindowSize(string? value)
+    {
+        var parts = value?.Split('x', 'X');
+        return parts is { Length: 2 }
+            && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var w)
+            && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var h)
+            && w >= 800 && h >= 600
+                ? (w, h)
+                : (1440, 900);
+    }
 
     private readonly Window _window;
     private readonly INavigationService _navigation;
@@ -210,14 +223,14 @@ internal sealed class AutoVerifyRunner
         }
 
         Log("Barrido Dark…");
-        var darkSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log);
+        var darkSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log, tracePanelPort: () => page.TracePanelPortId);
         Log($"Barrido Dark: {darkSweep}");
         var darkHover = PerfProbe.SnapshotSamples();
         var darkLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Dark);
         _results["hitTesting"] = CheckHitTesting(page.Canvas, detail);
-        _results["realPointerHover"] = await CheckRealPointerHoverAsync(page.Canvas, detail);
+        _results["realPointerHover"] = await CheckRealPointerHoverAsync(page, detail);
         await DelayAsync(300);
-        await CaptureAsync("perf-42u-dark", "RACK-PERF-42U (1.616 puertos) · Dark", async () => await HoverForCaptureAsync(page.Canvas, detail, "SW-PERF-01", 3));
+        await CaptureAsync("perf-42u-dark", "RACK-PERF-42U (1.616 puertos) · Dark", async () => await HoverForCaptureAsync(page, detail, "SW-PERF-01", 3));
 
         // --- Cambio a Light con el rack abierto (sin recargar) ---
         PerfProbe.Reset();
@@ -241,10 +254,10 @@ internal sealed class AutoVerifyRunner
 
         PerfProbe.Reset();
         Log("Barrido Light…");
-        var lightSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log);
+        var lightSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log, tracePanelPort: () => page.TracePanelPortId);
         Log($"Barrido Light: {lightSweep}");
         var lightHover = PerfProbe.SnapshotSamples();
-        await CaptureAsync("perf-42u-light", "RACK-PERF-42U (1.616 puertos) · Light", async () => await HoverForCaptureAsync(page.Canvas, detail, "SW-PERF-01", 3));
+        await CaptureAsync("perf-42u-light", "RACK-PERF-42U (1.616 puertos) · Light", async () => await HoverForCaptureAsync(page, detail, "SW-PERF-01", 3));
 
         // --- Light: 10 aperturas en caliente ---
         PerfProbe.Reset();
@@ -335,6 +348,8 @@ internal sealed class AutoVerifyRunner
                 ["framesWithoutPopup"] = sweep.FramesWithoutPopup,
                 ["partnerChecks"] = sweep.PartnerChecks,
                 ["partnerHighlightMisses"] = sweep.PartnerHighlightMisses,
+                ["tracePanelChecks"] = sweep.TracePanelChecks,
+                ["tracePanelMisses"] = sweep.TracePanelMisses,
                 ["elapsedMs"] = Math.Round(sweep.Elapsed.TotalMilliseconds, 1),
                 ["frameWaitTimeouts"] = sweep.FrameTimeouts,
             },
@@ -462,8 +477,8 @@ internal sealed class AutoVerifyRunner
         await VisitAsync("dark-01-racks", "Racks", PageKeys.Racks, null, 1200);
         if (cpd is not null && cpdDetail is not null)
         {
-            await VisitAsync("dark-02-rack-detail-42u-cpd01-hover", "Detalle RACK-CPD-01 (42U) con tooltip de traza", PageKeys.RackDetail, cpd.Id, 1200,
-                async () => await HoverForCaptureAsync((await CurrentPageAsync<RackDetailPage>()).Canvas, cpdDetail, "SW-Core-01", 14));
+            await VisitAsync("dark-rack-detail-3col", "Detalle RACK-CPD-01 (42U) · 3 columnas con Traza física fijada", PageKeys.RackDetail, cpd.Id, 1200,
+                async () => await HoverForCaptureAsync(await CurrentPageAsync<RackDetailPage>(), cpdDetail, "SW-Core-01", 14, pin: true));
         }
 
         if (p1 is not null)
@@ -494,8 +509,8 @@ internal sealed class AutoVerifyRunner
         await DelayAsync(500);
         if (cpd is not null && cpdDetail is not null)
         {
-            await VisitAsync("light-01-rack-detail-42u-cpd01-hover", "Detalle RACK-CPD-01 (42U) con tooltip · Light", PageKeys.RackDetail, cpd.Id, 1200,
-                async () => await HoverForCaptureAsync((await CurrentPageAsync<RackDetailPage>()).Canvas, cpdDetail, "SW-Core-01", 14));
+            await VisitAsync("light-rack-detail-3col", "Detalle RACK-CPD-01 (42U) · 3 columnas con Traza física fijada · Light", PageKeys.RackDetail, cpd.Id, 1200,
+                async () => await HoverForCaptureAsync(await CurrentPageAsync<RackDetailPage>(), cpdDetail, "SW-Core-01", 14, pin: true));
         }
 
         await VisitAsync("light-02-tooltip-gallery", "Galería de tooltips · Light", PageKeys.TooltipGallery, null, 800, CheckGalleryAsync);
@@ -568,9 +583,14 @@ internal sealed class AutoVerifyRunner
         }
     }
 
-    /// <summary>Hover real (<see cref="RackCanvas.ProbeHover"/>) sobre un puerto concreto y espera al tooltip.</summary>
-    private async Task<Dictionary<string, object?>?> HoverForCaptureAsync(RackCanvas canvas, RackDetailDto rack, string deviceName, int portNumber)
+    /// <summary>
+    /// Hover real (<see cref="RackCanvas.ProbeHover"/>) sobre un puerto concreto, o fijado (clic, ORC-206) con
+    /// <paramref name="pin"/>, y comprueba que el marco lateral de Traza física muestra ese puerto, completo dentro de
+    /// su marco (sin salir de cuadro) y sin ningún <c>Popup</c> abierto sobre el lienzo.
+    /// </summary>
+    private async Task<Dictionary<string, object?>?> HoverForCaptureAsync(RackDetailPage page, RackDetailDto rack, string deviceName, int portNumber, bool pin = false)
     {
+        var canvas = page.Canvas;
         var device = rack.Devices.FirstOrDefault(d => d.Name == deviceName) ?? rack.Devices.FirstOrDefault(d => d.Ports.Count > 0);
         var port = device?.Ports.FirstOrDefault(p => p.Number == portNumber) ?? device?.Ports.FirstOrDefault();
         if (port is null)
@@ -578,23 +598,99 @@ internal sealed class AutoVerifyRunner
             return null;
         }
 
-        await WaitUntilAsync(() => canvas.GetPortVisual(port.Id) is not null, 5000);
-        canvas.ProbeHover(port.Id);
+        await WaitUntilAsync(() => canvas.GetPortVisual(port.Id) is not null && canvas.TryGetPortBoundsInCanvas(port.Id, out _), 5000);
+        if (pin)
+        {
+            page.PinPortForVerification(port.Id);
+        }
+        else
+        {
+            canvas.ProbeHover(port.Id);
+        }
+
         await PerfSweepButton.NextFrameAsync();
         await DelayAsync(400);
-        var popups = canvas.XamlRoot is { } root ? VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count : -1;
+        var popups = CountTracePopups(canvas.XamlRoot, out var otherPopups);
         var partner = canvas.TryGetTrace(port.Id, out var trace) ? (trace.PatchPanelPortId ?? trace.PatchedDevicePortId) : null;
         var partnerHighlighted = partner is PortId p && canvas.IsPortHighlighted(p);
-        Log($"Hover {rack.Name} {device!.Name} p{port.Number}: popups={popups}, pareja resaltada={partnerHighlighted}, traza={trace?.Completeness}");
+        var inFrame = IsInside(page.TracePanelElement, page.TraceFrame);
+        var traceOk = page.TracePanelPortId == port.Id && page.IsTracePanelVisible;
+        Log($"{(pin ? "Fijado" : "Hover")} {rack.Name} {device!.Name} p{port.Number}: panel={page.TracePanelPortId == port.Id}, modo={page.TraceMode}, visible={page.IsTracePanelVisible}, dentro del marco={inFrame}, popups de traza={popups} (otros: {otherPopups}), pareja resaltada={partnerHighlighted}, fijado en lienzo={canvas.PinnedPortId == port.Id}, traza={trace?.Completeness}");
+        if (!traceOk || !inFrame || popups != 0)
+        {
+            Error($"Traza física de {device.Name} p{port.Number}: panel={traceOk}, dentro del marco={inFrame}, popups={popups}");
+        }
+
         return new Dictionary<string, object?>
         {
             ["device"] = device.Name,
             ["port"] = port.Number,
-            ["openPopups"] = popups,
+            ["pinned"] = pin,
+            ["tracePanelShowsPort"] = page.TracePanelPortId == port.Id,
+            ["tracePanelMode"] = page.TraceMode.ToString(),
+            ["tracePanelVisible"] = page.IsTracePanelVisible,
+            ["tracePanelInsideFrame"] = inFrame,
+            ["canvasPinnedPort"] = canvas.PinnedPortId == port.Id,
+            ["openTracePopups"] = popups,
+            ["otherOpenPopups"] = otherPopups,
             ["partnerHighlighted"] = partnerHighlighted,
             ["completeness"] = trace?.Completeness.ToString(),
             ["hops"] = trace?.Hops.Count,
         };
+    }
+
+    /// <summary>
+    /// ORC-206: Popups abiertos que alojan un <c>PortTraceTooltip</c> (debe ser 0 en <c>RackDetailPage</c>: la traza vive en
+    /// la columna lateral). Los demás popups (p. ej. un <c>ToolTip</c> del sistema bajo el cursor) se cuentan aparte y se
+    /// registran por tipo, sin contar como fallo.
+    /// </summary>
+    private int CountTracePopups(XamlRoot? root, out string others)
+    {
+        others = string.Empty;
+        if (root is null)
+        {
+            return -1;
+        }
+
+        var trace = 0;
+        var other = new List<string>();
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+        {
+            if (popup.Child is Controls.Tooltip.PortTraceTooltip
+                || FindDescendant<Controls.Tooltip.PortTraceTooltip>(popup.Child, _ => true) is not null)
+            {
+                trace++;
+            }
+            else
+            {
+                other.Add(popup.Child?.GetType().Name ?? "null");
+            }
+        }
+
+        others = other.Count == 0 ? "0" : string.Join("+", other);
+        return trace;
+    }
+
+    /// <summary>
+    /// El contenido visible de <paramref name="inner"/> (recortado por su <c>ScrollViewer</c>) queda dentro de
+    /// <paramref name="frame"/> y este dentro de la ventana (ORC-206: la traza no sale de cuadro).
+    /// </summary>
+    private bool IsInside(FrameworkElement inner, FrameworkElement frame)
+    {
+        try
+        {
+            var f = frame.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, frame.ActualWidth, frame.ActualHeight));
+            var i = inner.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, inner.ActualWidth, inner.ActualHeight));
+            var root = frame.XamlRoot?.Size ?? default;
+            const double tolerance = 0.5;
+            var horizontal = i.Left >= f.Left - tolerance && i.Right <= f.Right + tolerance;
+            var frameInWindow = f.Left >= -tolerance && f.Top >= -tolerance && f.Right <= root.Width + tolerance && f.Bottom <= root.Height + tolerance;
+            return i.Width > 0 && horizontal && i.Top >= f.Top - tolerance && frameInWindow;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -646,8 +742,9 @@ internal sealed class AutoVerifyRunner
     /// tipo de chasis. Recorre el camino completo: entrada de Windows → <c>PointerMoved</c> del chasis →
     /// hit-testing matemático → <c>RackCanvas</c> → tooltip. Restaura la posición del cursor al terminar.
     /// </summary>
-    private async Task<Dictionary<string, object?>> CheckRealPointerHoverAsync(RackCanvas canvas, RackDetailDto rack)
+    private async Task<Dictionary<string, object?>> CheckRealPointerHoverAsync(RackDetailPage page, RackDetailDto rack)
     {
+        var canvas = page.Canvas;
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         var scale = canvas.XamlRoot?.RasterizationScale ?? 1.0;
         NativeMethods.GetCursorPos(out var original);
@@ -671,7 +768,7 @@ internal sealed class AutoVerifyRunner
             .SelectMany(d => new[] { d.Ports[0], d.Ports[d.Ports.Count / 2], d.Ports[^1] }.Select(p => (Device: d, Port: p)))
             .ToList();
 
-        int hits = 0, tested = 0, tooltipOpen = 0;
+        int hits = 0, tested = 0, traceVisible = 0, maxPopups = 0;
         var failures = new List<string>();
         try
         {
@@ -707,10 +804,13 @@ internal sealed class AutoVerifyRunner
                 }
 
                 await PerfSweepButton.NextFrameAsync(500);
-                if (canvas.XamlRoot is { } root && VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count == 1)
+                // ORC-206: la traza del puerto debe verse en el marco lateral (sin Popup flotante sobre el lienzo).
+                if (page.TracePanelPortId == port.Id && page.IsTracePanelVisible && IsInside(page.TracePanelElement, page.TraceFrame))
                 {
-                    tooltipOpen++;
+                    traceVisible++;
                 }
+
+                maxPopups = Math.Max(maxPopups, CountTracePopups(canvas.XamlRoot, out _));
             }
         }
         finally
@@ -723,12 +823,13 @@ internal sealed class AutoVerifyRunner
         }
 
         await DelayAsync(300);
-        Log($"Hover con puntero real: {hits}/{tested} puertos detectados, tooltip abierto en {tooltipOpen}/{tested}, puntos tapados por otra ventana {occluded}" + (failures.Count > 0 ? $" · fallos: {string.Join("; ", failures)}" : string.Empty));
+        Log($"Hover con puntero real: {hits}/{tested} puertos detectados, traza visible en el marco lateral en {traceVisible}/{tested}, popups de traza máx. {maxPopups}, puntos tapados por otra ventana {occluded}" + (failures.Count > 0 ? $" · fallos: {string.Join("; ", failures)}" : string.Empty));
         return new Dictionary<string, object?>
         {
             ["tested"] = tested,
             ["hits"] = hits,
-            ["tooltipOpen"] = tooltipOpen,
+            ["traceVisible"] = traceVisible,
+            ["maxOpenTracePopups"] = maxPopups,
             ["occludedPoints"] = occluded,
             ["failures"] = failures,
         };

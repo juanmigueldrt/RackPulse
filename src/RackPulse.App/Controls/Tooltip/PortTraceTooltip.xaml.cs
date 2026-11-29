@@ -32,12 +32,24 @@ public sealed partial class PortTraceTooltip : UserControl
         typeof(PortTraceTooltip),
         new PropertyMetadata(false, OnShowQuickActionsChanged));
 
+    /// <summary>
+    /// Modo incrustado (ORC-206): el tooltip vive dentro del marco lateral «Traza física» de <c>RackDetailPage</c>
+    /// en lugar de un <c>Popup</c>. Sin ancho fijo (rellena el marco), sin borde, fondo, sombra ni elevación propios
+    /// (el marco <c>RpCardStyle</c> ya los aporta). Por defecto <c>false</c>: tarjeta flotante de 320 px.
+    /// </summary>
+    public static readonly DependencyProperty IsEmbeddedProperty = DependencyProperty.Register(
+        nameof(IsEmbedded),
+        typeof(bool),
+        typeof(PortTraceTooltip),
+        new PropertyMetadata(false, OnIsEmbeddedChanged));
+
     private static readonly Thickness QuickActionsAfterRowMargin = new(0);
     private static readonly Thickness QuickActionsAfterNoteMargin = new(0, 10, 0, 0);
 
     private readonly TraceHopPresenter _presenter = new();
     private readonly SlotView[] _slots;
     private bool _settingFromApi;
+    private Brush? _floatingBackground;
 
     // Estado ya aplicado a la fila de acciones (coincide con el XAML inicial: margen 0, «Cablear», sin «Liberar»).
     private bool _quickActionsAfterNote;
@@ -81,6 +93,13 @@ public sealed partial class PortTraceTooltip : UserControl
     {
         get => (bool)GetValue(ShowQuickActionsProperty);
         set => SetValue(ShowQuickActionsProperty, value);
+    }
+
+    /// <summary>Tooltip incrustado en un marco lateral (sin ancho fijo, borde ni sombra propios).</summary>
+    public bool IsEmbedded
+    {
+        get => (bool)GetValue(IsEmbeddedProperty);
+        set => SetValue(IsEmbeddedProperty, value);
     }
 
     /// <summary>
@@ -208,6 +227,36 @@ public sealed partial class PortTraceTooltip : UserControl
 
     private static void OnShowQuickActionsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((PortTraceTooltip)d).ApplyQuickActions();
+
+    private static void OnIsEmbeddedChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var tooltip = (PortTraceTooltip)d;
+        var card = tooltip.Card;
+        if ((bool)e.NewValue)
+        {
+            tooltip.Width = double.NaN;
+            tooltip.HorizontalAlignment = HorizontalAlignment.Stretch;
+            card.Width = double.NaN;
+            tooltip._floatingBackground ??= card.Background;
+            card.Background = null;
+            card.BorderThickness = new Thickness(0);
+            card.CornerRadius = new CornerRadius(0);
+            card.Padding = new Thickness(0);
+            card.Shadow = null;
+            card.Translation = System.Numerics.Vector3.Zero;
+        }
+        else
+        {
+            tooltip.Width = 320;
+            card.Width = 320;
+            card.Background = tooltip._floatingBackground;
+            card.BorderThickness = new Thickness(1);
+            card.CornerRadius = new CornerRadius(8);
+            card.Padding = new Thickness(12);
+            card.Shadow = new ThemeShadow();
+            card.Translation = new System.Numerics.Vector3(0, 0, 16);
+        }
+    }
 
     private void OnWireButtonClick(object sender, RoutedEventArgs e)
     {

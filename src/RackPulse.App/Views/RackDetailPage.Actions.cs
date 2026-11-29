@@ -24,8 +24,9 @@ public sealed partial class RackDetailPage
     // ===================== Refresco inmediato (M3-06 / ORC-198) =====================
 
     /// <summary>
-    /// El ViewModel recargó rack y trazas: se reconstruye el lienzo (LED / estado de los puertos y caché de trazas) y,
-    /// si había un tooltip visible, se vuelve a mostrar con la traza nueva del mismo puerto.
+    /// El ViewModel recargó rack y trazas: se reconstruye el lienzo (LED / estado de los puertos y caché de trazas); el
+    /// lienzo conserva el puerto fijado si sigue en el rack y la columna de Traza física se refresca con la traza nueva
+    /// (ORC-206). Si el puerto fijado desapareció (equipo borrado o movido), la columna vuelve al estado vacío.
     /// </summary>
     private void ViewModel_Refreshed(object? sender, EventArgs e)
     {
@@ -34,58 +35,11 @@ public sealed partial class RackDetailPage
             return;
         }
 
-        var tooltipPort = _tooltipHost?.IsOpen == true ? _tooltipPortId : null;
-        var pinned = _tooltipHost?.IsPinned == true;
-
         RackCanvasControl.Load(rack, ViewModel.Traces ?? new Dictionary<PortId, PortTraceDto>());
         RackCanvasControl.SelectedDeviceId = ViewModel.SelectedDeviceId;
 
-        if (tooltipPort is not PortId portId)
-        {
-            return;
-        }
-
-        // Los chasis recién creados se maquetan en este pase: el tooltip se recoloca justo después.
-        var queue = DispatcherQueue;
-        if (queue is null || !queue.TryEnqueue(DispatcherQueuePriority.Low, () => RefreshVisibleTooltip(portId, pinned)))
-        {
-            RefreshVisibleTooltip(portId, pinned);
-        }
-    }
-
-    private void RefreshVisibleTooltip(PortId portId, bool pinned)
-    {
-        if (_tooltipHost is null || !_canvasAttached)
-        {
-            return;
-        }
-
-        var anchor = RackCanvasControl.GetPortVisual(portId);
-        if (anchor is null || !RackCanvasControl.TryGetPortBounds(portId, out var bounds))
-        {
-            // El puerto ya no está en este rack (equipo borrado o movido).
-            CloseTooltipNow();
-            return;
-        }
-
-        if (!RackCanvasControl.TryGetTrace(portId, out var trace))
-        {
-            trace = new PortTraceDto(portId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
-        }
-
-        RackCanvasControl.SetPortHighlight(portId, true);
-        _tooltipPortId = portId;
-        if (pinned)
-        {
-            _tooltipHost.ShowPinned(trace, anchor, bounds);
-        }
-        else
-        {
-            // Show() supone el puntero sobre el puerto; RequestHide() lo corrige: si el puntero está sobre la tarjeta
-            // (p. ej. tras pulsar «Liberar») el tooltip sigue abierto; si no, se cierra con los 80 ms habituales.
-            _tooltipHost.Show(trace, anchor, bounds);
-            _tooltipHost.RequestHide();
-        }
+        // La reconstrucción termina el hover: queda el puerto fijado (con su traza nueva) o el estado vacío.
+        EndTracePreview();
     }
 
     /// <summary>Muestra el resultado en la InfoBar y fuerza una relectura (se agrupa con la de la invalidación).</summary>
@@ -98,23 +52,17 @@ public sealed partial class RackDetailPage
         }
     }
 
-    // ===================== Tooltip interactivo (ORC-203) =====================
+    // ===================== Acciones rápidas de la Traza física (ORC-203 / ORC-206) =====================
 
-    private void TooltipHost_WirePortRequested(object? sender, Guid portId)
-    {
-        // Diálogo modal: el tooltip se cierra limpiamente antes de abrirlo.
-        CloseTooltipNow();
-        _ = OpenWiringDialogAsync(new PortId(portId));
-    }
+    private void TracePanel_WirePortRequested(object? sender, Guid portId) => _ = OpenWiringDialogAsync(new PortId(portId));
 
-    // «Liberar» desde el tooltip: acción directa; el tooltip sigue abierto y se refresca al instante a «Libre».
-    private void TooltipHost_FreePortRequested(object? sender, Guid portId) => _ = FreePortAsync(new PortId(portId), fromMenu: false);
+    // «Liberar» desde la columna de traza: acción directa; la traza fijada se refresca al instante a «Libre».
+    private void TracePanel_FreePortRequested(object? sender, Guid portId) => _ = FreePortAsync(new PortId(portId), fromMenu: false);
 
     // ===================== Menú contextual (clic derecho) =====================
 
     private void RackCanvasControl_ContextRequested(object? sender, RackContextRequestedEventArgs e)
     {
-        CloseTooltipNow();
         var device = ViewModel.FindDevice(e.DeviceId);
         if (device is null)
         {
@@ -182,7 +130,7 @@ public sealed partial class RackDetailPage
 
     // ===================== Diálogos =====================
 
-    /// <summary>Abre un diálogo (uno a la vez) con el tooltip cerrado y el <c>XamlRoot</c> de la página.</summary>
+    /// <summary>Abre un diálogo (uno a la vez) sin vista previa de hover y con el <c>XamlRoot</c> de la página.</summary>
     private async Task<bool> ShowDialogAsync(ContentDialog dialog)
     {
         if (_dialogOpen || XamlRoot is null)
@@ -191,7 +139,7 @@ public sealed partial class RackDetailPage
         }
 
         _dialogOpen = true;
-        CloseTooltipNow();
+        EndTracePreview();
         try
         {
             dialog.XamlRoot = XamlRoot;
@@ -212,7 +160,7 @@ public sealed partial class RackDetailPage
         }
 
         _dialogOpen = true;
-        CloseTooltipNow();
+        EndTracePreview();
         try
         {
             return await CommandFeedback.ConfirmAsync(XamlRoot, ActualTheme, title, message, confirmText);

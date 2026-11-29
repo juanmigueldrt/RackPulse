@@ -53,6 +53,8 @@ public sealed partial class RackCanvas : Canvas
         new PropertyMetadata(null, OnSelectedDeviceIdChanged));
 
     private const int SelectionZIndex = 1000;
+    private const int PinMarkerZIndex = 1001;
+    private const double PinMarkerInflate = 2;
 
     private static readonly IReadOnlyDictionary<PortId, PortTraceDto> EmptyTraces = new Dictionary<PortId, PortTraceDto>();
 
@@ -62,6 +64,7 @@ public sealed partial class RackCanvas : Canvas
     private readonly HashSet<PortId> highlightedPorts = new();
     private readonly RackFrame frame = new();
     private readonly Rectangle selectionBorder;
+    private readonly Rectangle pinMarker;
 
     private IReadOnlyDictionary<PortId, PortTraceDto> traces = EmptyTraces;
     private PortBrushPalette? palette;
@@ -72,6 +75,8 @@ public sealed partial class RackCanvas : Canvas
     private bool hoverActive;
     private int hoverSuspendCount;
     private long pendingLoadProbe;
+    private PortId? pinnedPort;
+    private ChassisBase? pinMarkerPendingChassis;
 
     /// <summary>Crea un lienzo vacío.</summary>
     public RackCanvas()
@@ -89,6 +94,18 @@ public sealed partial class RackCanvas : Canvas
         };
         SetZIndex(selectionBorder, SelectionZIndex);
 
+        // ORC-206: marco persistente del puerto fijado (2 px de acento), visible aunque el puntero se retire.
+        pinMarker = new Rectangle
+        {
+            StrokeThickness = 2,
+            RadiusX = 2,
+            RadiusY = 2,
+            IsHitTestVisible = false,
+            UseLayoutRounding = true,
+            Visibility = Visibility.Collapsed,
+        };
+        SetZIndex(pinMarker, PinMarkerZIndex);
+
         ApplyPalette(Palette);
 
         PointerExited += OnCanvasPointerExited;
@@ -104,6 +121,15 @@ public sealed partial class RackCanvas : Canvas
 
     /// <summary>Se lanza al hacer clic en un puerto.</summary>
     public event EventHandler<PortId>? PortSelected;
+
+    /// <summary>
+    /// Clic izquierdo sobre un puerto (ORC-206): la página lo fija (o lo suelta si ya estaba fijado) y expone su
+    /// traza en el marco lateral. Se lanza después de <see cref="DeviceInvoked"/>.
+    /// </summary>
+    public event EventHandler<PortId>? PortClicked;
+
+    /// <summary>Clic izquierdo en una zona del bastidor sin equipo (U vacía, regla o cabecera): suelta el puerto fijado.</summary>
+    public event EventHandler? EmptyAreaClicked;
 
     /// <summary>
     /// Clic secundario sobre un chasis (ORC-198): el equipo queda seleccionado y, si el clic cae en un puerto, se
@@ -146,6 +172,92 @@ public sealed partial class RackCanvas : Canvas
 
     /// <summary>Puerto con hover activo, o nulo.</summary>
     public PortId? HoveredPortId => hoverActive ? hoverPort : null;
+
+    /// <summary>Puerto fijado (seleccionado con clic o desde <c>Ctrl+K</c>), o nulo.</summary>
+    public PortId? PinnedPortId => pinnedPort;
+
+    /// <summary>
+    /// Fija (o suelta con nulo) un puerto: queda resaltado con su pareja y con un marco de acento de 2 px que no
+    /// desaparece al retirar el puntero ni con <see cref="ClearAllPortHighlights"/>. O(1) por el índice de chasis.
+    /// </summary>
+    public void SetPinnedPort(PortId? id)
+    {
+        if (id is PortId requested && !portIndex.ContainsKey(requested))
+        {
+            id = null;
+        }
+
+        var previous = pinnedPort;
+        var previousPartner = previous is PortId p ? GetPartner(p) : null;
+        pinnedPort = id;
+        if (previous is PortId old && old != id)
+        {
+            if (old != hoverPort && old != hoverPartner)
+            {
+                SetPortHighlight(old, false);
+            }
+
+            if (previousPartner is PortId oldPartner && oldPartner != hoverPort && oldPartner != hoverPartner && oldPartner != id)
+            {
+                SetPortHighlight(oldPartner, false);
+            }
+        }
+
+        if (id is PortId current)
+        {
+            SetPortHighlight(current, true);
+            if (GetPartner(current) is PortId partner)
+            {
+                SetPortHighlight(partner, true);
+            }
+        }
+
+        UpdatePinMarker();
+    }
+
+    /// <summary>Recoloca el marco del puerto fijado (tras reconstruir el lienzo o cargar su chasis).</summary>
+    public void UpdatePinMarker()
+    {
+        if (pinMarkerPendingChassis is not null)
+        {
+            pinMarkerPendingChassis.Loaded -= OnPinnedChassisLoaded;
+            pinMarkerPendingChassis = null;
+        }
+
+        if (pinnedPort is not PortId id || !portIndex.TryGetValue(id, out var chassis))
+        {
+            pinMarker.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (!TryGetPortBoundsInCanvas(id, out var bounds))
+        {
+            // Celdas aún sin construir: se recoloca cuando el chasis se cargue.
+            pinMarker.Visibility = Visibility.Collapsed;
+            pinMarkerPendingChassis = chassis;
+            chassis.Loaded += OnPinnedChassisLoaded;
+            return;
+        }
+
+        SetLeft(pinMarker, bounds.X - PinMarkerInflate);
+        SetTop(pinMarker, bounds.Y - PinMarkerInflate);
+        pinMarker.Width = bounds.Width + (PinMarkerInflate * 2);
+        pinMarker.Height = bounds.Height + (PinMarkerInflate * 2);
+        pinMarker.Visibility = Visibility.Visible;
+    }
+
+    // El chasis construye sus celdas en su propio Loaded (suscrito antes): ahora sí se puede resaltar y medir.
+    private void OnPinnedChassisLoaded(object sender, RoutedEventArgs e) => SetPinnedPort(pinnedPort);
+
+    private PortId? GetPartner(PortId id) =>
+        traces.TryGetValue(id, out var trace)
+        && (trace.PatchPanelPortId ?? trace.PatchedDevicePortId) is PortId partner
+        && portIndex.ContainsKey(partner)
+            ? partner
+            : null;
+
+    private bool IsPinnedOrPartner(PortId id) =>
+        pinnedPort is PortId pinned && (pinned == id || GetPartner(pinned) == id);
 
     private PortBrushPalette Palette => palette ??= PortBrushPalette.Resolve(this);
 
@@ -252,6 +364,16 @@ public sealed partial class RackCanvas : Canvas
         highlightedPorts.Clear();
         hoverPort = null;
         hoverPartner = null;
+
+        // ORC-206: el puerto fijado (y su pareja) conservan el resaltado.
+        if (pinnedPort is PortId pinned && portIndex.ContainsKey(pinned))
+        {
+            SetPortHighlight(pinned, true);
+            if (GetPartner(pinned) is PortId pinnedPartner)
+            {
+                SetPortHighlight(pinnedPartner, true);
+            }
+        }
         if (!hoverActive)
         {
             hoverAnchor = null;
@@ -342,6 +464,11 @@ public sealed partial class RackCanvas : Canvas
         ClearAllPortHighlights();
         DetachChassis();
         Children.Clear();
+        if (pinMarkerPendingChassis is not null)
+        {
+            pinMarkerPendingChassis.Loaded -= OnPinnedChassisLoaded;
+            pinMarkerPendingChassis = null;
+        }
 
         var rack = Rack;
         if (rack is null)
@@ -423,7 +550,11 @@ public sealed partial class RackCanvas : Canvas
         }
 
         Children.Add(selectionBorder);
+        Children.Add(pinMarker);
         UpdateSelectionBorder();
+
+        // ORC-206: el puerto fijado sobrevive a la reconstrucción si sigue en el rack (refresco en vivo).
+        SetPinnedPort(pinnedPort);
 
         PerfProbe.End("rack.load.build", buildStart);
         TryCompletePendingLoadProbe();
@@ -470,12 +601,12 @@ public sealed partial class RackCanvas : Canvas
         var start = PerfProbe.Begin("hover.handler");
 
         // 1. Quita el resaltado del puerto anterior y de su pareja.
-        if (hoverPort is PortId previous)
+        if (hoverPort is PortId previous && !IsPinnedOrPartner(previous))
         {
             SetPortHighlight(previous, false);
         }
 
-        if (hoverPartner is PortId previousPartner)
+        if (hoverPartner is PortId previousPartner && !IsPinnedOrPartner(previousPartner))
         {
             SetPortHighlight(previousPartner, false);
         }
@@ -558,6 +689,8 @@ public sealed partial class RackCanvas : Canvas
         var slot = FindSlotAt(e.GetPosition(this).Y);
         if (slot is null)
         {
+            EmptyAreaClicked?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
             return;
         }
 
@@ -569,6 +702,7 @@ public sealed partial class RackCanvas : Canvas
         if (portId is PortId selectedPort)
         {
             PortSelected?.Invoke(this, selectedPort);
+            PortClicked?.Invoke(this, selectedPort);
         }
 
         e.Handled = true;
@@ -637,6 +771,7 @@ public sealed partial class RackCanvas : Canvas
         // Fondo transparente: el lienzo recibe los clics fuera de los puertos (fondo de chasis, U vacías).
         Background = p.Transparent;
         selectionBorder.Stroke = p.Accent;
+        pinMarker.Stroke = p.Accent;
     }
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)

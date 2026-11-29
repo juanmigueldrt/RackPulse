@@ -15,7 +15,9 @@ public sealed record PerfSweepResult(
     int PartnerChecks,
     int PartnerHighlightMisses,
     TimeSpan Elapsed,
-    int FrameTimeouts);
+    int FrameTimeouts,
+    int TracePanelChecks = 0,
+    int TracePanelMisses = 0);
 
 /// <summary>
 /// Botón oculto «Barrido de hover» (ORC-173). Solo se inserta en <c>RackDetailPage.PerfToolbarSlot</c>
@@ -164,7 +166,11 @@ public sealed partial class PerfSweepButton : Button
     /// hay como mucho un <c>Popup</c> abierto (<see cref="VisualTreeHelper.GetOpenPopupsForXamlRoot"/>) y que
     /// la pareja del panel queda resaltada. Al terminar suspende y reanuda el hover para cerrar el tooltip.
     /// </summary>
-    public static async Task<PerfSweepResult> RunSweepAsync(RackCanvas canvas, RackDetailDto rack, Action<string>? progress = null, CancellationToken ct = default)
+    /// <remarks>
+    /// ORC-206: con <paramref name="tracePanelPort"/> (puerto que expone el marco lateral de Traza física de
+    /// <c>RackDetailPage</c>) se comprueba además, tras cada fotograma, que el marco muestra exactamente el puerto barrido.
+    /// </remarks>
+    public static async Task<PerfSweepResult> RunSweepAsync(RackCanvas canvas, RackDetailDto rack, Action<string>? progress = null, CancellationToken ct = default, Func<PortId?>? tracePanelPort = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(rack);
@@ -182,6 +188,8 @@ public sealed partial class PerfSweepButton : Button
         var partnerChecks = 0;
         var partnerMisses = 0;
         var swept = 0;
+        var panelChecks = 0;
+        var panelMisses = 0;
 
         var timeoutsBefore = FrameTimeouts;
         using var clock = HoldFrameClock();
@@ -212,6 +220,15 @@ public sealed partial class PerfSweepButton : Button
             await NextFrameAsync(1000);
             PerfProbe.End("sweep.frame.wait", waitStart);
 
+            if (tracePanelPort is not null)
+            {
+                panelChecks++;
+                if (tracePanelPort() != port.Id)
+                {
+                    panelMisses++;
+                }
+            }
+
             if (canvas.XamlRoot is { } root)
             {
                 var open = VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count;
@@ -226,7 +243,7 @@ public sealed partial class PerfSweepButton : Button
         canvas.SuspendHover();
         canvas.ResumeHover();
         started.Stop();
-        return new PerfSweepResult(swept, maxPopups, framesWithoutPopup, partnerChecks, partnerMisses, started.Elapsed, FrameTimeouts - timeoutsBefore);
+        return new PerfSweepResult(swept, maxPopups, framesWithoutPopup, partnerChecks, partnerMisses, started.Elapsed, FrameTimeouts - timeoutsBefore, panelChecks, panelMisses);
     }
 
     private async void OnClick(object sender, RoutedEventArgs e)

@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:rack="using:RackPulse.App.Controls.Rack"
     xmlns:parts="using:RackPulse.App.Views.Parts"
+    xmlns:tooltip="using:RackPulse.App.Controls.Tooltip"
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
@@ -22,177 +23,192 @@
         </Style>
     </Page.Resources>
 
-    <Grid Margin="24" ColumnSpacing="{StaticResource RpSpacingM}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="340" />
-        </Grid.ColumnDefinitions>
+    <!-- Cabecera del rack · avisos · tres columnas en marcos distintos (ORC-206). -->
+    <Grid Margin="24" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <!-- ===================== Columna izquierda: cabecera · lienzo · leyenda ===================== -->
-        <Grid RowSpacing="12">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <!-- Cabecera -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Cabecera -->
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Button
+                x:Name="BackButton"
+                Style="{StaticResource RpSubtleButtonStyle}"
+                BorderThickness="0"
+                Width="36"
+                Height="36"
+                Padding="0"
+                VerticalAlignment="Center"
+                Click="BackButton_Click"
+                ToolTipService.ToolTip="Volver a Racks"
+                AutomationProperties.Name="Volver">
+                <SymbolIcon Symbol="Back" />
+            </Button>
 
-                <Button
-                    x:Name="BackButton"
-                    Style="{StaticResource RpSubtleButtonStyle}"
-                    BorderThickness="0"
-                    Width="36"
-                    Height="36"
-                    Padding="0"
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="12"
+                VerticalAlignment="Center">
+                <TextBlock
+                    Style="{StaticResource RpMonoTextStyle}"
+                    FontSize="20"
+                    FontWeight="SemiBold"
                     VerticalAlignment="Center"
-                    Click="BackButton_Click"
-                    ToolTipService.ToolTip="Volver a Racks"
-                    AutomationProperties.Name="Volver">
-                    <SymbolIcon Symbol="Back" />
-                </Button>
-
-                <StackPanel
-                    Grid.Column="1"
-                    Orientation="Horizontal"
-                    Spacing="12"
-                    VerticalAlignment="Center">
+                    Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind ViewModel.RackLocation, Mode=OneWay}" />
+                <Border
+                    Padding="8,2"
+                    VerticalAlignment="Center"
+                    CornerRadius="{StaticResource RpCornerRadius}"
+                    Background="{ThemeResource RpElevatedBrush}"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="{StaticResource RpBorderThickness}"
+                    Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
                     <TextBlock
                         Style="{StaticResource RpMonoTextStyle}"
-                        FontSize="20"
-                        FontWeight="SemiBold"
-                        VerticalAlignment="Center"
-                        Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
-                    <TextBlock
-                        Style="{StaticResource RpBodyTextStyle}"
-                        Foreground="{ThemeResource RpTextSecondaryBrush}"
-                        VerticalAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind ViewModel.RackLocation, Mode=OneWay}" />
-                    <Border
-                        Padding="8,2"
-                        VerticalAlignment="Center"
-                        CornerRadius="{StaticResource RpCornerRadius}"
-                        Background="{ThemeResource RpElevatedBrush}"
-                        BorderBrush="{ThemeResource RpBorderBrush}"
-                        BorderThickness="{StaticResource RpBorderThickness}"
-                        Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
-                        <TextBlock
-                            Style="{StaticResource RpMonoTextStyle}"
-                            Text="{x:Bind ViewModel.HeightText, Mode=OneWay}" />
-                    </Border>
-                </StackPanel>
+                        Text="{x:Bind ViewModel.HeightText, Mode=OneWay}" />
+                </Border>
+            </StackPanel>
 
-                <!-- Reservado para ORC-173: PerfSweepButton (solo con RACKPULSE_PERF=1). -->
-                <!-- Acciones del rack (ORC-198): alta de equipo, editar rack y exportar JSON. -->
-                <StackPanel
-                    Grid.Column="2"
-                    Orientation="Horizontal"
-                    Spacing="4"
-                    VerticalAlignment="Center"
-                    Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
-                    <Button
-                        x:Name="AddDeviceButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        FontFamily="{StaticResource RpFontFamily}"
-                        Padding="10,0"
-                        Click="AddDeviceButton_Click"
-                        ToolTipService.ToolTip="Añadir un equipo a este rack"
-                        AutomationProperties.Name="Añadir equipo">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
-                            <TextBlock Text="Añadir equipo" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        x:Name="RackMoreButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        ToolTipService.ToolTip="Más acciones del rack"
-                        AutomationProperties.Name="Más acciones del rack">
-                        <FontIcon FontSize="12" Glyph="&#xE712;" />
-                        <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuFlyoutItem Text="Editar rack…" Click="EditRackMenuItem_Click">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xE70F;" />
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                                <MenuFlyoutItem Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
-                                    <MenuFlyoutItem.Icon>
-                                        <FontIcon Glyph="&#xEDE1;" />
-                                    </MenuFlyoutItem.Icon>
-                                </MenuFlyoutItem>
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-                </StackPanel>
+            <!-- Reservado para ORC-173: PerfSweepButton (solo con RACKPULSE_PERF=1). -->
+            <!-- Acciones del rack (ORC-198): alta de equipo, editar rack y exportar JSON. -->
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="4"
+                VerticalAlignment="Center"
+                Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
+                <Button
+                    x:Name="AddDeviceButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    FontFamily="{StaticResource RpFontFamily}"
+                    Padding="10,0"
+                    Click="AddDeviceButton_Click"
+                    ToolTipService.ToolTip="Añadir un equipo a este rack"
+                    AutomationProperties.Name="Añadir equipo">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
+                        <TextBlock Text="Añadir equipo" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="RackMoreButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    ToolTipService.ToolTip="Más acciones del rack"
+                    AutomationProperties.Name="Más acciones del rack">
+                    <FontIcon FontSize="12" Glyph="&#xE712;" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="Editar rack…" Click="EditRackMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE70F;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xEDE1;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
 
-                <ContentPresenter
-                    x:Name="PerfToolbarSlot"
-                    Grid.Column="3"
-                    VerticalAlignment="Center" />
+            <ContentPresenter
+                x:Name="PerfToolbarSlot"
+                Grid.Column="3"
+                VerticalAlignment="Center" />
 
-                <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
-                <StackPanel
-                    Grid.Column="4"
-                    Orientation="Horizontal"
-                    Spacing="4"
-                    VerticalAlignment="Center">
-                    <Button
-                        x:Name="ZoomOutButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        Content="−"
-                        Click="ZoomOutButton_Click"
-                        ToolTipService.ToolTip="Alejar"
-                        AutomationProperties.Name="Alejar" />
-                    <Button
-                        x:Name="ZoomResetButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        MinWidth="64"
-                        Content="100 %"
-                        Click="ZoomResetButton_Click"
-                        ToolTipService.ToolTip="Zoom al 100 %"
-                        AutomationProperties.Name="Zoom al 100 por ciento" />
-                    <Button
-                        x:Name="ZoomFitButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        FontFamily="{StaticResource RpFontFamily}"
-                        Content="Ajustar"
-                        Click="ZoomFitButton_Click"
-                        ToolTipService.ToolTip="Ajustar el rack al alto disponible"
-                        AutomationProperties.Name="Ajustar al alto" />
-                    <Button
-                        x:Name="ZoomInButton"
-                        Style="{StaticResource ZoomButtonStyle}"
-                        Content="+"
-                        Click="ZoomInButton_Click"
-                        ToolTipService.ToolTip="Acercar"
-                        AutomationProperties.Name="Acercar" />
-                </StackPanel>
-            </Grid>
+            <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
+            <StackPanel
+                Grid.Column="4"
+                Orientation="Horizontal"
+                Spacing="4"
+                VerticalAlignment="Center">
+                <Button
+                    x:Name="ZoomOutButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    Content="−"
+                    Click="ZoomOutButton_Click"
+                    ToolTipService.ToolTip="Alejar"
+                    AutomationProperties.Name="Alejar" />
+                <Button
+                    x:Name="ZoomResetButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    MinWidth="64"
+                    Content="100 %"
+                    Click="ZoomResetButton_Click"
+                    ToolTipService.ToolTip="Zoom al 100 %"
+                    AutomationProperties.Name="Zoom al 100 por ciento" />
+                <Button
+                    x:Name="ZoomFitButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    FontFamily="{StaticResource RpFontFamily}"
+                    Content="Ajustar"
+                    Click="ZoomFitButton_Click"
+                    ToolTipService.ToolTip="Ajustar el rack al alto disponible"
+                    AutomationProperties.Name="Ajustar al alto" />
+                <Button
+                    x:Name="ZoomInButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    Content="+"
+                    Click="ZoomInButton_Click"
+                    ToolTipService.ToolTip="Acercar"
+                    AutomationProperties.Name="Acercar" />
+            </StackPanel>
+        </Grid>
 
-            <!-- Confirmaciones y avisos no bloqueantes (PoE / IP / MAC) de los comandos (ORC-198). Cerrada no ocupa espacio. -->
-            <InfoBar
-                x:Name="StatusInfoBar"
-                Grid.Row="1"
-                IsOpen="False"
-                IsClosable="True" />
+        <!-- Confirmaciones y avisos no bloqueantes (PoE / IP / MAC) de los comandos (ORC-198). Cerrada no ocupa espacio. -->
+        <InfoBar
+            x:Name="StatusInfoBar"
+            Grid.Row="1"
+            IsOpen="False"
+            IsClosable="True" />
 
-            <!-- Lienzo del rack -->
+        <!--
+            ===================== ORC-206: tres columnas en marcos distintos =====================
+            1. Bastidor (lienzo + leyenda dentro del mismo marco) · 2. Traza física fijada/vista previa
+            3. Resumen del rack + equipo seleccionado. Sin Popup flotante: la traza nunca sale de cuadro.
+            Los anchos de 2 y 3 se compactan en SizeChanged (ColumnsGrid_SizeChanged) por debajo de ~1080 px.
+        -->
+        <Grid
+            x:Name="ColumnsGrid"
+            Grid.Row="2"
+            ColumnSpacing="12"
+            SizeChanged="ColumnsGrid_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="RackColumn" Width="*" MinWidth="400" />
+                <ColumnDefinition x:Name="TraceColumn" Width="320" />
+                <ColumnDefinition x:Name="InfoColumn" Width="288" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Columna 1: marco del bastidor (lienzo + leyenda) ===== -->
             <Border
-                Grid.Row="2"
+                x:Name="RackFrameCard"
                 Style="{StaticResource RpCardStyle}"
                 Padding="0">
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
                     <ScrollViewer
                         x:Name="RackScrollViewer"
                         ZoomMode="Enabled"
@@ -221,49 +237,186 @@
                         VerticalAlignment="Center"
                         Visibility="{x:Bind ViewModel.NotFound, Mode=OneWay}"
                         Text="No se encontró el rack" />
+
+                    <!-- Leyenda de estados: dentro del borde inferior del marco, se reparte en filas si no cabe. -->
+                    <Border
+                        x:Name="LegendBar"
+                        Grid.Row="1"
+                        Padding="16,8"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="0,1,0,0">
+                        <VariableSizedWrapGrid
+                            Orientation="Horizontal"
+                            ItemWidth="156"
+                            ItemHeight="22">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Grid Width="12" Height="9" VerticalAlignment="Center">
+                                    <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RpLinkUpBrush}" />
+                                    <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="PoE" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <!-- Viewbox solo para escalar el icono de 20 px de la leyenda (no es el zoom del rack). -->
+                                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                    <PathIcon
+                                        Data="{StaticResource RpIconWarning}"
+                                        Foreground="{ThemeResource RpPoeBrush}" />
+                                </Viewbox>
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="12" Height="9" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Stroke="{ThemeResource RpAccentBrush}" StrokeThickness="2" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
+                            </StackPanel>
+                        </VariableSizedWrapGrid>
+                    </Border>
                 </Grid>
             </Border>
 
-            <!-- Leyenda compacta -->
-            <StackPanel
-                Grid.Row="3"
-                Orientation="Horizontal"
-                Spacing="20">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
-                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Grid Width="12" Height="9" VerticalAlignment="Center">
-                        <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RpLinkUpBrush}" />
-                        <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
-                    </Grid>
-                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="PoE" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
-                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
-                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <!-- Viewbox solo para escalar el icono de 20 px de la leyenda (no es el zoom del rack). -->
-                    <Viewbox Width="12" Height="12" VerticalAlignment="Center">
-                        <PathIcon
-                            Data="{StaticResource RpIconWarning}"
-                            Foreground="{ThemeResource RpPoeBrush}" />
-                    </Viewbox>
-                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
-                </StackPanel>
-            </StackPanel>
-        </Grid>
+            <!-- ===== Columna 2: marco lateral de Traza física (fijada o vista previa) ===== -->
+            <Border
+                x:Name="TraceFrameCard"
+                Grid.Column="1"
+                Style="{StaticResource RpCardStyle}"
+                Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-        <!-- ===================== Columna derecha: panel de equipo ===================== -->
-        <parts:DeviceInfoPanel
-            x:Name="DeviceInfo"
-            Grid.Column="1"
-            ViewModel="{x:Bind ViewModel}" />
+                    <!-- Cabecera: título + estado (Fijado / Vista previa) + limpiar -->
+                    <Grid
+                        Padding="16,10,10,10"
+                        MinHeight="48"
+                        ColumnSpacing="8"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            Style="{StaticResource RpSubtitleTextStyle}"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            Text="Traza física" />
+
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <Grid x:Name="PinnedBadge" Visibility="Collapsed">
+                                <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpAccentBrush}" />
+                                <StackPanel Margin="8,2" Orientation="Horizontal" Spacing="4">
+                                    <Viewbox Width="10" Height="10" VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
+                                    </Viewbox>
+                                    <TextBlock
+                                        Style="{StaticResource RpCaptionTextStyle}"
+                                        FontSize="11"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource RpAccentBrush}"
+                                        Text="Fijado" />
+                                </StackPanel>
+                            </Grid>
+                            <Grid x:Name="PreviewBadge" Visibility="Collapsed">
+                                <Border
+                                    CornerRadius="9"
+                                    BorderThickness="1"
+                                    BorderBrush="{ThemeResource RpBorderBrush}" />
+                                <TextBlock
+                                    Margin="8,2"
+                                    Style="{StaticResource RpCaptionTextStyle}"
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Text="Vista previa" />
+                            </Grid>
+                        </Grid>
+
+                        <Button
+                            x:Name="ClearPinButton"
+                            Grid.Column="2"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Width="28"
+                            Height="28"
+                            Padding="0"
+                            MinWidth="0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed"
+                            Click="ClearPinButton_Click"
+                            ToolTipService.ToolTip="Limpiar selección (Esc)"
+                            AutomationProperties.Name="Limpiar puerto fijado">
+                            <FontIcon FontSize="11" Glyph="&#xE711;" />
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer
+                        x:Name="TraceScrollViewer"
+                        Grid.Row="1"
+                        Padding="16,14,16,16"
+                        VerticalScrollMode="Auto"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollMode="Disabled"
+                        HorizontalScrollBarVisibility="Disabled">
+                        <Grid>
+                            <tooltip:PortTraceTooltip
+                                x:Name="TracePanel"
+                                IsEmbedded="True"
+                                ShowQuickActions="True"
+                                Visibility="Collapsed" />
+
+                            <!-- Estado vacío -->
+                            <StackPanel
+                                x:Name="TraceEmptyState"
+                                Margin="8,48,8,0"
+                                HorizontalAlignment="Center"
+                                Spacing="12">
+                                <Border
+                                    Width="48"
+                                    Height="48"
+                                    HorizontalAlignment="Center"
+                                    CornerRadius="24"
+                                    Background="{ThemeResource RpElevatedBrush}"
+                                    BorderBrush="{ThemeResource RpBorderBrush}"
+                                    BorderThickness="1">
+                                    <PathIcon
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Data="{StaticResource RpIconWallOutlet}"
+                                        Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                                </Border>
+                                <TextBlock
+                                    Style="{StaticResource RpBodyTextStyle}"
+                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    HorizontalAlignment="Center"
+                                    TextAlignment="Center"
+                                    TextWrapping="WrapWholeWords"
+                                    MaxWidth="240"
+                                    Text="Pasa el cursor o selecciona un puerto para inspeccionar su traza física" />
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- ===== Columna 3: Resumen del rack + Equipo seleccionado (dos marcos RpCardStyle) ===== -->
+            <parts:DeviceInfoPanel
+                x:Name="DeviceInfo"
+                Grid.Column="2"
+                ViewModel="{x:Bind ViewModel}" />
+        </Grid>
     </Grid>
 </Page>

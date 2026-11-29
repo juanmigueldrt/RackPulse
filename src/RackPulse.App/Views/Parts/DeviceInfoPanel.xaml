@@ -85,7 +85,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid RowSpacing="{StaticResource RpSpacingM}">
+    <Grid RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
