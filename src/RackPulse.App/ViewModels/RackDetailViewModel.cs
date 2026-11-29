@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.UI.Dispatching;
 using RackPulse.App.Diagnostics;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Traceability;
 
 namespace RackPulse.App.ViewModels;
 
@@ -67,11 +69,26 @@ public sealed class DevicePortItem
 /// Estado del detalle de rack (ADR-002 §3): carga en paralelo el rack y sus trazas precalculadas,
 /// expone estadísticas y el equipo seleccionado. Nunca llama a servicios durante el hover.
 /// </summary>
+/// <remarks>
+/// Refresco inmediato (M3-06 / ORC-198): con <see cref="StartListening"/> se suscribe a
+/// <see cref="IPortTraceInvalidationSource.TracesInvalidated"/>; cada invalidación salta al hilo de UI, vuelve a leer el
+/// rack y sus trazas (descartando respuestas antiguas por <see cref="IPortTraceInvalidationSource.Version"/>) y lanza
+/// <see cref="Refreshed"/> para que la página recargue el lienzo y el tooltip visible. <see cref="StopListening"/> se
+/// desuscribe al salir de la página (sin fugas: el origen es un singleton).
+/// </remarks>
 public sealed partial class RackDetailViewModel : ObservableObject
 {
+    private const int MaxStaleRetries = 3;
+
     private readonly IRackQueryService _racks;
     private readonly IPortTraceTooltipService _traceService;
+    private readonly IPortTraceInvalidationSource? _invalidation;
     private int _loadVersion;
+    private RackId? _currentRackId;
+    private DispatcherQueue? _dispatcher;
+    private bool _listening;
+    private bool _refreshRunning;
+    private bool _refreshPending;
 
     private RackDetailDto? _rack;
     private IReadOnlyDictionary<PortId, PortTraceDto>? _traces;
@@ -86,10 +103,164 @@ public sealed partial class RackDetailViewModel : ObservableObject
     private int _poePorts;
     private int _deviceCount;
 
-    public RackDetailViewModel(IRackQueryService racks, IPortTraceTooltipService traceService)
+    public RackDetailViewModel(
+        IRackQueryService racks,
+        IPortTraceTooltipService traceService,
+        IPortTraceInvalidationSource? invalidation = null)
     {
         _racks = racks;
         _traceService = traceService;
+        _invalidation = invalidation ?? traceService as IPortTraceInvalidationSource;
+    }
+
+    /// <summary>
+    /// Se lanza en el hilo de UI cuando <see cref="Rack"/> y <see cref="Traces"/> se han recargado tras una invalidación
+    /// o un <see cref="RefreshAsync"/> (no tras la carga inicial de <see cref="LoadAsync"/>).
+    /// </summary>
+    public event EventHandler? Refreshed;
+
+    /// <summary>Rack abierto (el de la última <see cref="LoadAsync"/>), o nulo.</summary>
+    public RackId? CurrentRackId => _currentRackId;
+
+    /// <summary>Indica si hay origen de invalidación (SQLite); el mock de la Fase 1 no lo tiene.</summary>
+    public bool SupportsLiveRefresh => _invalidation is not null;
+
+    /// <summary>Se suscribe a las invalidaciones de trazas. Idempotente.</summary>
+    public void StartListening(DispatcherQueue dispatcher)
+    {
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        _dispatcher = dispatcher;
+        if (_listening || _invalidation is null)
+        {
+            return;
+        }
+
+        _listening = true;
+        _invalidation.TracesInvalidated += OnTracesInvalidated;
+    }
+
+    /// <summary>Se desuscribe de las invalidaciones de trazas. Idempotente.</summary>
+    public void StopListening()
+    {
+        if (!_listening || _invalidation is null)
+        {
+            return;
+        }
+
+        _listening = false;
+        _refreshPending = false;
+        _invalidation.TracesInvalidated -= OnTracesInvalidated;
+    }
+
+    // Puede llegar desde cualquier hilo (quien hizo el comando): siempre se salta al hilo de UI.
+    private void OnTracesInvalidated(object? sender, EventArgs e)
+    {
+        var dispatcher = _dispatcher;
+        if (!_listening || dispatcher is null)
+        {
+            return;
+        }
+
+        if (dispatcher.HasThreadAccess)
+        {
+            _ = RefreshAsync();
+        }
+        else
+        {
+            dispatcher.TryEnqueue(() => _ = RefreshAsync());
+        }
+    }
+
+    /// <summary>
+    /// Vuelve a leer el rack abierto y sus trazas manteniendo la selección. Las peticiones que llegan mientras otra está
+    /// en curso se agrupan en una sola relectura posterior; una respuesta que se quedó antigua (cambió
+    /// <see cref="IPortTraceInvalidationSource.Version"/> mientras se esperaba) se descarta y se vuelve a pedir.
+    /// </summary>
+    public async Task RefreshAsync()
+    {
+        if (_currentRackId is not RackId rackId)
+        {
+            return;
+        }
+
+        if (_refreshRunning || IsLoading)
+        {
+            _refreshPending = true;
+            return;
+        }
+
+        _refreshRunning = true;
+        try
+        {
+            do
+            {
+                _refreshPending = false;
+                var loadVersion = _loadVersion;
+                for (var attempt = 0; attempt < MaxStaleRetries; attempt++)
+                {
+                    var traceVersion = _invalidation?.Version ?? 0;
+                    var rackTask = _racks.GetRackAsync(rackId);
+                    var tracesTask = _traceService.GetTracesForRackAsync(rackId);
+                    await Task.WhenAll(rackTask, tracesTask).ConfigureAwait(true);
+
+                    // Una navegación nueva (LoadAsync) manda sobre este refresco.
+                    if (loadVersion != _loadVersion || _currentRackId != rackId)
+                    {
+                        return;
+                    }
+
+                    var stale = _invalidation is not null && _invalidation.Version != traceVersion;
+                    if (stale && attempt < MaxStaleRetries - 1)
+                    {
+                        continue;
+                    }
+
+                    var selected = SelectedDeviceId;
+                    var rack = await rackTask.ConfigureAwait(true);
+                    Traces = await tracesTask.ConfigureAwait(true);
+                    Rack = rack;
+                    NotFound = rack is null;
+                    ComputeStats(rack);
+                    SelectDevice(selected);
+                    Refreshed?.Invoke(this, EventArgs.Empty);
+                    break;
+                }
+            }
+            while (_refreshPending);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"RackDetailViewModel.RefreshAsync: {ex}");
+        }
+        finally
+        {
+            _refreshRunning = false;
+        }
+    }
+
+    /// <summary>Equipo del rack abierto por id, o nulo.</summary>
+    public RackDeviceDto? FindDevice(DeviceId id) => Rack?.Devices.FirstOrDefault(d => d.Id == id);
+
+    /// <summary>Equipo y puerto del rack abierto, o nulo.</summary>
+    public (RackDeviceDto Device, PortDto Port)? FindPort(PortId portId)
+    {
+        if (Rack is null)
+        {
+            return null;
+        }
+
+        foreach (var device in Rack.Devices)
+        {
+            foreach (var port in device.Ports)
+            {
+                if (port.Id == portId)
+                {
+                    return (device, port);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Detalle del rack cargado, o nulo.</summary>
@@ -218,6 +389,10 @@ public sealed partial class RackDetailViewModel : ObservableObject
         DeviceKind.Switch => "Switch",
         DeviceKind.PatchPanel => "Patch panel",
         DeviceKind.Router => "Router",
+        DeviceKind.Server => "Servidor",
+        DeviceKind.Ups => "SAI / UPS",
+        DeviceKind.Firewall => "Firewall",
+        DeviceKind.Accessory => "Accesorio",
         _ => string.Empty,
     };
 
@@ -231,6 +406,7 @@ public sealed partial class RackDetailViewModel : ObservableObject
     public async Task LoadAsync(RackId rackId, CancellationToken ct = default)
     {
         var version = ++_loadVersion;
+        _currentRackId = rackId;
         var probe = PerfProbe.Begin("rack.load.data");
         IsLoading = true;
         NotFound = false;
@@ -270,6 +446,12 @@ public sealed partial class RackDetailViewModel : ObservableObject
             if (version == _loadVersion)
             {
                 IsLoading = false;
+
+                // Invalidaciones llegadas durante la carga inicial: una relectura al terminar.
+                if (_refreshPending && _listening)
+                {
+                    _ = RefreshAsync();
+                }
             }
         }
     }

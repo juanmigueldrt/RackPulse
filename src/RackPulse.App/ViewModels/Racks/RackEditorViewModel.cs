@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -79,6 +80,11 @@ public sealed partial class RackEditorViewModel : ObservableObject
     private readonly IRackLayoutEditService _layout;
     private readonly IDeviceLibraryService _library;
     private readonly IRackQueryService _racks;
+
+    // ORC-198: las escrituras (montar / mover / desmontar) pasan por IRackCommandService, que valida el solape de U con
+    // ITopologyValidationService, registra la actividad e invalida el grafo; las lecturas por cara siguen en _layout.
+    private readonly IRackCommandService? _commands;
+    private string? _lastWarnings;
     private int _loadVersion;
 
     private RackId? _rackId;
@@ -93,11 +99,27 @@ public sealed partial class RackEditorViewModel : ObservableObject
     private bool _isLoading;
     private bool _isBusy;
 
-    public RackEditorViewModel(IRackLayoutEditService layout, IDeviceLibraryService library, IRackQueryService racks)
+    public RackEditorViewModel(
+        IRackLayoutEditService layout,
+        IDeviceLibraryService library,
+        IRackQueryService racks,
+        IRackCommandService? commands = null)
     {
         _layout = layout;
         _library = library;
         _racks = racks;
+        _commands = commands;
+    }
+
+    /// <summary>Convierte un fallo de comando en excepción (RunEditAsync la muestra en ErrorText) y guarda los avisos.</summary>
+    private void Ensure(CommandResult result)
+    {
+        if (result.Failed)
+        {
+            throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Message).DefaultIfEmpty(result.ErrorMessage ?? "Operación rechazada.")));
+        }
+
+        _lastWarnings = result.WarningMessage;
     }
 
     /// <summary>Plantillas de la librería.</summary>
@@ -341,7 +363,9 @@ public sealed partial class RackEditorViewModel : ObservableObject
         }
 
         return await RunEditAsync(
-            () => _layout.MoveDeviceAsync(new RackDevicePlacementDto(rackId, device.Id, positionU, _face), ct),
+            _commands is { } commands
+                ? async () => Ensure(await commands.MoveDeviceAsync(device.Id, positionU, null, ct).ConfigureAwait(true))
+                : () => _layout.MoveDeviceAsync(new RackDevicePlacementDto(rackId, device.Id, positionU, _face), ct),
             string.Create(CultureInfo.CurrentCulture, $"{device.Name} movido de U{device.PositionU} a U{positionU}"),
             device.Id,
             ct).ConfigureAwait(true);
@@ -389,6 +413,15 @@ public sealed partial class RackEditorViewModel : ObservableObject
         var ok = await RunEditAsync(
             async () =>
             {
+                if (_commands is { } commands)
+                {
+                    var result = await commands.CreateDeviceAsync(
+                        new CreateDeviceCommand(rackId, template.Template.Kind, u, template.HeightU, TemplateId: template.Id), ct).ConfigureAwait(true);
+                    Ensure(result);
+                    created = result.Value?.Id;
+                    return;
+                }
+
                 var device = await _layout.AddDeviceFromTemplateAsync(rackId, template.Id, u, _face, ct).ConfigureAwait(true);
                 created = device.Id;
             },
@@ -413,7 +446,9 @@ public sealed partial class RackEditorViewModel : ObservableObject
         }
 
         return await RunEditAsync(
-            () => _layout.RemoveDeviceAsync(rackId, device.Id, _face, ct),
+            _commands is { } commands
+                ? async () => Ensure(await commands.DeleteDeviceAsync(device.Id, ct).ConfigureAwait(true))
+                : () => _layout.RemoveDeviceAsync(rackId, device.Id, _face, ct),
             $"{device.Name} retirado del rack",
             null,
             ct).ConfigureAwait(true);
@@ -443,11 +478,12 @@ public sealed partial class RackEditorViewModel : ObservableObject
 
         IsBusy = true;
         ErrorText = null;
+        _lastWarnings = null;
         try
         {
             await edit().ConfigureAwait(true);
             await LoadFaceAsync(ct, reselect).ConfigureAwait(true);
-            StatusText = success;
+            StatusText = string.IsNullOrWhiteSpace(_lastWarnings) ? success : $"{success} · Aviso: {_lastWarnings}";
             return true;
         }
         catch (OperationCanceledException)

@@ -59,6 +59,27 @@
                 Click="Card_Click"
                 DataContext="{x:Bind}"
                 AutomationProperties.Name="{x:Bind Name}">
+                <!-- ORC-198: clic derecho → editar / eliminar con IRackCommandService. -->
+                <Button.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="Editar rack…" Tag="{x:Bind}" Click="EditMenuItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE70F;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="Eliminar rack" Tag="{x:Bind}" Click="DeleteMenuItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Button.ContextFlyout>
                 <StackPanel Spacing="12">
                     <StackPanel Spacing="4">
                         <StackPanel Orientation="Horizontal" Spacing="10">
@@ -116,22 +137,43 @@
     <Grid Margin="24" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock
-                Style="{StaticResource RpTitleTextStyle}"
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock
+                    Style="{StaticResource RpTitleTextStyle}"
+                    VerticalAlignment="Bottom"
+                    Text="Racks" />
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    VerticalAlignment="Bottom"
+                    Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
+            </StackPanel>
+            <!-- ORC-198: alta real con IRackCommandService. Clic derecho en una tarjeta: editar / eliminar. -->
+            <Button
+                Grid.Column="1"
+                Style="{StaticResource RpPrimaryButtonStyle}"
                 VerticalAlignment="Bottom"
-                Text="Racks" />
-            <TextBlock
-                Style="{StaticResource RpBodyTextStyle}"
-                Foreground="{ThemeResource RpTextSecondaryBrush}"
-                VerticalAlignment="Bottom"
-                Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
-        </StackPanel>
+                Click="NewRackButton_Click"
+                AutomationProperties.Name="Nuevo rack">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                    <TextBlock Text="Nuevo rack" />
+                </StackPanel>
+            </Button>
+        </Grid>
 
-        <Grid Grid.Row="1">
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+
+        <Grid Grid.Row="2">
             <ScrollViewer
                 VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled"

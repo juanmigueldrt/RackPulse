@@ -65,6 +65,14 @@
             </Setter>
         </Style>
 
+        <Style x:Key="RowActionButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
         <Style x:Key="EndpointHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -87,6 +95,7 @@
                     <ColumnDefinition Width="150" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Icono de tipo: una geometría de Icons.xaml por EndpointKind -->
@@ -142,6 +151,22 @@
                     VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind OutletText}" />
+
+                <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
+                <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="ConnectButton_Click"
+                            ToolTipService.ToolTip="Conectar a roseta" AutomationProperties.Name="Conectar a roseta">
+                        <FontIcon FontSize="12" Glyph="&#xE71B;" />
+                    </Button>
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="EditButton_Click"
+                            ToolTipService.ToolTip="Editar equipo final" AutomationProperties.Name="Editar equipo final">
+                        <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                    </Button>
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="DeleteButton_Click"
+                            ToolTipService.ToolTip="Eliminar equipo final" AutomationProperties.Name="Eliminar equipo final">
+                        <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                    </Button>
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -150,8 +175,22 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <!-- ORC-198: alta real de equipo final. -->
+        <Button
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Style="{StaticResource RpPrimaryButtonStyle}"
+            Click="NewButton_Click"
+            AutomationProperties.Name="Nuevo equipo final">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+                <TextBlock Text="Nuevo equipo final" />
+            </StackPanel>
+        </Button>
 
         <!-- Cabecera: título y contador -->
         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -166,8 +205,10 @@
                 Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
         </StackPanel>
 
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+
         <!-- Búsqueda con lupa + filtro por tipo -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12">
             <Grid Width="340">
                 <TextBox
                     Padding="34,6,6,6"
@@ -198,7 +239,7 @@
 
         <!-- Tabla -->
         <Border
-            Grid.Row="2"
+            Grid.Row="3"
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
             BorderThickness="{StaticResource RpBorderThickness}"
@@ -219,6 +260,7 @@
                             <ColumnDefinition Width="150" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="96" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="1" Style="{StaticResource EndpointHeaderTextStyle}" Text="Nombre" />
                         <TextBlock Grid.Column="2" Style="{StaticResource EndpointHeaderTextStyle}" Text="Tipo" />
@@ -226,6 +268,7 @@
                         <TextBlock Grid.Column="4" Style="{StaticResource EndpointHeaderTextStyle}" Text="MAC" />
                         <TextBlock Grid.Column="5" Style="{StaticResource EndpointHeaderTextStyle}" Text="Usuario / Puesto" />
                         <TextBlock Grid.Column="6" Style="{StaticResource EndpointHeaderTextStyle}" Text="Roseta" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource EndpointHeaderTextStyle}" Text="Acciones" />
                     </Grid>
                 </Border>
 

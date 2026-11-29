@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.PortWiringDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dlg="using:RackPulse.App.Dialogs"
+    Title="Cablear puerto"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    Opened="OnOpened"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="SectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style x:Key="BadgeBorderStyle" TargetType="Border">
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
+            <Setter Property="BorderThickness" Value="{StaticResource RpBorderThickness}" />
+        </Style>
+
+        <!-- Fila del selector de destino: 40 px, título mono, subtítulo, tipo y ocupación (tokens Rp*). -->
+        <DataTemplate x:Key="TargetRowTemplate" x:DataType="dlg:WiringTarget">
+            <Grid Height="40" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="150" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Spacing="0">
+                    <TextBlock
+                        Style="{StaticResource RpMonoTextStyle}"
+                        FontWeight="SemiBold"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind Title}" />
+                    <TextBlock
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind Subtitle}" />
+                </StackPanel>
+                <Border Grid.Column="1" Style="{StaticResource BadgeBorderStyle}">
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Badge}" />
+                </Border>
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="6"
+                    VerticalAlignment="Center">
+                    <Grid Width="8" Height="8" VerticalAlignment="Center">
+                        <Ellipse
+                            Fill="Transparent"
+                            Stroke="{ThemeResource RpPortFreeBrush}"
+                            StrokeThickness="1"
+                            Visibility="{x:Bind IsFree}" />
+                        <Ellipse Fill="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsOccupied}" />
+                    </Grid>
+                    <TextBlock
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text="{x:Bind OccupancyText}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </ContentDialog.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="640" Spacing="14">
+
+            <!-- Origen y conexiones actuales -->
+            <Border
+                Padding="12"
+                Background="{ThemeResource RpCanvasBrush}"
+                BorderBrush="{ThemeResource RpBorderBrush}"
+                BorderThickness="{StaticResource RpBorderThickness}"
+                CornerRadius="{StaticResource RpCornerRadius}">
+                <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                x:Name="SourceTitleText"
+                                Style="{StaticResource RpMonoTextStyle}"
+                                FontSize="15"
+                                FontWeight="SemiBold"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                x:Name="SourceSubtitleText"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <Border x:Name="MediumBadge" Grid.Column="1" Style="{StaticResource BadgeBorderStyle}">
+                            <TextBlock x:Name="MediumText" Style="{StaticResource RpCaptionTextStyle}" />
+                        </Border>
+                        <Border x:Name="StateBadge" Grid.Column="2" Style="{StaticResource BadgeBorderStyle}">
+                            <TextBlock x:Name="StateText" Style="{StaticResource RpCaptionTextStyle}" />
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource SectionTextStyle}" Text="CONEXIONES ACTUALES" />
+                    <TextBlock
+                        x:Name="CurrentChainText"
+                        Style="{StaticResource RpMonoTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        TextWrapping="Wrap" />
+
+                    <StackPanel x:Name="DisconnectPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <Button
+                            x:Name="DisconnectFrontButton"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Content="Desconectar frontal"
+                            Click="OnDisconnectFrontClick"
+                            AutomationProperties.Name="Desconectar el lado frontal" />
+                        <Button
+                            x:Name="DisconnectBackButton"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Content="Desconectar trasera"
+                            Click="OnDisconnectBackClick"
+                            AutomationProperties.Name="Desconectar el lado trasero" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Tipo de enlace -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Tipo de enlace" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <RadioButton
+                        x:Name="PatchCableRadio"
+                        GroupName="LinkKind"
+                        Content="Latiguillo"
+                        Checked="OnLinkKindChecked"
+                        ToolTipService.ToolTip="Switch / router ↔ puerto frontal de patch panel, o equipo activo ↔ equipo activo" />
+                    <RadioButton
+                        x:Name="StructuredRadio"
+                        GroupName="LinkKind"
+                        Content="Cableado estructurado"
+                        Checked="OnLinkKindChecked"
+                        ToolTipService.ToolTip="Puerto trasero de patch panel ↔ roseta" />
+                    <RadioButton
+                        x:Name="UserDropRadio"
+                        GroupName="LinkKind"
+                        Content="Conexión de usuario"
+                        Checked="OnLinkKindChecked"
+                        ToolTipService.ToolTip="Roseta ↔ equipo final" />
+                </StackPanel>
+                <TextBlock
+                    x:Name="LinkKindHintText"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <!-- Destino -->
+            <StackPanel Spacing="6">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="FilterBox"
+                        PlaceholderText="Filtrar por rack, equipo, puerto, roseta…"
+                        TextChanged="OnFilterChanged"
+                        AutomationProperties.Name="Filtrar destinos" />
+                    <CheckBox
+                        x:Name="OnlyFreeCheck"
+                        Grid.Column="1"
+                        Content="Solo libres"
+                        Checked="OnFilterToggled"
+                        Unchecked="OnFilterToggled" />
+                </Grid>
+                <Border
+                    Height="240"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="{StaticResource RpBorderThickness}"
+                    CornerRadius="{StaticResource RpCornerRadius}">
+                    <Grid>
+                        <ListView
+                            x:Name="TargetList"
+                            SelectionMode="Single"
+                            ItemTemplate="{StaticResource TargetRowTemplate}"
+                            SelectionChanged="OnTargetSelectionChanged"
+                            AutomationProperties.Name="Destino de la conexión">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection />
+                            </ListView.ItemContainerTransitions>
+                        </ListView>
+                        <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock
+                            x:Name="EmptyText"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed"
+                            Text="Ningún destino coincide" />
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="CountText" Style="{StaticResource RpCaptionTextStyle}" />
+            </StackPanel>
+
+            <!-- Metadatos del cable -->
+            <Grid ColumnSpacing="16" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Etiqueta del cable" />
+                    <TextBox
+                        x:Name="CableLabelBox"
+                        MaxLength="64"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="Automática"
+                        AutomationProperties.Name="Etiqueta del cable" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Categoría" />
+                    <ComboBox x:Name="CategoryCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Categoría del cable">
+                        <x:String>Cat5e</x:String>
+                        <x:String>Cat6</x:String>
+                        <x:String>Cat6A</x:String>
+                        <x:String>Fibra OM4</x:String>
+                        <x:String>Fibra OS2</x:String>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Longitud (m)" />
+                    <NumberBox
+                        x:Name="LengthBox"
+                        Minimum="0"
+                        Maximum="500"
+                        SpinButtonPlacementMode="Hidden"
+                        PlaceholderText="—"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Longitud en metros" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Estado" />
+                    <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Estado del enlace" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Color" />
+                    <ComboBox x:Name="ColorCombo" HorizontalAlignment="Stretch" IsEditable="True" AutomationProperties.Name="Color del cable">
+                        <x:String>Azul</x:String>
+                        <x:String>Amarillo</x:String>
+                        <x:String>Verde</x:String>
+                        <x:String>Rojo</x:String>
+                        <x:String>Naranja</x:String>
+                        <x:String>Gris</x:String>
+                        <x:String>Blanco</x:String>
+                        <x:String>Negro</x:String>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

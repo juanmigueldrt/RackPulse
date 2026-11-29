@@ -32,6 +32,7 @@
         <Grid RowSpacing="12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -41,6 +42,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -91,14 +93,57 @@
                 </StackPanel>
 
                 <!-- Reservado para ORC-173: PerfSweepButton (solo con RACKPULSE_PERF=1). -->
+                <!-- Acciones del rack (ORC-198): alta de equipo, editar rack y exportar JSON. -->
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
+                    <Button
+                        x:Name="AddDeviceButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        FontFamily="{StaticResource RpFontFamily}"
+                        Padding="10,0"
+                        Click="AddDeviceButton_Click"
+                        ToolTipService.ToolTip="Añadir un equipo a este rack"
+                        AutomationProperties.Name="Añadir equipo">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
+                            <TextBlock Text="Añadir equipo" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="RackMoreButton"
+                        Style="{StaticResource ZoomButtonStyle}"
+                        ToolTipService.ToolTip="Más acciones del rack"
+                        AutomationProperties.Name="Más acciones del rack">
+                        <FontIcon FontSize="12" Glyph="&#xE712;" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="Editar rack…" Click="EditRackMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE70F;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xEDE1;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
                 <ContentPresenter
                     x:Name="PerfToolbarSlot"
-                    Grid.Column="2"
+                    Grid.Column="3"
                     VerticalAlignment="Center" />
 
                 <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
                 <StackPanel
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Orientation="Horizontal"
                     Spacing="4"
                     VerticalAlignment="Center">
@@ -135,9 +180,16 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Confirmaciones y avisos no bloqueantes (PoE / IP / MAC) de los comandos (ORC-198). Cerrada no ocupa espacio. -->
+            <InfoBar
+                x:Name="StatusInfoBar"
+                Grid.Row="1"
+                IsOpen="False"
+                IsClosable="True" />
+
             <!-- Lienzo del rack -->
             <Border
-                Grid.Row="1"
+                Grid.Row="2"
                 Style="{StaticResource RpCardStyle}"
                 Padding="0">
                 <Grid>
@@ -174,7 +226,7 @@
 
             <!-- Leyenda compacta -->
             <StackPanel
-                Grid.Row="2"
+                Grid.Row="3"
                 Orientation="Horizontal"
                 Spacing="20">
                 <StackPanel Orientation="Horizontal" Spacing="6">

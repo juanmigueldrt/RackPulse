@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.RackEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nuevo rack"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="440" Spacing="16">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Margin="0,-8,0,0"
+                TextWrapping="WrapWholeWords"
+                Text="Documenta un bastidor nuevo: código, altura y ubicación física." />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="120" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre / código *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        MaxLength="64"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="RACK-01"
+                        AutomationProperties.Name="Nombre o código del rack" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Altura *" />
+                    <ComboBox
+                        x:Name="HeightCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Altura del rack en U" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Local / edificio *" />
+                <TextBox
+                    x:Name="SiteBox"
+                    MaxLength="96"
+                    PlaceholderText="Oficina central"
+                    AutomationProperties.Name="Local o edificio" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Planta" />
+                    <TextBox x:Name="FloorBox" MaxLength="48" PlaceholderText="Planta 1" AutomationProperties.Name="Planta" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Sala" />
+                    <TextBox x:Name="RoomBox" MaxLength="48" PlaceholderText="CPD" AutomationProperties.Name="Sala" />
+                </StackPanel>
+            </Grid>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

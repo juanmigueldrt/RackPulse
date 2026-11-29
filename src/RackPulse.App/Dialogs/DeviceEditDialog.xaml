@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.DeviceEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Añadir equipo"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    Opened="OnOpened"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="SectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="540" Spacing="14">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Margin="0,-8,0,0"
+                TextWrapping="WrapWholeWords" />
+
+            <!-- Identidad -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        MaxLength="64"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="SW-CORE-01"
+                        AutomationProperties.Name="Nombre del equipo" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Tipo *" />
+                    <ComboBox
+                        x:Name="KindCombo"
+                        HorizontalAlignment="Stretch"
+                        SelectionChanged="OnKindChanged"
+                        AutomationProperties.Name="Tipo de equipo" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Fabricante" />
+                    <TextBox x:Name="VendorBox" MaxLength="48" PlaceholderText="Ubiquiti" AutomationProperties.Name="Fabricante" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Modelo" />
+                    <TextBox x:Name="ModelBox" MaxLength="64" PlaceholderText="USW-Pro-48-PoE" AutomationProperties.Name="Modelo" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Plantilla (solo alta) -->
+            <StackPanel x:Name="TemplatePanel" Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Plantilla de la biblioteca" />
+                <ComboBox
+                    x:Name="TemplateCombo"
+                    HorizontalAlignment="Stretch"
+                    PlaceholderText="Sin plantilla (puertos por perfil)"
+                    SelectionChanged="OnTemplateChanged"
+                    AutomationProperties.Name="Plantilla de la biblioteca" />
+            </StackPanel>
+
+            <!-- Posición -->
+            <TextBlock Style="{StaticResource SectionTextStyle}" Text="POSICIÓN EN EL RACK" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Rack" />
+                    <ComboBox
+                        x:Name="RackCombo"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Rack de destino" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="U inicial *" />
+                    <NumberBox
+                        x:Name="StartUBox"
+                        Minimum="1"
+                        Maximum="60"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Compact"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Unidad inicial" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Altura (U) *" />
+                    <NumberBox
+                        x:Name="HeightUBox"
+                        Minimum="1"
+                        Maximum="12"
+                        SmallChange="1"
+                        SpinButtonPlacementMode="Compact"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Altura en unidades de rack" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Puertos -->
+            <TextBlock x:Name="PortsSection" Style="{StaticResource SectionTextStyle}" Text="PUERTOS" />
+            <Grid x:Name="PortsPanel" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="110" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Perfil" />
+                    <ComboBox
+                        x:Name="ProfileCombo"
+                        HorizontalAlignment="Stretch"
+                        SelectionChanged="OnProfileChanged"
+                        AutomationProperties.Name="Perfil de puertos" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="RJ-45" />
+                    <NumberBox
+                        x:Name="Rj45Box"
+                        Minimum="0"
+                        Maximum="96"
+                        SpinButtonPlacementMode="Compact"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Número de puertos RJ-45" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="SFP+" />
+                    <NumberBox
+                        x:Name="SfpBox"
+                        Minimum="0"
+                        Maximum="32"
+                        SpinButtonPlacementMode="Compact"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Número de puertos SFP+" />
+                </StackPanel>
+            </Grid>
+
+            <!-- PoE -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                </Grid.ColumnDefinitions>
+                <ToggleSwitch
+                    x:Name="PoeToggle"
+                    Header="PoE"
+                    OnContent="Suministra PoE"
+                    OffContent="Sin PoE"
+                    Toggled="OnPoeToggled" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Presupuesto PoE (W)" />
+                    <NumberBox
+                        x:Name="PoeBudgetBox"
+                        Minimum="0"
+                        Maximum="3000"
+                        SpinButtonPlacementMode="Hidden"
+                        PlaceholderText="—"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Presupuesto PoE en vatios" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Notas" />
+                <TextBox
+                    x:Name="NotesBox"
+                    MinHeight="64"
+                    MaxLength="500"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    AutomationProperties.Name="Notas" />
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

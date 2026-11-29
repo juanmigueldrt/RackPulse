@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RackPulse.App.Controls.FloorPlan;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -148,6 +149,10 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
     private readonly ISiteQueryService _sites;
     private readonly IFloorPlanEditService _edit;
+
+    // ORC-198 / M3-05: mover o girar un rack en el plano pasa por ISiteCommandService (valida, registra la actividad e
+    // invalida el grafo de trazabilidad). Sin él (mock de la Fase 1) se usa IFloorPlanEditService.MoveRackAsync.
+    private readonly ISiteCommandService? _siteCommands;
     private int _loadVersion;
 
     private FloorPlanDto? _plan;
@@ -161,10 +166,11 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
     private bool _isLoading;
     private bool _isRouting;
 
-    public FloorPlanEditorViewModel(ISiteQueryService sites, IFloorPlanEditService edit)
+    public FloorPlanEditorViewModel(ISiteQueryService sites, IFloorPlanEditService edit, ISiteCommandService? siteCommands = null)
     {
         _sites = sites;
         _edit = edit;
+        _siteCommands = siteCommands;
     }
 
     /// <summary>Reglas activas (enlazable con x:Bind).</summary>
@@ -458,7 +464,24 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
         try
         {
-            await _edit.MoveRackAsync(_plan.FloorId, rackId, position, rotationDeg, ct).ConfigureAwait(true);
+            var placement = _plan.Racks.FirstOrDefault(r => r.RackId == rackId);
+            if (_siteCommands is { } commands && placement is not null)
+            {
+                var updated = placement with { Position = position, RotationDeg = rotationDeg };
+                var result = await commands.PlaceRackAsync(_plan.FloorId, updated, ct).ConfigureAwait(true);
+                if (result.Failed)
+                {
+                    ErrorText = result.ErrorMessage ?? "No se pudo mover el rack.";
+                    return false;
+                }
+
+                _plan = _plan with { Racks = _plan.Racks.Select(r => r.RackId == rackId ? updated : r).ToArray() };
+            }
+            else
+            {
+                await _edit.MoveRackAsync(_plan.FloorId, rackId, position, rotationDeg, ct).ConfigureAwait(true);
+            }
+
             StatusText = string.Create(CultureInfo.CurrentCulture, $"Rack movido a ({position.X:0}, {position.Y:0}) · {rotationDeg:0}°");
             return true;
         }

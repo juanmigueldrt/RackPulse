@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.OutletEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nueva roseta"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    Opened="OnOpened"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="520" Spacing="14">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Margin="0,-8,0,0"
+                TextWrapping="WrapWholeWords"
+                Text="Documenta una roseta de pared y, si quieres, cabléala ya con su patch panel y su equipo final." />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Código *" />
+                    <TextBox
+                        x:Name="CodeBox"
+                        MaxLength="32"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="R-101"
+                        AutomationProperties.Name="Código de la roseta" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Etiqueta" />
+                    <TextBox x:Name="LabelBox" MaxLength="64" PlaceholderText="Doble · voz/datos" AutomationProperties.Name="Etiqueta" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Planta *" />
+                    <TextBox x:Name="FloorBox" MaxLength="48" PlaceholderText="Planta 1" AutomationProperties.Name="Planta" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Sala" />
+                    <TextBox x:Name="RoomBox" MaxLength="48" PlaceholderText="Oficina abierta" AutomationProperties.Name="Sala" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Puesto" />
+                    <TextBox x:Name="WorkstationBox" MaxLength="32" PlaceholderText="P-12" AutomationProperties.Name="Puesto" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Cableado rápido -->
+            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Margin="0,4,0,0" Text="CABLEADO RÁPIDO (OPCIONAL)" />
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Patch panel · puerto (cableado estructurado)" />
+                <ComboBox
+                    x:Name="PanelPortCombo"
+                    HorizontalAlignment="Stretch"
+                    PlaceholderText="Cargando puertos…"
+                    AutomationProperties.Name="Puerto de patch panel" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Equipo final (conexión de usuario)" />
+                <ComboBox
+                    x:Name="EndpointCombo"
+                    HorizontalAlignment="Stretch"
+                    PlaceholderText="Cargando equipos…"
+                    AutomationProperties.Name="Equipo final" />
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

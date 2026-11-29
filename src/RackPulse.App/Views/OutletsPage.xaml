@@ -65,6 +65,14 @@
             </Setter>
         </Style>
 
+        <Style x:Key="RowActionButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
         <Style x:Key="OutletHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -78,6 +86,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="200" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
                 <TextBlock
                     Style="{StaticResource RpMonoTextStyle}"
@@ -111,6 +120,21 @@
                     VerticalAlignment="Center"
                     Visibility="{x:Bind HasNoEndpoint}"
                     Text="{x:Bind EndpointText}" />
+                <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="WireButton_Click"
+                            ToolTipService.ToolTip="Cablear (patch panel o equipo final)" AutomationProperties.Name="Cablear roseta">
+                        <FontIcon FontSize="12" Glyph="&#xE71B;" />
+                    </Button>
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="EditButton_Click"
+                            ToolTipService.ToolTip="Editar roseta" AutomationProperties.Name="Editar roseta">
+                        <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                    </Button>
+                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Click="DeleteButton_Click"
+                            ToolTipService.ToolTip="Eliminar roseta" AutomationProperties.Name="Eliminar roseta">
+                        <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                    </Button>
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -119,8 +143,22 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <!-- ORC-198: alta real de roseta. -->
+        <Button
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Style="{StaticResource RpPrimaryButtonStyle}"
+            Click="NewButton_Click"
+            AutomationProperties.Name="Nueva roseta">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <FontIcon FontSize="12" Glyph="&#xE710;" />
+                <TextBlock Text="Nueva roseta" />
+            </StackPanel>
+        </Button>
 
         <!-- Cabecera: título y contador -->
         <StackPanel Orientation="Horizontal" Spacing="12">
@@ -135,8 +173,10 @@
                 Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
         </StackPanel>
 
+        <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
+
         <!-- Búsqueda con icono de lupa -->
-        <Grid Grid.Row="1" Width="340" HorizontalAlignment="Left">
+        <Grid Grid.Row="2" Width="340" HorizontalAlignment="Left">
             <TextBox
                 Padding="34,6,6,6"
                 PlaceholderText="Buscar por código, ubicación, panel o equipo"
@@ -154,7 +194,7 @@
 
         <!-- Tabla -->
         <Border
-            Grid.Row="2"
+            Grid.Row="3"
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
             BorderThickness="{StaticResource RpBorderThickness}"
@@ -172,11 +212,13 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="200" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="96" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource OutletHeaderTextStyle}" Text="Código" />
                         <TextBlock Grid.Column="1" Style="{StaticResource OutletHeaderTextStyle}" Text="Ubicación" />
                         <TextBlock Grid.Column="2" Style="{StaticResource OutletHeaderTextStyle}" Text="Patch panel · Puerto" />
                         <TextBlock Grid.Column="3" Style="{StaticResource OutletHeaderTextStyle}" Text="Equipo conectado" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource OutletHeaderTextStyle}" Text="Acciones" />
                     </Grid>
                 </Border>
 

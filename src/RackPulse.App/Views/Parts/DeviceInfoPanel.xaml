@@ -223,6 +223,36 @@
                             Style="{StaticResource RpMonoTextStyle}"
                             Text="{x:Bind ViewModel.SelectedDevicePositionText, Mode=OneWay}" />
                     </Grid>
+
+                    <!-- Acciones del equipo (ORC-198): UpdateDeviceAsync / MoveDeviceAsync / DeleteDeviceAsync. -->
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="EditDeviceButton"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Height="30"
+                            Padding="10,0"
+                            Click="EditDeviceButton_Click"
+                            ToolTipService.ToolTip="Editar nombre, modelo, posición U o rack"
+                            AutomationProperties.Name="Editar o mover equipo">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                                <TextBlock Text="Editar / mover" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="DeleteDeviceButton"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Height="30"
+                            Padding="10,0"
+                            Click="DeleteDeviceButton_Click"
+                            ToolTipService.ToolTip="Eliminar el equipo y sus conexiones"
+                            AutomationProperties.Name="Eliminar equipo">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="12" Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
+                                <TextBlock Text="Eliminar" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
 
                 <Border

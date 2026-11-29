@@ -1,17 +1,31 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Views;
 
-/// <summary>Tabla de equipos finales con búsqueda y filtro por tipo (solo lectura).</summary>
+/// <summary>
+/// Tabla de equipos finales con búsqueda y filtro por tipo. ORC-198: nuevo / editar / eliminar con
+/// <see cref="IOutletEndpointCommandService"/> y «Conectar a roseta» con <see cref="IConnectionCommandService"/>; los avisos
+/// de IP / MAC duplicada y PoE salen en la InfoBar ámbar.
+/// </summary>
 public sealed partial class EndpointsPage : Page
 {
+    private readonly IInfrastructureCommandService _commands;
+    private readonly IRackQueryService _query;
+    private bool _dialogOpen;
+
     public EndpointsPage()
     {
         ViewModel = App.Services.GetRequiredService<EndpointsViewModel>();
+        _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
+        _query = App.Services.GetRequiredService<IRackQueryService>();
         InitializeComponent();
     }
 
@@ -28,5 +42,121 @@ public sealed partial class EndpointsPage : Page
         }
 
         await ViewModel.LoadCommand.ExecuteAsync(null);
+    }
+
+    private static EndpointRowItem? RowOf(object sender) => (sender as FrameworkElement)?.Tag as EndpointRowItem;
+
+    private void NewButton_Click(object sender, RoutedEventArgs e) => _ = EditAsync(null);
+
+    private void EditButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = EditAsync(row);
+        }
+    }
+
+    private void ConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = ConnectAsync(row);
+        }
+    }
+
+    private void DeleteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = DeleteAsync(row);
+        }
+    }
+
+    private async Task<bool> ShowDialogAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return false;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            dialog.XamlRoot = XamlRoot;
+            await CommandFeedback.ShowSafeAsync(dialog);
+            return true;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
+    private async Task EditAsync(EndpointRowItem? row)
+    {
+        var dialog = new EndpointEditDialog(_commands, _query, row?.Endpoint, ActualTheme);
+        if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
+        {
+            var name = result.Value?.Name ?? row?.Name ?? "equipo final";
+            CommandFeedback.ShowResult(StatusInfoBar, result, row is null ? $"Equipo final creado: {name}" : $"Equipo final actualizado: {name}");
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task ConnectAsync(EndpointRowItem row)
+    {
+        var dialog = new PortWiringDialog(_commands, _query, WiringSource.ForEndpoint(row.Endpoint), null, ActualTheme);
+        if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
+        {
+            CommandFeedback.ShowResult(StatusInfoBar, result, dialog.SuccessMessage);
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task DeleteAsync(EndpointRowItem row)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        bool accepted;
+        _dialogOpen = true;
+        try
+        {
+            accepted = await CommandFeedback.ConfirmAsync(
+                XamlRoot,
+                ActualTheme,
+                "Eliminar equipo final",
+                $"Se eliminará {row.Name} y su conexión con la roseta. Esta acción no se puede deshacer.",
+                "Eliminar");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            accepted = false;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (!accepted)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.DeleteEndpointAsync(row.Endpoint.Id);
+            CommandFeedback.ShowResult(StatusInfoBar, result, $"Equipo final eliminado: {row.Name}");
+            if (result.Succeeded)
+            {
+                await ViewModel.LoadCommand.ExecuteAsync(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar el equipo final", ex.Message);
+        }
     }
 }

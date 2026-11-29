@@ -1,17 +1,31 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Views;
 
-/// <summary>Tabla de rosetas de pared con búsqueda local (solo lectura).</summary>
+/// <summary>
+/// Tabla de rosetas de pared con búsqueda local. ORC-198: nueva / editar / eliminar con
+/// <see cref="IOutletEndpointCommandService"/> y cablear (patch panel ↔ roseta o roseta ↔ equipo final) con
+/// <see cref="IConnectionCommandService"/>; confirmaciones y avisos en la InfoBar.
+/// </summary>
 public sealed partial class OutletsPage : Page
 {
+    private readonly IInfrastructureCommandService _commands;
+    private readonly IRackQueryService _query;
+    private bool _dialogOpen;
+
     public OutletsPage()
     {
         ViewModel = App.Services.GetRequiredService<OutletsViewModel>();
+        _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
+        _query = App.Services.GetRequiredService<IRackQueryService>();
         InitializeComponent();
     }
 
@@ -28,5 +42,121 @@ public sealed partial class OutletsPage : Page
         }
 
         await ViewModel.LoadCommand.ExecuteAsync(null);
+    }
+
+    private static OutletRowItem? RowOf(object sender) => (sender as FrameworkElement)?.Tag as OutletRowItem;
+
+    private void NewButton_Click(object sender, RoutedEventArgs e) => _ = EditAsync(null);
+
+    private void EditButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = EditAsync(row);
+        }
+    }
+
+    private void WireButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = WireAsync(row);
+        }
+    }
+
+    private void DeleteButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            _ = DeleteAsync(row);
+        }
+    }
+
+    private async Task<bool> ShowDialogAsync(ContentDialog dialog)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return false;
+        }
+
+        _dialogOpen = true;
+        try
+        {
+            dialog.XamlRoot = XamlRoot;
+            await CommandFeedback.ShowSafeAsync(dialog);
+            return true;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
+    private async Task EditAsync(OutletRowItem? row)
+    {
+        var dialog = new OutletEditDialog(_commands, _commands, _query, row?.Outlet, ActualTheme);
+        if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
+        {
+            var code = result.Value?.Code ?? row?.Code ?? "roseta";
+            CommandFeedback.ShowResult(StatusInfoBar, result, row is null ? $"Roseta creada: {code}" : $"Roseta actualizada: {code}", dialog.ExtraWarnings);
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task WireAsync(OutletRowItem row)
+    {
+        var dialog = new PortWiringDialog(_commands, _query, WiringSource.ForOutlet(row.Outlet), null, ActualTheme);
+        if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
+        {
+            CommandFeedback.ShowResult(StatusInfoBar, result, dialog.SuccessMessage);
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task DeleteAsync(OutletRowItem row)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        bool accepted;
+        _dialogOpen = true;
+        try
+        {
+            accepted = await CommandFeedback.ConfirmAsync(
+                XamlRoot,
+                ActualTheme,
+                "Eliminar roseta",
+                $"Se eliminará la roseta {row.Code} y su cableado (patch panel y equipo final). Esta acción no se puede deshacer.",
+                "Eliminar");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            accepted = false;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (!accepted)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.DeleteOutletAsync(row.Outlet.Id);
+            CommandFeedback.ShowResult(StatusInfoBar, result, $"Roseta eliminada: {row.Code}");
+            if (result.Succeeded)
+            {
+                await ViewModel.LoadCommand.ExecuteAsync(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar la roseta", ex.Message);
+        }
     }
 }

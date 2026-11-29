@@ -6,12 +6,18 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Chassis;
+using RackPulse.App.Controls.Rack;
 using RackPulse.App.Controls.Tooltip;
 using RackPulse.App.Diagnostics;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Validation;
 
 namespace RackPulse.App.Views;
 
@@ -46,6 +52,15 @@ public sealed partial class RackDetailPage : Page
     private PortTooltipHost? _tooltipHost;
     private Window? _hostWindow;
 
+    // ORC-198: comandos reales (SQLite), diálogos y tooltip interactivo.
+    private readonly IInfrastructureCommandService _commands;
+    private readonly IRackQueryService _rackQuery;
+    private readonly IDeviceLibraryService? _library;
+    private readonly IInfrastructureJsonPortService? _jsonPort;
+    private readonly NativeJsonFilePickerService _jsonPicker = new();
+    private PortId? _tooltipPortId;
+    private bool _dialogOpen;
+
     // Estado del salto con foco (ORC-201).
     private enum FocusStage { None, WaitingLayout, WaitingView }
 
@@ -61,6 +76,10 @@ public sealed partial class RackDetailPage : Page
     {
         ViewModel = App.Services.GetRequiredService<RackDetailViewModel>();
         _navigation = App.Services.GetRequiredService<INavigationService>();
+        _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
+        _rackQuery = App.Services.GetRequiredService<IRackQueryService>();
+        _library = App.Services.GetService<IDeviceLibraryService>();
+        _jsonPort = App.Services.GetService<IInfrastructureJsonPortService>();
         InitializeComponent();
 
         // ORC-173: botón «Barrido de hover», solo con RACKPULSE_PERF=1 (ADR-002 §9).
@@ -84,6 +103,12 @@ public sealed partial class RackDetailPage : Page
         var loadProbe = PerfProbe.Begin("rack.load");
 
         AttachCanvas();
+
+        // M3-06 / ORC-198: refresco inmediato del lienzo y del tooltip al invalidarse las trazas.
+        if (DispatcherQueue is { } queue)
+        {
+            ViewModel.StartListening(queue);
+        }
 
         // RackId suelto (botones existentes) o RackNavigationRequest (Ctrl+K, ORC-201).
         RackId rackId;
@@ -130,6 +155,9 @@ public sealed partial class RackDetailPage : Page
 
         CancelFocus();
 
+        // Sin fugas: el origen de invalidación es un singleton.
+        ViewModel.StopListening();
+
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = null;
@@ -159,8 +187,16 @@ public sealed partial class RackDetailPage : Page
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
 
         // ORC-172: un único PortTooltipHost por lienzo (ADR-002 §1).
-        _tooltipHost = new PortTooltipHost(RackCanvasControl);
+        // ORC-203 / ORC-198: acciones rápidas «Cablear / Editar» y «Liberar» activas en el detalle de rack
+        // (TooltipGalleryPage las mantiene en false).
+        _tooltipHost = new PortTooltipHost(RackCanvasControl) { ShowQuickActions = true };
         _tooltipHost.Closed += TooltipHost_Closed;
+        _tooltipHost.WirePortRequested += TooltipHost_WirePortRequested;
+        _tooltipHost.FreePortRequested += TooltipHost_FreePortRequested;
+        RackCanvasControl.RackContextRequested += RackCanvasControl_ContextRequested;
+        ViewModel.Refreshed += ViewModel_Refreshed;
+        DeviceInfo.EditDeviceRequested += DeviceInfo_EditDeviceRequested;
+        DeviceInfo.DeleteDeviceRequested += DeviceInfo_DeleteDeviceRequested;
         RackCanvasControl.PortHoverStarted += RackCanvasControl_PortHoverStarted;
         RackCanvasControl.PortHoverEnded += RackCanvasControl_PortHoverEnded;
         Unloaded += RackDetailPage_Unloaded;
@@ -195,9 +231,16 @@ public sealed partial class RackDetailPage : Page
             _hostWindow = null;
         }
 
+        RackCanvasControl.RackContextRequested -= RackCanvasControl_ContextRequested;
+        ViewModel.Refreshed -= ViewModel_Refreshed;
+        DeviceInfo.EditDeviceRequested -= DeviceInfo_EditDeviceRequested;
+        DeviceInfo.DeleteDeviceRequested -= DeviceInfo_DeleteDeviceRequested;
+
         if (_tooltipHost is not null)
         {
             _tooltipHost.Closed -= TooltipHost_Closed;
+            _tooltipHost.WirePortRequested -= TooltipHost_WirePortRequested;
+            _tooltipHost.FreePortRequested -= TooltipHost_FreePortRequested;
             _tooltipHost.CloseNow();
             _tooltipHost.Dispose();
             _tooltipHost = null;
@@ -222,13 +265,18 @@ public sealed partial class RackDetailPage : Page
             trace = new PortTraceDto(e.PortId, Array.Empty<TraceHopDto>(), TraceCompleteness.Free, null);
         }
 
+        _tooltipPortId = e.PortId;
         _tooltipHost.Show(trace, e.Anchor, e.AnchorBounds);
     }
 
     // Cierre diferido de 80 ms: el resaltado se mantiene hasta Closed para no parpadear.
     private void RackCanvasControl_PortHoverEnded(object? sender, PortHoverEventArgs e) => _tooltipHost?.RequestHide();
 
-    private void TooltipHost_Closed(object? sender, EventArgs e) => RackCanvasControl.ClearAllPortHighlights();
+    private void TooltipHost_Closed(object? sender, EventArgs e)
+    {
+        _tooltipPortId = null;
+        RackCanvasControl.ClearAllPortHighlights();
+    }
 
     private void HostWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
@@ -446,7 +494,10 @@ public sealed partial class RackDetailPage : Page
         }
 
         RackCanvasControl.SetPortHighlight(id, true);
-        _tooltipHost.Show(trace, anchor, bounds);
+
+        // ORC-203: anclado (no se cierra por tiempo) para que el usuario llegue a las acciones rápidas.
+        _tooltipPortId = id;
+        _tooltipHost.ShowPinned(trace, anchor, bounds);
     }
 
 

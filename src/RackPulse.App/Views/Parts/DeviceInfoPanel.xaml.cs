@@ -29,6 +29,16 @@ public sealed partial class DeviceInfoPanel : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
+    /// <summary>El usuario pulsa «Editar / mover» en la ficha del equipo seleccionado (ORC-198).</summary>
+    public event EventHandler? EditDeviceRequested;
+
+    /// <summary>El usuario pulsa «Eliminar» en la ficha del equipo seleccionado (ORC-198).</summary>
+    public event EventHandler? DeleteDeviceRequested;
+
+    private void EditDeviceButton_Click(object sender, RoutedEventArgs e) => EditDeviceRequested?.Invoke(this, EventArgs.Empty);
+
+    private void DeleteDeviceButton_Click(object sender, RoutedEventArgs e) => DeleteDeviceRequested?.Invoke(this, EventArgs.Empty);
+
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((DeviceInfoPanel)d).Bindings.Update();
 }

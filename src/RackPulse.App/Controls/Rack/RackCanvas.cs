@@ -94,6 +94,7 @@ public sealed partial class RackCanvas : Canvas
         PointerExited += OnCanvasPointerExited;
         PointerCanceled += OnCanvasPointerExited;
         Tapped += OnCanvasTapped;
+        RightTapped += OnCanvasRightTapped;
         ActualThemeChanged += OnActualThemeChanged;
         Loaded += OnLoaded;
     }
@@ -103,6 +104,12 @@ public sealed partial class RackCanvas : Canvas
 
     /// <summary>Se lanza al hacer clic en un puerto.</summary>
     public event EventHandler<PortId>? PortSelected;
+
+    /// <summary>
+    /// Clic secundario sobre un chasis (ORC-198): el equipo queda seleccionado y, si el clic cae en un puerto, se
+    /// informa del puerto (hit-testing O(1) del Plan B) para abrir el menú contextual de cableado.
+    /// </summary>
+    public event EventHandler<RackContextRequestedEventArgs>? RackContextRequested;
 
     /// <summary>
     /// Se lanza cuando el puntero entra en un puerto (o con <see cref="ProbeHover"/>), con el resaltado
@@ -564,6 +571,22 @@ public sealed partial class RackCanvas : Canvas
             PortSelected?.Invoke(this, selectedPort);
         }
 
+        e.Handled = true;
+    }
+
+    private void OnCanvasRightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        var position = e.GetPosition(this);
+        var slot = FindSlotAt(position.Y);
+        if (slot is null)
+        {
+            return;
+        }
+
+        var portId = slot.Chassis.HitTestPort(e.GetPosition(slot.Chassis));
+        SelectedDeviceId = slot.Device.Id;
+        DeviceInvoked?.Invoke(this, slot.Device.Id);
+        RackContextRequested?.Invoke(this, new RackContextRequestedEventArgs(slot.Device.Id, portId, position));
         e.Handled = true;
     }
 

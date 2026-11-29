@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RackPulse.App.Controls.FloorPlan;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -17,6 +18,9 @@ public sealed partial class RackOnPlanViewModel : ObservableObject
     private readonly ISiteQueryService _sites;
     private readonly IFloorPlanEditService _edit;
     private readonly IRackQueryService _racks;
+
+    // ORC-198: el giro persiste con ISiteCommandService (valida, actividad, invalida); sin él, IFloorPlanEditService.
+    private readonly ISiteCommandService? _siteCommands;
     private int _loadVersion;
 
     private FloorPlanDto? _plan;
@@ -28,11 +32,12 @@ public sealed partial class RackOnPlanViewModel : ObservableObject
     private bool _isLoading;
     private string? _errorText;
 
-    public RackOnPlanViewModel(ISiteQueryService sites, IFloorPlanEditService edit, IRackQueryService racks)
+    public RackOnPlanViewModel(ISiteQueryService sites, IFloorPlanEditService edit, IRackQueryService racks, ISiteCommandService? siteCommands = null)
     {
         _sites = sites;
         _edit = edit;
         _racks = racks;
+        _siteCommands = siteCommands;
     }
 
     /// <summary>Plano cargado, o nulo.</summary>
@@ -262,8 +267,21 @@ public sealed partial class RackOnPlanViewModel : ObservableObject
         var rotation = RackPlacementLayer.NormalizeRotation(rack.RotationDeg + 90);
         try
         {
-            await _edit.MoveRackAsync(_plan.FloorId, rack.RackId, rack.Position, rotation, ct).ConfigureAwait(true);
             var updated = rack with { RotationDeg = rotation };
+            if (_siteCommands is { } commands)
+            {
+                var result = await commands.PlaceRackAsync(_plan.FloorId, updated, ct).ConfigureAwait(true);
+                if (result.Failed)
+                {
+                    ErrorText = result.ErrorMessage ?? "No se pudo girar el rack.";
+                    return null;
+                }
+            }
+            else
+            {
+                await _edit.MoveRackAsync(_plan.FloorId, rack.RackId, rack.Position, rotation, ct).ConfigureAwait(true);
+            }
+
             var racks = _plan.Racks.Select(r => r.RackId == rack.RackId ? updated : r).ToArray();
             _plan = _plan with { Racks = racks };
             SelectedRack = updated;

@@ -2,16 +2,25 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Dialogs;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts.Commands;
 
 namespace RackPulse.App.Views;
 
-/// <summary>Lista de racks en rejilla adaptable de tarjetas.</summary>
+/// <summary>
+/// Lista de racks en rejilla adaptable de tarjetas. ORC-198: «Nuevo rack» y el menú contextual de cada tarjeta
+/// (editar / eliminar) persisten en SQLite con <see cref="IRackCommandService"/>.
+/// </summary>
 public sealed partial class RacksPage : Page
 {
+    private readonly IRackCommandService _commands;
+    private bool _dialogOpen;
+
     public RacksPage()
     {
         ViewModel = App.Services.GetRequiredService<RacksViewModel>();
+        _commands = App.Services.GetRequiredService<IRackCommandService>();
         InitializeComponent();
     }
 
@@ -28,6 +37,117 @@ public sealed partial class RacksPage : Page
         if (sender is FrameworkElement { DataContext: RackCardItem item })
         {
             ViewModel.OpenRackCommand.Execute(item.Rack);
+        }
+    }
+
+    private void OpenMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RackCardItem item })
+        {
+            ViewModel.OpenRackCommand.Execute(item.Rack);
+        }
+    }
+
+    private void NewRackButton_Click(object sender, RoutedEventArgs e) => _ = EditRackAsync(null);
+
+    private void EditMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RackCardItem item })
+        {
+            _ = EditRackAsync(item);
+        }
+    }
+
+    private void DeleteMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RackCardItem item })
+        {
+            _ = DeleteRackAsync(item);
+        }
+    }
+
+    private async Task EditRackAsync(RackCardItem? item)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        var rack = item?.Rack;
+        var dialog = new RackEditDialog(
+            _commands,
+            rack is null ? null : (rack.Id, rack.Name, rack.Location, rack.HeightU),
+            ActualTheme)
+        {
+            XamlRoot = XamlRoot,
+        };
+
+        _dialogOpen = true;
+        try
+        {
+            await CommandFeedback.ShowSafeAsync(dialog);
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (dialog.Result is { } result)
+        {
+            var name = result.Value?.Name ?? rack?.Name ?? "rack";
+            CommandFeedback.ShowResult(StatusInfoBar, result, rack is null ? $"Rack creado: {name}" : $"Rack actualizado: {name}");
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task DeleteRackAsync(RackCardItem item)
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        var rack = item.Rack;
+        var cascade = rack.DeviceCount > 0;
+        bool accepted;
+        _dialogOpen = true;
+        try
+        {
+            accepted = await CommandFeedback.ConfirmAsync(
+                XamlRoot,
+                ActualTheme,
+                "Eliminar rack",
+                cascade
+                    ? $"Se eliminará {rack.Name} con sus {rack.DeviceCount} equipos, sus puertos y todas sus conexiones. Esta acción no se puede deshacer."
+                    : $"Se eliminará {rack.Name}. Esta acción no se puede deshacer.",
+                "Eliminar");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            accepted = false;
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (!accepted)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.DeleteRackAsync(rack.Id, cascade);
+            CommandFeedback.ShowResult(StatusInfoBar, result, $"Rack eliminado: {rack.Name}");
+            if (result.Succeeded)
+            {
+                await ViewModel.LoadCommand.ExecuteAsync(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar el rack", ex.Message);
         }
     }
 }

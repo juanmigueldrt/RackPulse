@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.EndpointEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nuevo equipo final"
+    PrimaryButtonText="Guardar"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    Opened="OnOpened"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Width="520" Spacing="14">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Margin="0,-8,0,0"
+                TextWrapping="WrapWholeWords"
+                Text="Las IP / MAC duplicadas y el consumo PoE se avisan sin bloquear el guardado." />
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                    <TextBox
+                        x:Name="NameBox"
+                        MaxLength="64"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="PC-RECEPCION-01"
+                        AutomationProperties.Name="Nombre del equipo final" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Tipo *" />
+                    <ComboBox x:Name="KindCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Tipo de equipo final" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="IP" />
+                    <TextBox
+                        x:Name="IpBox"
+                        MaxLength="39"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="10.1.20.15"
+                        AutomationProperties.Name="Dirección IP" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="MAC" />
+                    <TextBox
+                        x:Name="MacBox"
+                        MaxLength="17"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        PlaceholderText="AA:BB:CC:DD:EE:FF"
+                        AutomationProperties.Name="Dirección MAC" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Usuario" />
+                    <TextBox x:Name="UserBox" MaxLength="64" PlaceholderText="Ana García" AutomationProperties.Name="Usuario" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Puesto" />
+                    <TextBox x:Name="WorkstationBox" MaxLength="32" PlaceholderText="P-12" AutomationProperties.Name="Puesto" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                </Grid.ColumnDefinitions>
+                <ToggleSwitch
+                    x:Name="PoeToggle"
+                    Header="Requiere PoE"
+                    OnContent="Alimentado por PoE"
+                    OffContent="Alimentación propia"
+                    Toggled="OnPoeToggled" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Consumo PoE (W)" />
+                    <NumberBox
+                        x:Name="PoeDrawBox"
+                        Minimum="0"
+                        Maximum="100"
+                        SpinButtonPlacementMode="Hidden"
+                        PlaceholderText="—"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        AutomationProperties.Name="Consumo PoE en vatios" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Roseta" />
+                <ComboBox
+                    x:Name="OutletCombo"
+                    HorizontalAlignment="Stretch"
+                    PlaceholderText="Cargando rosetas…"
+                    AutomationProperties.Name="Roseta a la que se conecta" />
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>
