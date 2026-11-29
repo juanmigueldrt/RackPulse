@@ -42,6 +42,7 @@ public sealed class PortTooltipHost : IDisposable
     private readonly KeyEventHandler _rootKeyDownHandler;
     private readonly PointerEventHandler _rootPointerPressedHandler;
     private Rect _lastAnchorBounds;
+    private Rect? _lastBandBounds;
     private bool _disposed;
     private bool _repositionQueued;
     private Size _lastPlacedSize;
@@ -62,8 +63,9 @@ public sealed class PortTooltipHost : IDisposable
         _rootKeyDownHandler = OnRootKeyDown;
         _rootPointerPressedHandler = OnRootPointerPressed;
 
-        // Interactivo: la tarjeta recibe el puntero. Queda a 8 px del puerto (TooltipPlacement), así que
-        // no intercepta el hit-testing del puerto; la sombra no es hit-testable.
+        // Interactivo: la tarjeta recibe el puntero. Queda fuera de la banda de puertos del equipo, a 12 px del
+        // chasis (TooltipPlacement, M3-06c / ORC-204), así que no intercepta el hit-testing de ningún puerto del
+        // rack al recorrerlos; la sombra no es hit-testable.
         _tooltip = new PortTraceTooltip
         {
             IsHitTestVisible = true,
@@ -128,8 +130,9 @@ public sealed class PortTooltipHost : IDisposable
     /// <summary>
     /// Muestra (o mueve) el tooltip junto a un puerto. Si <paramref name="localBounds"/> está presente es el
     /// rectángulo del puerto en coordenadas de <paramref name="anchor"/> (Plan B: el ancla es el chasis y el
-    /// puerto es una celda de composición); si no, se usa el ancla completa. El tooltip queda a 8 px del puerto
-    /// sin taparlo (<see cref="TooltipPlacement"/>).
+    /// puerto es una celda de composición) y el ancla completa es la banda del equipo: el tooltip se coloca fuera
+    /// de ella, a <see cref="TooltipPlacement.DefaultBandClearance"/> px del chasis, para no tapar puertos vecinos
+    /// (M3-06c / ORC-204). Si no, se usa el ancla completa como puerto y el tooltip queda a 8 px de él.
     /// </summary>
     public void Show(PortTraceDto trace, FrameworkElement anchor, Rect? localBounds)
     {
@@ -140,11 +143,17 @@ public sealed class PortTooltipHost : IDisposable
         }
 
         Rect bounds;
+        Rect? band = null;
         try
         {
             // Incluye la escala del zoom del ScrollViewer: coordenadas de ventana.
-            var local = localBounds ?? new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight);
-            bounds = anchor.TransformToVisual(null).TransformBounds(local);
+            var transform = anchor.TransformToVisual(null);
+            var full = new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight);
+            bounds = transform.TransformBounds(localBounds ?? full);
+            if (localBounds is not null)
+            {
+                band = transform.TransformBounds(full);
+            }
         }
         catch (ArgumentException)
         {
@@ -152,11 +161,18 @@ public sealed class PortTooltipHost : IDisposable
             return;
         }
 
-        Show(trace, bounds);
+        Show(trace, bounds, band);
     }
 
     /// <summary>Muestra (o mueve) el tooltip junto a un rectángulo de puerto en coordenadas de ventana.</summary>
-    public void Show(PortTraceDto trace, Rect portBoundsInWindow)
+    public void Show(PortTraceDto trace, Rect portBoundsInWindow) => Show(trace, portBoundsInWindow, null);
+
+    /// <summary>
+    /// Muestra (o mueve) el tooltip junto a un puerto en coordenadas de ventana. Con
+    /// <paramref name="bandBoundsInWindow"/> (el chasis del equipo) el tooltip se coloca fuera de esa banda.
+    /// Apertura y recolocación inmediatas (0 ms), también al pasar de un puerto a otro con el tooltip abierto.
+    /// </summary>
+    public void Show(PortTraceDto trace, Rect portBoundsInWindow, Rect? bandBoundsInWindow)
     {
         ArgumentNullException.ThrowIfNull(trace);
         if (_disposed)
@@ -184,6 +200,7 @@ public sealed class PortTooltipHost : IDisposable
         SyncTheme();
         _tooltip.SetTrace(trace);
         _lastAnchorBounds = portBoundsInWindow;
+        _lastBandBounds = bandBoundsInWindow;
         Reposition();
 
         if (!_popup.IsOpen)
@@ -315,7 +332,9 @@ public sealed class PortTooltipHost : IDisposable
             size = _tooltip.DesiredSize;
         }
 
-        var offset = TooltipPlacement.ComputeOffset(_lastAnchorBounds, size, root.Size);
+        var offset = _lastBandBounds is { } band
+            ? TooltipPlacement.ComputeOffset(_lastAnchorBounds, band, size, root.Size)
+            : TooltipPlacement.ComputeOffset(_lastAnchorBounds, size, root.Size);
         if (Math.Abs(_popup.HorizontalOffset - offset.X) > 0.5)
         {
             _popup.HorizontalOffset = offset.X;

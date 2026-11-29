@@ -70,6 +70,67 @@ public static class TooltipPlacement
         return new Point(Clamp(x, minX, maxX), Clamp(a.Top, minY, maxY));
     }
 
+    /// <summary>Separación por defecto entre la banda del equipo y el tooltip (M3-06c / ORC-204).</summary>
+    public const double DefaultBandClearance = 12;
+
+    /// <summary>
+    /// Igual que <see cref="ComputeOffset(Rect, Size, Size, double, double)"/>, pero el tooltip se coloca fuera de
+    /// la banda horizontal de puertos del equipo (<paramref name="bandBoundsInWindow"/>, el chasis completo)
+    /// para no tapar los puertos vecinos (M3-06c / ORC-204).
+    /// </summary>
+    /// <remarks>
+    /// Orden: a la derecha del chasis y a la izquierda del chasis, con <paramref name="bandClearance"/> de
+    /// separación y alineado arriba con el puerto. Como todos los equipos de un rack comparten la misma banda
+    /// horizontal, en esas dos posiciones el tooltip no cubre ningún puerto del rack. Si no cabe a ningún lado
+    /// (ventana muy estrecha) se usa la colocación junto al puerto.
+    /// </remarks>
+    /// <param name="anchorBoundsInWindow">Rectángulo del puerto en coordenadas de ventana.</param>
+    /// <param name="bandBoundsInWindow">Rectángulo del chasis que contiene el puerto, en coordenadas de ventana.</param>
+    /// <param name="tooltipSize">Tamaño deseado del tooltip.</param>
+    /// <param name="viewportSize">Tamaño de la ventana (o de la raíz XAML).</param>
+    /// <param name="bandClearance">Separación entre el borde del chasis y el tooltip.</param>
+    /// <param name="gap">Separación junto al puerto en la colocación de reserva.</param>
+    /// <param name="margin">Margen mínimo respecto a los bordes de la ventana.</param>
+    public static Point ComputeOffset(
+        Rect anchorBoundsInWindow,
+        Rect bandBoundsInWindow,
+        Size tooltipSize,
+        Size viewportSize,
+        double bandClearance = DefaultBandClearance,
+        double gap = 8,
+        double margin = 8)
+    {
+        var a = anchorBoundsInWindow;
+        var band = bandBoundsInWindow;
+        if (band.IsEmpty || !(band.Width > 0))
+        {
+            return ComputeOffset(a, tooltipSize, viewportSize, gap, margin);
+        }
+
+        var w = Sanitize(tooltipSize.Width);
+        var h = Sanitize(tooltipSize.Height);
+        var vw = Sanitize(viewportSize.Width);
+        var vh = Sanitize(viewportSize.Height);
+        var y = Clamp(a.Top, margin, vh - h - margin);
+
+        // 1. A la derecha del chasis.
+        var rightX = Math.Max(band.Right, a.Right) + bandClearance;
+        if (rightX + w + margin <= vw)
+        {
+            return new Point(rightX, y);
+        }
+
+        // 2. A la izquierda del chasis.
+        var leftX = Math.Min(band.Left, a.Left) - bandClearance - w;
+        if (leftX >= margin)
+        {
+            return new Point(leftX, y);
+        }
+
+        // 3. Reserva: junto al puerto (puede tapar puertos vecinos).
+        return ComputeOffset(a, tooltipSize, viewportSize, gap, margin);
+    }
+
     // Si el tooltip es mayor que la ventana (max < min) se ancla al margen inicial.
     private static double Clamp(double value, double min, double max)
     {
