@@ -1,0 +1,128 @@
+using Microsoft.EntityFrameworkCore;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
+using RackPulse.Data.Entities;
+using RackPulse.Data.Persistence;
+
+namespace RackPulse.Data.Services;
+
+/// <summary><see cref="ISiteQueryService"/> sobre SQLite: locales, plantas y plano completo de una planta.</summary>
+public sealed class SqliteSiteQueryService : ISiteQueryService
+{
+    private readonly IDbContextFactory<RackPulseDbContext> _factory;
+
+    /// <summary>Crea el servicio.</summary>
+    /// <param name="factory">Fábrica de contextos.</param>
+    public SqliteSiteQueryService(IDbContextFactory<RackPulseDbContext> factory)
+        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<SiteDto>> GetSitesAsync(CancellationToken ct = default)
+        => _factory.ReadAsync<IReadOnlyList<SiteDto>>(async (db, token) =>
+        {
+            var sites = await db.Sites.OrderBy(s => s.SortOrder).ToListAsync(token).ConfigureAwait(false);
+            var floors = await db.Floors.Select(f => new { f.Id, f.SiteId }).ToListAsync(token).ConfigureAwait(false);
+            var racks = await db.Racks
+                .Where(r => r.FloorId != null && r.PlanX != null && r.PlanY != null)
+                .GroupBy(r => r.FloorId!.Value)
+                .Select(g => new { FloorId = g.Key, Count = g.Count() })
+                .ToListAsync(token).ConfigureAwait(false);
+            var outlets = await db.Outlets
+                .Where(o => o.FloorId != null && o.PlanX != null && o.PlanY != null)
+                .GroupBy(o => o.FloorId!.Value)
+                .Select(g => new { FloorId = g.Key, Count = g.Count() })
+                .ToListAsync(token).ConfigureAwait(false);
+
+            var siteOfFloor = floors.ToDictionary(f => f.Id, f => f.SiteId);
+            var rackCount = new Dictionary<Guid, int>();
+            foreach (var r in racks) if (siteOfFloor.TryGetValue(r.FloorId, out var s)) rackCount[s] = rackCount.GetValueOrDefault(s) + r.Count;
+            var outletCount = new Dictionary<Guid, int>();
+            foreach (var o in outlets) if (siteOfFloor.TryGetValue(o.FloorId, out var s)) outletCount[s] = outletCount.GetValueOrDefault(s) + o.Count;
+            var floorCount = floors.GroupBy(f => f.SiteId).ToDictionary(g => g.Key, g => g.Count());
+
+            return sites.Select(s => new SiteDto(
+                new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
+                floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), s.Notes)).ToArray();
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<FloorDto>> GetFloorsAsync(SiteId siteId, CancellationToken ct = default)
+        => _factory.ReadAsync<IReadOnlyList<FloorDto>>(async (db, token) =>
+        {
+            var floors = await db.Floors.Where(f => f.SiteId == siteId.Value).OrderBy(f => f.Level).ToListAsync(token).ConfigureAwait(false);
+            return floors.Select(ToDto).ToArray();
+        }, ct);
+
+    /// <inheritdoc />
+    public Task<FloorPlanDto?> GetFloorPlanAsync(FloorId floorId, CancellationToken ct = default)
+        => _factory.ReadAsync((db, token) => BuildPlanAsync(db, floorId.Value, token), ct);
+
+    /// <summary>Construye el plano de una planta en el contexto dado (cinco consultas, sin N+1).</summary>
+    /// <param name="db">Contexto.</param>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El plano, o nulo si no existe la planta.</returns>
+    internal static async Task<FloorPlanDto?> BuildPlanAsync(RackPulseDbContext db, Guid floorId, CancellationToken ct)
+    {
+        var floor = await db.Floors.Where(f => f.Id == floorId)
+            .Select(f => new { Floor = f, SiteName = f.Site!.Name })
+            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (floor is null) return null;
+
+        var rooms = await db.Rooms.Where(r => r.FloorId == floorId).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
+        var racks = await db.Racks.Where(r => r.FloorId == floorId && r.PlanX != null && r.PlanY != null).ToListAsync(ct).ConfigureAwait(false);
+        var outlets = await db.Outlets
+            .Where(o => o.FloorId == floorId && o.PlanX != null && o.PlanY != null)
+            .Select(o => new
+            {
+                o.Id,
+                o.Code,
+                o.PlanX,
+                o.PlanY,
+                o.RoomId,
+                EndpointName = db.Connections
+                    .Where(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId == o.Id)
+                    .Select(c => c.ToEndpoint!.Name)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ct).ConfigureAwait(false);
+        var runs = await db.CableRuns.Where(r => r.FloorId == floorId).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
+
+        var f = floor.Floor;
+        return new FloorPlanDto(
+            new FloorId(f.Id),
+            floor.SiteName,
+            f.Name,
+            f.PlanWidthPx,
+            f.PlanHeightPx,
+            f.PxPerMeter,
+            rooms.Select(ToDto).ToArray(),
+            racks.OrderBy(r => r.Name, StringComparer.Ordinal)
+                .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx))
+                .ToArray(),
+            outlets.OrderBy(o => o.Code, StringComparer.Ordinal)
+                .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName))
+                .ToArray(),
+            runs.Select(ToDto).ToArray());
+    }
+
+    /// <summary>Planta → DTO.</summary>
+    internal static FloorDto ToDto(FloorEntity f)
+        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter);
+
+    /// <summary>Habitación → DTO.</summary>
+    internal static RoomDto ToDto(RoomEntity r)
+        => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline));
+
+    /// <summary>Tendido → DTO.</summary>
+    internal static CableRunDto ToDto(CableRunEntity r) => new(
+        new CableRunId(r.Id),
+        r.FromPortId is { } p ? new PortId(p) : null,
+        r.ToOutletId is { } o ? new OutletId(o) : null,
+        PlanGeometry.ToPoints(r.Vertices),
+        r.FirstBend,
+        r.Label,
+        r.Category,
+        r.ColorTokenKey);
+}

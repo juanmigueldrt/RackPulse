@@ -36,6 +36,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RackPulse.Contracts\RackPulse.Contracts.csproj" />
-    <ProjectReference Include="..\RackPulse.Mock\RackPulse.Mock.csproj" />
+    <!-- Fase 2 (ORC-194): datos reales sobre SQLite + motor de trazabilidad. RackPulse.Mock ya no se referencia. -->
+    <ProjectReference Include="..\RackPulse.Core\RackPulse.Core.csproj" />
+    <ProjectReference Include="..\RackPulse.Data\RackPulse.Data.csproj" />
   </ItemGroup>
 </Project>

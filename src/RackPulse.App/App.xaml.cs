@@ -13,7 +13,8 @@ using RackPulse.App.ViewModels.Resources;
 using RackPulse.App.ViewModels.Settings;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.App.ViewModels.Users;
-using RackPulse.Mock;
+using RackPulse.Data.DependencyInjection;
+using RackPulse.Data.Persistence;
 
 namespace RackPulse.App;
 
@@ -24,10 +25,18 @@ public partial class App : Application
 {
     private Window? _window;
 
+    /// <summary>
+    /// Migración + semilla idempotente + precarga del grafo de trazabilidad (ORC-194). Arranca en el pool de hilos
+    /// desde el constructor para solaparse con el arranque de WinUI; <see cref="OnLaunched"/> la espera.
+    /// </summary>
+    private readonly Task<bool> _databaseReady;
+
     public App()
     {
         InitializeComponent();
         Services = ConfigureServices();
+        var services = Services;
+        _databaseReady = Task.Run(() => services.InitializeRackPulseDatabaseAsync());
     }
 
     /// <summary>Contenedor de servicios de la aplicación.</summary>
@@ -37,15 +46,24 @@ public partial class App : Application
     public static Window? MainWindow { get; private set; }
 
     /// <summary>
+    /// Base SQLite de las mediciones M2-11 (RACKPULSE_PERF=1): archivo aparte para que RACK-PERF-42U
+    /// (1.616 puertos) exista siempre en la medición y nunca se mezcle con los datos reales del usuario.
+    /// </summary>
+    private static string? PerfDatabasePath =>
+        string.Equals(Environment.GetEnvironmentVariable("RACKPULSE_PERF"), "1", StringComparison.Ordinal)
+            ? Path.Combine(RackPulseDbPaths.DefaultDataDirectory, "rackpulse-perf.db")
+            : null;
+
+    /// <summary>
     /// Único punto donde se elige la fuente de datos (ADR-001).
-    /// Fase 1: AddMockData(). Fase 2: AddSqliteData().
+    /// Fase 1: AddMockData(). Fase 2 (ORC-194): AddSqliteData().
     /// </summary>
     private static IServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
 
-        // Fuente de datos (ADR-001). Fase 2: sustituir por AddSqliteData().
-        services.AddMockData();
+        // Fuente de datos (ADR-001): SQLite en %LocalApplicationData%\RackPulse\rackpulse.db (ORC-194).
+        services.AddSqliteData(PerfDatabasePath);
 
         // Navegación, tema y ViewModels (ORC-160).
         services.AddSingleton<INavigationService, NavigationService>();
@@ -80,6 +98,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // La base debe estar migrada y sembrada antes de abrir la ventana. _databaseReady corre en el pool de
+        // hilos (Task.Run) y ninguna de sus continuaciones vuelve al SynchronizationContext de la UI, así que
+        // esperarla aquí de forma síncrona no puede interbloquear. Si falló, la excepción se relanza aquí.
+        _databaseReady.GetAwaiter().GetResult();
+
         _window = new MainWindow();
         MainWindow = _window;
         _window.Activate();

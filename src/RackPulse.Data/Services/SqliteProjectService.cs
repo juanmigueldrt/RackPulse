@@ -1,0 +1,141 @@
+using Microsoft.EntityFrameworkCore;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
+using RackPulse.Data.Entities;
+using RackPulse.Data.Persistence;
+
+namespace RackPulse.Data.Services;
+
+/// <summary><see cref="IProjectService"/> sobre SQLite: proyectos con sus vínculos ordenados a locales y racks.</summary>
+public sealed class SqliteProjectService : IProjectService
+{
+    private readonly IDbContextFactory<RackPulseDbContext> _factory;
+
+    /// <summary>Crea el servicio.</summary>
+    /// <param name="factory">Fábrica de contextos.</param>
+    public SqliteProjectService(IDbContextFactory<RackPulseDbContext> factory)
+        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(CancellationToken ct = default)
+        => _factory.ReadAsync((db, token) => LoadAsync(db, null, token), ct);
+
+    /// <inheritdoc />
+    public Task<ProjectDto?> GetProjectAsync(ProjectId projectId, CancellationToken ct = default)
+        => _factory.ReadAsync(async (db, token) => (await LoadAsync(db, projectId.Value, token).ConfigureAwait(false)).FirstOrDefault(), ct);
+
+    /// <inheritdoc />
+    public async Task<ProjectDto> SaveProjectAsync(ProjectDto project, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        if (string.IsNullOrWhiteSpace(project.Name)) throw new ArgumentException("El nombre del proyecto es obligatorio.", nameof(project));
+        var id = await _factory.WriteAsync(async (db, token) =>
+        {
+            var saved = project;
+            if (project.Id.Value == Guid.Empty)
+            {
+                var code = project.Code;
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    var year = project.Created.Year;
+                    var sameYear = await db.Projects.CountAsync(p => p.Created >= new DateOnly(year, 1, 1) && p.Created <= new DateOnly(year, 12, 31), token).ConfigureAwait(false);
+                    code = $"PRJ-{year}-{sameYear + 1:000}";
+                }
+                saved = project with { Id = new ProjectId(Guid.NewGuid()), Code = code };
+            }
+
+            var entity = await db.Projects.FirstOrDefaultAsync(p => p.Id == saved.Id.Value, token).ConfigureAwait(false);
+            var isNew = entity is null;
+            if (entity is null)
+            {
+                entity = new ProjectEntity { Id = saved.Id.Value };
+                db.Projects.Add(entity);
+            }
+            entity.Code = saved.Code;
+            entity.Name = saved.Name;
+            entity.Customer = saved.Customer;
+            entity.Created = saved.Created;
+            entity.Status = saved.Status;
+            entity.Summary = saved.Summary;
+
+            // Vínculos: se sustituyen por los del DTO (solo locales y racks existentes, en el orden recibido).
+            var siteIds = saved.SiteIds.Select(s => s.Value).Distinct().ToArray();
+            var rackIds = saved.RackIds.Select(r => r.Value).Distinct().ToArray();
+            var existingSites = (await db.Sites.Where(s => siteIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
+            var existingRacks = (await db.Racks.Where(r => rackIds.Contains(r.Id)).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
+            if (!isNew)
+            {
+                db.ProjectSites.RemoveRange(await db.ProjectSites.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
+                db.ProjectRacks.RemoveRange(await db.ProjectRacks.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
+            }
+            var i = 0;
+            foreach (var s in siteIds.Where(existingSites.Contains)) db.ProjectSites.Add(new ProjectSiteEntity { ProjectId = entity.Id, SiteId = s, SortOrder = i++ });
+            i = 0;
+            foreach (var r in rackIds.Where(existingRacks.Contains)) db.ProjectRacks.Add(new ProjectRackEntity { ProjectId = entity.Id, RackId = r, SortOrder = i++ });
+
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+                isNew ? "Proyecto creado" : "Proyecto editado", $"{saved.Code} · {saved.Name}", ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return entity.Id;
+        }, ct).ConfigureAwait(false);
+
+        return await GetProjectAsync(new ProjectId(id), ct).ConfigureAwait(false) ?? throw new InvalidOperationException("No se pudo guardar el proyecto.");
+    }
+
+    /// <inheritdoc />
+    public Task LinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
+        => RelinkAsync(projectId, siteId, link: true, ct);
+
+    /// <inheritdoc />
+    public Task UnlinkSiteAsync(ProjectId projectId, SiteId siteId, CancellationToken ct = default)
+        => RelinkAsync(projectId, siteId, link: false, ct);
+
+    private Task RelinkAsync(ProjectId projectId, SiteId siteId, bool link, CancellationToken ct)
+        => _factory.WriteAsync(async (db, token) =>
+        {
+            var project = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("No existe el proyecto.");
+            var site = await db.Sites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == siteId.Value, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("No existe el local.");
+            var existing = await db.ProjectSites.FirstOrDefaultAsync(l => l.ProjectId == project.Id && l.SiteId == site.Id, token).ConfigureAwait(false);
+            if ((existing is not null) == link) return;
+
+            if (link)
+            {
+                var order = await db.ProjectSites.Where(l => l.ProjectId == project.Id).Select(l => (int?)l.SortOrder).MaxAsync(token).ConfigureAwait(false) ?? -1;
+                db.ProjectSites.Add(new ProjectSiteEntity { ProjectId = project.Id, SiteId = site.Id, SortOrder = order + 1 });
+            }
+            else
+            {
+                db.ProjectSites.Remove(existing!);
+            }
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+                link ? $"Local vinculado: {site.Name}" : $"Local desvinculado: {site.Name}", $"{project.Code} · {project.Name}", ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+        }, ct);
+
+    private static async Task<IReadOnlyList<ProjectDto>> LoadAsync(RackPulseDbContext db, Guid? only, CancellationToken ct)
+    {
+        var projectsQuery = db.Projects.AsQueryable();
+        var sitesQuery = db.ProjectSites.AsQueryable();
+        var racksQuery = db.ProjectRacks.AsQueryable();
+        if (only is { } id)
+        {
+            projectsQuery = projectsQuery.Where(p => p.Id == id);
+            sitesQuery = sitesQuery.Where(l => l.ProjectId == id);
+            racksQuery = racksQuery.Where(l => l.ProjectId == id);
+        }
+        var projects = await projectsQuery.ToListAsync(ct).ConfigureAwait(false);
+        var sites = (await sitesQuery.ToListAsync(ct).ConfigureAwait(false)).ToLookup(l => l.ProjectId);
+        var racks = (await racksQuery.ToListAsync(ct).ConfigureAwait(false)).ToLookup(l => l.ProjectId);
+        return projects
+            .OrderBy(p => p.Created).ThenBy(p => p.Code, StringComparer.Ordinal)
+            .Select(p => new ProjectDto(
+                new ProjectId(p.Id), p.Code, p.Name, p.Customer,
+                sites[p.Id].OrderBy(l => l.SortOrder).Select(l => new SiteId(l.SiteId)).ToArray(),
+                racks[p.Id].OrderBy(l => l.SortOrder).Select(l => new RackId(l.RackId)).ToArray(),
+                p.Created, p.Status, p.Summary))
+            .ToArray();
+    }
+}
