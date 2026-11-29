@@ -90,6 +90,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
                 Name = name,
                 Kind = template.Kind,
                 Model = $"{template.Vendor} {template.Model}",
+                Manufacturer = template.Vendor,
                 PositionU = positionU,
                 HeightU = template.HeightU,
                 TemplateId = template.Id,
@@ -115,7 +116,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
 
             var facePorts = device.Ports.Where(p => p.Face == face).OrderBy(p => p.Number).ToList();
             return new RackDeviceDto(new DeviceId(device.Id), device.Name, device.Kind, device.Model, device.PositionU, device.HeightU,
-                facePorts.Select(SqliteRackQueryService.ToPortDto).ToArray());
+                facePorts.Select(SqliteRackQueryService.ToPortDto).ToArray(), DeviceInventory.ToDto(device));
         }, ct).ConfigureAwait(false);
         _graph.Invalidate();
         return result;

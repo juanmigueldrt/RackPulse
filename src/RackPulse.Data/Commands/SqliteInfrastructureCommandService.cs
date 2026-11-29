@@ -253,6 +253,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                     Notes = CommandGuard.Clean(command.Notes),
                     Ports = ports,
                 };
+                // P1 · ORC-211: el fabricante se persiste (antes solo se concatenaba en el modelo).
+                DeviceInventory.Apply(device, command.Inventory ?? new DeviceInventoryDto(plan.Template?.Vendor ?? string.Empty));
                 db.Devices.Add(device);
                 var front = ports.Count(p => p.Face == RackFace.Front);
                 var back = ports.Count - front;
@@ -307,6 +309,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 device.HeightU = command.HeightU;
                 device.PoeBudgetWatts = command.PoeBudgetWatts;
                 device.Notes = CommandGuard.Clean(command.Notes);
+                if (command.Inventory is { } inventory) DeviceInventory.Apply(device, inventory);
                 await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     changes.Count == 0 ? $"{device.Name} editado" : $"{device.Name} {string.Join(", ", changes)}", toRack, validation, token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);

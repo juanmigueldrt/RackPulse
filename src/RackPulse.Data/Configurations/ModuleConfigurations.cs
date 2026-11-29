@@ -161,6 +161,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserEntity>
         b.Property(x => x.Permissions).HasConversion<int>();
         b.Property(x => x.LastSeen).HasSortableConversion();
         b.Property(x => x.Scope).HasMaxLength(256);
+        b.Property(x => x.PasswordHash).HasMaxLength(256);
+        b.Property(x => x.ScopeLevel).HasConversion<string>().HasMaxLength(32);
         b.HasIndex(x => x.Email).IsUnique();
     }
 }

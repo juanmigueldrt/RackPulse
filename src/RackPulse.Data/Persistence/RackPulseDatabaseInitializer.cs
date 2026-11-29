@@ -15,6 +15,9 @@ public static class RackPulseDatabaseInitializer
     {
         ArgumentNullException.ThrowIfNull(db);
         await db.Database.MigrateAsync(ct).ConfigureAwait(false);
-        return await (seeder ?? new RackPulseDbSeeder()).SeedAsync(db, ct).ConfigureAwait(false);
+        var seeded = await (seeder ?? new RackPulseDbSeeder()).SeedAsync(db, ct).ConfigureAwait(false);
+        // P1: sala DEFAULT por planta y contraseñas demo en bases que ya existían (idempotente).
+        await P1DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
+        return seeded;
     }
 }

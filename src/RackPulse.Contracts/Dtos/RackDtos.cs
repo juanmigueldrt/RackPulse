@@ -38,6 +38,7 @@ public sealed record RackDetailDto(
 /// <param name="PositionU">Posición de la unidad más baja del equipo en el rack.</param>
 /// <param name="HeightU">Altura del equipo en unidades de rack (U).</param>
 /// <param name="Ports">Puertos del equipo.</param>
+/// <param name="Inventory">Datos de inventario (fabricante, n.º de serie, fechas), o nulo si no se han cargado (P1 · ORC-211).</param>
 public sealed record RackDeviceDto(
     DeviceId Id,
     string Name,
@@ -45,7 +46,8 @@ public sealed record RackDeviceDto(
     string Model,
     int PositionU,
     int HeightU,
-    IReadOnlyList<PortDto> Ports);
+    IReadOnlyList<PortDto> Ports,
+    DeviceInventoryDto? Inventory = null);
 
 /// <summary>Puerto de un equipo, con su posición en la rejilla del frontal.</summary>
 /// <param name="Id">Identificador del puerto.</param>

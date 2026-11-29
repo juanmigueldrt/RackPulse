@@ -288,12 +288,20 @@ namespace RackPulse.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("CommissionDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("HeightU")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Manufacturer")
+                        .IsRequired()
+                        .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Model")
@@ -315,7 +323,14 @@ namespace RackPulse.Data.Migrations
                     b.Property<int>("PositionU")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("PurchaseDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("RackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SerialNumber")
+                        .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("TemplateId")
@@ -425,6 +440,24 @@ namespace RackPulse.Data.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
+
+                    b.Property<double?>("FloorPlanHeightPx")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("FloorPlanImagePath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FloorPlanMediaType")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FloorPlanSourceFileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("FloorPlanWidthPx")
+                        .HasColumnType("REAL");
 
                     b.Property<int>("Level")
                         .HasColumnType("INTEGER");
@@ -831,6 +864,9 @@ namespace RackPulse.Data.Migrations
                     b.Property<double?>("PlanY")
                         .HasColumnType("REAL");
 
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("TEXT");
+
                     b.Property<double>("RotationDeg")
                         .HasColumnType("REAL");
 
@@ -840,6 +876,8 @@ namespace RackPulse.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("RoomId");
 
                     b.ToTable("Racks", null, t =>
                         {
@@ -886,6 +924,9 @@ namespace RackPulse.Data.Migrations
                     b.Property<Guid>("FloorId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -896,10 +937,20 @@ namespace RackPulse.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("OutlineJson");
 
+                    b.Property<string>("ShapeKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FloorId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Rooms_FloorId_Default")
+                        .HasFilter("\"IsDefault\" = 1");
 
                     b.HasIndex("FloorId", "Name")
                         .IsUnique();
@@ -1058,6 +1109,10 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Permissions")
                         .HasColumnType("INTEGER");
 
@@ -1068,6 +1123,14 @@ namespace RackPulse.Data.Migrations
 
                     b.Property<string>("Scope")
                         .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ScopeLevel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ScopeResourceId")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("SortOrder")

@@ -18,12 +18,15 @@ internal static class InfrastructureExportMapper
     {
         Id = e.Id, SiteId = e.SiteId, Name = e.Name, Level = e.Level,
         PlanWidthPx = e.PlanWidthPx, PlanHeightPx = e.PlanHeightPx, PxPerMeter = e.PxPerMeter,
+        FloorPlanImagePath = e.FloorPlanImagePath, FloorPlanSourceFileName = e.FloorPlanSourceFileName,
+        FloorPlanMediaType = e.FloorPlanMediaType, FloorPlanWidthPx = e.FloorPlanWidthPx, FloorPlanHeightPx = e.FloorPlanHeightPx,
     };
 
     public static RoomExportDto ToDto(RoomEntity e) => new()
     {
         Id = e.Id, FloorId = e.FloorId, Name = e.Name, Category = e.Category,
         Outline = e.Outline.Select(v => new PlanPointExportDto(v.X, v.Y)).ToArray(), SortOrder = e.SortOrder,
+        ShapeKind = e.ShapeKind, IsDefault = e.IsDefault,
     };
 
     public static DeviceTemplateExportDto ToDto(DeviceTemplateEntity e) => new()
@@ -54,13 +57,14 @@ internal static class InfrastructureExportMapper
     {
         Id = e.Id, Name = e.Name, Location = e.Location, HeightU = e.HeightU, FloorId = e.FloorId,
         PlanX = e.PlanX, PlanY = e.PlanY, RotationDeg = e.RotationDeg,
-        FootprintWidthPx = e.FootprintWidthPx, FootprintDepthPx = e.FootprintDepthPx,
+        FootprintWidthPx = e.FootprintWidthPx, FootprintDepthPx = e.FootprintDepthPx, RoomId = e.RoomId,
     };
 
     public static DeviceExportDto ToDto(DeviceEntity e) => new()
     {
         Id = e.Id, RackId = e.RackId, Name = e.Name, Kind = e.Kind, Model = e.Model, PositionU = e.PositionU,
         HeightU = e.HeightU, TemplateId = e.TemplateId, PoeBudgetWatts = e.PoeBudgetWatts, Notes = e.Notes,
+        Manufacturer = e.Manufacturer, SerialNumber = e.SerialNumber, PurchaseDate = e.PurchaseDate, CommissionDate = e.CommissionDate,
     };
 
     public static PortExportDto ToDto(PortEntity e) => new()
@@ -113,13 +117,20 @@ internal static class InfrastructureExportMapper
     {
         Id = d.Id, SiteId = d.SiteId, Name = d.Name ?? string.Empty, Level = d.Level,
         PlanWidthPx = d.PlanWidthPx, PlanHeightPx = d.PlanHeightPx, PxPerMeter = d.PxPerMeter,
+        FloorPlanImagePath = d.FloorPlanImagePath, FloorPlanSourceFileName = d.FloorPlanSourceFileName,
+        FloorPlanMediaType = d.FloorPlanMediaType, FloorPlanWidthPx = d.FloorPlanWidthPx, FloorPlanHeightPx = d.FloorPlanHeightPx,
     };
 
-    public static RoomEntity ToEntity(RoomExportDto d) => new()
+    public static RoomEntity ToEntity(RoomExportDto d)
     {
-        Id = d.Id, FloorId = d.FloorId, Name = d.Name ?? string.Empty, Category = d.Category ?? string.Empty,
-        Outline = (d.Outline ?? Array.Empty<PlanPointExportDto>()).Select(v => new PlanVertex(v.X, v.Y)).ToList(), SortOrder = d.SortOrder,
-    };
+        var outline = (d.Outline ?? Array.Empty<PlanPointExportDto>()).Select(v => new PlanVertex(v.X, v.Y)).ToList();
+        return new RoomEntity
+        {
+            Id = d.Id, FloorId = d.FloorId, Name = d.Name ?? string.Empty, Category = d.Category ?? string.Empty,
+            Outline = outline, SortOrder = d.SortOrder, IsDefault = d.IsDefault,
+            ShapeKind = d.ShapeKind ?? RackPulse.Core.Geometry.RoomGeometryHelper.ShapeOf(outline.Select(v => new RackPulse.Contracts.Dtos.PlanPoint(v.X, v.Y)).ToArray()),
+        };
+    }
 
     public static DeviceTemplateEntity ToEntity(DeviceTemplateExportDto d) => new()
     {
@@ -149,13 +160,14 @@ internal static class InfrastructureExportMapper
     {
         Id = d.Id, Name = d.Name ?? string.Empty, Location = d.Location ?? string.Empty, HeightU = d.HeightU, FloorId = d.FloorId,
         PlanX = d.PlanX, PlanY = d.PlanY, RotationDeg = d.RotationDeg,
-        FootprintWidthPx = d.FootprintWidthPx, FootprintDepthPx = d.FootprintDepthPx,
+        FootprintWidthPx = d.FootprintWidthPx, FootprintDepthPx = d.FootprintDepthPx, RoomId = d.RoomId,
     };
 
     public static DeviceEntity ToEntity(DeviceExportDto d) => new()
     {
         Id = d.Id, RackId = d.RackId, Name = d.Name ?? string.Empty, Kind = d.Kind, Model = d.Model ?? string.Empty,
         PositionU = d.PositionU, HeightU = d.HeightU, TemplateId = d.TemplateId, PoeBudgetWatts = d.PoeBudgetWatts, Notes = d.Notes,
+        Manufacturer = d.Manufacturer ?? string.Empty, SerialNumber = d.SerialNumber, PurchaseDate = d.PurchaseDate, CommissionDate = d.CommissionDate,
     };
 
     public static PortEntity ToEntity(PortExportDto d) => new()

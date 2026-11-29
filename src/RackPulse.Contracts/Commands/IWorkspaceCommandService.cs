@@ -121,6 +121,51 @@ public interface ISiteCommandService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Resultado.</returns>
     Task<CommandResult> DeleteCableRunAsync(FloorId floorId, CableRunId runId, CancellationToken ct = default);
+
+    // ---------------------------------------------------------------- P1 · ORC-208: plano subido y escala
+
+    /// <summary>Guarda (o quita, con <paramref name="image"/> nulo) el plano de fondo de una planta.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="image">Imagen renderizada, o nulo para quitarla.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La planta actualizada.</returns>
+    Task<CommandResult<FloorDto>> UpdateFloorPlanAsync(FloorId floorId, FloorPlanImageDraft? image, CancellationToken ct = default);
+
+    /// <summary>Cambia la escala (px/m) de una planta. Valida <paramref name="pxPerMeter"/> &gt; 0 y registra Actividad.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="pxPerMeter">Nueva escala.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La planta actualizada.</returns>
+    Task<CommandResult<FloorDto>> UpdateFloorScaleAsync(FloorId floorId, double pxPerMeter, CancellationToken ct = default);
+
+    // ---------------------------------------------------------------- P1 · ORC-212: geometría de salas y sala DEFAULT
+
+    /// <summary>Garantiza que la planta tenga su sala <c>DEFAULT</c> (idempotente).</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La sala DEFAULT (existente o creada).</returns>
+    Task<CommandResult<RoomDto>> EnsureDefaultRoomAsync(FloorId floorId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Cambia la geometría (rectángulo o polígono) de una habitación. Comprueba solapes con las demás (error o aviso según
+    /// <see cref="RoomGeometryDraft.RejectOverlaps"/>) y, si se pide, reasigna racks y rosetas de la planta.
+    /// La sala DEFAULT no admite geometría.
+    /// </summary>
+    /// <param name="roomId">Habitación.</param>
+    /// <param name="geometry">Nueva geometría.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La habitación, los solapes y la reasignación aplicada.</returns>
+    Task<CommandResult<RoomGeometryResultDto>> UpdateRoomGeometryAsync(RoomId roomId, RoomGeometryDraft geometry, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reasigna los racks y rosetas colocados en la planta a la habitación que los contiene por geometría, o a la sala
+    /// DEFAULT si no cae en ninguna (los equipos finales siguen a su roseta).
+    /// </summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="mode">Todos o solo los desfasados.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Recuento de cambios.</returns>
+    Task<CommandResult<RoomReassignmentDto>> ReassignRoomElementsAsync(FloorId floorId, RoomReassignMode mode = RoomReassignMode.All, CancellationToken ct = default);
 }
 
 /// <summary>Redes LAN/VLAN, WLAN y asignación de puertos.</summary>

@@ -31,8 +31,10 @@ public sealed class SqliteMigrationsAndRepositoriesTests
 
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
-        Assert.Single(applied);
+        // InitialCreate + migraciones incrementales (P1SchemaUpdate), en orden.
+        Assert.Equal(2, applied.Length);
         Assert.EndsWith("_InitialCreate", applied[0]);
+        Assert.EndsWith("_P1SchemaUpdate", applied[1]);
         Assert.Equal(db.Database.GetMigrations(), applied);
 
         var tables = await ListTablesAsync(fx.Connection);

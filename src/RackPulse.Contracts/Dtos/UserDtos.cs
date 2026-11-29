@@ -9,6 +9,10 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="Active">Indica si está activo.</param>
 /// <param name="LastSeen">Último acceso, o nulo.</param>
 /// <param name="Scope">Ámbito legible de acceso, o nulo.</param>
+/// <param name="ScopeLevel">
+/// Nivel del ámbito estructurado (P1 · ORC-210). Al guardar, nulo = conservar el actual; al leer de SQLite siempre viene informado.
+/// </param>
+/// <param name="ScopeResourceId">Recurso raíz del ámbito (local, planta, habitación, rack o equipo), o nulo si es global.</param>
 public sealed record UserDto(
     UserId Id,
     string Name,
@@ -17,7 +21,9 @@ public sealed record UserDto(
     Permission Permissions,
     bool Active,
     DateTimeOffset? LastSeen,
-    string? Scope = null);
+    string? Scope = null,
+    Security.ScopeLevel? ScopeLevel = null,
+    Guid? ScopeResourceId = null);
 
 /// <summary>Rol con sus permisos por defecto.</summary>
 /// <param name="Id">Identificador del rol.</param>

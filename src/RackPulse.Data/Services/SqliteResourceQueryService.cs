@@ -98,7 +98,8 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                 var ports = portsByDevice[d.Id].ToArray();
                 rows.Add(new DeviceRowDto(
                     new DeviceId(d.Id), $"{prefix}{n:00}", d.Name, d.Kind, d.Model, siteName, floorName, roomName, new RackId(rack.Id), rack.Name,
-                    d.PositionU, d.HeightU, ports.Length, ports.Count(p => p.Port.State != PortLinkState.Free)));
+                    d.PositionU, d.HeightU, ports.Length, ports.Count(p => p.Port.State != PortLinkState.Free),
+                    d.Manufacturer, d.SerialNumber, d.PurchaseDate, d.CommissionDate));
             }
         }
         return rows;

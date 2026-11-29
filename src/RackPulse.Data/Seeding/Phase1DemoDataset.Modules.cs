@@ -1,5 +1,6 @@
 using System.Globalization;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Security;
 using RackPulse.Data.Entities;
 
 namespace RackPulse.Data.Seeding;
@@ -135,6 +136,52 @@ internal sealed partial class Phase1DemoDataset
         AddRoom(bio1, "Recepción", "Atención", Rect(0, 0, 260, 240));
         AddRoom(bio1, "Sala Reuniones", "Reuniones", Rect(260, 0, 530, 240));
         AddRoom(bio1, "Oficinas", "Oficina", Rect(0, 240, 790, 419));
+
+        // P1 · ORC-212: sala DEFAULT (sin contorno) al final de cada planta y habitación de cada rack colocado.
+        foreach (var floor in Floors)
+        {
+            Rooms.Add(Services.RoomAssignment.NewDefaultRoom(floor.Id, Rooms.Count(r => r.FloorId == floor.Id), SeedIds.Workspace($"room:{floor.Id}:DEFAULT")));
+        }
+        foreach (var rack in Racks.Where(r => r.FloorId is not null && r.PlanX is not null && r.PlanY is not null))
+        {
+            rack.RoomId = Services.RoomAssignment.RoomFor(Rooms.Where(r => r.FloorId == rack.FloorId).OrderBy(r => r.SortOrder), rack.PlanX!.Value, rack.PlanY!.Value)?.Id;
+        }
+    }
+
+    // ------------------------------------------------------------------ inventario (P1 · ORC-211)
+
+    private void BuildInventory()
+    {
+        var start = new DateOnly(2023, 2, 6);
+        var i = 0;
+        foreach (var device in Devices)
+        {
+            device.Manufacturer = device.Kind switch
+            {
+                DeviceKind.Router => "MikroTik",
+                DeviceKind.Switch => "Ubiquiti",
+                DeviceKind.PatchPanel => "Panduit",
+                DeviceKind.Server => "Dell",
+                DeviceKind.Ups => "APC",
+                DeviceKind.Firewall => "Fortinet",
+                _ => "Genérico",
+            };
+            var prefix = device.Kind switch
+            {
+                DeviceKind.Router => "MT",
+                DeviceKind.Switch => "UBNT",
+                DeviceKind.PatchPanel => "PAN",
+                DeviceKind.Server => "DELL",
+                DeviceKind.Ups => "APC",
+                DeviceKind.Firewall => "FGT",
+                _ => "GEN",
+            };
+            // Número de serie estable (derivado del GUID determinista del equipo).
+            device.SerialNumber = $"{prefix}-{device.Id.ToString("N")[..10].ToUpperInvariant()}";
+            device.PurchaseDate = start.AddDays(i * 23 % 640);
+            device.CommissionDate = device.PurchaseDate.Value.AddDays(9 + i % 12);
+            i++;
+        }
     }
 
     private Guid AddSite(string code, string name, string address, string city, string status, double lat, double lon, string notes)
@@ -180,6 +227,7 @@ internal sealed partial class Phase1DemoDataset
             Name = name,
             Category = category,
             Outline = outline.Select(p => new PlanVertex(p.X + Margin, p.Y + Margin)).ToList(),
+            ShapeKind = Core.Geometry.RoomGeometryHelper.ShapeOf(outline.Select(p => new Contracts.Dtos.PlanPoint(p.X, p.Y)).ToArray()),
             SortOrder = Rooms.Count(r => r.FloorId == floor.Id),
         });
     }
@@ -486,21 +534,25 @@ internal sealed partial class Phase1DemoDataset
         Role("technician", UserRole.Technician, "Técnico");
         Role("viewer", UserRole.Viewer, "Lector");
 
-        void Add(string name, string email, UserRole role, bool active, DateTimeOffset? lastSeen, string scope)
+        // P1 · ORC-210: contraseña demo por rol (admin/editor/viewer, ver LocalPasswordHasher) y ámbito estructurado.
+        void Add(string name, string email, UserRole role, bool active, DateTimeOffset? lastSeen, string scope,
+            ScopeLevel level = ScopeLevel.Global, Guid? scopeResource = null)
             => Users.Add(new UserEntity
             {
                 Id = SeedIds.Workspace($"user:{email}"), Name = name, Email = email, Role = role, Permissions = DefaultsFor(role),
                 Active = active, LastSeen = lastSeen, Scope = scope, SortOrder = Users.Count,
+                PasswordHash = Security.LocalPasswordHasher.DemoHashFor(role), ScopeLevel = level, ScopeResourceId = scopeResource,
             });
+        var hqP1 = SeedIds.Workspace("floor:HQ:P1");
 
         Add("Ana Torres", "ana.torres@acme-industrial.es", UserRole.Owner, true, At(2026, 11, 27, 19, 10), "Acceso total · Acme Industrial S.L.");
         Add("Laura Gómez", "laura.gomez@acme-industrial.es", UserRole.Admin, true, At(2026, 11, 28, 9, 42), "Acceso total");
         Add("Iván Ruiz", "ivan.ruiz@acme-industrial.es", UserRole.Admin, true, At(2026, 11, 27, 18, 3), "Acceso total");
-        Add("Carlos Méndez", "carlos.mendez@acme-industrial.es", UserRole.Technician, true, At(2026, 11, 26, 12, 30), "Escritura: HQ Madrid, Migración Barcelona");
-        Add("Hugo Medina", "hugo.medina@acme-industrial.es", UserRole.Technician, true, At(2026, 11, 27, 12, 48), "Escritura: HQ Madrid · Lectura: P1");
-        Add("Sara Benítez", "sara.benitez@acme-industrial.es", UserRole.Viewer, true, At(2026, 11, 25, 9, 0), "Lectura: HQ Madrid, Migración CPD 2027");
-        Add("Javier Ruiz", "javier.ruiz@acme-industrial.es", UserRole.Viewer, true, At(2026, 11, 20, 16, 15), "Lectura: Renovación Wi-Fi 6E");
-        Add("Nuria Peña", "nuria.pena@acme-industrial.es", UserRole.Viewer, false, At(2026, 10, 30, 11, 5), "Lectura: Acme Industrial (org.)");
+        Add("Carlos Méndez", "carlos.mendez@acme-industrial.es", UserRole.Technician, true, At(2026, 11, 26, 12, 30), "Escritura: HQ Madrid, Migración Barcelona", ScopeLevel.Site, _hqId);
+        Add("Hugo Medina", "hugo.medina@acme-industrial.es", UserRole.Technician, true, At(2026, 11, 27, 12, 48), "Escritura: HQ Madrid · P1 Producción", ScopeLevel.Floor, hqP1);
+        Add("Sara Benítez", "sara.benitez@acme-industrial.es", UserRole.Viewer, true, At(2026, 11, 25, 9, 0), "Lectura: HQ Madrid, Migración CPD 2027", ScopeLevel.Site, _hqId);
+        Add("Javier Ruiz", "javier.ruiz@acme-industrial.es", UserRole.Viewer, true, At(2026, 11, 20, 16, 15), "Lectura: Renovación Wi-Fi 6E", ScopeLevel.Organization);
+        Add("Nuria Peña", "nuria.pena@acme-industrial.es", UserRole.Viewer, false, At(2026, 10, 30, 11, 5), "Lectura: Acme Industrial (org.)", ScopeLevel.Organization);
     }
 
     // ------------------------------------------------------------------ proyectos

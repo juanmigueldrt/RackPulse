@@ -27,6 +27,9 @@ internal sealed class FloorConfiguration : IEntityTypeConfiguration<FloorEntity>
         b.HasKey(x => x.Id);
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Name).IsRequired().HasMaxLength(128);
+        b.Property(x => x.FloorPlanImagePath).HasMaxLength(1024);
+        b.Property(x => x.FloorPlanSourceFileName).HasMaxLength(260);
+        b.Property(x => x.FloorPlanMediaType).HasMaxLength(128);
         b.HasIndex(x => new { x.SiteId, x.Level }).IsUnique();
         b.HasOne(x => x.Site).WithMany(s => s.Floors).HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -42,7 +45,10 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<RoomEntity>
         b.Property(x => x.Name).IsRequired().HasMaxLength(128);
         b.Property(x => x.Category).IsRequired().HasMaxLength(64);
         b.Property(x => x.Outline).HasJsonListConversion().HasColumnName("OutlineJson");
+        b.Property(x => x.ShapeKind).HasConversion<string>().HasMaxLength(16);
         b.HasIndex(x => new { x.FloorId, x.Name }).IsUnique();
+        // Como mucho una sala DEFAULT por planta.
+        b.HasIndex(x => x.FloorId).IsUnique().HasFilter("\"IsDefault\" = 1").HasDatabaseName("IX_Rooms_FloorId_Default");
         b.HasOne(x => x.Floor).WithMany(f => f.Rooms).HasForeignKey(x => x.FloorId).OnDelete(DeleteBehavior.Cascade);
     }
 }

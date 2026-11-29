@@ -35,6 +35,13 @@ public class RackEntity
     /// <summary>Fondo de la huella en el plano (px).</summary>
     public double FootprintDepthPx { get; set; } = 56;
 
+    /// <summary>
+    /// Habitación que lo contiene (por geometría o la sala DEFAULT), o nulo si no está colocado (P1 · ORC-212).
+    /// Columna indexada sin clave foránea (evita reconstruir la tabla Racks en SQLite); al borrar una habitación los
+    /// comandos la ponen a nulo o reasignan.
+    /// </summary>
+    public Guid? RoomId { get; set; }
+
     /// <summary>Planta de colocación.</summary>
     public FloorEntity? Floor { get; set; }
 
@@ -74,6 +81,18 @@ public class DeviceEntity
 
     /// <summary>Notas libres, o nulo.</summary>
     public string? Notes { get; set; }
+
+    /// <summary>Fabricante (cadena vacía si se desconoce) (P1 · ORC-211).</summary>
+    public string Manufacturer { get; set; } = string.Empty;
+
+    /// <summary>Número de serie, o nulo.</summary>
+    public string? SerialNumber { get; set; }
+
+    /// <summary>Fecha de compra, o nulo.</summary>
+    public DateOnly? PurchaseDate { get; set; }
+
+    /// <summary>Fecha de puesta en servicio, o nulo.</summary>
+    public DateOnly? CommissionDate { get; set; }
 
     /// <summary>Rack.</summary>
     public RackEntity? Rack { get; set; }

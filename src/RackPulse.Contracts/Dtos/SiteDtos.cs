@@ -45,6 +45,7 @@ public sealed record SiteDto(
 /// <param name="PlanWidthPx">Ancho del plano en píxeles.</param>
 /// <param name="PlanHeightPx">Alto del plano en píxeles.</param>
 /// <param name="PxPerMeter">Escala del plano en píxeles por metro.</param>
+/// <param name="PlanImage">Plano de fondo subido (imagen renderizada), o nulo si la planta no tiene (P1 · ORC-208).</param>
 public sealed record FloorDto(
     FloorId Id,
     SiteId SiteId,
@@ -52,17 +53,96 @@ public sealed record FloorDto(
     int Level,
     double PlanWidthPx,
     double PlanHeightPx,
-    double PxPerMeter);
+    double PxPerMeter,
+    FloorPlanImageDto? PlanImage = null);
+
+/// <summary>Plano de fondo de una planta (imagen local ya renderizada; un PDF subido se guarda rasterizado).</summary>
+/// <param name="ImagePath">Ruta local de la imagen renderizada (normalmente bajo la carpeta de datos de la app).</param>
+/// <param name="SourceFileName">Nombre del archivo original subido, o nulo.</param>
+/// <param name="MediaType">Tipo MIME del original («image/png», «image/jpeg», «application/pdf»…), o nulo.</param>
+/// <param name="WidthPx">Ancho de la imagen renderizada (px), o nulo si se desconoce.</param>
+/// <param name="HeightPx">Alto de la imagen renderizada (px), o nulo si se desconoce.</param>
+public sealed record FloorPlanImageDto(
+    string ImagePath,
+    string? SourceFileName = null,
+    string? MediaType = null,
+    double? WidthPx = null,
+    double? HeightPx = null);
+
+/// <summary>Rectángulo alineado con los ejes en coordenadas de plano (px).</summary>
+/// <param name="X">Borde izquierdo.</param>
+/// <param name="Y">Borde superior.</param>
+/// <param name="Width">Ancho.</param>
+/// <param name="Height">Alto.</param>
+public readonly record struct PlanRect(double X, double Y, double Width, double Height)
+{
+    /// <summary>Borde derecho.</summary>
+    public double Right => X + Width;
+
+    /// <summary>Borde inferior.</summary>
+    public double Bottom => Y + Height;
+
+    /// <summary>Indica si el ancho o el alto no son positivos.</summary>
+    public bool IsEmpty => Width <= 0 || Height <= 0;
+}
+
+/// <summary>Forma de una habitación.</summary>
+public enum RoomShapeKind
+{
+    /// <summary>Rectángulo alineado con los ejes (4 vértices).</summary>
+    Rectangle,
+
+    /// <summary>Polígono libre (L, U, irregular…).</summary>
+    Polygon
+}
 
 /// <summary>Habitación de una planta, con su contorno ortogonal.</summary>
 /// <param name="Id">Identificador de la habitación.</param>
 /// <param name="FloorId">Planta a la que pertenece.</param>
 /// <param name="Name">Nombre de la habitación.</param>
 /// <param name="Category">Categoría (por ejemplo «Técnica», «Oficina», «Almacén»).</param>
-/// <param name="Outline">Vértices del contorno en orden, sin repetir el primero.</param>
+/// <param name="Outline">Vértices del contorno en orden, sin repetir el primero (es el polígono: columna <c>OutlineJson</c>).</param>
+/// <param name="ShapeKind">Forma (rectángulo o polígono).</param>
+/// <param name="IsDefault">
+/// Sala <c>DEFAULT</c> de la planta: sala lógica sin contorno que recoge los racks y rosetas que no caen en ninguna otra
+/// habitación. Hay como mucho una por planta y no se pinta en el plano.
+/// </param>
 public sealed record RoomDto(
     RoomId Id,
     FloorId FloorId,
     string Name,
     string Category,
-    IReadOnlyList<PlanPoint> Outline);
+    IReadOnlyList<PlanPoint> Outline,
+    RoomShapeKind ShapeKind = RoomShapeKind.Polygon,
+    bool IsDefault = false)
+{
+    /// <summary>Caja envolvente del contorno (vacía si no tiene vértices, como la sala <c>DEFAULT</c>).</summary>
+    public PlanRect Bounds
+    {
+        get
+        {
+            if (Outline is null || Outline.Count == 0) return default;
+            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
+            foreach (var p in Outline)
+            {
+                if (p.X < minX) minX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y > maxY) maxY = p.Y;
+            }
+            return new PlanRect(minX, minY, maxX - minX, maxY - minY);
+        }
+    }
+
+    /// <summary>X de la caja envolvente (px).</summary>
+    public double X => Bounds.X;
+
+    /// <summary>Y de la caja envolvente (px).</summary>
+    public double Y => Bounds.Y;
+
+    /// <summary>Ancho de la caja envolvente (px).</summary>
+    public double Width => Bounds.Width;
+
+    /// <summary>Alto de la caja envolvente (px).</summary>
+    public double Height => Bounds.Height;
+}

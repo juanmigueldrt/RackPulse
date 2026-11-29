@@ -57,6 +57,10 @@ public sealed record RoomRowDto(
 /// <param name="HeightU">Altura en U.</param>
 /// <param name="PortCount">Número de puertos frontales.</param>
 /// <param name="UsedPorts">Número de puertos frontales en uso.</param>
+/// <param name="Manufacturer">Fabricante (P1 · ORC-211).</param>
+/// <param name="SerialNumber">Número de serie, o nulo.</param>
+/// <param name="PurchaseDate">Fecha de compra, o nulo.</param>
+/// <param name="CommissionDate">Fecha de puesta en servicio, o nulo.</param>
 public sealed record DeviceRowDto(
     DeviceId Id,
     string Code,
@@ -71,7 +75,11 @@ public sealed record DeviceRowDto(
     int PositionU,
     int HeightU,
     int PortCount,
-    int UsedPorts);
+    int UsedPorts,
+    string Manufacturer = "",
+    string? SerialNumber = null,
+    DateOnly? PurchaseDate = null,
+    DateOnly? CommissionDate = null);
 
 /// <summary>Fila de la pestaña Puertos de Recursos.</summary>
 /// <param name="Id">Identificador del puerto.</param>

@@ -106,7 +106,8 @@ public sealed class SqliteRackQueryService : IRackQueryService
         d.Model,
         positionU ?? d.PositionU,
         d.HeightU,
-        d.Ports.Select(ToPortDto).ToArray());
+        d.Ports.Select(ToPortDto).ToArray(),
+        DeviceInventory.ToDto(d));
 
     /// <summary>Convierte un puerto al DTO de la UI.</summary>
     /// <param name="p">Puerto.</param>

@@ -137,6 +137,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
 
                 await using var tx = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
                 // Cascada: plantas → habitaciones, tendidos y asignaciones; vínculos de proyecto. Racks y rosetas quedan sin planta (SET NULL).
+                var siteFloors = floors.Select(f => (Guid?)f).ToList();
+                await db.Racks.Where(r => siteFloors.Contains(r.FloorId)).ExecuteUpdateAsync(s => s.SetProperty(r => r.RoomId, (Guid?)null), token).ConfigureAwait(false);
                 await db.Sites.Where(s => s.Id == site.Id).ExecuteDeleteAsync(token).ConfigureAwait(false);
                 await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings,
                     floors.Count == 0 ? "Local eliminado" : $"Local eliminado con {floors.Count} planta(s)", site.Name, ct: token).ConfigureAwait(false);
@@ -200,6 +202,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 floor.PlanWidthPx = draft.PlanWidthPx;
                 floor.PlanHeightPx = draft.PlanHeightPx;
                 floor.PxPerMeter = draft.PxPerMeter;
+                // P1 · ORC-212: toda planta nueva nace con su sala DEFAULT.
+                if (isNew) await RoomAssignment.EnsureDefaultRoomAsync(db, floor.Id, token).ConfigureAwait(false);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
                     isNew ? $"Planta creada: {name} (nivel {draft.Level})" : $"Planta editada: {name}", siteName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -224,6 +228,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                         $"La planta '{floor.Name}' tiene {blocked} rack(s)/roseta(s) colocados. Confirma para retirarlos del plano y borrarla.", floor.Id);
 
                 await using var tx = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
+                await db.Racks.Where(r => r.FloorId == floor.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.RoomId, (Guid?)null), token).ConfigureAwait(false);
                 await db.Floors.Where(f => f.Id == floor.Id).ExecuteDeleteAsync(token).ConfigureAwait(false);
                 await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, $"Planta eliminada: {floor.Name}", floor.SiteName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -266,6 +271,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 {
                     room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == id.Value, token).ConfigureAwait(false);
                     if (room is null) return CommandResult<RoomDto>.NotFound("La habitación no existe.", id.Value);
+                    if (room.IsDefault) return CommandGuard.Invalid<RoomDto>("La sala DEFAULT no tiene contorno y no se puede editar.", id.Value);
                 }
                 var floorName = await db.Floors.Where(f => f.Id == draft.FloorId.Value).Select(f => f.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
                 if (floorName is null) return CommandResult<RoomDto>.NotFound("La planta no existe.", draft.FloorId.Value);
@@ -284,6 +290,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 room.Name = name;
                 room.Category = draft.Category?.Trim() ?? string.Empty;
                 room.Outline = PlanGeometry.ToVertices(draft.Outline);
+                room.ShapeKind = Core.Geometry.RoomGeometryHelper.ShapeOf(draft.Outline);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
                     isNew ? $"Habitación creada: {name}" : $"Habitación editada: {name}", floorName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -301,7 +308,16 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
             {
                 var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == roomId.Value, token).ConfigureAwait(false);
                 if (room is null) return CommandResult.NotFound("La habitación no existe.", roomId.Value);
+                if (room.IsDefault)
+                    return CommandResult.Fail(CommandErrorCode.InUse, "La sala DEFAULT de la planta no se puede borrar.", room.Id);
                 var floorName = await db.Floors.Where(f => f.Id == room.FloorId).Select(f => f.Name).FirstAsync(token).ConfigureAwait(false);
+                // P1 · ORC-212: los racks de la habitación pasan a la sala DEFAULT (columna sin FK).
+                var racksInRoom = await db.Racks.Where(r => r.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
+                if (racksInRoom.Count > 0)
+                {
+                    var (fallback, _) = await RoomAssignment.EnsureDefaultRoomAsync(db, room.FloorId, token).ConfigureAwait(false);
+                    foreach (var rack in racksInRoom) rack.RoomId = fallback.Id;
+                }
                 db.Rooms.Remove(room); // rosetas: RoomId → NULL
                 await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, $"Habitación eliminada: {room.Name}", floorName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -340,6 +356,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 rack.RotationDeg = placement.RotationDeg;
                 rack.FootprintWidthPx = placement.WidthPx;
                 rack.FootprintDepthPx = placement.DepthPx;
+                // P1 · ORC-212: habitación por geometría o la sala DEFAULT.
+                var floorRooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == floor.Id).OrderBy(r => r.SortOrder).ToListAsync(token).ConfigureAwait(false);
+                rack.RoomId = RoomAssignment.RoomFor(floorRooms, placement.Position.X, placement.Position.Y)?.Id;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     $"Rack {(moved ? "movido" : "colocado")} en {floor.Name} ({placement.Position.X:0}, {placement.Position.Y:0}) · giro {placement.RotationDeg:0}°",
                     rack.Name, ct: token).ConfigureAwait(false);
@@ -361,6 +380,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 if (rack is null) return CommandResult.NotFound("El rack no existe.", rackId.Value);
                 if (rack.FloorId is null) return CommandResult.Ok();
                 rack.FloorId = null;
+                rack.RoomId = null;
                 rack.PlanX = rack.PlanY = null;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack, "Rack retirado del plano", rack.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
@@ -541,9 +561,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
             new GeoPoint(site.Latitude, site.Longitude), floors.Count, racks, outlets, site.Notes);
     }
 
-    private static FloorDto ToDto(FloorEntity f)
-        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter);
+    private static FloorDto ToDto(FloorEntity f) => SqliteSiteQueryService.ToDto(f);
 
-    private static RoomDto ToDto(RoomEntity r)
-        => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline));
+    private static RoomDto ToDto(RoomEntity r) => SqliteSiteQueryService.ToDto(r);
 }

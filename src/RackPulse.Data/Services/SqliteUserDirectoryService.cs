@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
@@ -114,10 +115,17 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
         entity.Active = user.Active;
         entity.LastSeen = user.LastSeen;
         entity.Scope = user.Scope;
+        // P1 · ORC-210: nulo = conservar el ámbito estructurado actual (las vistas antiguas no lo envían).
+        if (user.ScopeLevel is { } level)
+        {
+            entity.ScopeLevel = level;
+            entity.ScopeResourceId = level is ScopeLevel.Global or ScopeLevel.Organization ? null : user.ScopeResourceId;
+        }
     }
 
-    private static UserDto ToDto(UserEntity u)
-        => new(new UserId(u.Id), u.Name, u.Email, u.Role, u.Permissions, u.Active, u.LastSeen, u.Scope);
+    /// <summary>Usuario → DTO (con el ámbito estructurado siempre informado).</summary>
+    internal static UserDto ToDto(UserEntity u)
+        => new(new UserId(u.Id), u.Name, u.Email, u.Role, u.Permissions, u.Active, u.LastSeen, u.Scope, u.ScopeLevel, u.ScopeResourceId);
 
     /// <summary>Permisos por defecto de un rol si la tabla Roles no lo tiene (mismos que la Fase 1).</summary>
     private static Permission DefaultsFor(UserRole role) => role switch

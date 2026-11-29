@@ -80,6 +80,7 @@ internal sealed partial class Phase1DemoDataset
     {
         var d = new Phase1DemoDataset();
         d.BuildInfrastructure(includePerfRack);
+        d.BuildInventory();
         d.BuildSites();
         d.BuildNetworks();
         d.BuildPortAssignments();

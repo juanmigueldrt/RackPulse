@@ -97,23 +97,32 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             f.PlanWidthPx,
             f.PlanHeightPx,
             f.PxPerMeter,
-            rooms.Select(ToDto).ToArray(),
+            // La sala DEFAULT no tiene contorno: no se pinta y va aparte en DefaultRoomId.
+            rooms.Where(r => !r.IsDefault).Select(ToDto).ToArray(),
             racks.OrderBy(r => r.Name, StringComparer.Ordinal)
                 .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx))
                 .ToArray(),
             outlets.OrderBy(o => o.Code, StringComparer.Ordinal)
                 .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName))
                 .ToArray(),
-            runs.Select(ToDto).ToArray());
+            runs.Select(ToDto).ToArray(),
+            PlanImageOf(f),
+            rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null);
     }
 
     /// <summary>Planta → DTO.</summary>
     internal static FloorDto ToDto(FloorEntity f)
-        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter);
+        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter, PlanImageOf(f));
+
+    /// <summary>Plano de fondo de una planta, o nulo.</summary>
+    internal static FloorPlanImageDto? PlanImageOf(FloorEntity f)
+        => string.IsNullOrWhiteSpace(f.FloorPlanImagePath)
+            ? null
+            : new FloorPlanImageDto(f.FloorPlanImagePath, f.FloorPlanSourceFileName, f.FloorPlanMediaType, f.FloorPlanWidthPx, f.FloorPlanHeightPx);
 
     /// <summary>Habitación → DTO.</summary>
     internal static RoomDto ToDto(RoomEntity r)
-        => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline));
+        => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline), r.ShapeKind, r.IsDefault);
 
     /// <summary>Tendido → DTO.</summary>
     internal static CableRunDto ToDto(CableRunEntity r) => new(

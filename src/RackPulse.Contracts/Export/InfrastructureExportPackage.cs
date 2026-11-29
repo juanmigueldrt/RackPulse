@@ -120,6 +120,16 @@ public sealed record FloorExportDto
     public double PlanHeightPx { get; init; }
     /// <summary>Escala (px/m).</summary>
     public double PxPerMeter { get; init; }
+    /// <summary>Ruta local del plano de fondo, o nulo (P1).</summary>
+    public string? FloorPlanImagePath { get; init; }
+    /// <summary>Nombre del archivo original del plano, o nulo (P1).</summary>
+    public string? FloorPlanSourceFileName { get; init; }
+    /// <summary>Tipo MIME del plano, o nulo (P1).</summary>
+    public string? FloorPlanMediaType { get; init; }
+    /// <summary>Ancho de la imagen del plano, o nulo (P1).</summary>
+    public double? FloorPlanWidthPx { get; init; }
+    /// <summary>Alto de la imagen del plano, o nulo (P1).</summary>
+    public double? FloorPlanHeightPx { get; init; }
 }
 
 /// <summary>Habitación.</summary>
@@ -137,6 +147,10 @@ public sealed record RoomExportDto
     public IReadOnlyList<PlanPointExportDto> Outline { get; init; } = Array.Empty<PlanPointExportDto>();
     /// <summary>Orden.</summary>
     public int SortOrder { get; init; }
+    /// <summary>Forma, o nulo en paquetes anteriores a P1 (se deduce del contorno).</summary>
+    public Dtos.RoomShapeKind? ShapeKind { get; init; }
+    /// <summary>Sala DEFAULT de la planta (P1).</summary>
+    public bool IsDefault { get; init; }
 }
 
 /// <summary>Plantilla de la librería de equipos.</summary>
@@ -250,6 +264,8 @@ public sealed record RackExportDto
     public double FootprintWidthPx { get; init; }
     /// <summary>Fondo de huella (px).</summary>
     public double FootprintDepthPx { get; init; }
+    /// <summary>Habitación que lo contiene, o nulo (P1).</summary>
+    public Guid? RoomId { get; init; }
 }
 
 /// <summary>Equipo montado.</summary>
@@ -275,6 +291,14 @@ public sealed record DeviceExportDto
     public int? PoeBudgetWatts { get; init; }
     /// <summary>Notas.</summary>
     public string? Notes { get; init; }
+    /// <summary>Fabricante, o nulo en paquetes anteriores a P1.</summary>
+    public string? Manufacturer { get; init; }
+    /// <summary>Número de serie, o nulo.</summary>
+    public string? SerialNumber { get; init; }
+    /// <summary>Fecha de compra, o nulo.</summary>
+    public DateOnly? PurchaseDate { get; init; }
+    /// <summary>Fecha de puesta en servicio, o nulo.</summary>
+    public DateOnly? CommissionDate { get; init; }
 }
 
 /// <summary>Puerto de equipo.</summary>

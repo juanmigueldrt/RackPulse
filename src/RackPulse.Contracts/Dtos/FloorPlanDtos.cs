@@ -58,6 +58,8 @@ public sealed record CableRunDto(
 /// <param name="Racks">Racks colocados.</param>
 /// <param name="Outlets">Rosetas colocadas.</param>
 /// <param name="CableRuns">Tendidos de cable.</param>
+/// <param name="PlanImage">Plano de fondo subido, o nulo (P1 · ORC-208).</param>
+/// <param name="DefaultRoomId">Sala <c>DEFAULT</c> de la planta (no va en <paramref name="Rooms"/>), o nulo (P1 · ORC-212).</param>
 public sealed record FloorPlanDto(
     FloorId FloorId,
     string SiteName,
@@ -68,4 +70,6 @@ public sealed record FloorPlanDto(
     IReadOnlyList<RoomDto> Rooms,
     IReadOnlyList<RackPlacementDto> Racks,
     IReadOnlyList<OutletPlacementDto> Outlets,
-    IReadOnlyList<CableRunDto> CableRuns);
+    IReadOnlyList<CableRunDto> CableRuns,
+    FloorPlanImageDto? PlanImage = null,
+    RoomId? DefaultRoomId = null);

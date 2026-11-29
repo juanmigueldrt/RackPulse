@@ -1,4 +1,5 @@
 using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.Data.Entities;
 
@@ -60,6 +61,21 @@ public class FloorEntity
     /// <summary>Escala (px/m).</summary>
     public double PxPerMeter { get; set; }
 
+    /// <summary>Ruta local de la imagen de plano subida (ya renderizada), o nulo (P1 · ORC-208).</summary>
+    public string? FloorPlanImagePath { get; set; }
+
+    /// <summary>Nombre del archivo original subido, o nulo.</summary>
+    public string? FloorPlanSourceFileName { get; set; }
+
+    /// <summary>Tipo MIME del original («image/png», «application/pdf»…), o nulo.</summary>
+    public string? FloorPlanMediaType { get; set; }
+
+    /// <summary>Ancho de la imagen renderizada (px), o nulo.</summary>
+    public double? FloorPlanWidthPx { get; set; }
+
+    /// <summary>Alto de la imagen renderizada (px), o nulo.</summary>
+    public double? FloorPlanHeightPx { get; set; }
+
     /// <summary>Local.</summary>
     public SiteEntity? Site { get; set; }
 
@@ -82,8 +98,14 @@ public class RoomEntity
     /// <summary>Categoría («Técnica», «Oficina»…).</summary>
     public string Category { get; set; } = string.Empty;
 
-    /// <summary>Vértices del contorno en orden, sin repetir el primero.</summary>
+    /// <summary>Vértices del contorno en orden, sin repetir el primero (vacío en la sala DEFAULT).</summary>
     public List<PlanVertex> Outline { get; set; } = new();
+
+    /// <summary>Forma del contorno (P1 · ORC-212).</summary>
+    public RoomShapeKind ShapeKind { get; set; } = RoomShapeKind.Rectangle;
+
+    /// <summary>Sala lógica DEFAULT de la planta (sin contorno; recoge lo que no cae en otra habitación).</summary>
+    public bool IsDefault { get; set; }
 
     /// <summary>Orden de presentación dentro de la planta.</summary>
     public int SortOrder { get; set; }

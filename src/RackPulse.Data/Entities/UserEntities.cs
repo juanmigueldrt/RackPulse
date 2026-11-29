@@ -1,4 +1,5 @@
 using RackPulse.Contracts;
+using RackPulse.Contracts.Security;
 
 namespace RackPulse.Data.Entities;
 
@@ -42,8 +43,20 @@ public class UserEntity
     /// <summary>Último acceso, o nulo.</summary>
     public DateTimeOffset? LastSeen { get; set; }
 
-    /// <summary>Ámbito legible, o nulo.</summary>
+    /// <summary>Ámbito legible, o nulo (se mantiene junto a <see cref="ScopeLevel"/> para las vistas existentes).</summary>
     public string? Scope { get; set; }
+
+    /// <summary>
+    /// Hash local de la contraseña (<c>PBKDF2-SHA256$iteraciones$sal$hash</c>), o nulo si no puede iniciar sesión con
+    /// contraseña (P1 · ORC-210).
+    /// </summary>
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Nivel del ámbito estructurado.</summary>
+    public ScopeLevel ScopeLevel { get; set; } = ScopeLevel.Global;
+
+    /// <summary>Recurso raíz del ámbito (local, planta, habitación, rack o equipo), o nulo si es global.</summary>
+    public Guid? ScopeResourceId { get; set; }
 
     /// <summary>Orden de presentación.</summary>
     public int SortOrder { get; set; }

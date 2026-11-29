@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Search;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
@@ -13,6 +14,7 @@ using RackPulse.Data.Commands;
 using RackPulse.Data.Export;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
+using RackPulse.Data.Security;
 using RackPulse.Data.Seeding;
 using RackPulse.Data.Services;
 using RackPulse.Data.Traceability;
@@ -129,6 +131,10 @@ public static class ServiceCollectionExtensions
 
         // Exportación/importación JSON versionada de la infraestructura (M4-03).
         services.TryAddSingleton<IInfrastructureJsonPortService, SqliteInfrastructureJsonPortService>();
+
+        // P1 · ORC-210: sesión local (singleton, abierta por defecto con el administrador) y permisos en cascada.
+        services.TryAddSingleton<ICurrentUserService, SqliteCurrentUserService>();
+        services.TryAddSingleton<IPermissionService, SqlitePermissionService>();
         return services;
     }
 
@@ -148,6 +154,10 @@ public static class ServiceCollectionExtensions
         {
             seeded = await RackPulseDatabaseInitializer.MigrateAndSeedAsync(db, services.GetService<IRackPulseDbSeeder>(), ct).ConfigureAwait(false);
         }
+
+        // P1 · ORC-210: sesión abierta por defecto con el administrador (sin muro de login para AutoVerify).
+        if (services.GetService<ICurrentUserService>() is { } session)
+            await session.EnsureDefaultSessionAsync(ct).ConfigureAwait(false);
 
         var graph = services.GetRequiredService<ITraceabilityGraphService>();
         if (seeded) graph.Invalidate();
