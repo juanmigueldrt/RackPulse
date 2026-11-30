@@ -134,7 +134,9 @@
                         BorderThickness="{StaticResource RpBorderThickness}"
                         Visibility="{x:Bind ViewModel.HasSelectedRack, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <PathIcon Width="16" Height="16" Foreground="{ThemeResource RpAccentBrush}" Data="{StaticResource RpIconRack}" VerticalAlignment="Center" />
+                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                <PathIcon Foreground="{ThemeResource RpAccentBrush}" Data="{StaticResource RpIconRack}" />
+                            </Viewbox>
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" VerticalAlignment="Center" Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
                             <Button Style="{StaticResource RpPrimaryButtonStyle}" Click="RackEditorButton_Click" Content="Editar Rack" />
                         </StackPanel>

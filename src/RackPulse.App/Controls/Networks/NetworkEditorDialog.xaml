@@ -139,12 +139,11 @@
                 BorderThickness="{StaticResource RpBorderThickness}"
                 CornerRadius="{StaticResource RpCornerRadius}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon
-                        Width="14"
-                        Height="14"
-                        VerticalAlignment="Center"
-                        Data="{StaticResource RpIconWarning}"
-                        Foreground="{ThemeResource RpLinkDownBrush}" />
+                    <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                        <PathIcon
+                            Data="{StaticResource RpIconWarning}"
+                            Foreground="{ThemeResource RpLinkDownBrush}" />
+                    </Viewbox>
                     <TextBlock
                         x:Name="ErrorText"
                         Style="{StaticResource RpBodyTextStyle}"

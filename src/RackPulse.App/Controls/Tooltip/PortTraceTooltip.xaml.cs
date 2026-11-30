@@ -258,6 +258,8 @@ public sealed partial class PortTraceTooltip : UserControl
             card.Padding = new Thickness(0);
             card.Shadow = null;
             card.Translation = System.Numerics.Vector3.Zero;
+            // ORC-232: el host (panel lateral) ya rotula "Traza física"; se oculta la caption duplicada.
+            tooltip.HeaderCaption.Visibility = Visibility.Collapsed;
         }
         else
         {
@@ -269,6 +271,7 @@ public sealed partial class PortTraceTooltip : UserControl
             card.Padding = new Thickness(12);
             card.Shadow = new ThemeShadow();
             card.Translation = new System.Numerics.Vector3(0, 0, 16);
+            tooltip.HeaderCaption.Visibility = Visibility.Visible;
         }
     }
 

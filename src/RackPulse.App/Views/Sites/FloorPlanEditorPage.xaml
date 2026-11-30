@@ -725,7 +725,10 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <PathIcon Width="14" Height="14" Data="{StaticResource RpIconRack}" Visibility="{x:Bind IsRack}" />
+                                    <!--  ORC-232: el PathIcon se escala dentro de un Viewbox de 14×14 (antes se recortaba).  -->
+                                    <Viewbox Width="14" Height="14" VerticalAlignment="Center" Visibility="{x:Bind IsRack}">
+                                        <PathIcon Data="{StaticResource RpIconRack}" />
+                                    </Viewbox>
                                     <TextBlock Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind Code}" />
                                     <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
                                 </Grid>

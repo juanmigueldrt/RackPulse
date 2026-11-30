@@ -74,12 +74,11 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <PathIcon
-                                Width="16"
-                                Height="16"
-                                VerticalAlignment="Center"
-                                Data="{x:Bind CreateIconGeometry()}"
-                                Foreground="{ThemeResource RpAccentBrush}" />
+                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                <PathIcon
+                                    Data="{x:Bind CreateIconGeometry()}"
+                                    Foreground="{ThemeResource RpAccentBrush}" />
+                            </Viewbox>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock
                                     FontSize="13"
@@ -140,11 +139,11 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="10">
-                <PathIcon
-                    Width="16"
-                    Height="16"
-                    Data="{StaticResource RpIconRack}"
-                    Foreground="{ThemeResource RpAccentBrush}" />
+                <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                    <PathIcon
+                        Data="{StaticResource RpIconRack}"
+                        Foreground="{ThemeResource RpAccentBrush}" />
+                </Viewbox>
                 <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="RackPulse" />
             </StackPanel>
 

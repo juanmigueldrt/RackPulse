@@ -4,6 +4,10 @@
     Rejilla de 20x20, trazo equivalente de 1.5 unidades, relleno EvenOdd (prefijo F0)
     para que los contornos sean marcos huecos. Sin colores: heredan Foreground.
     Uso: <PathIcon Data="{StaticResource RpIconRack}"/>
+    IMPORTANTE (ORC-232): las geometrías están dibujadas en una rejilla de 20x20 y PathIcon NO escala
+    su Data: con Width/Height < 20 recorta la geometría (solo se ve la esquina superior izquierda).
+    Para tamaños menores a 20 px envolver SIEMPRE en un Viewbox y dejar el PathIcon sin Width/Height:
+        <Viewbox Width="N" Height="N"><PathIcon Data="{StaticResource RpIconRack}"/></Viewbox>
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

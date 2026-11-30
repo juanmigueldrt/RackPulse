@@ -220,7 +220,9 @@
                     Command="{x:Bind ViewModel.OpenPortAssignmentCommand}"
                     AutomationProperties.Name="Ir a Asignación de puertos">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <PathIcon Width="14" Height="14" Data="{StaticResource RpIconWallOutlet}" />
+                        <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource RpIconWallOutlet}" />
+                        </Viewbox>
                         <TextBlock Text="Asignación de puertos" />
                     </StackPanel>
                 </Button>
