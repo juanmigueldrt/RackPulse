@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Resources;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels.Resources;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
@@ -223,6 +224,41 @@ public sealed partial class ResourcesPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadCommand.ExecuteAsync(null);
+
+        // P3 · ORC-226: altas y exportaciones lanzadas desde la paleta Ctrl+K.
+        if (e.Parameter is CommandPaletteIntent intent)
+        {
+            CommandPaletteIntent.RunWhenLoaded(this, () => RunPaletteIntentAsync(intent));
+        }
+    }
+
+    /// <summary>P3 · ORC-226 — Abre el flujo real de la pestaña que corresponde a la acción de la paleta.</summary>
+    private async Task RunPaletteIntentAsync(CommandPaletteIntent intent)
+    {
+        (ResourceTab Tab, ResourceExportFormat? Export)? plan = intent.ActionId switch
+        {
+            CommandPaletteActionIds.CreateSite => (ResourceTab.Sites, null),
+            CommandPaletteActionIds.CreateFloor => (ResourceTab.Floors, null),
+            CommandPaletteActionIds.CreateRoom => (ResourceTab.Rooms, null),
+            CommandPaletteActionIds.CreateDevice => (ResourceTab.Devices, null),
+            CommandPaletteActionIds.ExportCsv => (ResourceTab.Devices, ResourceExportFormat.Csv),
+            CommandPaletteActionIds.ExportPdf => (ResourceTab.Devices, ResourceExportFormat.Pdf),
+            _ => null,
+        };
+        if (plan is not { } p)
+        {
+            return;
+        }
+
+        ViewModel.ActiveTab = p.Tab;
+        if (p.Export is { } format)
+        {
+            await ExportAsync(format, null);
+        }
+        else
+        {
+            OnCreateClick(this, new RoutedEventArgs());
+        }
     }
 
     // ===================== P3 · ORC-227: exportación =====================

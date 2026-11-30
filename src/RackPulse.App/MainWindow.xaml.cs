@@ -8,7 +8,9 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Search;
+using RackPulse.Contracts.CommandPalette;
 using RackPulse.Contracts.Search;
+using RackPulse.Core.CommandPalette;
 using Windows.Foundation;
 using Windows.Graphics;
 
@@ -16,7 +18,8 @@ namespace RackPulse.App;
 
 /// <summary>
 /// Ventana principal. Aloja el shell de navegación y, en la barra de título personalizada, la búsqueda global
-/// <c>Ctrl+K</c> (ORC-201).
+/// <c>Ctrl+K</c> (ORC-201), que también es la paleta de comandos ejecutable (P3 · ORC-226): con el prefijo «&gt;» solo
+/// muestra acciones; sin él, añade la sección «Acciones» encima de los resultados de entidades.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -24,6 +27,9 @@ public sealed partial class MainWindow : Window
     private static readonly TimeSpan SearchDebounce = TimeSpan.FromMilliseconds(130);
 
     private const int MaxResultsPerCategory = 6;
+
+    /// <summary>Máximo de acciones mostradas en la búsqueda combinada (sin «&gt;»).</summary>
+    private const int MaxActionsInSearch = 5;
 
     private CancellationTokenSource? _searchCts;
     private string? _rowsQuery;
@@ -126,6 +132,39 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// P3 · ORC-226 — Ctrl+Shift+P: enfoca la caja en modo acciones («&gt; ») y lista todas las acciones disponibles.
+    /// </summary>
+    private async void CommandPaletteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        GlobalSearchBox.Focus(FocusState.Keyboard);
+        if (!CommandPaletteQuery.Parse(GlobalSearchBox.Text).ActionsOnly)
+        {
+            GlobalSearchBox.Text = CommandPaletteQuery.ActionPrefix + " ";
+        }
+
+        if (FindDescendant<TextBox>(GlobalSearchBox) is { } textBox)
+        {
+            textBox.Select(textBox.Text.Length, 0);
+        }
+
+        var text = GlobalSearchBox.Text;
+        var cts = RestartSearch();
+        try
+        {
+            var rows = await RunSearchAsync(text, cts.Token).ConfigureAwait(true);
+            if (!cts.IsCancellationRequested && GlobalSearchBox.Text == text)
+            {
+                ShowRows(rows, text);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Se escribió otra letra: la consulta nueva sustituye a esta.
+        }
+    }
+
     /// <summary>Escape: primero cierra el desplegable; después limpia y devuelve el foco a la página.</summary>
     private void SearchEscape_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
@@ -176,14 +215,21 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Enter o clic. Un resultado navega; un encabezado o mensaje no hace nada (el desplegable sigue abierto).
-    /// Enter sin elegir fila salta al resultado más relevante.
+    /// Enter o clic. Un resultado navega; una acción (ORC-226) se ejecuta; un encabezado o mensaje no hace nada (el
+    /// desplegable sigue abierto). Enter sin elegir fila salta al resultado más relevante o, en modo «&gt;» (o si no hay
+    /// entidades), ejecuta la primera acción.
     /// </summary>
     private async void GlobalSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         if (args.ChosenSuggestion is GlobalSearchResultSuggestion chosen)
         {
             NavigateTo(chosen.Result);
+            return;
+        }
+
+        if (args.ChosenSuggestion is GlobalSearchActionSuggestion chosenAction)
+        {
+            await ExecuteActionAsync(chosenAction.Action);
             return;
         }
 
@@ -220,6 +266,21 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        var firstAction = rows.OfType<GlobalSearchActionSuggestion>().FirstOrDefault();
+        if (CommandPaletteQuery.Parse(text).ActionsOnly)
+        {
+            if (firstAction is not null)
+            {
+                await ExecuteActionAsync(firstAction.Action);
+            }
+            else
+            {
+                ShowRows(rows, text);
+            }
+
+            return;
+        }
+
         var best = rows.OfType<GlobalSearchResultSuggestion>()
             .OrderByDescending(r => r.Result.MatchScore)
             .FirstOrDefault();
@@ -227,10 +288,52 @@ public sealed partial class MainWindow : Window
         {
             NavigateTo(best.Result);
         }
+        else if (firstAction is not null)
+        {
+            await ExecuteActionAsync(firstAction.Action);
+        }
         else
         {
             ShowRows(rows, text);
         }
+    }
+
+    /// <summary>
+    /// P3 · ORC-226 — Ejecuta una acción de la paleta: cierra el desplegable y limpia la caja antes (la acción puede abrir
+    /// un diálogo o navegar); si falla, vuelve a la caja con el motivo en el desplegable. Nunca lanza.
+    /// </summary>
+    private async Task ExecuteActionAsync(CommandPaletteActionDto action)
+    {
+        var palette = App.Services.GetService<ICommandPaletteService>();
+        ResetSearch();
+        Shell.Focus(FocusState.Programmatic);
+        if (palette is null)
+        {
+            return;
+        }
+
+        bool executed;
+        try
+        {
+            executed = await palette.ExecuteAsync(action.Id).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"MainWindow: acción '{action.Id}' fallida: {ex}");
+            executed = false;
+        }
+
+        if (executed)
+        {
+            return;
+        }
+
+        var reason = (palette as CommandPaletteService)?.LastFailure?.Message ?? CommandPaletteStrings.ActionUnavailable;
+        var message = string.Format(System.Globalization.CultureInfo.CurrentCulture, CommandPaletteStrings.ExecutionFailedFormat, action.Title, reason);
+        GlobalSearchBox.Focus(FocusState.Programmatic);
+        GlobalSearchBox.ItemsSource = new GlobalSearchSuggestion[] { new GlobalSearchMessageSuggestion(message) };
+        _rowsQuery = null;
+        GlobalSearchBox.IsSuggestionListOpen = true;
     }
 
     private CancellationTokenSource RestartSearch()
@@ -241,19 +344,32 @@ public sealed partial class MainWindow : Window
         return _searchCts;
     }
 
+    /// <summary>
+    /// Consulta combinada: con «&gt;» solo acciones de la paleta; sin él, acciones que casen (sección «Acciones») +
+    /// resultados de la búsqueda global de entidades.
+    /// </summary>
     private static async Task<IReadOnlyList<GlobalSearchSuggestion>> RunSearchAsync(string text, CancellationToken ct)
     {
+        var parsed = CommandPaletteQuery.Parse(text);
+        var actions = await QueryActionsAsync(text, parsed.ActionsOnly ? int.MaxValue : MaxActionsInSearch, ct).ConfigureAwait(true);
+        if (parsed.ActionsOnly)
+        {
+            return GlobalSearchSuggestion.ActionsOnly(actions, parsed.Term);
+        }
+
         // El registro en DI llega con el cierre de la ola (ServiceCollectionExtensions): sin él, se avisa sin romper.
         var service = App.Services.GetService<IGlobalSearchService>();
         if (service is null)
         {
-            return new GlobalSearchSuggestion[] { new GlobalSearchMessageSuggestion("La búsqueda global no está disponible") };
+            return actions.Count > 0
+                ? GlobalSearchSuggestion.ActionsOnly(actions, parsed.Term)
+                : new GlobalSearchSuggestion[] { new GlobalSearchMessageSuggestion("La búsqueda global no está disponible") };
         }
 
         try
         {
             var groups = await service.SearchAsync(text, MaxResultsPerCategory, ct).ConfigureAwait(true);
-            return GlobalSearchSuggestion.Flatten(groups, text);
+            return GlobalSearchSuggestion.Combine(actions, groups, text);
         }
         catch (OperationCanceledException)
         {
@@ -263,6 +379,29 @@ public sealed partial class MainWindow : Window
         {
             Debug.WriteLine($"MainWindow: búsqueda global fallida: {ex}");
             return new GlobalSearchSuggestion[] { new GlobalSearchMessageSuggestion("No se pudo completar la búsqueda") };
+        }
+    }
+
+    /// <summary>Acciones de la paleta que casan con el texto (vacío si la paleta no está registrada o falla).</summary>
+    private static async Task<IReadOnlyList<CommandPaletteActionDto>> QueryActionsAsync(string text, int max, CancellationToken ct)
+    {
+        if (App.Services.GetService<ICommandPaletteService>() is not { } palette)
+        {
+            return Array.Empty<CommandPaletteActionDto>();
+        }
+
+        try
+        {
+            return await palette.QueryAsync(text, max, ct).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"MainWindow: paleta de comandos fallida: {ex}");
+            return Array.Empty<CommandPaletteActionDto>();
         }
     }
 

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Users;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels.Users;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
@@ -81,6 +82,16 @@ public sealed partial class UsersPage : Page
         if (e.Parameter is string link && InvitationLinks.TryParseToken(link, out var token))
         {
             await OpenAcceptInvitationAsync(token);
+        }
+
+        // P3 · ORC-226: «Invitar usuario» desde la paleta Ctrl+K abre el flujo real (con su control de permisos).
+        if (e.Parameter is CommandPaletteIntent { ActionId: CommandPaletteActionIds.InviteUser })
+        {
+            CommandPaletteIntent.RunWhenLoaded(this, () =>
+            {
+                InviteUser_Click(this, new RoutedEventArgs());
+                return Task.CompletedTask;
+            });
         }
     }
 

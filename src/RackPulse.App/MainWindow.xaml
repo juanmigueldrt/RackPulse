@@ -23,6 +23,11 @@
                 Key="K"
                 Invoked="SearchAccelerator_Invoked"
                 Modifiers="Control" />
+            <!--  P3 · ORC-226: Ctrl+Shift+P abre la caja directamente en modo acciones («>»).  -->
+            <KeyboardAccelerator
+                Key="P"
+                Invoked="CommandPaletteAccelerator_Invoked"
+                Modifiers="Control,Shift" />
         </Grid.KeyboardAccelerators>
 
         <Grid.Resources>
@@ -112,6 +117,65 @@
                     </DataTemplate>
                 </searchControls:GlobalSearchTemplateSelector.ResultTemplate>
 
+                <!--  P3 · ORC-226: acción ejecutable (icono, título, sección/subtítulo y atajo).  -->
+                <searchControls:GlobalSearchTemplateSelector.ActionTemplate>
+                    <DataTemplate x:DataType="search:GlobalSearchActionSuggestion">
+                        <Grid Padding="0,6" ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid
+                                Width="16"
+                                Height="16"
+                                VerticalAlignment="Center">
+                                <Viewbox
+                                    Width="16"
+                                    Height="16"
+                                    Visibility="{x:Bind PathIconVisibility}">
+                                    <PathIcon
+                                        Data="{x:Bind CreateIconGeometry()}"
+                                        Foreground="{ThemeResource RpAccentBrush}" />
+                                </Viewbox>
+                                <FontIcon
+                                    FontSize="14"
+                                    Foreground="{ThemeResource RpAccentBrush}"
+                                    Glyph="{x:Bind Glyph}"
+                                    Visibility="{x:Bind GlyphVisibility}" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock
+                                    FontSize="13"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                    Text="{x:Bind Title}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    FontSize="11"
+                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    Text="{x:Bind Subtitle}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Border
+                                Grid.Column="2"
+                                Padding="6,1"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource RpElevatedBrush}"
+                                BorderBrush="{ThemeResource RpBorderBrush}"
+                                BorderThickness="{StaticResource RpBorderThickness}"
+                                CornerRadius="4"
+                                Visibility="{x:Bind ShortcutVisibility}">
+                                <TextBlock
+                                    FontFamily="{StaticResource RpMonoFontFamily}"
+                                    FontSize="11"
+                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    Text="{x:Bind Shortcut}" />
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </searchControls:GlobalSearchTemplateSelector.ActionTemplate>
+
                 <searchControls:GlobalSearchTemplateSelector.MessageTemplate>
                     <DataTemplate x:DataType="search:GlobalSearchMessageSuggestion">
                         <TextBlock
@@ -159,7 +223,7 @@
                 Margin="24,0"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
-                AutomationProperties.HelpText="Atajo Ctrl+K"
+                AutomationProperties.HelpText="Atajo Ctrl+K. Escribe &gt; para ejecutar acciones (Ctrl+Shift+P)."
                 AutomationProperties.Name="Búsqueda global"
                 Background="{ThemeResource RpSurfaceBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
@@ -167,7 +231,7 @@
                 FontSize="13"
                 ItemContainerStyle="{StaticResource GlobalSearchItemContainerStyle}"
                 ItemTemplateSelector="{StaticResource GlobalSearchTemplateSelector}"
-                PlaceholderText="Buscar equipos, rosetas (R-108), IP, MAC… (Ctrl+K)"
+                PlaceholderText="Buscar equipos, rosetas, IP, MAC… o &gt; acciones (Ctrl+K)"
                 QueryIcon="Find"
                 QuerySubmitted="GlobalSearchBox_QuerySubmitted"
                 SizeChanged="GlobalSearchBox_SizeChanged"

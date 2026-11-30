@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels.Organizations;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Security;
@@ -46,6 +47,16 @@ public sealed partial class OrganizationsPage : Page
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"OrganizationsPage: error al cargar organizaciones: {ex}");
+        }
+
+        // P3 · ORC-226: «Nueva organización» desde la paleta Ctrl+K.
+        if (e.Parameter is CommandPaletteIntent { ActionId: CommandPaletteActionIds.CreateOrganization })
+        {
+            CommandPaletteIntent.RunWhenLoaded(this, () =>
+            {
+                Create_Click(this, new RoutedEventArgs());
+                return Task.CompletedTask;
+            });
         }
     }
 

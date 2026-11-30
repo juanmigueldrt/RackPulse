@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using RackPulse.App.Diagnostics;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels;
 using RackPulse.App.ViewModels.Activity;
 using RackPulse.App.ViewModels.Billing;
@@ -117,6 +118,10 @@ public partial class App : Application
 
         // P2 · ORC-216: enrutador de enlaces rackpulse://{tipo}/{guid} (arranque en frío e invocable en caliente).
         services.AddSingleton<DeepLinkRouter>();
+
+        // P3 · ORC-226: paleta de comandos ejecutable en Ctrl+K (ICommandPaletteService + proveedores de navegación,
+        // tema, organización, altas, exportación y sesión).
+        services.AddCommandPalette();
 
         return services.BuildServiceProvider();
     }

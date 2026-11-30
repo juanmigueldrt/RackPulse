@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using RackPulse.Contracts.CommandPalette;
 using RackPulse.Contracts.Search;
+using RackPulse.Core.CommandPalette;
 
 namespace RackPulse.App.ViewModels.Search;
 
@@ -41,6 +43,62 @@ public abstract class GlobalSearchSuggestion
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// P3 · ORC-226 — Búsqueda combinada: sección «Acciones» (si alguna casa) encima de los resultados de entidades.
+    /// </summary>
+    /// <param name="actions">Acciones de la paleta que casan.</param>
+    /// <param name="groups">Grupos de la búsqueda global.</param>
+    /// <param name="query">Texto buscado.</param>
+    /// <returns>Filas.</returns>
+    public static IReadOnlyList<GlobalSearchSuggestion> Combine(
+        IReadOnlyList<CommandPaletteActionDto> actions,
+        IReadOnlyList<GlobalSearchGroupDto> groups,
+        string query)
+    {
+        var rows = new List<GlobalSearchSuggestion>();
+        AppendActions(rows, actions);
+        var entityRows = Flatten(groups, query);
+        if (rows.Count > 0 && entityRows is [GlobalSearchMessageSuggestion])
+        {
+            return rows; // hay acciones: no se añade «sin resultados» debajo
+        }
+
+        rows.AddRange(entityRows);
+        return rows;
+    }
+
+    /// <summary>Modo solo acciones (prefijo «&gt;»): encabezado + acciones, o un mensaje si no hay ninguna.</summary>
+    /// <param name="actions">Acciones que casan.</param>
+    /// <param name="term">Término sin el prefijo.</param>
+    /// <returns>Filas.</returns>
+    public static IReadOnlyList<GlobalSearchSuggestion> ActionsOnly(IReadOnlyList<CommandPaletteActionDto> actions, string term)
+    {
+        var rows = new List<GlobalSearchSuggestion>();
+        AppendActions(rows, actions);
+        if (rows.Count == 0)
+        {
+            rows.Add(new GlobalSearchMessageSuggestion(string.IsNullOrWhiteSpace(term)
+                ? CommandPaletteStrings.NoActionsAvailable
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, CommandPaletteStrings.NoActionsFormat, term.Trim())));
+        }
+
+        return rows;
+    }
+
+    private static void AppendActions(List<GlobalSearchSuggestion> rows, IReadOnlyList<CommandPaletteActionDto> actions)
+    {
+        if (actions.Count == 0)
+        {
+            return;
+        }
+
+        rows.Add(new GlobalSearchHeaderSuggestion(CommandPaletteStrings.ActionsHeader, actions.Count));
+        foreach (var action in actions)
+        {
+            rows.Add(new GlobalSearchActionSuggestion(action));
+        }
     }
 }
 
@@ -139,4 +197,96 @@ public sealed class GlobalSearchResultSuggestion : GlobalSearchSuggestion
     /// <inheritdoc />
     public override string ToString() =>
         string.IsNullOrWhiteSpace(Result.Subtitle) ? $"{Result.CategoryLabel}: {Result.Title}" : $"{Result.CategoryLabel}: {Result.Title}, {Result.Subtitle}";
+}
+
+/// <summary>
+/// P3 · ORC-226 — Acción ejecutable de la paleta: icono, título, sección/subtítulo y atajo. Elegirla ejecuta la acción
+/// con <see cref="ICommandPaletteService"/> (no navega a ninguna entidad).
+/// </summary>
+public sealed class GlobalSearchActionSuggestion : GlobalSearchSuggestion
+{
+    private static readonly Dictionary<string, string> Glyphs = new(StringComparer.Ordinal)
+    {
+        ["Site"] = "\uE707",
+        ["Floor"] = "\uE80F",
+        ["Room"] = "\uE8A1",
+        ["Network"] = "\uE839",
+        ["Resources"] = "\uE8FD",
+        ["Activity"] = "\uE81C",
+        ["Library"] = "\uE8F1",
+        ["Projects"] = "\uE8B7",
+        ["User"] = "\uE716",
+        ["Settings"] = "\uE713",
+        ["Billing"] = "\uE8C7",
+        ["Organization"] = "\uE821",
+        ["Theme"] = "\uE793",
+        ["ThemeDark"] = "\uE708",
+        ["ThemeLight"] = "\uE706",
+        ["Pdf"] = "\uEA90",
+        ["Csv"] = "\uE9F9",
+        ["Json"] = "\uE943",
+        ["SignOut"] = "\uF3B1",
+    };
+
+    /// <summary>Crea la fila.</summary>
+    /// <param name="action">Acción.</param>
+    public GlobalSearchActionSuggestion(CommandPaletteActionDto action)
+    {
+        Action = action ?? throw new ArgumentNullException(nameof(action));
+    }
+
+    /// <summary>Acción original.</summary>
+    public CommandPaletteActionDto Action { get; }
+
+    /// <summary>Título.</summary>
+    public string Title => Action.Title;
+
+    /// <summary>Subtítulo: «Sección · subtítulo».</summary>
+    public string Subtitle
+    {
+        get
+        {
+            var section = CommandPaletteStrings.SectionLabel(Action.Section);
+            return string.IsNullOrWhiteSpace(Action.Subtitle) || string.Equals(Action.Subtitle, section, StringComparison.Ordinal)
+                ? section
+                : $"{section} · {Action.Subtitle}";
+        }
+    }
+
+    /// <summary>Atajo, o cadena vacía.</summary>
+    public string Shortcut => Action.Shortcut ?? string.Empty;
+
+    /// <summary>Visibilidad del atajo.</summary>
+    public Visibility ShortcutVisibility => string.IsNullOrWhiteSpace(Action.Shortcut) ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>Glifo de Segoe Fluent Icons (cuando el icono no es un <c>RpIcon*</c> de <c>Icons.xaml</c>).</summary>
+    public string Glyph => Action.IconKey is { } key && Glyphs.TryGetValue(key, out var glyph) ? glyph : "\uE756";
+
+    /// <summary>Indica si el icono es una geometría de <c>Icons.xaml</c>.</summary>
+    public bool HasPathIcon => Action.IconKey is { } key && key.StartsWith("RpIcon", StringComparison.Ordinal)
+        && Application.Current?.Resources.ContainsKey(key) == true;
+
+    /// <summary>Visibilidad del <c>PathIcon</c>.</summary>
+    public Visibility PathIconVisibility => HasPathIcon ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Visibilidad del glifo.</summary>
+    public Visibility GlyphVisibility => HasPathIcon ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <inheritdoc />
+    public override bool IsNavigable => false;
+
+    /// <summary>Geometría del icono (nueva instancia por llamada), o nula.</summary>
+    /// <returns>Geometría.</returns>
+    public Geometry? CreateIconGeometry()
+    {
+        if (HasPathIcon && Application.Current.Resources.TryGetValue(Action.IconKey!, out var value) && value is string data)
+        {
+            return XamlBindingHelper.ConvertValue(typeof(Geometry), data) as Geometry;
+        }
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public override string ToString() => $"{CommandPaletteStrings.ActionsHeader}: {Title}, {Subtitle}";
 }

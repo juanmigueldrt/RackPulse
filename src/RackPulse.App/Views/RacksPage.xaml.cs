@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
@@ -37,6 +38,18 @@ public sealed partial class RacksPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.LoadCommand.ExecuteAsync(null);
+
+        // P3 · ORC-226: «Nuevo rack» desde la paleta Ctrl+K abre el mismo diálogo que el botón.
+        if (e.Parameter is CommandPaletteIntent { ActionId: CommandPaletteActionIds.CreateRack })
+        {
+            CommandPaletteIntent.RunWhenLoaded(this, async () =>
+            {
+                if (await _gate.EnsureAsync(this, Permission.EditRacks, null, "crear racks"))
+                {
+                    await EditRackAsync(null);
+                }
+            });
+        }
     }
 
     private void Card_Click(object sender, RoutedEventArgs e)

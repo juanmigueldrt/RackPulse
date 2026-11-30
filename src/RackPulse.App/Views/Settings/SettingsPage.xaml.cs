@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
+using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels.Settings;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
@@ -106,6 +107,17 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"SettingsPage: error al cargar la configuración: {ex}");
+        }
+
+        // P3 · ORC-226: «Exportar backup JSON» desde la paleta Ctrl+K → pestaña de intercambio + flujo real con selector.
+        if (e.Parameter is CommandPaletteIntent { ActionId: CommandPaletteActionIds.ExportJson })
+        {
+            CommandPaletteIntent.RunWhenLoaded(this, () =>
+            {
+                Tabs.SelectedItem = ExchangeTab;
+                Export_Click(this, new RoutedEventArgs());
+                return Task.CompletedTask;
+            });
         }
     }
 
