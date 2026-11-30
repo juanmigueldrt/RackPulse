@@ -65,7 +65,8 @@ public sealed class RoomRotationPreviewChangedEventArgs : EventArgs
 /// </summary>
 public sealed partial class RoomRotationLayer : FloorPlanLayer
 {
-    private const double StemPx = 28.0;
+    /// <summary>Longitud del tallo del asa (px de pantalla) desde el centro del frente.</summary>
+    internal const double StemPx = 28.0;
     private const double HandleRadiusPx = 7.0;
     private const double HandleHitRadiusPx = 12.0;
     private const double MinAngleDeg = 0.05;
@@ -169,6 +170,16 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
     /// <summary>Pivote de la vista previa.</summary>
     public PlanPoint PreviewPivot { get; private set; }
 
+    /// <summary>
+    /// ORC-237 · Posición actual del asa (px de mundo): en reposo, el centro del frente + tallo hacia fuera
+    /// (<see cref="RoomRotationMath.FrontAnchor"/>); durante la vista previa, esa posición girada alrededor del pivote.
+    /// </summary>
+    public PlanPoint CurrentHandlePosition =>
+        IsPreviewActive ? RoomRotationMath.RotatePoint(HandleCenter(), PreviewPivot, PreviewAngle) : HandleCenter();
+
+    /// <summary>ORC-237 · Centro del frente (inicio del tallo) en reposo.</summary>
+    public PlanPoint FrontEdgeMid => RoomRotationMath.FrontAnchor(_selection.SelectedRooms).EdgeMid;
+
     /// <summary>Contornos girados de las salas de la vista previa.</summary>
     public IReadOnlyList<IReadOnlyList<PlanPoint>> PreviewOutlines { get; private set; } = NoOutlines;
 
@@ -252,7 +263,7 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             return false;
         }
 
-        if (RoomGeometryHelper.Distance(p, HandleCenter()) > HandleHitRadiusPx / _zoom)
+        if (RoomGeometryHelper.Distance(p, CurrentHandlePosition) > HandleHitRadiusPx / _zoom)
         {
             return false;
         }
@@ -335,10 +346,15 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         _snapping = false;
     }
 
+    /// <summary>
+    /// ORC-237 · Asa en el centro del frente: <c>EdgeMid + OutwardUnit · (StemPx / zoom)</c> (sustituye al centro superior
+    /// de la AABB de ORC-234; con grupos de ángulos mixtos <c>FrontAnchor</c> vuelve a la AABB).
+    /// </summary>
     private PlanPoint HandleCenter()
     {
-        var b = _selection.Bounds;
-        return new PlanPoint(b.X + (b.Width / 2), b.Y - (StemPx / _zoom));
+        var anchor = RoomRotationMath.FrontAnchor(_selection.SelectedRooms);
+        var stem = StemPx / _zoom;
+        return new PlanPoint(anchor.EdgeMid.X + (anchor.OutwardUnit.X * stem), anchor.EdgeMid.Y + (anchor.OutwardUnit.Y * stem));
     }
 
     private void Rerender()
@@ -378,9 +394,7 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             return;
         }
 
-        var b = _selection.Bounds;
-        var top = new PlanPoint(b.X + (b.Width / 2), b.Y);
-        DrawHandle(_handle, top, HandleCenter(), Palette);
+        DrawHandle(_handle, FrontEdgeMid, HandleCenter(), Palette);
         _handle.Visibility = Visibility.Visible;
     }
 
@@ -618,9 +632,8 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         }
 
         // 4) Pivote, asa girada y radio punteado hasta el asa (o el cursor al arrastrar).
-        var b = _selection.Bounds;
         var handle = HandleCenter();
-        var stemFrom = new PlanPoint(b.X + (b.Width / 2), b.Y);
+        var stemFrom = FrontEdgeMid;
         var rotatedHandle = RoomRotationMath.RotatePoint(handle, pivot, deg);
         var rotatedStem = RoomRotationMath.RotatePoint(stemFrom, pivot, deg);
         var radialEnd = cursor ?? rotatedHandle;

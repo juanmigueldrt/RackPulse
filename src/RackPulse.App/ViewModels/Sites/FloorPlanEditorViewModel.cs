@@ -661,6 +661,79 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         return await commands.RotateRoomsAsync(_plan.FloorId, draft, ct).ConfigureAwait(true);
     }
 
+    // ===================== ORC-237: duplicar / pegar y redimensionar salas =====================
+
+    /// <summary>ORC-237 · Portapapeles interno de salas (en memoria, por sesión del editor); nunca contiene la DEFAULT.</summary>
+    public RoomClipboard? Clipboard { get; private set; }
+
+    /// <summary>ORC-237 · Copia al portapapeles las salas indicadas (excluye la DEFAULT y las salas sin contorno).</summary>
+    /// <param name="rooms">Salas seleccionadas.</param>
+    /// <returns>Número de salas copiadas (0 deja el portapapeles como estaba).</returns>
+    public int CopyRoomsToClipboard(IEnumerable<RoomDto> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        if (_plan is null)
+        {
+            return 0;
+        }
+
+        var copies = rooms
+            .Where(r => r is { IsDefault: false } && r.Outline is { Count: >= 3 } && !RoomCloneNaming.IsReserved(r.Name))
+            .Select(r => new RoomClipboardEntry(r.Id, r.Name, r.Category, r.ShapeKind, r.Outline.ToArray(), r.ResponsiblePerson))
+            .ToArray();
+        if (copies.Length == 0)
+        {
+            return 0;
+        }
+
+        Clipboard = new RoomClipboard(_plan.FloorId, copies);
+        return copies.Length;
+    }
+
+    /// <summary>
+    /// ORC-237 · Crea copias de salas en la planta actual (duplicar / pegar) con <see cref="ISiteCommandService.CloneRoomsAsync"/>
+    /// (atómico, con permiso <c>EditRacks</c> y registro de actividad en el backend).
+    /// </summary>
+    /// <param name="draft">Copias ya colocadas (<c>RoomClonePlanner.PlaceCopies</c>).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomCloneResultDto>> CloneRoomsAsync(RoomCloneDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (_plan is null)
+        {
+            return CommandResult<RoomCloneResultDto>.Fail(CommandErrorCode.NotFound, "No hay planta cargada.");
+        }
+
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult<RoomCloneResultDto>.Fail(CommandErrorCode.InvalidInput, "Duplicar salas requiere la base de datos SQLite activa.");
+        }
+
+        return await commands.CloneRoomsAsync(_plan.FloorId, draft, ct).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// ORC-237 · Guarda el contorno de una sala redimensionada como polígono y reasigna sus elementos en la misma operación
+    /// (<c>UpdateRoomGeometryAsync</c>, atómico con permiso y actividad).
+    /// </summary>
+    /// <param name="roomId">Sala.</param>
+    /// <param name="outline">Nuevo contorno.</param>
+    /// <param name="allowOverlap">Guardar aunque solape (falso: el solape es error <c>RoomOverlap</c>).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomGeometryResultDto>> ResizeRoomAsync(RoomId roomId, IReadOnlyList<PlanPoint> outline, bool allowOverlap, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult<RoomGeometryResultDto>.Fail(CommandErrorCode.InvalidInput, "Editar salas requiere la base de datos (no está disponible con datos simulados).");
+        }
+
+        var draft = new RoomGeometryDraft(RoomShapeKind.Polygon, Polygon: outline, RejectOverlaps: !allowOverlap, ReassignElements: true);
+        return await commands.UpdateRoomGeometryAsync(roomId, draft, ct).ConfigureAwait(true);
+    }
+
     /// <summary>Reasigna racks y rosetas de la planta actual a su sala por geometría (o a DEFAULT).</summary>
     /// <param name="mode">Todos o solo los desfasados.</param>
     /// <param name="ct">Token de cancelación.</param>
@@ -994,3 +1067,23 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         StatusText = IsCableTool ? "Esperando clic en origen (rack o roseta)" : "Listo";
     }
 }
+
+/// <summary>ORC-237 · Sala copiada al portapapeles interno del editor.</summary>
+/// <param name="SourceRoomId">Sala de origen.</param>
+/// <param name="BaseName">Nombre base (el backend calcula el nombre único de la copia).</param>
+/// <param name="Category">Categoría.</param>
+/// <param name="ShapeKind">Forma.</param>
+/// <param name="Outline">Contorno original (px de mundo).</param>
+/// <param name="ResponsiblePerson">Responsable propio de la sala.</param>
+public sealed record RoomClipboardEntry(
+    RoomId SourceRoomId,
+    string BaseName,
+    string Category,
+    RoomShapeKind ShapeKind,
+    IReadOnlyList<PlanPoint> Outline,
+    string? ResponsiblePerson);
+
+/// <summary>ORC-237 · Portapapeles interno de salas (nunca incluye la DEFAULT).</summary>
+/// <param name="SourceFloorId">Planta de origen.</param>
+/// <param name="Rooms">Salas copiadas.</param>
+public sealed record RoomClipboard(FloorId SourceFloorId, IReadOnlyList<RoomClipboardEntry> Rooms);

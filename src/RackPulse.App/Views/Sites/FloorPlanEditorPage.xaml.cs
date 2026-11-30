@@ -39,6 +39,8 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly RoomSelectionModel _roomSelectionModel = new(); // ORC-234: selección de salas compartida.
     private readonly RoomSelectionLayer _roomSelection;              // ORC-234: clic / marquee de salas.
     private readonly RoomRotationLayer _roomRotation;                // ORC-234: asa de giro y vista previa.
+    private readonly RoomResizeLayer _roomResize;                    // ORC-237: 8 asas de redimensionado.
+    private readonly SnapIndicatorLayer _snapIndicator = new();      // ORC-237: cruz + anillo del punto acoplado.
     private bool _syncingRoomSelection;
     private bool _canRotateRooms;
     private bool _syncingPalette;
@@ -60,15 +62,22 @@ public sealed partial class FloorPlanEditorPage : Page
 
         _roomSelection = new RoomSelectionLayer(_roomSelectionModel);
         _roomRotation = new RoomRotationLayer(_roomSelectionModel);
+        _roomResize = new RoomResizeLayer(_roomSelectionModel);
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_roomSelection); // ORC-234: resaltado + marquee de salas, bajo cables y racks.
         PlanCanvas.AddLayer(_cables);
         PlanCanvas.AddLayer(_racks);
+        PlanCanvas.AddLayer(_roomResize);    // ORC-237: asas de redimensionado, por DEBAJO del asa de giro (el giro gana).
         PlanCanvas.AddLayer(_roomRotation);  // ORC-234: asa de giro sobre los racks, bajo las herramientas modales.
         PlanCanvas.AddLayer(_roomEdit);    // P1 · ORC-212: edición de vértices; inactiva no consume eventos.
         PlanCanvas.AddLayer(_roomDrawing); // P1 · ORC-212: dibujo de salas; inactiva no consume eventos.
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
         PlanCanvas.AddLayer(_placement);   // P3 · ORC-224: colocación desde la paleta; inactiva no consume eventos.
+        PlanCanvas.AddLayer(_snapIndicator); // ORC-237: indicador del punto acoplado (nunca consume eventos).
+        PlanCanvas.SnapContext = new SnapContext(true, GridSnap.SnapStep(0, 0));
+
+        // ORC-237: la rueda sobre el campo de ángulo gira (±5°, Shift ±15°, Ctrl ±1°) sin desplazar el inspector.
+        RotateAngleBox.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(RotateAngleBox_PointerWheelChanged), handledEventsToo: true);
         _cables.Tool.EditService = ViewModel.EditService;
 
         // ORC-230B: lienzo infinito. Espacio lo gestiona la página (CableRunTool / RoomVertexEditLayer lo usan antes).
@@ -122,6 +131,18 @@ public sealed partial class FloorPlanEditorPage : Page
 
     /// <summary>ORC-234 · Capa de giro de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
     internal RoomRotationLayer RoomRotation => _roomRotation;
+
+    /// <summary>ORC-237 · Capa de redimensionado de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
+    internal RoomResizeLayer RoomResize => _roomResize;
+
+    /// <summary>ORC-237 · Capa de dibujo de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
+    internal RoomDrawingLayer RoomDrawing => _roomDrawing;
+
+    /// <summary>ORC-237 · Indicador del punto acoplado (expuesto para <c>AutoVerifyRunner</c>).</summary>
+    internal SnapIndicatorLayer SnapIndicator => _snapIndicator;
+
+    /// <summary>ORC-237 · Ajuste a la rejilla vigente del lienzo.</summary>
+    internal SnapContext CurrentSnapContext => PlanCanvas.SnapContext;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -188,6 +209,8 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomSelectionModel.Changed += RoomSelectionModel_Changed;
         _roomRotation.PreviewChanged += RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested += RoomRotation_RotationRequested;
+        _roomResize.ResizeRequested += RoomResize_ResizeRequested;
+        _roomSelection.RoomContextRequested += RoomSelection_RoomContextRequested;
     }
 
     private void Detach()
@@ -222,7 +245,10 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomSelectionModel.Changed -= RoomSelectionModel_Changed;
         _roomRotation.PreviewChanged -= RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested -= RoomRotation_RotationRequested;
+        _roomResize.ResizeRequested -= RoomResize_ResizeRequested;
+        _roomSelection.RoomContextRequested -= RoomSelection_RoomContextRequested;
         _roomRotation.ClearPreview();
+        _roomResize.ClearPreview();
         _backdrop.DimmedRoomIds = null;
     }
 
@@ -294,6 +320,7 @@ public sealed partial class FloorPlanEditorPage : Page
             _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
             _canRotateRooms = canRacks && ViewModel.CanEditRooms;
             UpdateRoomSelectionTools();
+            UpdateCloneUi();
             UpdateRoomPanel();
 
             if (!canCable && !canRacks)
@@ -407,6 +434,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
         PlanCanvas.Load(plan);
         _roomSelectionModel.SetPlan(plan); // ORC-234: conserva la selección (por id) de las salas que siguen existiendo.
+        UpdateSnapContext(PlanCanvasHost.Viewport); // ORC-237: paso de ajuste según la escala de la planta.
         UpdatePlanBackgroundUi(plan);
         UpdateRoomPanel();
         if (!_keepViewOnReload)
@@ -709,7 +737,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private void RoomDrawing_Canceled(object? sender, EventArgs e) => StopRoomTools();
 
     private void RoomTool_Rejected(object? sender, string message) =>
-        ShowStructure(InfoBarSeverity.Warning, "Contorno no válido", message);
+        ShowStructure(InfoBarSeverity.Warning, UiText.Get("FloorPlanEditor_ShapeInvalidTitle", "Contorno no válido"), message);
 
     private async void RoomDrawing_ShapeDrawn(object? sender, RoomShapeDrawnEventArgs e)
     {
@@ -1278,6 +1306,7 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         _roomRotation.IsRotationEnabled = rotate;
+        _roomResize.IsResizeEnabled = rotate; // ORC-237: mismo modo y permiso que el giro.
     }
 
     /// <summary>La selección cambió (lienzo, lista o «Vértices»): refleja la lista y el inspector «Girar selección».</summary>
@@ -1289,6 +1318,7 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         UpdateRotatePanel();
+        UpdateCloneUi();
         _ = UpdateEditRoomButtonAsync();
     }
 
@@ -1356,8 +1386,11 @@ public sealed partial class FloorPlanEditorPage : Page
     }
 
     /// <summary>Durante el arrastre del asa, las salas que no giran se atenúan en el fondo.</summary>
-    private void RoomRotation_PreviewChanged(object? sender, RoomRotationPreviewChangedEventArgs e) =>
+    private void RoomRotation_PreviewChanged(object? sender, RoomRotationPreviewChangedEventArgs e)
+    {
         _backdrop.DimmedRoomIds = e.IsActive ? e.DimmedRoomIds : null;
+        _roomResize.IsSuppressed = e.IsActive; // ORC-237: sin asas de redimensionado durante la vista previa de giro.
+    }
 
     /// <summary>Al soltar el asa de giro: aplica el giro con el pivote de la vista previa.</summary>
     private async void RoomRotation_RotationRequested(object? sender, RoomRotationRequestedEventArgs e) =>
@@ -1633,6 +1666,39 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
+        // ORC-237: Alt desactiva temporalmente el ajuste; durante un arrastre/dibujo/redimensionado no debe activar las
+        // teclas de acceso del menú de WinUI.
+        if (e.Key is VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu)
+        {
+            if (IsPointerGestureActive)
+            {
+                _snapIndicator.Hide();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        // ORC-237: Ctrl+D duplica, Ctrl+C copia y Ctrl+V pega salas (nunca la DEFAULT; con EditRacks).
+        if (e.Key is VirtualKey.D or VirtualKey.C or VirtualKey.V && IsCtrlDown() && !RoomToolActive && !_calibration.IsActive)
+        {
+            e.Handled = true;
+            switch (e.Key)
+            {
+                case VirtualKey.D:
+                    _ = DuplicateSelectedRoomsAsync();
+                    break;
+                case VirtualKey.C:
+                    CopySelectedRooms();
+                    break;
+                default:
+                    _ = PasteRoomsAsync();
+                    break;
+            }
+
+            return;
+        }
+
         if (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
         {
             // Autorrepetición mientras se mantiene Espacio: no volver a invertir el tramo vivo.
@@ -1644,6 +1710,7 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             // ORC-234: Esc cancela primero la vista previa del giro y, en modo selección, vacía la selección de salas.
             if (_roomRotation.HandleEscape()
+                || _roomResize.HandleEscape()
                 || (_roomSelection.IsSelectionActive && _roomSelection.HandleEscape()))
             {
                 e.Handled = true;
@@ -2046,6 +2113,9 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             _roomSelection.Zoom = zoom;
             _roomRotation.Zoom = zoom;
+            _roomResize.Zoom = zoom;      // ORC-237
+            _roomDrawing.Zoom = zoom;     // ORC-237
+            _snapIndicator.Zoom = zoom;   // ORC-237
         }
     }
 
@@ -2068,5 +2138,455 @@ public sealed partial class FloorPlanEditorPage : Page
         }
     }
 
-    private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport) => SyncZoomUi(viewport);
+    private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport)
+    {
+        SyncZoomUi(viewport);
+        UpdateSnapContext(viewport);
+    }
+
+    // ===================== ORC-237: ajuste a la rejilla =====================
+
+    /// <summary>
+    /// Ajuste activo por defecto con paso <c>GridSnap.SnapStep(pxPerMeter, pasoMenorVisible)</c>: el paso menor de la rejilla
+    /// infinita para este viewport (el mismo cálculo que pinta <c>InfiniteGridLayer.LastSpec</c>), acotado al paso base.
+    /// </summary>
+    private void UpdateSnapContext(CanvasViewport viewport)
+    {
+        var ppm = ViewModel.Plan?.PxPerMeter ?? 0;
+        var spec = InfiniteGridMath.Compute(viewport, PlanCanvas.GridBaseStepWorld, PlanCanvasHost.GridMajorEvery);
+        var minor = spec.MinorStepWorld > 0 ? spec.MinorStepWorld : PlanCanvasHost.Grid.LastSpec.MinorStepWorld;
+        var step = GridSnap.SnapStep(ppm, minor);
+        PlanCanvas.SnapContext = new SnapContext(true, step);
+        SnapStepText.Text = ppm > 0
+            ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_SnapHud", "Ajuste {0} m · Alt libre"), (step / ppm).ToString("0.00", CultureInfo.CurrentCulture))
+            : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_SnapHudPx", "Ajuste {0} px · Alt libre"), step.ToString("0.#", CultureInfo.CurrentCulture));
+    }
+
+    /// <summary>Hay un gesto de puntero en curso (dibujo, arrastre de vértice/sala o redimensionado).</summary>
+    private bool IsPointerGestureActive => _roomDrawing.IsActive || _roomEdit.IsDragging || _roomResize.IsDragging;
+
+    private static bool IsCtrlDown() =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    // ===================== ORC-237: duplicar / copiar / pegar salas =====================
+
+    /// <summary>Salas seleccionadas que se pueden duplicar o copiar (nunca la DEFAULT ni salas sin contorno).</summary>
+    private IReadOnlyList<RoomDto> CloneSources() =>
+        _roomSelectionModel.SelectedRooms
+            .Where(r => RoomSelectionModel.IsSelectable(r) && !RoomCloneNaming.IsReserved(r.Name))
+            .ToArray();
+
+    /// <summary>«Duplicar» solo con EditRacks + base de datos y al menos una sala no DEFAULT seleccionada.</summary>
+    private void UpdateCloneUi() => DuplicateRoomButton.IsEnabled = _canRotateRooms && CloneSources().Count > 0;
+
+    private async void DuplicateRoomButton_Click(object sender, RoutedEventArgs e) => await DuplicateSelectedRoomsAsync();
+
+    /// <summary>Ctrl+D / «Duplicar»: copias de las salas seleccionadas en la planta actual.</summary>
+    internal async Task DuplicateSelectedRoomsAsync()
+    {
+        var sources = CloneSources();
+        if (sources.Count == 0)
+        {
+            ShowStructure(
+                InfoBarSeverity.Informational,
+                UiText.Get("FloorPlanEditor_CloneFailedTitle", "No se pudieron duplicar las salas"),
+                UiText.Get("FloorPlanEditor_CloneNothing", "Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica)."));
+            return;
+        }
+
+        await CloneRoomsAsync(sources.Select(ToClipboardEntry).ToArray(), sameFloor: true, paste: false);
+    }
+
+    /// <summary>Ctrl+C / «Copiar»: guarda las salas seleccionadas en el portapapeles interno.</summary>
+    internal void CopySelectedRooms()
+    {
+        if (!_canRotateRooms)
+        {
+            ShowStructure(InfoBarSeverity.Informational, UiText.Get("FloorPlanEditor_CloneFailedTitle", "No se pudieron duplicar las salas"),
+                "Solo lectura: " + _gate.DeniedReason(Permission.EditRacks, "copiar salas en esta planta"));
+            return;
+        }
+
+        var count = ViewModel.CopyRoomsToClipboard(CloneSources());
+        if (count == 0)
+        {
+            ShowStructure(
+                InfoBarSeverity.Informational,
+                UiText.Get("FloorPlanEditor_CloneFailedTitle", "No se pudieron duplicar las salas"),
+                UiText.Get("FloorPlanEditor_CloneNothing", "Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica)."));
+            return;
+        }
+
+        ShowStructure(
+            InfoBarSeverity.Informational,
+            UiText.Get("FloorPlanEditor_RoomsCopiedTitle", "Salas copiadas"),
+            string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_RoomsCopiedDetail", "{0} sala(s) en el portapapeles · Ctrl+V para pegar"), count));
+    }
+
+    /// <summary>Ctrl+V / «Pegar»: crea en la planta actual las salas del portapapeles interno.</summary>
+    internal async Task PasteRoomsAsync()
+    {
+        if (ViewModel.Clipboard is not { Rooms.Count: > 0 } clipboard || ViewModel.Plan is not { } plan)
+        {
+            ShowStructure(
+                InfoBarSeverity.Informational,
+                UiText.Get("FloorPlanEditor_CloneFailedTitle", "No se pudieron duplicar las salas"),
+                UiText.Get("FloorPlanEditor_ClipboardEmpty", "El portapapeles de salas está vacío: copia salas con Ctrl+C."));
+            return;
+        }
+
+        await CloneRoomsAsync(clipboard.Rooms, sameFloor: clipboard.SourceFloorId == plan.FloorId, paste: true);
+    }
+
+    private static RoomClipboardEntry ToClipboardEntry(RoomDto r) =>
+        new(r.Id, r.Name, r.Category, r.ShapeKind, r.Outline.ToArray(), r.ResponsiblePerson);
+
+    /// <summary>
+    /// Coloca las copias (<c>RoomClonePlanner.PlaceCopies</c>: desplazamiento ajustado a la rejilla, sin solape si es
+    /// posible), pregunta «Guardar con solape» / «Cancelar» si solapan, crea con <c>CloneRoomsAsync</c>, recarga y
+    /// selecciona las salas nuevas.
+    /// </summary>
+    private async Task CloneRoomsAsync(IReadOnlyList<RoomClipboardEntry> entries, bool sameFloor, bool paste)
+    {
+        if (_roomBusy || ViewModel.Plan is not { } plan || entries.Count == 0)
+        {
+            return;
+        }
+
+        if (!await EnsureRoomToolsAsync("duplicar salas en esta planta"))
+        {
+            return;
+        }
+
+        var failedTitle = UiText.Get("FloorPlanEditor_CloneFailedTitle", "No se pudieron duplicar las salas");
+        _roomBusy = true;
+        try
+        {
+            _roomRotation.ClearPreview();
+            _roomResize.ClearPreview();
+            var sources = entries
+                .Select(en => new RoomDto(en.SourceRoomId, plan.FloorId, en.BaseName, en.Category, en.Outline, en.ShapeKind, false, en.ResponsiblePerson))
+                .ToArray();
+            var placement = RoomClonePlanner.PlaceCopies(sources, plan.Rooms, PlanCanvas.SnapContext.EffectiveStep, plan.PxPerMeter);
+            if (placement.Outlines.Count != entries.Count)
+            {
+                ShowStructure(InfoBarSeverity.Warning, failedTitle,
+                    UiText.Get("FloorPlanEditor_CloneNothing", "Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica)."));
+                return;
+            }
+
+            var existing = plan.Rooms.Select(r => r.Id).ToHashSet();
+            var items = entries
+                .Select((en, i) => new RoomCloneItem(
+                    sameFloor && existing.Contains(en.SourceRoomId) ? en.SourceRoomId : null,
+                    en.BaseName,
+                    en.Category,
+                    en.ShapeKind,
+                    placement.Outlines[i],
+                    en.ResponsiblePerson))
+                .ToArray();
+
+            var allowOverlap = false;
+            if (!placement.OverlapFree)
+            {
+                var names = placement.Outlines
+                    .SelectMany(o => RoomGeometryHelper.FindOverlaps(o, plan.Rooms))
+                    .Select(r => $"«{r.Name}»")
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
+                    names.Length == 0 ? "—" : string.Join(", ", names));
+                if (!await ConfirmSaveWithOverlapAsync(message))
+                {
+                    return;
+                }
+
+                allowOverlap = true;
+            }
+
+            var result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: !allowOverlap));
+            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+            {
+                // El backend detectó un solape que la colocación no vio (otra sesión): se pregunta igualmente.
+                var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).Distinct(StringComparer.Ordinal);
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
+                    string.Join(Environment.NewLine, messages));
+                if (!await ConfirmSaveWithOverlapAsync(message))
+                {
+                    return;
+                }
+
+                result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: false));
+            }
+
+            if (result.Failed || result.Value is not { } clone)
+            {
+                ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                return;
+            }
+
+            var ids = clone.Created.Select(r => r.Id).ToArray();
+            var title = string.Format(
+                CultureInfo.CurrentCulture,
+                paste ? UiText.Get("FloorPlanEditor_PasteDoneTitle", "{0} sala(s) pegada(s)") : UiText.Get("FloorPlanEditor_CloneDoneTitle", "{0} sala(s) duplicada(s)"),
+                ids.Length);
+            var detail = string.Join(", ", clone.Created.Select(r => $"«{r.Name}»"));
+            if (clone.OverlappingRooms.Count > 0)
+            {
+                detail = JoinDetail(detail, $"solape permitido con {clone.OverlappingRooms.Count} sala(s)");
+            }
+
+            await AfterRoomsChangedAsync(plan.FloorId, title, detail, paste ? "pegar las salas" : "duplicar las salas", clone.OverlappingRooms.Count > 0);
+            _roomSelectionModel.Set(ids);
+            SyncRoomListFromSelection();
+            UpdateRotatePanel();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al duplicar salas: {ex}");
+            ShowStructure(InfoBarSeverity.Error, failedTitle, ex.Message);
+        }
+        finally
+        {
+            _roomBusy = false;
+            UpdateCloneUi();
+        }
+    }
+
+    /// <summary>Diálogo de solape de ORC-237: «Guardar con solape» o «Cancelar» (por defecto).</summary>
+    private async Task<bool> ConfirmSaveWithOverlapAsync(string message)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = UiText.Get("FloorPlanEditor_OverlapDialogTitle", "Solape de salas"),
+            Content = new TextBlock
+            {
+                Text = message,
+                TextWrapping = TextWrapping.WrapWholeWords,
+                Style = (Style)Application.Current.Resources["RpBodyTextStyle"],
+            },
+            PrimaryButtonText = UiText.Get("FloorPlanEditor_SaveWithOverlap", "Guardar con solape"),
+            CloseButtonText = UiText.Get("FloorPlanEditor_CancelOverlap", "Cancelar"),
+            DefaultButton = ContentDialogButton.Close,
+            PrimaryButtonStyle = (Style)Application.Current.Resources["RpSubtleButtonStyle"],
+            CloseButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
+        };
+
+        return await Dialogs.CommandFeedback.ShowSafeAsync(dialog) == ContentDialogResult.Primary;
+    }
+
+    /// <summary>Clic derecho sobre una sala del lienzo: menú Duplicar / Copiar / Pegar en la posición del puntero.</summary>
+    private void RoomSelection_RoomContextRequested(object? sender, RoomContextRequestedEventArgs e)
+    {
+        var position = e.Pointer.GetCurrentPoint(PlanCanvasHost).Position;
+        DispatcherQueue.TryEnqueue(() => ShowRoomContextMenu(PlanCanvasHost, position));
+    }
+
+    /// <summary>Clic derecho en la lista de salas: selecciona la fila (si no lo estaba) y abre el mismo menú.</summary>
+    private void RoomList_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is RoomListItem item && !RoomList.SelectedItems.Contains(item))
+        {
+            RoomList.SelectedItems.Clear();
+            RoomList.SelectedItem = item;
+        }
+
+        ShowRoomContextMenu(RoomList, e.GetPosition(RoomList));
+        e.Handled = true;
+    }
+
+    private void ShowRoomContextMenu(FrameworkElement target, Windows.Foundation.Point position)
+    {
+        var canEdit = _canRotateRooms;
+        var hasSources = CloneSources().Count > 0;
+        var duplicate = new MenuFlyoutItem
+        {
+            Text = UiText.Get("FloorPlanEditor_MenuDuplicate", "Duplicar"),
+            Icon = new SymbolIcon(Symbol.Add),
+            KeyboardAcceleratorTextOverride = "Ctrl+D",
+            IsEnabled = canEdit && hasSources,
+        };
+        duplicate.Click += async (_, _) => await DuplicateSelectedRoomsAsync();
+        var copy = new MenuFlyoutItem
+        {
+            Text = UiText.Get("FloorPlanEditor_MenuCopy", "Copiar"),
+            Icon = new SymbolIcon(Symbol.Copy),
+            KeyboardAcceleratorTextOverride = "Ctrl+C",
+            IsEnabled = canEdit && hasSources,
+        };
+        copy.Click += (_, _) => CopySelectedRooms();
+        var paste = new MenuFlyoutItem
+        {
+            Text = UiText.Get("FloorPlanEditor_MenuPaste", "Pegar"),
+            Icon = new SymbolIcon(Symbol.Paste),
+            KeyboardAcceleratorTextOverride = "Ctrl+V",
+            IsEnabled = canEdit && ViewModel.Clipboard is { Rooms.Count: > 0 },
+        };
+        paste.Click += async (_, _) => await PasteRoomsAsync();
+
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(duplicate);
+        flyout.Items.Add(copy);
+        flyout.Items.Add(paste);
+        flyout.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = position });
+    }
+
+    // ===================== ORC-237: redimensionar salas =====================
+
+    private async void RoomResize_ResizeRequested(object? sender, RoomResizeRequestedEventArgs e) => await ApplyRoomResizeAsync(e);
+
+    /// <summary>
+    /// Guarda el contorno redimensionado (polígono + reasignación atómica en <c>UpdateRoomGeometryAsync</c>), pregunta
+    /// «Guardar con solape» / «Cancelar» si solapa, avisa de los racks/rosetas que quedan fuera y recarga conservando la
+    /// selección.
+    /// </summary>
+    private async Task ApplyRoomResizeAsync(RoomResizeRequestedEventArgs e)
+    {
+        if (_roomBusy || ViewModel.Plan is not { } plan)
+        {
+            _roomResize.ClearPreview();
+            return;
+        }
+
+        var failedTitle = UiText.Get("FloorPlanEditor_ResizeFailedTitle", "No se pudo redimensionar la sala");
+        var canceledTitle = UiText.Get("FloorPlanEditor_ResizeCanceledTitle", "Redimensionado cancelado");
+        _roomBusy = true;
+        try
+        {
+            if (!await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(e.Room.Id), "redimensionar esta sala"))
+            {
+                return;
+            }
+
+            var allowOverlap = false;
+            if (e.Overlaps.Count > 0)
+            {
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
+                    e.Room.Name,
+                    string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»")));
+                if (!await ConfirmSaveWithOverlapAsync(message))
+                {
+                    ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
+                    return;
+                }
+
+                allowOverlap = true;
+            }
+
+            var result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap);
+            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+            {
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
+                    e.Room.Name,
+                    string.Join(Environment.NewLine, result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message)));
+                if (!await ConfirmSaveWithOverlapAsync(message))
+                {
+                    ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
+                    return;
+                }
+
+                result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap: true);
+            }
+
+            if (result.Failed || result.Value is not { } saved)
+            {
+                ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                return;
+            }
+
+            // Racks y rosetas de la sala que quedan fuera de la nueva geometría (el backend los reasigna).
+            var racksOut = plan.Racks.Count(r => r.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, r.Position));
+            var outletsOut = plan.Outlets.Count(o => o.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, o.Position));
+            var ppm = plan.PxPerMeter;
+            var title = string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeDoneTitle", "Sala «{0}» redimensionada"), e.Room.Name);
+            var detail = ppm > 0
+                ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHud", "An {0} × Al {1} m"),
+                    (e.WidthPx / ppm).ToString("0.00", CultureInfo.CurrentCulture), (e.HeightPx / ppm).ToString("0.00", CultureInfo.CurrentCulture))
+                : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHudPx", "An {0} × Al {1} px"),
+                    e.WidthPx.ToString("0", CultureInfo.CurrentCulture), e.HeightPx.ToString("0", CultureInfo.CurrentCulture));
+            if (racksOut + outletsOut > 0)
+            {
+                detail = JoinDetail(detail, string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_ResizeOutsideWarning", "{0} rack(s) y {1} roseta(s) quedan fuera de la nueva geometría y se reasignan."),
+                    racksOut,
+                    outletsOut));
+            }
+
+            if (saved.OverlappingRooms.Count > 0)
+            {
+                detail = JoinDetail(detail, $"solape permitido con {saved.OverlappingRooms.Count} sala(s)");
+            }
+
+            var ids = new[] { e.Room.Id };
+            _roomResize.ClearPreview();
+            await ReloadKeepingViewAsync(plan.FloorId);
+            _roomSelectionModel.Set(ids);
+            SyncRoomListFromSelection();
+            UpdateRotatePanel();
+            ShowStructure(racksOut + outletsOut > 0 || saved.OverlappingRooms.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success, title, detail);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al redimensionar la sala: {ex}");
+            ShowStructure(InfoBarSeverity.Error, failedTitle, ex.Message);
+        }
+        finally
+        {
+            _roomBusy = false;
+            _roomResize.ClearPreview();
+            PlanFocusHost.Focus(FocusState.Programmatic);
+        }
+    }
+
+    // ===================== ORC-237: rueda del ratón sobre el ángulo de giro =====================
+
+    /// <summary>La rueda sobre <c>RotateAngleBox</c> ajusta el ángulo y NUNCA desplaza el inspector.</summary>
+    private void RotateAngleBox_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var delta = e.GetCurrentPoint(RotateAngleBox).Properties.MouseWheelDelta;
+        var ctrl = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift);
+        ApplyAngleWheelDelta(delta, ctrl, shift);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Aplica una muesca de rueda (±5°, Shift ±15°, Ctrl ±1°; <c>RoomRotationMath.WheelStep</c>) al campo de ángulo y
+    /// muestra la vista previa del giro si hay salas seleccionadas. No persiste nada (se aplica con Enter / «Aplicar giro»).
+    /// </summary>
+    /// <param name="delta">Delta de la rueda (solo cuenta el signo).</param>
+    /// <param name="ctrl">Ctrl pulsado.</param>
+    /// <param name="shift">Shift pulsado.</param>
+    /// <returns>Nuevo ángulo.</returns>
+    internal double ApplyAngleWheelDelta(int delta, bool ctrl, bool shift)
+    {
+        var current = ReadRotateAngle();
+        if (!double.IsFinite(current))
+        {
+            current = 0;
+        }
+
+        var next = RoomRotationMath.WheelStep(delta, ctrl, shift, current);
+        RotateAngleBox.Value = next;
+        RotateAngleBox.Text = next.ToString("0.###", CultureInfo.CurrentCulture);
+        if (_roomSelectionModel.HasSelection && ViewModel.Plan is not null)
+        {
+            _roomRotation.BeginPreview(next);
+        }
+
+        return next;
+    }
 }

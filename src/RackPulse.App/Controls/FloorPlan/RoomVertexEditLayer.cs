@@ -102,6 +102,9 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
     /// <summary>Hay un cambio lanzado esperando a que la página lo guarde o revierta.</summary>
     public bool IsPending { get; private set; }
 
+    /// <summary>ORC-237 · Hay un arrastre de vértice o de sala en curso (Alt no debe abrir el menú de acceso).</summary>
+    public bool IsDragging => _drag != DragKind.None;
+
     /// <summary>Sala seleccionada, o nula.</summary>
     public RoomDto? SelectedRoom => _room;
 
@@ -138,6 +141,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         IsHitTestVisible = false;
         IsPending = false;
         _drag = DragKind.None;
+        ReportSnap(null);
         Select(null);
     }
 
@@ -291,14 +295,27 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         }
 
         _dragMoved = true;
+        var step = EffectiveSnapStep(e); // ORC-237: rejilla por defecto; Alt = libre.
         if (_drag == DragKind.Vertex && _dragIndex >= 0 && _dragIndex < _working.Count)
         {
-            _working[_dragIndex] = Clamp(p);
+            var target = Clamp(p);
+            if (step > 0)
+            {
+                target = Clamp(RackPulse.Core.Canvas.GridSnap.Snap(target, step));
+            }
+
+            _working[_dragIndex] = target;
+            ReportSnap(step > 0 ? target : null);
         }
         else if (_drag == DragKind.Body)
         {
             // ORC-233: sin límite al marco del plano; la sala puede desplazarse a coordenadas negativas.
-            _working = RoomGeometryHelper.Translate(_dragOrigin, dx, dy).ToList();
+            // ORC-237: el desplazamiento lleva el vértice 0 a la rejilla (GridSnap.SnapTranslation).
+            var delta = step > 0
+                ? RackPulse.Core.Canvas.GridSnap.SnapTranslation(_dragOrigin, new PlanPoint(dx, dy), step)
+                : new PlanPoint(dx, dy);
+            _working = RoomGeometryHelper.Translate(_dragOrigin, delta.X, delta.Y).ToList();
+            ReportSnap(step > 0 && _working.Count > 0 ? _working[0] : null);
         }
 
         Redraw();
@@ -315,6 +332,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         if (_drag != DragKind.None)
         {
             ReleasePointerCaptures();
+            ReportSnap(null);
             var kind = _dragEditKind;
             var moved = _dragMoved;
             _drag = DragKind.None;
@@ -341,6 +359,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
                 {
                     _drag = DragKind.None;
                     ReleasePointerCaptures();
+                    ReportSnap(null);
                     _working = _room.Outline.ToList();
                     Redraw();
                 }

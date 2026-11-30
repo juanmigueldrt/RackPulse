@@ -6,7 +6,9 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
+using RackPulse.App.Services;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Canvas;
 using RackPulse.Core.Geometry;
 using Windows.Foundation;
 using Windows.System;
@@ -72,11 +74,16 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
     private DateTime _lastClick = DateTime.MinValue;
     private PlanPoint _lastClickPoint;
     private IReadOnlyList<RoomDto> _liveOverlaps = Array.Empty<RoomDto>();
+    private readonly ScaleTransform _badgeScale = new() { ScaleX = 1, ScaleY = 1 };
+    private double _zoom = 1.0;
+    private double _step;   // ORC-237: paso de ajuste efectivo del último gesto (0 con Alt o sin ajuste).
+    private bool _alt;      // ORC-237: Alt mantenido en el último gesto (trazo libre).
 
     public RoomDrawingLayer()
     {
         IsHitTestVisible = false;
         _badge.Child = _badgeText;
+        _badge.RenderTransform = _badgeScale;
         Children.Add(_preview);
         Children.Add(_path);
         Children.Add(_guide);
@@ -127,6 +134,68 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     /// <summary>Escala de la planta (px/m), o 0 si no hay plano.</summary>
     public double PxPerMeter => _plan?.PxPerMeter ?? 0;
+
+    /// <summary>ORC-237 · Zoom del visor (imán de cierre, guía y HUD de tamaño constante en pantalla).</summary>
+    public double Zoom
+    {
+        get => _zoom;
+        set
+        {
+            var z = double.IsFinite(value) && value > 0 ? value : 1.0;
+            if (Math.Abs(z - _zoom) > 1e-9)
+            {
+                _zoom = z;
+                if (IsActive)
+                {
+                    Redraw();
+                }
+            }
+        }
+    }
+
+    /// <summary>ORC-237 · Punto vivo acoplado (octilineal en polígono, rejilla en rectángulo), o nulo sin cursor.</summary>
+    public PlanPoint? LivePoint { get; private set; }
+
+    /// <summary>ORC-237 · Longitud (m) del tramo vivo del polígono (0 sin escala o sin tramo).</summary>
+    public double LiveLengthMeters { get; private set; }
+
+    /// <summary>ORC-237 · Ángulo en pantalla (0..360°, antihorario desde +X) del tramo vivo del polígono.</summary>
+    public double LiveAngleDeg { get; private set; }
+
+    /// <summary>ORC-237 · Texto del HUD del tramo vivo (<c>FloorPlanEditor_DrawHud</c>).</summary>
+    public string LiveHudText { get; private set; } = string.Empty;
+
+    /// <summary>ORC-237 · Hay un gesto de dibujo en curso (al menos un vértice fijado).</summary>
+    public bool IsDrawingInProgress => IsActive && _points.Count > 0;
+
+    /// <summary>Radio del imán de cierre al vértice 0 en px de mundo (constante en pantalla).</summary>
+    private double CloseRadius => SnapRadiusPx / _zoom;
+
+    /// <summary>
+    /// ORC-237 · Simula (sin persistir) un tramo octilineal del polígono para AutoVerify: activa «Polígono» si hace falta,
+    /// fija <paramref name="anchor"/> como primer vértice (ajustado a la rejilla) y coloca el cursor en
+    /// <paramref name="cursor"/>. Devuelve el texto del HUD; <see cref="LiveAngleDeg"/> queda con el ángulo acoplado.
+    /// </summary>
+    /// <param name="anchor">Primer vértice (px de mundo).</param>
+    /// <param name="cursor">Posición del cursor (px de mundo).</param>
+    /// <returns>Texto del HUD.</returns>
+    public string SimulateOctilinearSegment(PlanPoint anchor, PlanPoint cursor)
+    {
+        if (Mode != RoomDrawingMode.Polygon)
+        {
+            Start(RoomDrawingMode.Polygon);
+        }
+
+        _points.Clear();
+        _alt = false;
+        _step = SnapContext.EffectiveStep;
+        _points.Add(_step > 0 ? GridSnap.Snap(Clamp(anchor), _step) : Clamp(anchor));
+        _hover = Clamp(cursor);
+        _hasHover = true;
+        Redraw();
+        RaisePhase();
+        return LiveHudText;
+    }
 
     /// <summary>Activa la herramienta.</summary>
     /// <param name="mode">Rectángulo o polígono.</param>
@@ -204,7 +273,39 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
             return false;
         }
 
-        return Complete(RoomShapeKind.Polygon, _points.ToArray());
+        // ORC-237: el cierre respeta las 8 direcciones (codo a 45°/90° si hace falta); si no hay cierre simple válido se
+        // avisa sin descartar el dibujo.
+        var closed = OctilinearPath.TryClose(_points.ToArray(), _step);
+        if (closed is null)
+        {
+            Rejected?.Invoke(this, UiText.Get(
+                "FloorPlanEditor_CloseInvalid",
+                "No hay un cierre a 45°/90° válido sin cruzar aristas: añade o quita un vértice y vuelve a intentarlo."));
+            return false;
+        }
+
+        ReportSnap(null);
+        return Complete(RoomShapeKind.Polygon, closed);
+    }
+
+    /// <summary>
+    /// ORC-237 · Punto acoplado para el cursor <paramref name="raw"/>: en el polígono con vértices, tramo octilineal desde el
+    /// último vértice (<see cref="OctilinearPath.Constrain"/>, longitud cuantizada al paso); en otro caso, la rejilla.
+    /// Con Alt se devuelve el punto libre.
+    /// </summary>
+    private PlanPoint Acquire(PlanPoint raw)
+    {
+        if (_alt)
+        {
+            return raw;
+        }
+
+        if (Mode == RoomDrawingMode.Polygon && _points.Count > 0)
+        {
+            return OctilinearPath.Constrain(_points[^1], raw, _step);
+        }
+
+        return _step > 0 ? GridSnap.Snap(raw, _step) : raw;
     }
 
     public override void OnPlanLoaded(FloorPlanDto plan)
@@ -226,6 +327,8 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         }
 
         p = Clamp(p);
+        _alt = IsAltDown(e);
+        _step = EffectiveSnapStep(e);
         var props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed)
         {
@@ -247,21 +350,26 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         }
 
         var now = DateTime.UtcNow;
-        var isDoubleClick = (now - _lastClick).TotalMilliseconds <= DoubleClickMs && RoomGeometryHelper.Distance(_lastClickPoint, p) <= DoubleClickDistancePx;
+        var isDoubleClick = (now - _lastClick).TotalMilliseconds <= DoubleClickMs && RoomGeometryHelper.Distance(_lastClickPoint, p) <= DoubleClickDistancePx / _zoom;
         _lastClick = now;
         _lastClickPoint = p;
+
+        // ORC-237: rejilla por defecto (esquinas / primer vértice) y tramos octilineales en el polígono; Alt = libre.
+        var raw = p;
+        p = Acquire(raw);
 
         switch (Mode)
         {
             case RoomDrawingMode.Rectangle when _points.Count == 0:
                 _points.Add(p);
-                _hover = p;
+                _hover = raw;
                 _hasHover = true;
                 Redraw();
                 RaisePhase();
                 break;
 
             case RoomDrawingMode.Rectangle:
+                ReportSnap(null);
                 Complete(RoomShapeKind.Rectangle, RoomGeometryHelper.RectToPolygon(RectOf(_points[0], p)));
                 break;
 
@@ -278,7 +386,8 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
                     break;
                 }
 
-                if (_points.Count >= 3 && RoomGeometryHelper.Distance(_points[0], p) <= SnapRadiusPx)
+                if (_points.Count >= 3
+                    && (RoomGeometryHelper.Distance(_points[0], raw) <= CloseRadius || RoomGeometryHelper.Distance(_points[0], p) <= CloseRadius))
                 {
                     ClosePolygon();
                     break;
@@ -290,7 +399,7 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
                 }
 
                 _points.Add(p);
-                _hover = p;
+                _hover = raw;
                 _hasHover = true;
                 Redraw();
                 RaisePhase();
@@ -309,6 +418,8 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
         _hover = Clamp(p);
         _hasHover = true;
+        _alt = IsAltDown(e);
+        _step = EffectiveSnapStep(e);
         Redraw();
         return true;
     }
@@ -405,15 +516,35 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         _guide.Visibility = Visibility.Collapsed;
         _snapRing.Visibility = Visibility.Collapsed;
         _badge.Visibility = Visibility.Collapsed;
-        if (!IsActive || _points.Count == 0)
+        LivePoint = null;
+        LiveLengthMeters = 0;
+        LiveAngleDeg = 0;
+        LiveHudText = string.Empty;
+        if (!IsActive)
         {
             SetOverlaps(Array.Empty<RoomDto>());
+            ReportSnap(null);
+            return;
+        }
+
+        if (_points.Count == 0)
+        {
+            // Antes del primer clic: el indicador muestra dónde caerá el primer vértice / esquina.
+            SetOverlaps(Array.Empty<RoomDto>());
+            if (_hasHover)
+            {
+                LivePoint = Acquire(_hover);
+                ReportSnap(!_alt && _step > 0 ? LivePoint : null);
+            }
+
             return;
         }
 
         if (Mode == RoomDrawingMode.Rectangle)
         {
-            var corner = _hasHover ? _hover : _points[0];
+            var corner = _hasHover ? Acquire(_hover) : _points[0];
+            LivePoint = corner;
+            ReportSnap(!_alt && _step > 0 && _hasHover ? corner : null);
             var rect = RectOf(_points[0], corner);
             var outline = RoomGeometryHelper.RectToPolygon(rect);
             SetOverlaps(OverlapsOf(outline));
@@ -445,15 +576,27 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
             AddVertexMarker(v, palette);
         }
 
-        var snapped = _points.Count >= 3 && _hasHover && RoomGeometryHelper.Distance(_points[0], _hover) <= SnapRadiusPx;
-        var live = snapped ? _points[0] : _hover;
+        var acquired = _hasHover ? Acquire(_hover) : _points[^1];
+        var snapped = _points.Count >= 3 && _hasHover
+            && (RoomGeometryHelper.Distance(_points[0], _hover) <= CloseRadius || RoomGeometryHelper.Distance(_points[0], acquired) <= CloseRadius);
+        var live = snapped ? _points[0] : acquired;
         if (_hasHover)
         {
+            // ORC-237: guía punteada sutil a lo largo de la dirección acoplada (0°, 45°, 90°…).
             _guide.X1 = _points[^1].X;
             _guide.Y1 = _points[^1].Y;
             _guide.X2 = live.X;
             _guide.Y2 = live.Y;
+            _guide.StrokeThickness = 1.25 / _zoom;
+            _guide.StrokeDashArray = new DoubleCollection { 4, 3 };
+            _guide.Opacity = 0.85;
             _guide.Visibility = Visibility.Visible;
+            LivePoint = live;
+            ReportSnap(!_alt && !snapped ? live : null);
+        }
+        else
+        {
+            ReportSnap(null);
         }
 
         if (_points.Count >= 3 || (_points.Count >= 2 && _hasHover))
@@ -475,23 +618,32 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
         if (snapped)
         {
-            SetLeft(_snapRing, _points[0].X - SnapRadiusPx);
-            SetTop(_snapRing, _points[0].Y - SnapRadiusPx);
+            var r = CloseRadius;
+            _snapRing.Width = r * 2;
+            _snapRing.Height = r * 2;
+            _snapRing.StrokeThickness = 2 / _zoom;
+            SetLeft(_snapRing, _points[0].X - r);
+            SetTop(_snapRing, _points[0].Y - r);
             _snapRing.Visibility = Visibility.Visible;
         }
 
         if (_hasHover)
         {
-            var segment = RoomGeometryHelper.Distance(_points[^1], live);
+            // ORC-237: HUD junto al cursor con longitud (m) y ángulo en pantalla del tramo vivo.
+            var last = _points[^1];
+            LiveAngleDeg = OctilinearPath.ScreenAngleDeg(last, live);
+            LiveLengthMeters = OctilinearPath.LengthMeters(last, live, PxPerMeter);
+            var angle = Math.Round(LiveAngleDeg) % 360;
             var text = PxPerMeter > 0
-                ? string.Create(CultureInfo.CurrentCulture, $"{segment / PxPerMeter:0.00} m")
-                : string.Create(CultureInfo.CurrentCulture, $"{segment:0} px");
+                ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_DrawHud", "Tramo {0} m · {1}°"), LiveLengthMeters.ToString("0.00", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture))
+                : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_DrawHudPx", "Tramo {0} px · {1}°"), RoomGeometryHelper.Distance(last, live).ToString("0", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture));
+            LiveHudText = text;
             if (snapped)
             {
                 text += " · cerrar";
             }
 
-            ShowBadge(text + OverlapSuffix(), new PlanPoint((_points[^1].X + live.X) / 2, (_points[^1].Y + live.Y) / 2), above: true);
+            ShowBadge(text + OverlapSuffix(), new PlanPoint(live.X + (14 / _zoom), live.Y + (14 / _zoom)), above: false, alignLeft: true);
         }
 
         ApplyStroke();
@@ -541,13 +693,17 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         ? string.Create(CultureInfo.CurrentCulture, $"{px / PxPerMeter:0.00}")
         : string.Create(CultureInfo.CurrentCulture, $"{px:0}px");
 
-    private void ShowBadge(string text, PlanPoint anchor, bool above)
+    private void ShowBadge(string text, PlanPoint anchor, bool above, bool alignLeft = false)
     {
         _badgeText.Text = text;
         _badge.Visibility = Visibility.Visible;
+        _badgeScale.ScaleX = 1 / _zoom;
+        _badgeScale.ScaleY = 1 / _zoom;
         _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        SetLeft(_badge, anchor.X - (_badge.DesiredSize.Width / 2));
-        SetTop(_badge, above ? anchor.Y - _badge.DesiredSize.Height - 6 : anchor.Y + 6);
+        var w = _badge.DesiredSize.Width / _zoom;
+        var h = _badge.DesiredSize.Height / _zoom;
+        SetLeft(_badge, alignLeft ? anchor.X : anchor.X - (w / 2));
+        SetTop(_badge, alignLeft ? anchor.Y : above ? anchor.Y - h - (6 / _zoom) : anchor.Y + (6 / _zoom));
         _badge.BorderBrush = _liveOverlaps.Count > 0 ? Palette.LinkDown : Palette.Accent;
     }
 
@@ -586,6 +742,11 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
     {
         _points.Clear();
         _hasHover = false;
+        LivePoint = null;
+        LiveHudText = string.Empty;
+        LiveLengthMeters = 0;
+        LiveAngleDeg = 0;
+        ReportSnap(null);
         _liveOverlaps = Array.Empty<RoomDto>();
         _vertices.Children.Clear();
         _preview.Visibility = Visibility.Collapsed;

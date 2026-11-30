@@ -238,6 +238,15 @@
 
                     <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <!--  ORC-237: paso de ajuste a la rejilla activo (sutil) y pista de Alt.  -->
+                        <TextBlock
+                            x:Name="SnapStepText"
+                            x:Uid="FloorPlanEditor_SnapStepText"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            ToolTipService.ToolTip="Las salas se ajustan a la rejilla visible. Mantén Alt para trazo libre." />
                         <Button
                             Style="{StaticResource ZoomButtonStyle}"
                             Content="−"
@@ -648,6 +657,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Button
                             x:Name="ReassignRoomsButton"
@@ -703,6 +713,25 @@
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE8DE;" />
                                 <TextBlock Text="Mover sala a otra planta…" />
+                            </StackPanel>
+                        </Button>
+                        <!--  ORC-237: duplicar las salas seleccionadas (Ctrl+D; nunca la DEFAULT; requiere EditRacks).  -->
+                        <Button
+                            x:Name="DuplicateRoomButton"
+                            x:Uid="FloorPlanEditor_DuplicateRoomButton"
+                            Grid.Row="3"
+                            Grid.ColumnSpan="2"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="DuplicateRoomButton_Click"
+                            IsEnabled="False"
+                            ToolTipService.ToolTip="Duplica las salas seleccionadas junto a las originales (Ctrl+D · la sala DEFAULT no se duplica)"
+                            AutomationProperties.Name="Duplicar salas seleccionadas">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                    <PathIcon Data="M4,0 L16,0 L16,12 L14,12 L14,2 L4,2 Z M0,4 L12,4 L12,16 L0,16 Z M2,6 L2,14 L10,14 L10,6 Z" />
+                                </Viewbox>
+                                <TextBlock x:Uid="FloorPlanEditor_DuplicateText" Text="Duplicar" />
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -839,6 +868,7 @@
                                     Maximum="360"
                                     SpinButtonPlacementMode="Hidden"
                                     KeyDown="RotateAngleBox_KeyDown"
+                                    ToolTipService.ToolTip="Rueda del ratón: ±5° · Shift ±15° · Ctrl ±1°"
                                     AutomationProperties.Name="Ángulo exacto en grados" />
                                 <Button
                                     x:Name="RotateApplyButton"
@@ -852,6 +882,13 @@
                                     <TextBlock x:Uid="FloorPlanEditor_RotateApplyText" Text="Aplicar giro" />
                                 </Button>
                             </Grid>
+                            <!--  ORC-237: pista sutil de la rueda del ratón sobre el ángulo.  -->
+                            <TextBlock
+                                x:Uid="FloorPlanEditor_RotateWheelHint"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Text="Rueda: ±5° · Shift ±15° · Ctrl ±1°"
+                                TextWrapping="WrapWholeWords" />
                         </StackPanel>
                     </StackPanel>
                     <ListView
@@ -861,6 +898,7 @@
                         SelectionMode="Extended"
                         ItemsSource="{x:Bind ViewModel.RoomItems}"
                         SelectionChanged="RoomList_SelectionChanged"
+                        RightTapped="RoomList_RightTapped"
                         AutomationProperties.Name="Salas de la planta">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomListItem">

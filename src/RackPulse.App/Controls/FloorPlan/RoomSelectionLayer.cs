@@ -54,6 +54,12 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
     /// <summary>Si es verdadero la capa consume el puntero (clic / Ctrl-Shift+clic / marquee).</summary>
     public bool IsSelectionActive { get; set; }
 
+    /// <summary>
+    /// ORC-237 · Clic derecho sobre una sala (no DEFAULT) en modo selección: la sala pasa a la selección (si no estaba) y
+    /// la página abre el menú contextual (Duplicar / Copiar / Pegar) en la posición del puntero.
+    /// </summary>
+    public event EventHandler<RoomContextRequestedEventArgs>? RoomContextRequested;
+
     /// <summary>Zoom actual del visor: los trazos se dividen por él para mantener grosor constante en pantalla.</summary>
     public double Zoom
     {
@@ -130,7 +136,25 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
             return false;
         }
 
-        if (!e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+        var props = e.GetCurrentPoint(null).Properties;
+        if (props.IsRightButtonPressed && RoomContextRequested is not null)
+        {
+            // ORC-237: menú contextual de salas (no altera la selección si la sala ya estaba seleccionada).
+            if (HitRoom(p) is { } target)
+            {
+                if (!Selection.Contains(target.Id))
+                {
+                    Selection.Set(new[] { target.Id });
+                }
+
+                RoomContextRequested.Invoke(this, new RoomContextRequestedEventArgs(target, e));
+                return true;
+            }
+
+            return false;
+        }
+
+        if (!props.IsLeftButtonPressed)
         {
             return false;
         }
@@ -441,4 +465,20 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
         _pivot.Children.Add(new Line { X1 = c.X - half, Y1 = c.Y, X2 = c.X + half, Y2 = c.Y, Stroke = stroke, StrokeThickness = thickness, IsHitTestVisible = false });
         _pivot.Children.Add(new Line { X1 = c.X, Y1 = c.Y - half, X2 = c.X, Y2 = c.Y + half, Stroke = stroke, StrokeThickness = thickness, IsHitTestVisible = false });
     }
+}
+
+/// <summary>ORC-237 · Petición de menú contextual sobre una sala del lienzo.</summary>
+public sealed class RoomContextRequestedEventArgs : EventArgs
+{
+    public RoomContextRequestedEventArgs(RoomDto room, PointerRoutedEventArgs pointer)
+    {
+        Room = room;
+        Pointer = pointer;
+    }
+
+    /// <summary>Sala bajo el puntero.</summary>
+    public RoomDto Room { get; }
+
+    /// <summary>Evento de puntero original (para colocar el menú).</summary>
+    public PointerRoutedEventArgs Pointer { get; }
 }

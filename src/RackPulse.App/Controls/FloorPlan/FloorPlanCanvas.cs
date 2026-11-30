@@ -75,6 +75,41 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     /// <summary>Se lanza tras intentar cargar el plano de fondo: verdadero si se cargó, falso si faltaba o estaba dañado.</summary>
     public event EventHandler<bool>? PlanImageLoaded;
 
+    private SnapContext _snapContext;
+
+    /// <summary>
+    /// ORC-237 · Ajuste a la rejilla vigente; al cambiar se propaga a todas las capas (y a las que se añadan después).
+    /// </summary>
+    public SnapContext SnapContext
+    {
+        get => _snapContext;
+        set
+        {
+            _snapContext = value;
+            foreach (var layer in _layers)
+            {
+                layer.SnapContext = value;
+            }
+        }
+    }
+
+    /// <summary>ORC-237 · Las capas informan del punto acoplado; se reenvía a los <see cref="SnapIndicatorLayer"/>.</summary>
+    /// <param name="snapped">Punto acoplado, o nulo para ocultar el indicador.</param>
+    public void ReportSnapPoint(PlanPoint? snapped)
+    {
+        foreach (var indicator in _layers.OfType<SnapIndicatorLayer>())
+        {
+            if (snapped is { } p && _snapContext.EffectiveStep > 0)
+            {
+                indicator.Show(p);
+            }
+            else
+            {
+                indicator.Hide();
+            }
+        }
+    }
+
     /// <summary>Capas en orden Z (la última está encima).</summary>
     public IReadOnlyList<FloorPlanLayer> Layers => _layers;
 
@@ -167,6 +202,7 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
 
         layer.Owner?.RemoveLayer(layer);
         layer.Owner = this;
+        layer.SnapContext = _snapContext;
         _layers.Add(layer);
         Children.Add(layer);
 

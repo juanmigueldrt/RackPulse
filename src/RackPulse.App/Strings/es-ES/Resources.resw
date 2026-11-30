@@ -1322,4 +1322,136 @@
     <value>Categoría del local</value>
     <comment>ORC-236 · x:Uid SiteEditDialog</comment>
   </data>
+  <data name="FloorPlanEditor_SnapStepText.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Las salas se ajustan a la rejilla visible. Mantén Alt para trazo libre.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateRoomButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Duplica las salas seleccionadas junto a las originales (Ctrl+D · la sala DEFAULT no se duplica)</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Duplicar salas seleccionadas</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateText.Text" xml:space="preserve">
+    <value>Duplicar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rueda del ratón: ±5° · Shift ±15° · Ctrl ±1°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RotateWheelHint.Text" xml:space="preserve">
+    <value>Rueda: ±5° · Shift ±15° · Ctrl ±1°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SnapHud" xml:space="preserve">
+    <value>Ajuste {0} m · Alt libre</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SnapHudPx" xml:space="preserve">
+    <value>Ajuste {0} px · Alt libre</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawHud" xml:space="preserve">
+    <value>Tramo {0} m · {1}°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawHudPx" xml:space="preserve">
+    <value>Tramo {0} px · {1}°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloseInvalid" xml:space="preserve">
+    <value>No hay un cierre a 45°/90° válido sin cruzar aristas: añade o quita un vértice y vuelve a intentarlo.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ShapeInvalidTitle" xml:space="preserve">
+    <value>Contorno no válido</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneFailedTitle" xml:space="preserve">
+    <value>No se pudieron duplicar las salas</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneNothing" xml:space="preserve">
+    <value>Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica).</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ClipboardEmpty" xml:space="preserve">
+    <value>El portapapeles de salas está vacío: copia salas con Ctrl+C.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RoomsCopiedTitle" xml:space="preserve">
+    <value>Salas copiadas</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RoomsCopiedDetail" xml:space="preserve">
+    <value>{0} sala(s) en el portapapeles · Ctrl+V para pegar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneDoneTitle" xml:space="preserve">
+    <value>{0} sala(s) duplicada(s)</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_PasteDoneTitle" xml:space="preserve">
+    <value>{0} sala(s) pegada(s)</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapDialogTitle" xml:space="preserve">
+    <value>Solape de salas</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapCloneMessage" xml:space="preserve">
+    <value>Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapResizeMessage" xml:space="preserve">
+    <value>El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SaveWithOverlap" xml:space="preserve">
+    <value>Guardar con solape</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CancelOverlap" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuDuplicate" xml:space="preserve">
+    <value>Duplicar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuCopy" xml:space="preserve">
+    <value>Copiar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuPaste" xml:space="preserve">
+    <value>Pegar</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeFailedTitle" xml:space="preserve">
+    <value>No se pudo redimensionar la sala</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeCanceledTitle" xml:space="preserve">
+    <value>Redimensionado cancelado</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeDoneTitle" xml:space="preserve">
+    <value>Sala «{0}» redimensionada</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeHud" xml:space="preserve">
+    <value>An {0} × Al {1} m</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeHudPx" xml:space="preserve">
+    <value>An {0} × Al {1} px</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeOutsideWarning" xml:space="preserve">
+    <value>{0} rack(s) y {1} roseta(s) quedan fuera de la nueva geometría y se reasignan.</value>
+    <comment>ORC-237</comment>
+  </data>
 </root>

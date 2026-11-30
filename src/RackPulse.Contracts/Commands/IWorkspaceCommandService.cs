@@ -189,6 +189,18 @@ public interface ISiteCommandService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Salas giradas y recuento de elementos movidos.</returns>
     Task<CommandResult<RoomRotationResultDto>> RotateRoomsAsync(FloorId floorId, RoomRotationDraft draft, CancellationToken ct = default);
+
+    /// <summary>
+    /// Duplica (ORC-237) una o varias salas en la planta con contornos ya colocados por la UI
+    /// (<c>RoomClonePlanner.PlaceCopies</c>). Nombres únicos calculados en servidor («Barra» → «Barra 2»). Solo se copia
+    /// la geometría y los metadatos de la sala (nunca racks, rosetas, equipos ni cables). Operación atómica: un ítem
+    /// inválido, un solape rechazado o un permiso denegado no crea ninguna sala. Requiere <c>EditRacks</c>.
+    /// </summary>
+    /// <param name="floorId">Planta destino.</param>
+    /// <param name="draft">Copias a crear y opciones.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Salas creadas y salas existentes con las que solapan (si se admiten solapes).</returns>
+    Task<CommandResult<RoomCloneResultDto>> CloneRoomsAsync(FloorId floorId, RoomCloneDraft draft, CancellationToken ct = default);
 }
 
 /// <summary>Redes LAN/VLAN, WLAN y asignación de puertos.</summary>

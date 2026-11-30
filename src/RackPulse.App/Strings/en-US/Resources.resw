@@ -1322,4 +1322,136 @@
     <value>Site category</value>
     <comment>ORC-236 · x:Uid SiteEditDialog</comment>
   </data>
+  <data name="FloorPlanEditor_SnapStepText.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rooms snap to the visible grid. Hold Alt for free drawing.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateRoomButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Duplicates the selected rooms next to the originals (Ctrl+D · the DEFAULT room is never duplicated)</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Duplicate selected rooms</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DuplicateText.Text" xml:space="preserve">
+    <value>Duplicate</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mouse wheel: ±5° · Shift ±15° · Ctrl ±1°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RotateWheelHint.Text" xml:space="preserve">
+    <value>Wheel: ±5° · Shift ±15° · Ctrl ±1°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SnapHud" xml:space="preserve">
+    <value>Snap {0} m · Alt free</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SnapHudPx" xml:space="preserve">
+    <value>Snap {0} px · Alt free</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawHud" xml:space="preserve">
+    <value>Segment {0} m · {1}°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawHudPx" xml:space="preserve">
+    <value>Segment {0} px · {1}°</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloseInvalid" xml:space="preserve">
+    <value>There is no valid 45°/90° closing without crossing edges: add or remove a vertex and try again.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ShapeInvalidTitle" xml:space="preserve">
+    <value>Invalid outline</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneFailedTitle" xml:space="preserve">
+    <value>Rooms could not be duplicated</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneNothing" xml:space="preserve">
+    <value>Select at least one room with an outline (the DEFAULT room is never duplicated).</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ClipboardEmpty" xml:space="preserve">
+    <value>The room clipboard is empty: copy rooms with Ctrl+C.</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RoomsCopiedTitle" xml:space="preserve">
+    <value>Rooms copied</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_RoomsCopiedDetail" xml:space="preserve">
+    <value>{0} room(s) on the clipboard · Ctrl+V to paste</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CloneDoneTitle" xml:space="preserve">
+    <value>{0} room(s) duplicated</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_PasteDoneTitle" xml:space="preserve">
+    <value>{0} room(s) pasted</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapDialogTitle" xml:space="preserve">
+    <value>Room overlap</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapCloneMessage" xml:space="preserve">
+    <value>The copies overlap with: {0}. Save with overlap or cancel?</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_OverlapResizeMessage" xml:space="preserve">
+    <value>The new size of "{0}" overlaps with: {1}. Save with overlap or cancel?</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_SaveWithOverlap" xml:space="preserve">
+    <value>Save with overlap</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_CancelOverlap" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuDuplicate" xml:space="preserve">
+    <value>Duplicate</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuCopy" xml:space="preserve">
+    <value>Copy</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuPaste" xml:space="preserve">
+    <value>Paste</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeFailedTitle" xml:space="preserve">
+    <value>The room could not be resized</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeCanceledTitle" xml:space="preserve">
+    <value>Resize canceled</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeDoneTitle" xml:space="preserve">
+    <value>Room "{0}" resized</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeHud" xml:space="preserve">
+    <value>W {0} × H {1} m</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeHudPx" xml:space="preserve">
+    <value>W {0} × H {1} px</value>
+    <comment>ORC-237</comment>
+  </data>
+  <data name="FloorPlanEditor_ResizeOutsideWarning" xml:space="preserve">
+    <value>{0} rack(s) and {1} outlet(s) fall outside the new geometry and are reassigned.</value>
+    <comment>ORC-237</comment>
+  </data>
 </root>

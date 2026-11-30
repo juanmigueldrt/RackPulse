@@ -2,6 +2,12 @@ using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.Core.Geometry;
 
+/// <summary>Anclaje del asa de giro (ORC-237).</summary>
+/// <param name="EdgeMid">Punto medio del borde frontal (px de mundo).</param>
+/// <param name="OutwardUnit">Normal unitaria del frente, hacia fuera de la sala o del grupo.</param>
+/// <param name="FrameAngleDeg">Ángulo del marco (arista 0) en grados, en <c>(-180, 180]</c>.</param>
+public readonly record struct FrontAnchorResult(PlanPoint EdgeMid, PlanPoint OutwardUnit, double FrameAngleDeg);
+
 /// <summary>
 /// Matemática pura del giro libre de salas (ORC-234). Convención: eje Y hacia abajo y <b>ángulo positivo = sentido
 /// horario en pantalla</b> (igual que <c>RotateTransform.Angle</c> y la tecla <c>R</c> de los racks).
@@ -194,6 +200,81 @@ public static class RoomRotationMath
         var quarter = Math.Round(total / 90, MidpointRounding.AwayFromZero);
         var k = (int)(((quarter % 4) + 4) % 4);
         return k * 90;
+    }
+
+    /// <summary>Tolerancia (grados) para considerar que varias salas comparten marco (ángulo de la arista 0 mod 90°).</summary>
+    public const double SharedFrameToleranceDeg = 0.5;
+
+    /// <summary>
+    /// Anclaje del asa de giro en el centro del frente (ORC-237). Una sala: el frente es el lado de su arista 0 en su
+    /// marco (<see cref="RoomResizeMath.ComputeFrame"/>), con la normal hacia fuera; gira solidario con la sala. Un grupo
+    /// con el mismo marco (±0.5° mod 90°): el frente de la caja orientada común. Grupo con ángulos mixtos (o sin salas):
+    /// centro superior de la AABB con normal <c>(0, −1)</c> y marco 0°.
+    /// </summary>
+    /// <param name="rooms">Salas seleccionadas (la DEFAULT y las salas sin contorno se ignoran).</param>
+    /// <returns>Punto medio del frente, normal unitaria hacia fuera y ángulo del marco en grados.</returns>
+    public static FrontAnchorResult FrontAnchor(IReadOnlyList<RoomDto> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        var list = Rotatable(rooms).ToList();
+        if (list.Count == 0) return new FrontAnchorResult(default, new PlanPoint(0, -1), 0);
+
+        var frame = RoomResizeMath.ComputeFrame(list[0].Outline);
+        if (list.Count > 1)
+        {
+            var reference = Edge0AngleMod90(list[0].Outline);
+            foreach (var room in list.Skip(1))
+            {
+                var diff = Math.Abs(Edge0AngleMod90(room.Outline) - reference) % 90;
+                if (Math.Min(diff, 90 - diff) > SharedFrameToleranceDeg)
+                {
+                    var box = GroupBounds(list);
+                    return new FrontAnchorResult(new PlanPoint(box.X + box.Width / 2, box.Y), new PlanPoint(0, -1), 0);
+                }
+            }
+
+            // Marco común: ejes de la primera sala, extensión de todo el grupo.
+            double minU = double.MaxValue, maxU = double.MinValue, minV = double.MaxValue, maxV = double.MinValue;
+            foreach (var p in list.SelectMany(r => r.Outline))
+            {
+                var pu = p.X * frame.AxisU.X + p.Y * frame.AxisU.Y;
+                var pv = p.X * frame.AxisV.X + p.Y * frame.AxisV.Y;
+                minU = Math.Min(minU, pu);
+                maxU = Math.Max(maxU, pu);
+                minV = Math.Min(minV, pv);
+                maxV = Math.Max(maxV, pv);
+            }
+            var origin = new PlanPoint(frame.AxisU.X * minU + frame.AxisV.X * minV, frame.AxisU.Y * minU + frame.AxisV.Y * minV);
+            frame = frame with { Origin = origin, Width = maxU - minU, Height = maxV - minV };
+        }
+
+        var mid = RoomResizeMath.HandlePosition(frame, ResizeHandle.N);
+        var outward = new PlanPoint(-frame.AxisV.X, -frame.AxisV.Y);
+        return new FrontAnchorResult(mid, outward, NormalizeSigned(frame.AngleRad * 180 / Math.PI));
+    }
+
+    /// <summary>
+    /// Giro con la rueda del ratón (ORC-237): ±5° por muesca, ±15° con Shift y ±1° con Ctrl (Ctrl prevalece), normalizado
+    /// a <c>(-180, 180]</c>. Un delta 0 devuelve el ángulo actual.
+    /// </summary>
+    /// <param name="wheelDelta">Delta de la rueda (solo cuenta el signo; positivo = suma).</param>
+    /// <param name="ctrl">Ctrl pulsado (paso fino 1°).</param>
+    /// <param name="shift">Shift pulsado (paso grueso 15°).</param>
+    /// <param name="currentAngleDeg">Ángulo actual en grados.</param>
+    /// <returns>Nuevo ángulo.</returns>
+    public static double WheelStep(int wheelDelta, bool ctrl, bool shift, double currentAngleDeg)
+    {
+        var sign = Math.Sign(wheelDelta);
+        if (sign == 0) return currentAngleDeg;
+        var step = ctrl ? 1.0 : (shift ? 15.0 : 5.0);
+        return NormalizeSigned((double.IsFinite(currentAngleDeg) ? currentAngleDeg : 0) + sign * step);
+    }
+
+    private static double Edge0AngleMod90(IReadOnlyList<PlanPoint> outline)
+    {
+        var deg = Math.Atan2(outline[1].Y - outline[0].Y, outline[1].X - outline[0].X) * 180 / Math.PI;
+        var r = deg % 90;
+        return r < 0 ? r + 90 : r;
     }
 
     internal static IEnumerable<RoomDto> Rotatable(IEnumerable<RoomDto> rooms)
