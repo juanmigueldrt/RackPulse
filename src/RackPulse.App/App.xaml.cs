@@ -7,6 +7,7 @@ using RackPulse.App.ViewModels.Activity;
 using RackPulse.App.ViewModels.Billing;
 using RackPulse.App.ViewModels.Library;
 using RackPulse.App.ViewModels.Networks;
+using RackPulse.App.ViewModels.Organizations;
 using RackPulse.App.ViewModels.Projects;
 using RackPulse.App.ViewModels.Racks;
 using RackPulse.App.ViewModels.Resources;
@@ -36,7 +37,22 @@ public partial class App : Application
         InitializeComponent();
         Services = ConfigureServices();
         var services = Services;
-        _databaseReady = Task.Run(() => services.InitializeRackPulseDatabaseAsync());
+        _databaseReady = Task.Run(async () =>
+        {
+            var ready = await services.InitializeRackPulseDatabaseAsync().ConfigureAwait(false);
+
+            // P3 · ORC-229: organización activa cargada antes de la primera navegación (las consultas filtran por ella).
+            try
+            {
+                await services.GetRequiredService<RackPulse.Contracts.Organizations.IActiveOrganizationContext>().InitializeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"App: no se pudo cargar la organización activa (se usa la por defecto): {ex.Message}");
+            }
+
+            return ready;
+        });
     }
 
     /// <summary>Contenedor de servicios de la aplicación.</summary>
@@ -92,6 +108,7 @@ public partial class App : Application
         services.AddTransient<UsersViewModel>();             // ORC-191
         services.AddTransient<SettingsViewModel>();          // ORC-191
         services.AddTransient<BillingViewModel>();           // ORC-191
+        services.AddTransient<OrganizationsViewModel>();     // P3 · ORC-229
 
         // P2 · ORC-213: exportación CSV desde las páginas de listado.
         services.AddSingleton<CsvExportUiHelper>();

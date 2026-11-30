@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Dispatching;
 using RackPulse.App.Services;
+using RackPulse.Contracts.Organizations;
 
 namespace RackPulse.App.ViewModels;
 
@@ -9,22 +11,32 @@ public sealed partial class ShellViewModel : ObservableObject
 {
     private readonly INavigationService _navigation;
     private readonly IThemeService _themeService;
+    private readonly IActiveOrganizationContext? _activeOrganization;
+    private readonly DispatcherQueue? _dispatcher;
     private ElementTheme _currentTheme;
 
-    public ShellViewModel(INavigationService navigation, IThemeService themeService)
+    public ShellViewModel(INavigationService navigation, IThemeService themeService, IActiveOrganizationContext? activeOrganization = null)
     {
         _navigation = navigation;
         _themeService = themeService;
         _currentTheme = themeService.CurrentTheme;
+        _activeOrganization = activeOrganization;
+        _dispatcher = DispatcherQueue.GetForCurrentThread();
+
+        // P3 · ORC-229: la cabecera y la página activa siguen a la organización activa (singleton, vive lo que la app).
+        if (_activeOrganization is not null)
+        {
+            _activeOrganization.Changed += ActiveOrganization_Changed;
+        }
 
         // El tema también puede cambiar desde Configuración: el conmutador del sidebar se mantiene al día.
         // ShellViewModel es singleton, igual que IThemeService: la suscripción vive lo que la app.
         _themeService.ThemeChanged += (_, theme) => CurrentTheme = theme;
     }
 
-    // Cabecera del panel (design/source/ui.py · shell): organización y proyecto activos del mock.
-    public string OrganizationName => "Acme Industrial S.L.";
-    public string OrganizationInitials => "AI";
+    // Cabecera del panel (design/source/ui.py · shell): organización activa (P3 · ORC-229) y proyecto.
+    public string OrganizationName => _activeOrganization?.Current?.Name ?? OrganizationDefaults.DefaultName;
+    public string OrganizationInitials => OrganizationDefaults.InitialsOf(OrganizationName);
     public string ProjectLabel => "Proyecto · HQ Madrid";
 
     // Ficha de perfil del pie del panel.
@@ -65,4 +77,44 @@ public sealed partial class ShellViewModel : ObservableObject
             _navigation.NavigateTo(pageKey);
         }
     }
+
+    private void ActiveOrganization_Changed(object? sender, ActiveOrganizationChangedEventArgs e)
+    {
+        if (_dispatcher is null || _dispatcher.HasThreadAccess)
+        {
+            ApplyOrganizationChange(e);
+        }
+        else
+        {
+            _dispatcher.TryEnqueue(() => ApplyOrganizationChange(e));
+        }
+    }
+
+    private void ApplyOrganizationChange(ActiveOrganizationChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(OrganizationName));
+        OnPropertyChanged(nameof(OrganizationInitials));
+
+        // Primera carga (Previous nulo) o misma organización: no hay nada que recargar.
+        if (e.Previous is null || e.Previous.Id == e.Current.Id)
+        {
+            return;
+        }
+
+        // Se recarga la página activa; las de detalle vuelven a su listado porque su entidad puede no pertenecer a la
+        // nueva organización.
+        var current = _navigation.CurrentPageKey;
+        if (current is not null)
+        {
+            _navigation.NavigateTo(ReloadTargetFor(current));
+        }
+    }
+
+    private static string ReloadTargetFor(string pageKey) => pageKey switch
+    {
+        PageKeys.RackDetail or PageKeys.RackEditor => PageKeys.Racks,
+        PageKeys.FloorPlan or PageKeys.FloorPlanEditor or PageKeys.RackOnPlan => PageKeys.Sites,
+        PageKeys.ProjectDetail => PageKeys.Projects,
+        _ => pageKey,
+    };
 }

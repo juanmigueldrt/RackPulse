@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
 
@@ -19,14 +22,18 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
     private readonly IRackRepository _racks;
     private readonly IPortRepository _ports;
     private readonly ITraceabilityGraphService _graph;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="racks">Repositorio de racks.</param>
     /// <param name="ports">Repositorio de puertos.</param>
     /// <param name="graph">Motor de trazabilidad.</param>
-    public SqliteResourceQueryService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, IPortRepository ports, ITraceabilityGraphService graph)
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    public SqliteResourceQueryService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, IPortRepository ports, ITraceabilityGraphService graph,
+        IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
         _ports = ports ?? throw new ArgumentNullException(nameof(ports));
@@ -34,10 +41,12 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<FloorRowDto>> GetFloorRowsAsync(CancellationToken ct = default)
-        => _factory.ReadAsync<IReadOnlyList<FloorRowDto>>(async (db, token) =>
+    public async Task<IReadOnlyList<FloorRowDto>> GetFloorRowsAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<IReadOnlyList<FloorRowDto>>(async (db, token) =>
         {
-            var layout = await LoadLayoutAsync(db, token).ConfigureAwait(false);
+            var layout = await LoadLayoutAsync(db, scope, token).ConfigureAwait(false);
             return layout.Floors.Select(f =>
             {
                 var rooms = layout.RoomsOf(f.Id);
@@ -47,13 +56,16 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                     layout.Outlets.Count(o => o.FloorId == f.Id),
                     Math.Round(rooms.Sum(r => PlanGeometry.AreaM2(r.Outline, f.PxPerMeter)), 1));
             }).ToArray();
-        }, ct);
+        }, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<RoomRowDto>> GetRoomRowsAsync(CancellationToken ct = default)
-        => _factory.ReadAsync<IReadOnlyList<RoomRowDto>>(async (db, token) =>
+    public async Task<IReadOnlyList<RoomRowDto>> GetRoomRowsAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<IReadOnlyList<RoomRowDto>>(async (db, token) =>
         {
-            var layout = await LoadLayoutAsync(db, token).ConfigureAwait(false);
+            var layout = await LoadLayoutAsync(db, scope, token).ConfigureAwait(false);
             var rows = new List<RoomRowDto>();
             foreach (var f in layout.Floors)
             {
@@ -71,23 +83,27 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                 }
             }
             return rows;
-        }, ct);
+        }, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRowDto>> GetDeviceRowsAsync(CancellationToken ct = default)
     {
         var racksTask = _racks.ListAsync(ct);
-        var locationsTask = _factory.ReadAsync(LoadLayoutAsync, ct);
+        var locationsTask = _factory.ReadAsync((db, token) => LoadLayoutAsync(db, scope, token), ct);
         var portsTask = _ports.ListDetailedAsync(RackFace.Front, ct);
-        var devicesTask = _factory.ReadAsync((db, token) => db.Devices.ToListAsync(token), ct);
-        await Task.WhenAll(racksTask, locationsTask, portsTask, devicesTask).ConfigureAwait(false);
+        var devicesTask = _factory.ReadAsync((db, token) => db.Devices.ForOrganization(scope).ToListAsync(token), ct);
+        var allowedRacksTask = _factory.ReadAsync((db, token) => db.Racks.ForOrganization(scope).Select(r => r.Id).ToListAsync(token), ct);
+        await Task.WhenAll(racksTask, locationsTask, portsTask, devicesTask, allowedRacksTask).ConfigureAwait(false);
+        var allowedRacks = allowedRacksTask.Result.ToHashSet();
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
 
         var layout = locationsTask.Result;
         var portsByDevice = portsTask.Result.ToLookup(p => p.Port.DeviceId);
         var devicesByRack = devicesTask.Result.ToLookup(d => d.RackId);
         var counters = new Dictionary<string, int>();
         var rows = new List<DeviceRowDto>();
-        foreach (var rack in racksTask.Result)
+        foreach (var rack in racksTask.Result.Where(r => allowedRacks.Contains(r.Id)))
         {
             var (siteName, floorName, roomName) = layout.LocationOf(rack);
             foreach (var d in devicesByRack[rack.Id].OrderByDescending(d => d.PositionU).ThenBy(d => d.Name, StringComparer.Ordinal))
@@ -111,11 +127,13 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         var portsTask = _ports.ListDetailedAsync(RackFace.Front, ct);
         var labelsTask = _ports.GetLabelsAsync(ct);
         var indexTask = _graph.GetIndexAsync(ct).AsTask();
-        await Task.WhenAll(portsTask, labelsTask, indexTask).ConfigureAwait(false);
+        var allowedTask = ScopedPortIdsAsync(ct);
+        await Task.WhenAll(portsTask, labelsTask, indexTask, allowedTask).ConfigureAwait(false);
 
         var index = indexTask.Result;
         var labels = labelsTask.Result;
-        return Ordered(portsTask.Result)
+        var allowed = allowedTask.Result;
+        return Ordered(portsTask.Result.Where(p => allowed.Contains(p.Port.Id)))
             .Select(p => new PortRowDto(
                 new PortId(p.Port.Id), new DeviceId(p.Port.DeviceId), p.DeviceName, p.RackName, p.Port.Number, p.Port.Medium, p.Port.State,
                 p.Port.SpeedLabel, p.Port.VlanLabel, p.Port.PoE, ConnectedTo(index.GetPortTrace(new PortId(p.Port.Id)), labels)))
@@ -128,18 +146,20 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         var portsTask = _ports.ListDetailedAsync(RackFace.Front, ct);
         var labelsTask = _ports.GetLabelsAsync(ct);
         var indexTask = _graph.GetIndexAsync(ct).AsTask();
-        await Task.WhenAll(portsTask, labelsTask, indexTask).ConfigureAwait(false);
+        var allowedTask = ScopedPortIdsAsync(ct);
+        await Task.WhenAll(portsTask, labelsTask, indexTask, allowedTask).ConfigureAwait(false);
 
         var index = indexTask.Result;
         var labels = labelsTask.Result;
         var rows = new List<ConnectionRowDto>();
-        foreach (var p in Ordered(portsTask.Result).Where(p => p.DeviceKind is DeviceKind.Switch or DeviceKind.Router))
+        foreach (var p in Ordered(portsTask.Result.Where(p => allowed.Contains(p.Port.Id))).Where(p => p.DeviceKind is DeviceKind.Switch or DeviceKind.Router))
         {
             var trace = index.GetPortTrace(new PortId(p.Port.Id));
             if (trace.Completeness == TraceCompleteness.Free) continue;
             var panel = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.PatchPanel)?.Title;
             var outlet = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.WallOutlet)?.Title;
             var destination = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.Endpoint)?.Title
+        var allowed = allowedTask.Result;
                 ?? (trace.PatchedDevicePortId is { } other ? labels.GetValueOrDefault(other.Value) : null);
             var speed = p.Port.SpeedLabel is null ? null : p.Port.PoE ? $"{p.Port.SpeedLabel} · PoE" : p.Port.SpeedLabel;
             rows.Add(new ConnectionRowDto(
@@ -157,6 +177,14 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         .ThenBy(p => p.Port.Number);
 
     private static string? ConnectedTo(PortTraceDto trace, IReadOnlyDictionary<Guid, string> labels)
+    /// <summary>Puertos visibles en la organización activa (P3 · ORC-229).</summary>
+    private async Task<HashSet<Guid>> ScopedPortIdsAsync(CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        var ids = await _factory.ReadAsync((db, token) => db.Ports.ForOrganization(scope).Select(p => p.Id).ToListAsync(token), ct).ConfigureAwait(false);
+        return ids.ToHashSet();
+    }
+
     {
         if (trace.PatchPanelPortId is { } panel) return labels.GetValueOrDefault(panel.Value);
         if (trace.PatchedDevicePortId is { } device) return labels.GetValueOrDefault(device.Value);
@@ -174,15 +202,15 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
 
     // ------------------------------------------------------------------ plano: locales, plantas, habitaciones, colocaciones
 
-    private static async Task<Layout> LoadLayoutAsync(RackPulseDbContext db, CancellationToken ct)
+    private static async Task<Layout> LoadLayoutAsync(RackPulseDbContext db, OrganizationScope scope, CancellationToken ct)
     {
-        var sites = await db.Sites.Select(s => new { s.Id, s.Name, s.SortOrder }).ToListAsync(ct).ConfigureAwait(false);
-        var floors = await db.Floors.ToListAsync(ct).ConfigureAwait(false);
-        var rooms = await db.Rooms.ToListAsync(ct).ConfigureAwait(false);
-        var racks = await db.Racks.Where(r => r.FloorId != null && r.PlanX != null && r.PlanY != null)
+        var sites = await db.Sites.ForOrganization(scope).Select(s => new { s.Id, s.Name, s.SortOrder }).ToListAsync(ct).ConfigureAwait(false);
+        var floors = await db.Floors.ForOrganization(scope).ToListAsync(ct).ConfigureAwait(false);
+        var rooms = await db.Rooms.ForOrganization(scope).ToListAsync(ct).ConfigureAwait(false);
+        var racks = await db.Racks.ForOrganization(scope).Where(r => r.FloorId != null && r.PlanX != null && r.PlanY != null)
             .Select(r => new PlacedRack(r.Id, r.FloorId!.Value, r.PlanX!.Value, r.PlanY!.Value))
             .ToListAsync(ct).ConfigureAwait(false);
-        var outlets = await db.Outlets.Where(o => o.FloorId != null && o.PlanX != null && o.PlanY != null)
+        var outlets = await db.Outlets.ForOrganization(scope).Where(o => o.FloorId != null && o.PlanX != null && o.PlanY != null)
             .Select(o => new PlacedOutlet(o.FloorId!.Value, o.RoomId))
             .ToListAsync(ct).ConfigureAwait(false);
 

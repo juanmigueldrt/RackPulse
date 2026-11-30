@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Validation;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
 namespace RackPulse.Data.Services;
@@ -13,18 +16,25 @@ namespace RackPulse.Data.Services;
 public sealed class SqliteSiteQueryService : ISiteQueryService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
-    public SqliteSiteQueryService(IDbContextFactory<RackPulseDbContext> factory)
-        => _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    public SqliteSiteQueryService(IDbContextFactory<RackPulseDbContext> factory, IActiveOrganizationContext? activeOrg = null)
+    {
+        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _activeOrg = activeOrg;
+    }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<SiteDto>> GetSitesAsync(CancellationToken ct = default)
-        => _factory.ReadAsync<IReadOnlyList<SiteDto>>(async (db, token) =>
+    public async Task<IReadOnlyList<SiteDto>> GetSitesAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<IReadOnlyList<SiteDto>>(async (db, token) =>
         {
-            var sites = await db.Sites.OrderBy(s => s.SortOrder).ToListAsync(token).ConfigureAwait(false);
-            var floors = await db.Floors.Select(f => new { f.Id, f.SiteId }).ToListAsync(token).ConfigureAwait(false);
+            var sites = await db.Sites.ForOrganization(scope).OrderBy(s => s.SortOrder).ToListAsync(token).ConfigureAwait(false);
+            var floors = await db.Floors.ForOrganization(scope).Select(f => new { f.Id, f.SiteId }).ToListAsync(token).ConfigureAwait(false);
             var racks = await db.Racks
                 .Where(r => r.FloorId != null && r.PlanX != null && r.PlanY != null)
                 .GroupBy(r => r.FloorId!.Value)
@@ -45,8 +55,10 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
 
             return sites.Select(s => new SiteDto(
                 new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
-                floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), s.Notes)).ToArray();
-        }, ct);
+                floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), s.Notes,
+                new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson))).ToArray();
+        }, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<FloorDto>> GetFloorsAsync(SiteId siteId, CancellationToken ct = default)

@@ -2,11 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -31,6 +34,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     private readonly IAppSettingsService _settings;
     private readonly IBillingService _billing;
     private readonly PermissionGate _gate;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -44,6 +48,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     /// <param name="billing">Servicio de pagos existente.</param>
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual (arranque de la sesión por defecto y protección del propio usuario).</param>
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229): organización de los locales nuevos; nulo = por defecto.</param>
     public SqliteWorkspaceCommandService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITraceabilityGraphService graph,
@@ -55,9 +60,11 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         IAppSettingsService settings,
         IBillingService billing,
         IPermissionService? permissions = null,
-        ICurrentUserService? session = null)
+        ICurrentUserService? session = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
         _gate = new PermissionGate(permissions, session);
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
@@ -113,7 +120,13 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 if (site is null)
                 {
                     var order = await db.Sites.Select(s => (int?)s.SortOrder).MaxAsync(token).ConfigureAwait(false) ?? -1;
-                    site = new SiteEntity { Id = Guid.NewGuid(), SortOrder = order + 1 };
+                    site = new SiteEntity
+                    {
+                        Id = Guid.NewGuid(),
+                        SortOrder = order + 1,
+                        // P3 · ORC-229: la indicada en el borrador o, si no, la organización activa.
+                        OrganizationId = draft.OrganizationId?.Value ?? OrganizationScope.From(_activeOrg).Id,
+                    };
                     db.Sites.Add(site);
                 }
                 site.Name = name;

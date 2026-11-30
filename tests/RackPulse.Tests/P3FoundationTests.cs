@@ -218,8 +218,10 @@ public sealed class P3FoundationTests
         Assert.Equal(otherId, (await orgs.GetPersistedActiveOrganizationIdAsync()).Value);
         Assert.False((await context.SwitchAsync(new OrganizationId(Guid.NewGuid()))).Succeeded);
 
-        // Stubs honestos hasta ORC-229.
-        Assert.Equal(Contracts.Commands.CommandErrorCode.NotImplemented, (await orgs.CreateOrganizationAsync(new CreateOrganizationRequest("X"))).ErrorCode);
+        // ORC-229: el alta ya es real (ya no es un stub NotImplemented).
+        var created = await orgs.CreateOrganizationAsync(new CreateOrganizationRequest("Gamma Labs"));
+        Assert.True(created.Succeeded, created.ErrorMessage);
+        Assert.NotEqual(Contracts.Commands.CommandErrorCode.NotImplemented, created.ErrorCode);
     }
 
     [Fact]

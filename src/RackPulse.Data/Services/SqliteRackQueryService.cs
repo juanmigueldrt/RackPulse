@@ -1,8 +1,13 @@
+using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
+using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
 
 namespace RackPulse.Data.Services;
@@ -21,14 +26,22 @@ public sealed class SqliteRackQueryService : IRackQueryService
     private readonly IOutletRepository _outlets;
     private readonly IEndpointRepository _endpoints;
     private readonly IConnectionRepository _connections;
+    private readonly IDbContextFactory<RackPulseDbContext>? _factory;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="racks">Repositorio de racks.</param>
     /// <param name="outlets">Repositorio de rosetas.</param>
     /// <param name="endpoints">Repositorio de equipos finales.</param>
     /// <param name="connections">Repositorio de conexiones.</param>
-    public SqliteRackQueryService(IRackRepository racks, IOutletRepository outlets, IEndpointRepository endpoints, IConnectionRepository connections)
+    /// <param name="factory">Fábrica de contextos para resolver el responsable heredado de la planta (P3 · ORC-228) y el
+    /// ámbito de organización (P3 · ORC-229); nulo = sin herencia ni filtro.</param>
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    public SqliteRackQueryService(IRackRepository racks, IOutletRepository outlets, IEndpointRepository endpoints, IConnectionRepository connections,
+        IDbContextFactory<RackPulseDbContext>? factory = null, IActiveOrganizationContext? activeOrg = null)
     {
+        _factory = factory;
+        _activeOrg = activeOrg;
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
         _outlets = outlets ?? throw new ArgumentNullException(nameof(outlets));
         _endpoints = endpoints ?? throw new ArgumentNullException(nameof(endpoints));
@@ -40,9 +53,12 @@ public sealed class SqliteRackQueryService : IRackQueryService
     {
         var racksTask = _racks.ListAsync(ct);
         var usageTask = _racks.GetUsageAsync(ct);
-        await Task.WhenAll(racksTask, usageTask).ConfigureAwait(false);
+        var allowedTask = ScopedIdsAsync((db, scope) => db.Racks.ForOrganization(scope).Select(r => r.Id), ct);
+        await Task.WhenAll(racksTask, usageTask, allowedTask).ConfigureAwait(false);
         var usage = usageTask.Result;
+        var allowed = allowedTask.Result;
         return racksTask.Result
+            .Where(r => allowed is null || allowed.Contains(r.Id))
             .Select(r =>
             {
                 var u = usage.GetValueOrDefault(r.Id);
@@ -123,13 +139,16 @@ public sealed class SqliteRackQueryService : IRackQueryService
     {
         var outletsTask = _outlets.ListAsync(ct);
         var linksTask = _connections.GetOutletLinksAsync(ct);
-        await Task.WhenAll(outletsTask, linksTask).ConfigureAwait(false);
+        var allowedTask = ScopedIdsAsync((db, scope) => db.Outlets.ForOrganization(scope).Select(o => o.Id), ct);
+        await Task.WhenAll(outletsTask, linksTask, allowedTask).ConfigureAwait(false);
         var links = linksTask.Result;
         return outletsTask.Result
             .Select(o =>
             {
                 var link = links.GetValueOrDefault(o.Id);
+        var allowed = allowedTask.Result;
                 return new WallOutletDto(new OutletId(o.Id), o.Code, o.Location, link?.PanelName, link?.PanelPortNumber, link?.EndpointName);
+            .Where(o => allowed is null || allowed.Contains(o.Id))
             })
             .ToArray();
     }
@@ -140,7 +159,9 @@ public sealed class SqliteRackQueryService : IRackQueryService
         var endpointsTask = _endpoints.ListAsync(ct);
         var outletsTask = _outlets.ListAsync(ct);
         var linksTask = _connections.GetOutletLinksAsync(ct);
-        await Task.WhenAll(endpointsTask, outletsTask, linksTask).ConfigureAwait(false);
+        var allowedTask = ScopedIdsAsync((db, scope) => db.Endpoints.ForOrganization(db, scope).Select(e => e.Id), ct);
+        await Task.WhenAll(endpointsTask, outletsTask, linksTask, allowedTask).ConfigureAwait(false);
+        var allowed = allowedTask.Result;
 
         var codeById = outletsTask.Result.ToDictionary(o => o.Id, o => o.Code);
         var outletByEndpoint = new Dictionary<Guid, string>();
@@ -154,20 +175,59 @@ public sealed class SqliteRackQueryService : IRackQueryService
             .ToArray();
     }
 
+            .Where(e => allowed is null || allowed.Contains(e.Id))
     /// <summary>Convierte un equipo (con sus puertos ya filtrados por cara) al DTO de la UI.</summary>
     /// <param name="d">Equipo.</param>
     /// <param name="positionU">Posición alternativa, o nulo para la del equipo.</param>
     /// <returns>El DTO.</returns>
     /// <param name="cables">Cables por puerto (ORC-218), o nulo para no pintar cables.</param>
-    internal static RackDeviceDto ToDeviceDto(DeviceEntity d, int? positionU = null, PortCables? cables = null) => new(
-        new DeviceId(d.Id),
-        d.Name,
-        d.Kind,
-        d.Model,
-        positionU ?? d.PositionU,
-        d.HeightU,
-        d.Ports.Select(p => cables is null ? ToPortDto(p) : ToPortDto(p) with { Cable = cables.For(p) }).ToArray(),
-        DeviceInventory.ToDto(d));
+    /// <param name="floorResponsible">Responsable de la planta del rack (P3 · ORC-228), o nulo si no tiene planta/responsable.</param>
+    internal static RackDeviceDto ToDeviceDto(DeviceEntity d, int? positionU = null, PortCables? cables = null, string? floorResponsible = null)
+    {
+        var responsible = ResponsiblePersonResolver.Resolve(d.ResponsiblePerson, floorResponsible);
+        return new(
+            new DeviceId(d.Id),
+            d.Name,
+            d.Kind,
+            d.Model,
+            positionU ?? d.PositionU,
+            d.HeightU,
+            d.Ports.Select(p => cables is null ? ToPortDto(p) : ToPortDto(p) with { Cable = cables.For(p) }).ToArray(),
+            DeviceInventory.ToDto(d),
+            responsible.Own,
+            responsible.Effective);
+    }
+
+    /// <summary>
+    /// IDs visibles en la organización activa (P3 · ORC-229), o nulo si no hay fábrica de contextos (sin filtro).
+    /// </summary>
+    /// <param name="query">Consulta de IDs filtrada por ámbito.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Conjunto de IDs, o nulo.</returns>
+    private async Task<HashSet<Guid>?> ScopedIdsAsync(Func<RackPulseDbContext, OrganizationScope, IQueryable<Guid>> query, CancellationToken ct)
+    {
+        if (_factory is null) return null;
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        var ids = await _factory.ReadAsync<List<Guid>>((db, token) => query(db, scope).ToListAsync(token), ct).ConfigureAwait(false);
+        return ids.ToHashSet();
+    }
+
+    /// <summary>
+    /// Responsable de la planta donde está colocado un rack (P3 · ORC-228): cadena <c>Device → Rack.FloorId → Floor</c>.
+    /// Rack sin colocar o planta sin responsable → nulo.
+    /// </summary>
+    /// <param name="db">Contexto.</param>
+    /// <param name="rackId">Rack.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El responsable normalizado de la planta, o nulo.</returns>
+    internal static async Task<string?> FloorResponsibleOfRackAsync(RackPulseDbContext db, Guid rackId, CancellationToken ct)
+    {
+        var value = await db.Racks.AsNoTracking()
+            .Where(r => r.Id == rackId && r.FloorId != null)
+            .Select(r => r.Floor!.ResponsiblePerson)
+            .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return ResponsiblePersonResolver.Normalize(value);
+    }
 
     /// <summary>Convierte un puerto al DTO de la UI.</summary>
     /// <param name="p">Puerto.</param>

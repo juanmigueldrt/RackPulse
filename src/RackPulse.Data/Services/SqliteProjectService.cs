@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
 namespace RackPulse.Data.Services;
@@ -14,24 +16,34 @@ public sealed class SqliteProjectService : IProjectService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly PermissionGate _gate;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual.</param>
-    public SqliteProjectService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    public SqliteProjectService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _gate = new PermissionGate(permissions, session);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(CancellationToken ct = default)
-        => _factory.ReadAsync((db, token) => LoadAsync(db, null, token), ct);
+    public async Task<IReadOnlyList<ProjectDto>> GetProjectsAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync((db, token) => LoadAsync(db, scope, null, token), ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public Task<ProjectDto?> GetProjectAsync(ProjectId projectId, CancellationToken ct = default)
-        => _factory.ReadAsync(async (db, token) => (await LoadAsync(db, projectId.Value, token).ConfigureAwait(false)).FirstOrDefault(), ct);
+    public async Task<ProjectDto?> GetProjectAsync(ProjectId projectId, CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync(async (db, token) => (await LoadAsync(db, scope, projectId.Value, token).ConfigureAwait(false)).FirstOrDefault(), ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public async Task<ProjectDto> SaveProjectAsync(ProjectDto project, CancellationToken ct = default)
@@ -39,6 +51,7 @@ public sealed class SqliteProjectService : IProjectService
         ArgumentNullException.ThrowIfNull(project);
         if (string.IsNullOrWhiteSpace(project.Name)) throw new ArgumentException("El nombre del proyecto es obligatorio.", nameof(project));
         await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "gestionar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         var id = await _factory.WriteAsync(async (db, token) =>
         {
             var saved = project;
@@ -58,7 +71,8 @@ public sealed class SqliteProjectService : IProjectService
             var isNew = entity is null;
             if (entity is null)
             {
-                entity = new ProjectEntity { Id = saved.Id.Value };
+                // P3 · ORC-229: los proyectos nuevos pertenecen a la organización activa.
+                entity = new ProjectEntity { Id = saved.Id.Value, OrganizationId = scope.Id };
                 db.Projects.Add(entity);
             }
             entity.Code = saved.Code;
@@ -125,9 +139,9 @@ public sealed class SqliteProjectService : IProjectService
             await db.SaveChangesAsync(token).ConfigureAwait(false);
         }, ct);
 
-    private static async Task<IReadOnlyList<ProjectDto>> LoadAsync(RackPulseDbContext db, Guid? only, CancellationToken ct)
+    private static async Task<IReadOnlyList<ProjectDto>> LoadAsync(RackPulseDbContext db, OrganizationScope scope, Guid? only, CancellationToken ct)
     {
-        var projectsQuery = db.Projects.AsQueryable();
+        var projectsQuery = db.Projects.ForOrganization(scope);
         var sitesQuery = db.ProjectSites.AsQueryable();
         var racksQuery = db.ProjectRacks.AsQueryable();
         if (only is { } id)

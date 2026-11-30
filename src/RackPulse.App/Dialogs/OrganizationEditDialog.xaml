@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.OrganizationEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Nueva organización"
+    PrimaryButtonText="Crear"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <!-- P3 · ORC-229: alta / edición de organización (tenant). -->
+    <ContentDialog.Resources>
+        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="FieldErrorStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource RpLinkDownBrush}" />
+            <Setter Property="TextWrapping" Value="WrapWholeWords" />
+            <Setter Property="Visibility" Value="Collapsed" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="440" Spacing="16">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                TextWrapping="WrapWholeWords"
+                Text="Cada organización agrupa sus propios locales, racks y proyectos. Usuarios, redes y librería son compartidos." />
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                <TextBox
+                    x:Name="NameBox"
+                    MaxLength="128"
+                    PlaceholderText="p. ej. Clínica Sur S.L."
+                    TextChanged="NameBox_TextChanged"
+                    AutomationProperties.Name="Nombre de la organización" />
+                <TextBlock x:Name="NameError" Style="{StaticResource FieldErrorStyle}" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Identificador (slug)" />
+                <TextBox
+                    x:Name="SlugBox"
+                    MaxLength="64"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    PlaceholderText="clinica-sur"
+                    TextChanged="SlugBox_TextChanged"
+                    AutomationProperties.Name="Identificador de la organización" />
+                <TextBlock
+                    x:Name="SlugHint"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    TextWrapping="WrapWholeWords"
+                    Text="Minúsculas, números y guiones. Se genera a partir del nombre si lo dejas vacío." />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Descripción" />
+                <TextBox
+                    x:Name="DescriptionBox"
+                    MaxLength="512"
+                    MinHeight="80"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap"
+                    PlaceholderText="Cliente, sedes, contrato de mantenimiento…"
+                    AutomationProperties.Name="Descripción de la organización" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <CheckBox x:Name="DefaultCheck" Content="Usar como organización por defecto" />
+                <TextBlock
+                    x:Name="DefaultHint"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    TextWrapping="WrapWholeWords"
+                    Text="La organización por defecto recibe los datos sin organización y no se puede eliminar." />
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

@@ -3,9 +3,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Search;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
 namespace RackPulse.Data.Services;
@@ -37,12 +39,15 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITraceabilityGraphService _graph;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Grafo de trazabilidad (resuelve rosetas y equipos finales hasta el rack).</param>
-    public SqliteGlobalSearchService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph)
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    public SqliteGlobalSearchService(IDbContextFactory<RackPulseDbContext> factory, ITraceabilityGraphService graph, IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
     }
@@ -56,7 +61,8 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             return Array.Empty<GlobalSearchGroupDto>();
         }
 
-        var snapshot = await _factory.ReadAsync((db, token) => LoadAsync(db, parsed, token), ct).ConfigureAwait(false);
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        var snapshot = await _factory.ReadAsync((db, token) => LoadAsync(db, parsed, scope, token), ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
         var groups = new List<GlobalSearchGroupDto>(5);
@@ -70,23 +76,23 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     // ===================== Carga =====================
 
-    private static async Task<Snapshot> LoadAsync(RackPulseDbContext db, ParsedQuery q, CancellationToken ct)
+    private static async Task<Snapshot> LoadAsync(RackPulseDbContext db, ParsedQuery q, OrganizationScope scope, CancellationToken ct)
     {
-        var racks = await db.Racks
+        var racks = await db.Racks.ForOrganization(scope)
             .Select(r => new RackRow(r.Id, r.Name, r.Location, r.HeightU, r.Floor != null ? r.Floor.Name : null))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        var devices = await db.Devices
+        var devices = await db.Devices.ForOrganization(scope)
             .Select(d => new DeviceRow(
                 d.Id, d.RackId, d.Name, d.Kind, d.Model, d.PositionU, d.HeightU,
                 d.Template != null ? d.Template.Vendor : null))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        var outlets = await db.Outlets
+        var outlets = await db.Outlets.ForOrganization(scope)
             .Select(o => new OutletRow(o.Id, o.Code, o.Location, o.Label, o.Workstation, o.Room != null ? o.Room.Name : null))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        var endpoints = await db.Endpoints
+        var endpoints = await db.Endpoints.ForOrganization(db, scope)
             .Select(e => new EndpointRow(e.Id, e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, e.Status))
             .ToListAsync(ct).ConfigureAwait(false);
 
@@ -101,7 +107,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             dropByEndpoint.TryAdd(d.EndpointId, (d.Code, d.Workstation));
         }
 
-        var ports = await LoadPortCandidatesAsync(db, q, ct).ConfigureAwait(false);
+        var ports = await LoadPortCandidatesAsync(db, q, scope, ct).ConfigureAwait(false);
 
         // Puertos traseros de patch panel → su frontal (el que pinta RackCanvas).
         var panelBackDevices = ports.Where(p => p.Face == RackFace.Back && p.DeviceKind == DeviceKind.PatchPanel)
@@ -123,9 +129,9 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     }
 
     /// <summary>Prefiltro SQL de puertos: la palabra más larga (o el número de puerto) en cualquier campo.</summary>
-    private static async Task<List<PortRow>> LoadPortCandidatesAsync(RackPulseDbContext db, ParsedQuery q, CancellationToken ct)
+    private static async Task<List<PortRow>> LoadPortCandidatesAsync(RackPulseDbContext db, ParsedQuery q, OrganizationScope scope, CancellationToken ct)
     {
-        var baseQuery = db.Ports.AsNoTracking();
+        var baseQuery = db.Ports.AsNoTracking().ForOrganization(scope);
 
         var textToken = q.Tokens
             .Where(t => t.PortNumber is null)

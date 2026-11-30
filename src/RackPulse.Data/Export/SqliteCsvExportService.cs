@@ -3,9 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Export;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -34,6 +36,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
     private readonly IActivityLogService _activity;
     private readonly IPermissionService? _permissions;
     private readonly ICurrentUserService? _currentUser;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -43,6 +46,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
     /// <param name="activity">Registro de actividad.</param>
     /// <param name="permissions">Permisos, o nulo (sin comprobación).</param>
     /// <param name="currentUser">Sesión actual (autor de la entrada de Actividad), o nulo.</param>
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
     public SqliteCsvExportService(
         IDbContextFactory<RackPulseDbContext> factory,
         IResourceQueryService resources,
@@ -50,8 +54,10 @@ public sealed class SqliteCsvExportService : ICsvExportService
         IUserDirectoryService users,
         IActivityLogService activity,
         IPermissionService? permissions = null,
-        ICurrentUserService? currentUser = null)
+        ICurrentUserService? currentUser = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         _networks = networks ?? throw new ArgumentNullException(nameof(networks));
@@ -122,15 +128,16 @@ public sealed class SqliteCsvExportService : ICsvExportService
 
     private async Task<IReadOnlyList<IReadOnlyList<string?>>> RackRowsAsync(CancellationToken ct)
     {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         var data = await _factory.ReadAsync(async (db, token) =>
         {
-            var sites = await db.Sites.Select(s => new { s.Id, s.Name }).ToDictionaryAsync(s => s.Id, s => s.Name, token).ConfigureAwait(false);
-            var floors = await db.Floors.Select(f => new { f.Id, f.SiteId, f.Name }).ToListAsync(token).ConfigureAwait(false);
-            var rooms = await db.Rooms.Select(r => new { r.Id, r.Name }).ToDictionaryAsync(r => r.Id, r => r.Name, token).ConfigureAwait(false);
-            var racks = await db.Racks
+            var sites = await db.Sites.ForOrganization(scope).Select(s => new { s.Id, s.Name }).ToDictionaryAsync(s => s.Id, s => s.Name, token).ConfigureAwait(false);
+            var floors = await db.Floors.ForOrganization(scope).Select(f => new { f.Id, f.SiteId, f.Name }).ToListAsync(token).ConfigureAwait(false);
+            var rooms = await db.Rooms.ForOrganization(scope).Select(r => new { r.Id, r.Name }).ToDictionaryAsync(r => r.Id, r => r.Name, token).ConfigureAwait(false);
+            var racks = await db.Racks.ForOrganization(scope)
                 .Select(r => new { r.Id, r.Name, r.Location, r.HeightU, r.FloorId, r.RoomId })
                 .ToListAsync(token).ConfigureAwait(false);
-            var devices = await db.Devices
+            var devices = await db.Devices.ForOrganization(scope)
                 .Select(d => new { d.RackId, d.HeightU })
                 .ToListAsync(token).ConfigureAwait(false);
 

@@ -5,6 +5,7 @@ using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Reports;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
 namespace RackPulse.Data.Reports;
@@ -19,10 +20,17 @@ internal sealed partial class PdfReportDataLoader
     private const string NotPlaced = "Sin ubicar en plano";
 
     private readonly ITraceabilityGraphService? _graph;
+    private readonly OrganizationScope _scope;
 
     /// <summary>Crea el cargador.</summary>
     /// <param name="graph">Motor de trazabilidad, o nulo para deducir las trazas solo desde las conexiones.</param>
-    public PdfReportDataLoader(ITraceabilityGraphService? graph) => _graph = graph;
+    /// <param name="scope">Organización activa (P3 · ORC-229): un recurso de otra organización se trata como inexistente.
+    /// Nulo = organización por defecto.</param>
+    public PdfReportDataLoader(ITraceabilityGraphService? graph, OrganizationScope? scope = null)
+    {
+        _graph = graph;
+        _scope = scope ?? OrganizationScope.Default;
+    }
 
     /// <summary>Resultado de la carga: modelo o mensaje de error de negocio.</summary>
     /// <param name="Model">Modelo, o nulo.</param>
@@ -54,7 +62,7 @@ internal sealed partial class PdfReportDataLoader
         {
             case PdfReportScopeKind.Site:
             {
-                site = await db.Sites.FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
+                site = await db.Sites.ForOrganization(_scope).FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
                 if (site is null) return Missing("el local", id);
                 floors = await db.Floors.Where(f => f.SiteId == id).ToListAsync(ct).ConfigureAwait(false);
                 var floorIds = floors.Select(f => f.Id).ToList();
@@ -66,7 +74,7 @@ internal sealed partial class PdfReportDataLoader
 
             case PdfReportScopeKind.Floor:
             {
-                var floor = await db.Floors.FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
+                var floor = await db.Floors.ForOrganization(_scope).FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
                 if (floor is null) return Missing("la planta", id);
                 site = await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
                 floors = new List<FloorEntity> { floor };
@@ -78,7 +86,7 @@ internal sealed partial class PdfReportDataLoader
 
             case PdfReportScopeKind.Room:
             {
-                var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
+                var room = await db.Rooms.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
                 if (room is null) return Missing("la sala", id);
                 var floor = await db.Floors.FirstOrDefaultAsync(f => f.Id == room.FloorId, ct).ConfigureAwait(false);
                 site = floor is null ? null : await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
@@ -91,7 +99,7 @@ internal sealed partial class PdfReportDataLoader
 
             case PdfReportScopeKind.Rack:
             {
-                var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
+                var rack = await db.Racks.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
                 if (rack is null) return Missing("el rack", id);
                 var floor = rack.FloorId is { } fid ? await db.Floors.FirstOrDefaultAsync(f => f.Id == fid, ct).ConfigureAwait(false) : null;
                 var room = rack.RoomId is { } rid ? await db.Rooms.FirstOrDefaultAsync(r => r.Id == rid, ct).ConfigureAwait(false) : null;

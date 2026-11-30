@@ -29,6 +29,9 @@ public static class PageKeys
     public const string Settings = "Settings";
     public const string Billing = "Billing";
 
+    // P3 · ORC-229: gestión de organizaciones (tenants).
+    public const string Organizations = "Organizations";
+
     // Desarrollo (GATE-01).
     public const string TooltipGallery = "TooltipGallery";
 }

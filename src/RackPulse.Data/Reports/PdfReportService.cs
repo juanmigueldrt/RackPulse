@@ -2,9 +2,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -25,6 +27,7 @@ public sealed partial class PdfReportService : IPdfReportService
     private readonly IDbContextFactory<RackPulseDbContext> _dbFactory;
     private readonly ITraceabilityGraphService? _traceability;
     private readonly ICurrentUserService? _currentUser;
+    private readonly IActiveOrganizationContext? _activeOrg;
     private readonly QrCodePngHelper _qr = new();
 
     static PdfReportService()
@@ -39,11 +42,14 @@ public sealed partial class PdfReportService : IPdfReportService
     /// <param name="dbFactory">Fábrica de contextos SQLite.</param>
     /// <param name="traceability">Motor de trazabilidad (opcional: sin él las trazas se deducen de las conexiones).</param>
     /// <param name="currentUser">Sesión actual (opcional: autor por defecto del informe).</param>
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
     public PdfReportService(
         IDbContextFactory<RackPulseDbContext> dbFactory,
         ITraceabilityGraphService? traceability = null,
-        ICurrentUserService? currentUser = null)
+        ICurrentUserService? currentUser = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _dbFactory = dbFactory ?? throw new ArgumentNullException(nameof(dbFactory));
         _traceability = traceability;
         _currentUser = currentUser;
@@ -74,7 +80,8 @@ public sealed partial class PdfReportService : IPdfReportService
 
         try
         {
-            var loader = new PdfReportDataLoader(_traceability);
+            var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+            var loader = new PdfReportDataLoader(_traceability, scope);
             var load = await _dbFactory
                 .ReadAsync((db, token) => loader.LoadAsync(db, request, generatedBy, now, token), ct)
                 .ConfigureAwait(false);
