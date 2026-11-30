@@ -22,6 +22,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     private readonly IRackRepository _racks;
     private readonly ITraceabilityGraphService _graph;
     private readonly PermissionGate _gate;
+    private readonly IConnectionRepository? _connections;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -29,8 +30,10 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     /// <param name="graph">Motor de trazabilidad.</param>
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual.</param>
-    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    /// <param name="connections">Conexiones para pintar el cable de cada puerto (P2 · ORC-218); nulo = sin <see cref="PortDto.Cable"/>.</param>
+    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null, IConnectionRepository? connections = null)
     {
+        _connections = connections;
         _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
@@ -41,9 +44,13 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     public async Task<RackFaceDto?> GetRackFaceAsync(RackId rackId, RackFace face, CancellationToken ct = default)
     {
         var rack = await _racks.GetWithDevicesAsync(rackId.Value, face, ct).ConfigureAwait(false);
-        return rack is null
+        if (rack is null) return null;
+
+        // P2 · ORC-218: el editor pinta tipo/color/estado del cable de cada puerto igual que la vista de rack.
+        var cables = _connections is null
             ? null
-            : new RackFaceDto(new RackId(rack.Id), rack.Name, face, rack.HeightU, rack.Devices.Select(d => SqliteRackQueryService.ToDeviceDto(d)).ToArray());
+            : SqliteRackQueryService.PortCables.Build(await _connections.GetRackPortCablesAsync(rack.Id, ct).ConfigureAwait(false));
+        return new RackFaceDto(new RackId(rack.Id), rack.Name, face, rack.HeightU, rack.Devices.Select(d => SqliteRackQueryService.ToDeviceDto(d, cables: cables)).ToArray());
     }
 
     /// <inheritdoc />
