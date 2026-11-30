@@ -54,7 +54,8 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                     new FloorId(f.Id), new SiteId(f.SiteId), layout.SiteName(f.SiteId), f.Name, f.Level, rooms.Count,
                     layout.Racks.Count(r => r.FloorId == f.Id),
                     layout.Outlets.Count(o => o.FloorId == f.Id),
-                    Math.Round(rooms.Sum(r => PlanGeometry.AreaM2(r.Outline, f.PxPerMeter)), 1));
+                    Math.Round(rooms.Sum(r => PlanGeometry.AreaM2(r.Outline, f.PxPerMeter)), 1),
+                    ResponsiblePersonResolver.Normalize(f.ResponsiblePerson));
             }).ToArray();
         }, ct).ConfigureAwait(false);
     }
@@ -75,11 +76,15 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                     .ToArray();
                 foreach (var r in rooms)
                 {
+                    // P3 · ORC-228: la habitación hereda el responsable de su planta si no tiene uno propio.
+                    var responsible = ResponsiblePersonResolver.Resolve(r.ResponsiblePerson, f.ResponsiblePerson);
                     rows.Add(new RoomRowDto(
                         new RoomId(r.Id), new FloorId(f.Id), layout.SiteName(f.SiteId), f.Name, r.Name, r.Category,
                         PlanGeometry.AreaM2(r.Outline, f.PxPerMeter),
                         layout.Outlets.Count(o => o.FloorId == f.Id && o.RoomId == r.Id),
-                        rackRooms.Count(id => id == r.Id)));
+                        rackRooms.Count(id => id == r.Id),
+                        responsible.Own,
+                        responsible.Effective));
                 }
             }
             return rows;
@@ -89,6 +94,7 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
     /// <inheritdoc />
     public async Task<IReadOnlyList<DeviceRowDto>> GetDeviceRowsAsync(CancellationToken ct = default)
     {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         var racksTask = _racks.ListAsync(ct);
         var locationsTask = _factory.ReadAsync((db, token) => LoadLayoutAsync(db, scope, token), ct);
         var portsTask = _ports.ListDetailedAsync(RackFace.Front, ct);
@@ -96,7 +102,6 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         var allowedRacksTask = _factory.ReadAsync((db, token) => db.Racks.ForOrganization(scope).Select(r => r.Id).ToListAsync(token), ct);
         await Task.WhenAll(racksTask, locationsTask, portsTask, devicesTask, allowedRacksTask).ConfigureAwait(false);
         var allowedRacks = allowedRacksTask.Result.ToHashSet();
-        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
 
         var layout = locationsTask.Result;
         var portsByDevice = portsTask.Result.ToLookup(p => p.Port.DeviceId);
@@ -106,16 +111,19 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         foreach (var rack in racksTask.Result.Where(r => allowedRacks.Contains(r.Id)))
         {
             var (siteName, floorName, roomName) = layout.LocationOf(rack);
+            // P3 · ORC-228: el equipo hereda el responsable de la planta de su rack (Rack.FloorId), no de la sala.
+            var floorResponsible = layout.FloorResponsible(rack.FloorId);
             foreach (var d in devicesByRack[rack.Id].OrderByDescending(d => d.PositionU).ThenBy(d => d.Name, StringComparer.Ordinal))
             {
                 var prefix = SqliteRackLayoutEditService.CodePrefix(d.Kind);
                 var n = counters.GetValueOrDefault(prefix) + 1;
                 counters[prefix] = n;
                 var ports = portsByDevice[d.Id].ToArray();
+                var responsible = ResponsiblePersonResolver.Resolve(d.ResponsiblePerson, floorResponsible);
                 rows.Add(new DeviceRowDto(
                     new DeviceId(d.Id), $"{prefix}{n:00}", d.Name, d.Kind, d.Model, siteName, floorName, roomName, new RackId(rack.Id), rack.Name,
                     d.PositionU, d.HeightU, ports.Length, ports.Count(p => p.Port.State != PortLinkState.Free),
-                    d.Manufacturer, d.SerialNumber, d.PurchaseDate, d.CommissionDate));
+                    d.Manufacturer, d.SerialNumber, d.PurchaseDate, d.CommissionDate, responsible.Own, responsible.Effective));
             }
         }
         return rows;
@@ -151,6 +159,7 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
 
         var index = indexTask.Result;
         var labels = labelsTask.Result;
+        var allowed = allowedTask.Result;
         var rows = new List<ConnectionRowDto>();
         foreach (var p in Ordered(portsTask.Result.Where(p => allowed.Contains(p.Port.Id))).Where(p => p.DeviceKind is DeviceKind.Switch or DeviceKind.Router))
         {
@@ -159,7 +168,6 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
             var panel = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.PatchPanel)?.Title;
             var outlet = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.WallOutlet)?.Title;
             var destination = trace.Hops.FirstOrDefault(h => h.Kind == TraceHopKind.Endpoint)?.Title
-        var allowed = allowedTask.Result;
                 ?? (trace.PatchedDevicePortId is { } other ? labels.GetValueOrDefault(other.Value) : null);
             var speed = p.Port.SpeedLabel is null ? null : p.Port.PoE ? $"{p.Port.SpeedLabel} · PoE" : p.Port.SpeedLabel;
             rows.Add(new ConnectionRowDto(
@@ -167,6 +175,14 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                 StatusLabel(trace.Completeness), p.Port.VlanLabel?.Replace("VLAN ", string.Empty, StringComparison.Ordinal), speed));
         }
         return rows;
+    }
+
+    /// <summary>Puertos visibles en la organización activa (P3 · ORC-229).</summary>
+    private async Task<HashSet<Guid>> ScopedPortIdsAsync(CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        var ids = await _factory.ReadAsync((db, token) => db.Ports.ForOrganization(scope).Select(p => p.Id).ToListAsync(token), ct).ConfigureAwait(false);
+        return ids.ToHashSet();
     }
 
     /// <summary>Orden del mock: rack por nombre, equipo de mayor a menor U, puerto por número.</summary>
@@ -177,14 +193,6 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         .ThenBy(p => p.Port.Number);
 
     private static string? ConnectedTo(PortTraceDto trace, IReadOnlyDictionary<Guid, string> labels)
-    /// <summary>Puertos visibles en la organización activa (P3 · ORC-229).</summary>
-    private async Task<HashSet<Guid>> ScopedPortIdsAsync(CancellationToken ct)
-    {
-        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
-        var ids = await _factory.ReadAsync((db, token) => db.Ports.ForOrganization(scope).Select(p => p.Id).ToListAsync(token), ct).ConfigureAwait(false);
-        return ids.ToHashSet();
-    }
-
     {
         if (trace.PatchPanelPortId is { } panel) return labels.GetValueOrDefault(panel.Value);
         if (trace.PatchedDevicePortId is { } device) return labels.GetValueOrDefault(device.Value);
@@ -237,6 +245,10 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         public string SiteName(Guid siteId) => SiteNames.GetValueOrDefault(siteId) ?? "—";
 
         public IReadOnlyList<RoomEntity> RoomsOf(Guid floorId) => Rooms.GetValueOrDefault(floorId) ?? Array.Empty<RoomEntity>();
+
+        /// <summary>Responsable de una planta (P3 · ORC-228), o nulo si no hay planta o no tiene.</summary>
+        public string? FloorResponsible(Guid? floorId)
+            => floorId is { } id ? Floors.FirstOrDefault(f => f.Id == id)?.ResponsiblePerson : null;
 
         public (string Site, string Floor, string Room) LocationOf(RackEntity rack)
         {

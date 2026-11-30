@@ -73,6 +73,16 @@
                     PlaceholderText="Madrid, España" />
             </StackPanel>
 
+            <!--  P3 · ORC-228: persona responsable del local (no se hereda hacia plantas, salas ni equipos).  -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+                <TextBox
+                    x:Name="ResponsibleBox"
+                    AutomationProperties.Name="Persona responsable del local"
+                    MaxLength="128"
+                    PlaceholderText="Nombre de la persona responsable (opcional)" />
+            </StackPanel>
+
             <!--  P2 · ORC-217: búsqueda de dirección con Nominatim / OpenStreetMap; al elegir rellena latitud y longitud.  -->
             <Border
                 Padding="12"

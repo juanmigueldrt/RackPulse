@@ -238,6 +238,23 @@
                 </StackPanel>
             </Grid>
 
+            <!--  P3 · ORC-228: responsable propio; vacío = hereda el de la planta del rack.  -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+                <TextBox
+                    x:Name="ResponsibleBox"
+                    MaxLength="128"
+                    PlaceholderText="Sin responsable (hereda de planta)"
+                    TextChanged="OnResponsibleChanged"
+                    AutomationProperties.Name="Persona responsable del equipo" />
+                <TextBlock
+                    x:Name="ResponsibleHintText"
+                    FontSize="11"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Text="Déjalo vacío para heredar el responsable de la planta del rack."
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
             <StackPanel Spacing="6">
                 <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Notas" />
                 <TextBox

@@ -136,8 +136,12 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 site.Latitude = draft.Location.Lat;
                 site.Longitude = draft.Location.Lon;
                 site.Notes = CommandGuard.Clean(draft.Notes);
+                // P3 · ORC-228: nulo = conservar; vacío = quitar; otro valor = recortado (máx. 128).
+                var previousResponsible = site.ResponsiblePerson;
+                site.ResponsiblePerson = ResponsiblePersonResolver.ApplyEdit(site.ResponsiblePerson, draft.ResponsiblePerson);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
-                    isNew ? $"Local creado en {site.City}" : "Local editado", site.Name, ct: token).ConfigureAwait(false);
+                    WithResponsibleNote(isNew ? $"Local creado en {site.City}" : "Local editado", isNew ? null : previousResponsible, site.ResponsiblePerson),
+                    site.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<SiteDto>.Ok(await SiteDtoAsync(db, site, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
@@ -228,10 +232,14 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 floor.PlanWidthPx = draft.PlanWidthPx;
                 floor.PlanHeightPx = draft.PlanHeightPx;
                 floor.PxPerMeter = draft.PxPerMeter;
+                // P3 · ORC-228: la planta es la raíz de la herencia del responsable (salas y equipos de sus racks).
+                var previousResponsible = floor.ResponsiblePerson;
+                floor.ResponsiblePerson = ResponsiblePersonResolver.ApplyEdit(floor.ResponsiblePerson, draft.ResponsiblePerson);
                 // P1 · ORC-212: toda planta nueva nace con su sala DEFAULT.
                 if (isNew) await RoomAssignment.EnsureDefaultRoomAsync(db, floor.Id, token).ConfigureAwait(false);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
-                    isNew ? $"Planta creada: {name} (nivel {draft.Level})" : $"Planta editada: {name}", siteName, ct: token).ConfigureAwait(false);
+                    WithResponsibleNote(isNew ? $"Planta creada: {name} (nivel {draft.Level})" : $"Planta editada: {name}", isNew ? null : previousResponsible, floor.ResponsiblePerson),
+                    siteName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<FloorDto>.Ok(ToDto(floor));
             }, ct).ConfigureAwait(false);
@@ -309,8 +317,10 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     if (room is null) return CommandResult<RoomDto>.NotFound("La habitación no existe.", id.Value);
                     if (room.IsDefault) return CommandGuard.Invalid<RoomDto>("La sala DEFAULT no tiene contorno y no se puede editar.", id.Value);
                 }
-                var floorName = await db.Floors.Where(f => f.Id == draft.FloorId.Value).Select(f => f.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
-                if (floorName is null) return CommandResult<RoomDto>.NotFound("La planta no existe.", draft.FloorId.Value);
+                var floorInfo = await db.Floors.Where(f => f.Id == draft.FloorId.Value)
+                    .Select(f => new { f.Name, f.ResponsiblePerson }).FirstOrDefaultAsync(token).ConfigureAwait(false);
+                if (floorInfo is null) return CommandResult<RoomDto>.NotFound("La planta no existe.", draft.FloorId.Value);
+                var floorName = floorInfo.Name;
                 var selfId = room?.Id ?? Guid.Empty;
                 if (await db.Rooms.AnyAsync(r => r.Id != selfId && r.FloorId == draft.FloorId.Value && r.Name == name, token).ConfigureAwait(false))
                     return CommandGuard.Conflict<RoomDto>($"La planta '{floorName}' ya tiene una habitación llamada '{name}'.");
@@ -327,10 +337,14 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 room.Category = draft.Category?.Trim() ?? string.Empty;
                 room.Outline = PlanGeometry.ToVertices(draft.Outline);
                 room.ShapeKind = Core.Geometry.RoomGeometryHelper.ShapeOf(draft.Outline);
+                // P3 · ORC-228: vacío = hereda el responsable de la planta.
+                var previousResponsible = room.ResponsiblePerson;
+                room.ResponsiblePerson = ResponsiblePersonResolver.ApplyEdit(room.ResponsiblePerson, draft.ResponsiblePerson);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
-                    isNew ? $"Habitación creada: {name}" : $"Habitación editada: {name}", floorName, ct: token).ConfigureAwait(false);
+                    WithResponsibleNote(isNew ? $"Habitación creada: {name}" : $"Habitación editada: {name}", isNew ? null : previousResponsible, room.ResponsiblePerson, inheritsFromFloor: true),
+                    floorName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
-                return CommandResult<RoomDto>.Ok(ToDto(room));
+                return CommandResult<RoomDto>.Ok(ToDto(room, floorInfo.ResponsiblePerson));
             }, ct).ConfigureAwait(false);
             if (result.Succeeded) _graph.Invalidate();
             return result;
@@ -615,10 +629,32 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         var racks = floors.Count == 0 ? 0 : await db.Racks.CountAsync(r => floors.Contains(r.FloorId), ct).ConfigureAwait(false);
         var outlets = floors.Count == 0 ? 0 : await db.Outlets.CountAsync(o => floors.Contains(o.FloorId), ct).ConfigureAwait(false);
         return new SiteDto(new SiteId(site.Id), site.Name, site.Address, site.City, site.Status,
-            new GeoPoint(site.Latitude, site.Longitude), floors.Count, racks, outlets, site.Notes);
+            new GeoPoint(site.Latitude, site.Longitude), floors.Count, racks, outlets, site.Notes,
+            new OrganizationId(site.OrganizationId), ResponsiblePersonResolver.Normalize(site.ResponsiblePerson));
     }
 
     private static FloorDto ToDto(FloorEntity f) => SqliteSiteQueryService.ToDto(f);
 
-    private static RoomDto ToDto(RoomEntity r) => SqliteSiteQueryService.ToDto(r);
+    // Usado también por SqliteWorkspaceCommandService.P1Sites.cs (geometría): sin el responsable de la planta, el DTO solo
+    // lleva el valor propio; las vistas recargan el plano (GetFloorPlanAsync) para el efectivo heredado.
+    private static RoomDto ToDto(RoomEntity r) => SqliteSiteQueryService.ToDto(r, null);
+
+    private static RoomDto ToDto(RoomEntity r, string? floorResponsible) => SqliteSiteQueryService.ToDto(r, floorResponsible);
+
+    /// <summary>
+    /// Añade al texto de Actividad el cambio de persona responsable (P3 · ORC-228), si lo hubo.
+    /// </summary>
+    /// <param name="text">Texto base.</param>
+    /// <param name="before">Responsable anterior (nulo en altas).</param>
+    /// <param name="after">Responsable guardado.</param>
+    /// <param name="inheritsFromFloor">Si al quitarlo el elemento pasa a heredar el de su planta (sala o equipo).</param>
+    /// <returns>El texto, con « · responsable: …» cuando cambia.</returns>
+    internal static string WithResponsibleNote(string text, string? before, string? after, bool inheritsFromFloor = false)
+    {
+        var b = ResponsiblePersonResolver.Normalize(before);
+        var a = ResponsiblePersonResolver.Normalize(after);
+        if (string.Equals(b, a, StringComparison.Ordinal)) return text;
+        if (a is not null) return $"{text} · responsable: {a}";
+        return inheritsFromFloor ? $"{text} · responsable quitado (hereda de la planta)" : $"{text} · responsable quitado";
+    }
 }

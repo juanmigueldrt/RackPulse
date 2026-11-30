@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Geometry;
 
@@ -15,6 +16,7 @@ namespace RackPulse.App.Dialogs;
 /// reservado <c>DEFAULT</c>. Los errores se muestran en la InfoBar sin cerrar el diálogo; con éxito la sala queda en
 /// <see cref="Created"/>. Antes de <c>ShowAsync()</c> el llamador fija <see cref="ContentDialog.XamlRoot"/> y espera
 /// <see cref="InitializeAsync"/>.
+/// P3 · ORC-228: campo «Persona responsable»; vacío = hereda el de la planta (el texto auxiliar muestra cuál).
 /// </summary>
 public sealed partial class RoomEditDialog : ContentDialog
 {
@@ -138,6 +140,7 @@ public sealed partial class RoomEditDialog : ContentDialog
         OverlapPanel.Visibility = Visibility.Collapsed;
 
         NameBox.Text = room.Name ?? string.Empty;
+        ResponsibleBox.Text = room.ResponsiblePerson ?? string.Empty;
         var category = room.Category?.Trim() ?? string.Empty;
         if (category.Length > 0 && !CategoryCombo.Items.OfType<string>().Contains(category, StringComparer.CurrentCultureIgnoreCase))
         {
@@ -180,6 +183,7 @@ public sealed partial class RoomEditDialog : ContentDialog
         {
             NameBox.IsEnabled = false;
             CategoryCombo.IsEnabled = false;
+            ResponsibleBox.IsEnabled = false;
             IsPrimaryButtonEnabled = false;
             CommandFeedback.Show(ErrorBar, InfoBarSeverity.Warning, "Sala protegida",
                 $"La sala «{ReservedDefaultName}» recoge los racks y rosetas sin sala de la planta y no se puede editar.");
@@ -276,6 +280,49 @@ public sealed partial class RoomEditDialog : ContentDialog
     public static bool IsReservedName(string? name) =>
         string.Equals(name?.Trim(), ReservedDefaultName, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Texto auxiliar del campo «Persona responsable» (P3 · ORC-228) según el valor escrito y el de la planta.
+    /// </summary>
+    /// <param name="own">Valor escrito en el campo.</param>
+    /// <param name="floorResponsible">Responsable de la planta, o nulo.</param>
+    /// <returns>Texto auxiliar.</returns>
+    public static string ResponsibleHint(string? own, string? floorResponsible)
+    {
+        var floor = ResponsiblePersonResolver.Normalize(floorResponsible);
+        if (ResponsiblePersonResolver.Normalize(own) is null)
+        {
+            return floor is null
+                ? "Sin responsable (hereda de planta): la planta tampoco tiene responsable."
+                : $"Heredado de planta: {floor}";
+        }
+
+        return floor is null
+            ? "Responsable propio de la sala. Vacía el campo para heredar el de la planta (ahora sin responsable)."
+            : $"Responsable propio de la sala. Vacía el campo para volver a heredar el de la planta ({floor}).";
+    }
+
+    /// <summary>Marcador del campo vacío: el responsable que se heredará de la planta (P3 · ORC-228).</summary>
+    /// <param name="floorResponsible">Responsable de la planta, o nulo.</param>
+    /// <returns>Texto de marcador.</returns>
+    public static string ResponsiblePlaceholder(string? floorResponsible)
+        => ResponsiblePersonResolver.Normalize(floorResponsible) is { } floor
+            ? $"Heredado de planta: {floor}"
+            : "Sin responsable (hereda de planta)";
+
+    private void ResponsibleBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateResponsibleHint();
+
+    private void UpdateResponsibleHint()
+    {
+        if (ResponsibleBox is null || ResponsibleHintText is null)
+        {
+            return;
+        }
+
+        var floorResponsible = _floor?.ResponsiblePerson;
+        ResponsibleBox.PlaceholderText = ResponsiblePlaceholder(floorResponsible);
+        ResponsibleHintText.Text = ResponsibleHint(ResponsibleBox.Text, floorResponsible);
+    }
+
     private SiteId? SelectedSiteId => (SiteCombo.SelectedItem as ComboBoxItem)?.Tag is SiteId id ? id : null;
 
     private async void SiteCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -346,6 +393,7 @@ public sealed partial class RoomEditDialog : ContentDialog
 
         UpdateGeometryHint();
         UpdatePresetInfo();
+        UpdateResponsibleHint();
     }
 
     private void Geometry_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -462,7 +510,8 @@ public sealed partial class RoomEditDialog : ContentDialog
             return;
         }
 
-        var draft = new RoomDraft(room.FloorId, name, category, room.Outline!.ToArray());
+        // P3 · ORC-228: vacío = quitar el responsable propio (vuelve a heredar el de la planta).
+        var draft = new RoomDraft(room.FloorId, name, category, room.Outline!.ToArray(), ResponsibleBox.Text?.Trim() ?? string.Empty);
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try
@@ -533,7 +582,7 @@ public sealed partial class RoomEditDialog : ContentDialog
             return;
         }
 
-        var draft = new RoomDraft(_floor.Id, name, category, outline);
+        var draft = new RoomDraft(_floor.Id, name, category, outline, ResponsibleBox.Text?.Trim() ?? string.Empty);
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try

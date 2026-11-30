@@ -16,6 +16,8 @@ namespace RackPulse.App.Dialogs;
 /// P2 · ORC-217: bloque «Buscar dirección (OpenStreetMap)» con <see cref="IGeocodingService"/>; al elegir un resultado
 /// rellena latitud, longitud y (si estaba vacía o la puso una búsqueda anterior) la dirección. Sin red o sin resultados
 /// muestra un aviso no bloqueante y las coordenadas siguen editándose a mano.
+/// P3 · ORC-228: campo «Persona responsable» y modo edición (<see cref="InitializeForEdit"/>) con
+/// <see cref="ISiteCommandService.UpdateSiteAsync"/>; vaciar el campo quita el responsable del local.
 /// </summary>
 public sealed partial class SiteEditDialog : ContentDialog
 {
@@ -30,6 +32,7 @@ public sealed partial class SiteEditDialog : ContentDialog
     private readonly IGeocodingService? _geocoding;
     private CancellationTokenSource? _geoCts;
     private string? _autoFilledAddress;
+    private SiteDto? _editing;
 
     /// <param name="commands">Servicio de comandos de locales.</param>
     /// <param name="theme">Tema real de la página que abre el diálogo.</param>
@@ -63,6 +66,40 @@ public sealed partial class SiteEditDialog : ContentDialog
     /// <summary>Local creado, o nulo si se canceló.</summary>
     public SiteDto? Created { get; private set; }
 
+    /// <summary>Local actualizado en modo edición (P3 · ORC-228), o nulo si se canceló.</summary>
+    public SiteDto? Updated { get; private set; }
+
+    /// <summary>
+    /// Pasa el diálogo a modo edición con los datos de <paramref name="site"/> (P3 · ORC-228). Llamar antes de
+    /// <c>ShowAsync()</c>.
+    /// </summary>
+    /// <param name="site">Local a editar.</param>
+    public void InitializeForEdit(SiteDto site)
+    {
+        ArgumentNullException.ThrowIfNull(site);
+        _editing = site;
+        Title = "Editar local";
+        PrimaryButtonText = "Guardar";
+        NameBox.Text = site.Name;
+        AddressBox.Text = site.Address;
+        CityBox.Text = site.City;
+        var statusIndex = Array.IndexOf(Statuses, site.Status);
+        if (statusIndex >= 0)
+        {
+            StatusCombo.SelectedIndex = statusIndex;
+        }
+        else
+        {
+            StatusCombo.SelectedIndex = -1;
+            StatusCombo.Text = site.Status;
+        }
+
+        LatBox.Value = site.Location.Lat;
+        LonBox.Value = site.Location.Lon;
+        NotesBox.Text = site.Notes ?? string.Empty;
+        ResponsibleBox.Text = site.ResponsiblePerson ?? string.Empty;
+    }
+
     /// <summary>Valida los campos y compone el borrador (o devuelve el error legible).</summary>
     /// <param name="name">Nombre.</param>
     /// <param name="address">Dirección.</param>
@@ -72,8 +109,12 @@ public sealed partial class SiteEditDialog : ContentDialog
     /// <param name="lon">Longitud (NaN = vacía).</param>
     /// <param name="notes">Notas.</param>
     /// <param name="error">Error, o nulo.</param>
+    /// <param name="responsiblePerson">
+    /// Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla; otro valor se recorta.
+    /// </param>
     /// <returns>El borrador, o nulo si hay error.</returns>
-    public static SiteDraft? BuildDraft(string? name, string? address, string? city, string? status, double lat, double lon, string? notes, out string? error)
+    public static SiteDraft? BuildDraft(string? name, string? address, string? city, string? status, double lat, double lon, string? notes, out string? error,
+        string? responsiblePerson = null)
     {
         error = null;
         var cleanName = name?.Trim() ?? string.Empty;
@@ -105,7 +146,9 @@ public sealed partial class SiteEditDialog : ContentDialog
 
         var location = hasLat ? new GeoPoint(lat, lon) : DefaultLocation;
         var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        return new SiteDraft(cleanName, address?.Trim() ?? string.Empty, city?.Trim() ?? string.Empty, status?.Trim() ?? string.Empty, location, cleanNotes);
+        var cleanResponsible = responsiblePerson is null ? null : responsiblePerson.Trim();
+        return new SiteDraft(cleanName, address?.Trim() ?? string.Empty, city?.Trim() ?? string.Empty, status?.Trim() ?? string.Empty, location, cleanNotes,
+            cleanResponsible);
     }
 
     /// <summary>Texto a geocodificar: el del buscador o, si está vacío, «Dirección, Ciudad».</summary>
@@ -288,7 +331,8 @@ public sealed partial class SiteEditDialog : ContentDialog
     {
         CommandFeedback.Clear(ErrorBar);
         var status = StatusCombo.SelectedItem as string ?? StatusCombo.Text;
-        var draft = BuildDraft(NameBox.Text, AddressBox.Text, CityBox.Text, status, LatBox.Value, LonBox.Value, NotesBox.Text, out var error);
+        var draft = BuildDraft(NameBox.Text, AddressBox.Text, CityBox.Text, status, LatBox.Value, LonBox.Value, NotesBox.Text, out var error,
+            ResponsibleBox.Text ?? string.Empty);
         if (draft is null)
         {
             args.Cancel = true;
@@ -300,7 +344,9 @@ public sealed partial class SiteEditDialog : ContentDialog
         IsPrimaryButtonEnabled = false;
         try
         {
-            var result = await _commands.CreateSiteAsync(draft).ConfigureAwait(true);
+            var result = _editing is { } editing
+                ? await _commands.UpdateSiteAsync(editing.Id, draft).ConfigureAwait(true)
+                : await _commands.CreateSiteAsync(draft).ConfigureAwait(true);
             if (result.Failed || result.Value is null)
             {
                 args.Cancel = true;
@@ -308,7 +354,14 @@ public sealed partial class SiteEditDialog : ContentDialog
                 return;
             }
 
-            Created = result.Value;
+            if (_editing is null)
+            {
+                Created = result.Value;
+            }
+            else
+            {
+                Updated = result.Value;
+            }
         }
         catch (Exception ex)
         {

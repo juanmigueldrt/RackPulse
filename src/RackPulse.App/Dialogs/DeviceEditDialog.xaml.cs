@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Dialogs;
@@ -15,6 +16,7 @@ namespace RackPulse.App.Dialogs;
 /// </list>
 /// El solape de U o salirse de la altura del rack son errores bloqueantes de <c>ITopologyValidationService</c>:
 /// se muestran en la InfoBar roja y el diálogo no se cierra.
+/// P3 · ORC-228: campo «Persona responsable»; vacío = hereda el de la planta del rack (el texto auxiliar muestra cuál).
 /// </summary>
 public sealed partial class DeviceEditDialog : ContentDialog
 {
@@ -47,6 +49,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
     private readonly IDeviceLibraryService? _library;
     private readonly RackDeviceDto? _existing;
     private readonly RackId _currentRackId;
+    private readonly string? _floorResponsible;
     private bool _templatesLoaded;
 
     /// <param name="commands">Servicio de comandos de racks.</param>
@@ -55,19 +58,24 @@ public sealed partial class DeviceEditDialog : ContentDialog
     /// <param name="currentRack">Rack en el que se abre el diálogo.</param>
     /// <param name="existing">Equipo a editar / mover, o nulo para el alta.</param>
     /// <param name="theme">Tema real de la página.</param>
+    /// <param name="floorResponsible">
+    /// Responsable de la planta del rack (P3 · ORC-228), o nulo para deducirlo de los equipos del rack que lo heredan.
+    /// </param>
     public DeviceEditDialog(
         IRackCommandService commands,
         IDeviceLibraryService? library,
         IReadOnlyList<RackSummaryDto> racks,
         RackDetailDto currentRack,
         RackDeviceDto? existing,
-        ElementTheme theme)
+        ElementTheme theme,
+        string? floorResponsible = null)
     {
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
         ArgumentNullException.ThrowIfNull(currentRack);
         _library = library;
         _existing = existing;
         _currentRackId = currentRack.Id;
+        _floorResponsible = ResponsiblePersonResolver.Normalize(floorResponsible) ?? InferFloorResponsible(currentRack);
         InitializeComponent();
         RequestedTheme = theme;
 
@@ -112,6 +120,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
             SerialBox.Text = inventory.SerialNumber ?? string.Empty;
             PurchaseDatePicker.Date = ToPickerDate(inventory.PurchaseDate);
             CommissionDatePicker.Date = ToPickerDate(inventory.CommissionDate);
+            ResponsibleBox.Text = existing.ResponsiblePerson ?? string.Empty;
             SelectKind(existing.Kind);
             KindCombo.IsEnabled = false;
             StartUBox.Value = existing.PositionU;
@@ -131,10 +140,54 @@ public sealed partial class DeviceEditDialog : ContentDialog
         }
 
         UpdatePoeState();
+        UpdateResponsibleHint();
     }
 
     /// <summary>Resultado del comando que tuvo éxito (alta, edición o movimiento), o nulo si se canceló.</summary>
     public CommandResult<RackDeviceDto>? Result { get; private set; }
+
+    /// <summary>
+    /// Responsable de la planta del rack deducido de sus equipos (P3 · ORC-228): todos los equipos de un rack comparten
+    /// planta, así que el efectivo de cualquiera que herede es el de la planta. Nulo si ninguno hereda.
+    /// </summary>
+    /// <param name="rack">Rack.</param>
+    /// <returns>Responsable de la planta, o nulo si no se puede deducir.</returns>
+    public static string? InferFloorResponsible(RackDetailDto? rack)
+        => rack?.Devices.FirstOrDefault(d => d.IsResponsibleInherited)?.EffectiveResponsiblePerson is { } inherited
+            ? ResponsiblePersonResolver.Normalize(inherited)
+            : null;
+
+    /// <summary>Texto auxiliar del campo «Persona responsable» (P3 · ORC-228).</summary>
+    /// <param name="own">Valor escrito.</param>
+    /// <param name="floorResponsible">Responsable de la planta, o nulo si no tiene o no se conoce.</param>
+    /// <returns>Texto auxiliar.</returns>
+    public static string ResponsibleHint(string? own, string? floorResponsible)
+    {
+        var floor = ResponsiblePersonResolver.Normalize(floorResponsible);
+        if (ResponsiblePersonResolver.Normalize(own) is null)
+        {
+            return floor is null
+                ? "Sin responsable (hereda de planta): se usará el de la planta del rack si lo tiene."
+                : $"Heredado de planta: {floor}";
+        }
+
+        return floor is null
+            ? "Responsable propio del equipo. Vacía el campo para heredar el de la planta del rack."
+            : $"Responsable propio del equipo. Vacía el campo para volver a heredar el de la planta ({floor}).";
+    }
+
+    private void OnResponsibleChanged(object sender, TextChangedEventArgs e) => UpdateResponsibleHint();
+
+    private void UpdateResponsibleHint()
+    {
+        if (ResponsibleBox is null || ResponsibleHintText is null)
+        {
+            return;
+        }
+
+        ResponsibleBox.PlaceholderText = _floorResponsible is null ? "Sin responsable (hereda de planta)" : $"Heredado de planta: {_floorResponsible}";
+        ResponsibleHintText.Text = ResponsibleHint(ResponsibleBox.Text, _floorResponsible);
+    }
 
     /// <summary>Primera U libre (desde abajo) donde cabe un equipo de <paramref name="heightU"/> unidades.</summary>
     public static int SuggestFreeU(RackDetailDto rack, int heightU)
@@ -299,6 +352,8 @@ public sealed partial class DeviceEditDialog : ContentDialog
         var targetRack = (RackCombo.SelectedItem as ComboBoxItem)?.Tag is RackId r ? r : _currentRackId;
         var poeBudget = PoeToggle.IsOn ? ToInt(PoeBudgetBox) : null;
         var notes = NullIfEmpty(NotesBox.Text);
+        // P3 · ORC-228: vacío = sin responsable propio (hereda de la planta del rack).
+        var responsible = ResponsibleBox.Text?.Trim() ?? string.Empty;
 
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
@@ -330,7 +385,8 @@ public sealed partial class DeviceEditDialog : ContentDialog
                     PoeToggle.IsOn,
                     poeBudget,
                     notes,
-                    inventory)).ConfigureAwait(true);
+                    inventory,
+                    NullIfEmpty(responsible))).ConfigureAwait(true);
             }
             else
             {
@@ -339,7 +395,8 @@ public sealed partial class DeviceEditDialog : ContentDialog
                     && inventory == (_existing.Inventory ?? DeviceInventoryDto.Empty)
                     && heightU == _existing.HeightU
                     && poeBudget is null
-                    && notes is null;
+                    && notes is null
+                    && string.Equals(NullIfEmpty(responsible), NullIfEmpty(_existing.ResponsiblePerson), StringComparison.Ordinal);
                 var moved = startU != _existing.PositionU || targetRack != _currentRackId;
                 if (onlyMoved && moved)
                 {
@@ -359,7 +416,8 @@ public sealed partial class DeviceEditDialog : ContentDialog
                         targetRack != _currentRackId ? targetRack : null,
                         poeBudget,
                         notes,
-                        inventory)).ConfigureAwait(true);
+                        inventory,
+                        responsible)).ConfigureAwait(true);
                 }
             }
 

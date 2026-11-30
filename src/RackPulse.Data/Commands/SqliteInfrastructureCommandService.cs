@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
@@ -269,6 +270,8 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                     TemplateId = plan.Template?.Id,
                     PoeBudgetWatts = command.PoeBudgetWatts,
                     Notes = CommandGuard.Clean(command.Notes),
+                    // P3 · ORC-228: nulo o vacío = sin responsable propio (hereda de la planta del rack).
+                    ResponsiblePerson = ResponsiblePersonResolver.Normalize(command.ResponsiblePerson),
                     Ports = ports,
                 };
                 // P1 · ORC-211: el fabricante se persiste (antes solo se concatenaba en el modelo).
@@ -277,10 +280,12 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 var front = ports.Count(p => p.Face == RackFace.Front);
                 var back = ports.Count - front;
                 await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
-                    $"Montado {model} ({height}U) en U{command.PositionU} como {device.Name} · {front} puertos frontales, {back} traseros",
+                    SqliteWorkspaceCommandService.WithResponsibleNote(
+                        $"Montado {model} ({height}U) en U{command.PositionU} como {device.Name} · {front} puertos frontales, {back} traseros",
+                        null, device.ResponsiblePerson, inheritsFromFloor: true),
                     plan.Rack.Name, validation, token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
-                return ToDeviceDto(device);
+                return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
 
             _graph.Invalidate();
@@ -323,6 +328,10 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 else if (device.PositionU != command.PositionU) changes.Add($"movido de U{device.PositionU} a U{command.PositionU}");
                 if (device.Name != name) changes.Add($"renombrado de {device.Name}");
                 if (device.HeightU != command.HeightU) changes.Add($"altura {device.HeightU}U → {command.HeightU}U");
+                // P3 · ORC-228: nulo = conservar; vacío = quitar (hereda de la planta del rack); otro valor = recortado.
+                var responsible = ResponsiblePersonResolver.ApplyEdit(device.ResponsiblePerson, command.ResponsiblePerson);
+                if (!string.Equals(ResponsiblePersonResolver.Normalize(device.ResponsiblePerson), responsible, StringComparison.Ordinal))
+                    changes.Add(responsible is null ? "responsable quitado (hereda de la planta)" : $"responsable: {responsible}");
 
                 device.RackId = targetRack.Value;
                 device.Name = name;
@@ -331,12 +340,13 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 device.HeightU = command.HeightU;
                 device.PoeBudgetWatts = command.PoeBudgetWatts;
                 device.Notes = CommandGuard.Clean(command.Notes);
+                device.ResponsiblePerson = responsible;
                 if (command.Inventory is { } inventory) DeviceInventory.Apply(device, inventory);
                 await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     changes.Count == 0 ? $"{device.Name} editado" : $"{device.Name} {string.Join(", ", changes)}", toRack, validation, token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 device.Ports = await db.Ports.AsNoTracking().Where(p => p.DeviceId == device.Id).ToListAsync(token).ConfigureAwait(false);
-                return ToDeviceDto(device);
+                return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
 
             _graph.Invalidate();
@@ -450,10 +460,12 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     private sealed record DevicePlan(RackEntity Rack, DeviceTemplateEntity? Template, List<TemplatePortEntity> TemplatePorts, string Name, bool TemplateMissing);
 
     /// <summary>Equipo → DTO con los puertos de ambas caras (frontal primero, por número).</summary>
-    internal static RackDeviceDto ToDeviceDto(DeviceEntity device)
+    /// <param name="device">Equipo.</param>
+    /// <param name="floorResponsible">Responsable de la planta del rack (P3 · ORC-228), o nulo.</param>
+    internal static RackDeviceDto ToDeviceDto(DeviceEntity device, string? floorResponsible = null)
     {
         device.Ports = device.Ports.OrderBy(p => p.Face).ThenBy(p => p.Number).ToList();
-        return SqliteRackQueryService.ToDeviceDto(device);
+        return SqliteRackQueryService.ToDeviceDto(device, floorResponsible: floorResponsible);
     }
 
     /// <summary>Resumen de uso de un rack (cara frontal, igual que <c>RackRepository.GetUsageAsync</c>).</summary>

@@ -13,6 +13,9 @@ namespace RackPulse.App.Dialogs;
 /// <c>DEFAULT</c>). Propone el siguiente nivel libre del local y un plano de 40 × 25 m a 20 px/m. Los errores se muestran
 /// en la InfoBar sin cerrar el diálogo; con éxito la planta queda en <see cref="Created"/>.
 /// Antes de <c>ShowAsync()</c> el llamador fija <see cref="ContentDialog.XamlRoot"/> y espera <see cref="InitializeAsync"/>.
+/// P3 · ORC-228: campo «Persona responsable» (raíz de la herencia para salas y equipos) y modo edición
+/// (<see cref="InitializeForEditAsync"/>) con <see cref="ISiteCommandService.UpdateFloorAsync"/>: se editan nombre, nivel y
+/// responsable; el local y el tamaño/escala del plano se conservan.
 /// </summary>
 public sealed partial class FloorEditDialog : ContentDialog
 {
@@ -30,6 +33,7 @@ public sealed partial class FloorEditDialog : ContentDialog
     private readonly Dictionary<SiteId, IReadOnlyList<FloorDto>> _floorsBySite = new();
     private bool _nameTouched;
     private bool _settingName;
+    private FloorDto? _editing;
 
     /// <param name="commands">Servicio de comandos de locales.</param>
     /// <param name="queries">Consulta de locales y plantas (selector y nivel libre).</param>
@@ -56,6 +60,43 @@ public sealed partial class FloorEditDialog : ContentDialog
 
     /// <summary>Planta creada, o nulo si se canceló.</summary>
     public FloorDto? Created { get; private set; }
+
+    /// <summary>Planta actualizada en modo edición (P3 · ORC-228), o nulo si se canceló.</summary>
+    public FloorDto? Updated { get; private set; }
+
+    /// <summary>
+    /// Modo edición (P3 · ORC-228): precarga la planta, bloquea el local y el tamaño del plano y permite cambiar nombre,
+    /// nivel y persona responsable.
+    /// </summary>
+    /// <param name="floor">Planta a editar.</param>
+    /// <returns>Tarea.</returns>
+    public async Task InitializeForEditAsync(FloorDto floor)
+    {
+        ArgumentNullException.ThrowIfNull(floor);
+        _editing = floor;
+        _nameTouched = true;
+        Title = "Editar planta";
+        PrimaryButtonText = "Guardar";
+        await InitializeAsync(floor.SiteId).ConfigureAwait(true);
+        SiteCombo.IsEnabled = false;
+        _settingName = true;
+        NameBox.Text = floor.Name;
+        _settingName = false;
+        LevelBox.Value = floor.Level;
+        if (floor.PxPerMeter > 0)
+        {
+            ScaleBox.Value = floor.PxPerMeter;
+            WidthBox.Value = Math.Round(floor.PlanWidthPx / floor.PxPerMeter, 1);
+            HeightBox.Value = Math.Round(floor.PlanHeightPx / floor.PxPerMeter, 1);
+        }
+
+        WidthBox.IsEnabled = false;
+        HeightBox.IsEnabled = false;
+        ScaleBox.IsEnabled = false;
+        ResponsibleBox.Text = floor.ResponsiblePerson ?? string.Empty;
+        UpdateSizeHint();
+        UpdateLevelHint();
+    }
 
     /// <summary>Carga los locales y preselecciona <paramref name="siteId"/>.</summary>
     /// <param name="siteId">Local a preseleccionar, o nulo.</param>
@@ -122,6 +163,13 @@ public sealed partial class FloorEditDialog : ContentDialog
                 return;
             }
 
+            if (_editing is not null)
+            {
+                // Edición: conserva nivel, tamaño y escala de la planta; solo refresca el aviso de nivel ocupado.
+                UpdateLevelHint();
+                return;
+            }
+
             LevelBox.Value = NextLevel(floors);
             if (floors.Count > 0)
             {
@@ -179,7 +227,7 @@ public sealed partial class FloorEditDialog : ContentDialog
         }
 
         var level = (int)Math.Round(double.IsNaN(LevelBox.Value) ? 0 : LevelBox.Value);
-        var clash = floors.FirstOrDefault(f => f.Level == level);
+        var clash = floors.FirstOrDefault(f => f.Level == level && f.Id != _editing?.Id);
         LevelHintText.Text = clash is null
             ? "0 = planta baja · negativos = sótanos. El nivel es único en cada local."
             : $"El nivel {level} ya lo usa «{clash.Name}». Elige otro nivel.";
@@ -217,12 +265,18 @@ public sealed partial class FloorEditDialog : ContentDialog
             return;
         }
 
-        var draft = new FloorDraft(SelectedSiteId!.Value, name, (int)Math.Round(LevelBox.Value), Math.Round(w * s), Math.Round(h * s), s);
+        // P3 · ORC-228: vacío = sin responsable (en edición lo quita); se envía siempre el texto actual.
+        var responsible = ResponsibleBox.Text?.Trim() ?? string.Empty;
+        var draft = _editing is { } editing
+            ? new FloorDraft(editing.SiteId, name, (int)Math.Round(LevelBox.Value), editing.PlanWidthPx, editing.PlanHeightPx, editing.PxPerMeter, responsible)
+            : new FloorDraft(SelectedSiteId!.Value, name, (int)Math.Round(LevelBox.Value), Math.Round(w * s), Math.Round(h * s), s, responsible);
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try
         {
-            var result = await _commands.CreateFloorAsync(draft).ConfigureAwait(true);
+            var result = _editing is { } current
+                ? await _commands.UpdateFloorAsync(current.Id, draft).ConfigureAwait(true)
+                : await _commands.CreateFloorAsync(draft).ConfigureAwait(true);
             if (result.Failed || result.Value is null)
             {
                 args.Cancel = true;
@@ -230,7 +284,14 @@ public sealed partial class FloorEditDialog : ContentDialog
                 return;
             }
 
-            Created = result.Value;
+            if (_editing is null)
+            {
+                Created = result.Value;
+            }
+            else
+            {
+                Updated = result.Value;
+            }
         }
         catch (Exception ex)
         {

@@ -47,6 +47,12 @@
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutSeparator />
+            <!--  P3 · ORC-228: edición completa del local (incluida la persona responsable).  -->
+            <MenuFlyoutItem Click="EditSiteItem_Click" Tag="edit-site" Text="Editar local…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutItem Click="EditSiteNotesItem_Click" Tag="edit" Text="Editar notas…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70F;" />

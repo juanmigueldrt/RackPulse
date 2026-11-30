@@ -320,7 +320,7 @@ public sealed partial class SitesMapPage : Page
             return;
         }
 
-        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "delete").ToList();
+        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "edit-site" or "delete").ToList();
         foreach (var gatedItem in gated)
         {
             // Deshabilitados hasta confirmar el permiso (evita un clic antes de que llegue la respuesta).
@@ -354,7 +354,12 @@ public sealed partial class SitesMapPage : Page
         foreach (var item in items)
         {
             item.IsEnabled = allowed;
-            var action = item.Tag is "delete" ? "eliminar este local" : "editar las notas de este local";
+            var action = item.Tag switch
+            {
+                "delete" => "eliminar este local",
+                "edit-site" => "editar este local",
+                _ => "editar las notas de este local",
+            };
             ToolTipService.SetToolTip(item, allowed ? null : _gate.DeniedReason(Permission.EditRacks, action));
         }
     }
@@ -384,6 +389,21 @@ public sealed partial class SitesMapPage : Page
         {
             PdfInfoBar.ActionButton = null;
             CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Success, "Enlace copiado", $"Enlace copiado: {item.DeepLink}");
+        }
+    }
+
+    // P3 · ORC-228: nombre, dirección, estado y persona responsable del local.
+    private async void EditSiteItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "editar este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.EditSiteAsync(this, PdfInfoBar, item.Site) is { } updated)
+        {
+            await ReloadAndFocusAsync(updated.Id);
         }
     }
 

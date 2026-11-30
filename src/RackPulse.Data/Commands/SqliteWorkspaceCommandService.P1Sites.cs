@@ -115,7 +115,10 @@ public sealed partial class SqliteWorkspaceCommandService
                     return CommandResult<RoomDto>.NotFound("La planta no existe.", floorId.Value);
                 var (room, created) = await RoomAssignment.EnsureDefaultRoomAsync(db, floorId.Value, token).ConfigureAwait(false);
                 if (created) await db.SaveChangesAsync(token).ConfigureAwait(false);
-                return CommandResult<RoomDto>.Ok(ToDto(room));
+                // P3 · ORC-228: la sala DEFAULT devuelve el responsable efectivo heredado de su planta.
+                var floorResponsible = await db.Floors.Where(f => f.Id == floorId.Value).Select(f => f.ResponsiblePerson)
+                    .FirstOrDefaultAsync(token).ConfigureAwait(false);
+                return CommandResult<RoomDto>.Ok(ToDto(room, floorResponsible));
             }, ct).ConfigureAwait(false));
 
     /// <inheritdoc />
@@ -171,7 +174,7 @@ public sealed partial class SqliteWorkspaceCommandService
                     + (reassignment is { } ra && ra.RacksReassigned + ra.OutletsReassigned > 0 ? $" · {ra.RacksReassigned} rack(s) y {ra.OutletsReassigned} roseta(s) reasignados" : string.Empty),
                     floor.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
-                var dto = new RoomGeometryResultDto(ToDto(room), overlaps.Select(o => o.Id).ToArray(), reassignment);
+                var dto = new RoomGeometryResultDto(ToDto(room, floor.ResponsiblePerson), overlaps.Select(o => o.Id).ToArray(), reassignment);
                 return CommandResult<RoomGeometryResultDto>.Ok(dto, issues.Length > 0 ? new TopologyValidationResult(issues) : null);
             }, ct).ConfigureAwait(false);
             if (result.Succeeded) _graph.Invalidate();

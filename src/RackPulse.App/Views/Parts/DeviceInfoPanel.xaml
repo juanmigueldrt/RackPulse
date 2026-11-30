@@ -3,6 +3,7 @@
     x:Class="RackPulse.App.Views.Parts.DeviceInfoPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:parts="using:RackPulse.App.Views.Parts"
     xmlns:vm="using:RackPulse.App.ViewModels">
 
     <UserControl.Resources>
@@ -143,10 +144,11 @@
             Visibility="{x:Bind ViewModel.HasNoSelectedDevice, Mode=OneWay}">
             <StackPanel Spacing="8">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <PathIcon
-                        Data="{StaticResource RpIconDevices}"
-                        Foreground="{ThemeResource RpTextSecondaryBrush}"
-                        VerticalAlignment="Center" />
+                    <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                        <PathIcon
+                            Data="{StaticResource RpIconDevices}"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                    </Viewbox>
                     <TextBlock
                         Style="{StaticResource RpSubtitleTextStyle}"
                         VerticalAlignment="Center"
@@ -209,6 +211,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource StatLabelStyle}" Text="Modelo" />
                         <TextBlock
@@ -222,6 +225,21 @@
                             Grid.Column="1"
                             Style="{StaticResource RpMonoTextStyle}"
                             Text="{x:Bind ViewModel.SelectedDevicePositionText, Mode=OneWay}" />
+                        <!--  P3 · ORC-228: responsable efectivo; marca sutil si viene heredado de la planta del rack.  -->
+                        <TextBlock Grid.Row="2" Style="{StaticResource StatLabelStyle}" Text="Responsable" />
+                        <TextBlock
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind parts:DeviceInfoPanel.ResponsibleToolTip(ViewModel.SelectedDevice), Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind parts:DeviceInfoPanel.ResponsibleToolTip(ViewModel.SelectedDevice), Mode=OneWay}">
+                            <Run Text="{x:Bind parts:DeviceInfoPanel.ResponsibleText(ViewModel.SelectedDevice), Mode=OneWay}" />
+                            <Run
+                                FontSize="11"
+                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Text="{x:Bind parts:DeviceInfoPanel.ResponsibleInheritedMark(ViewModel.SelectedDevice), Mode=OneWay}" />
+                        </TextBlock>
                     </Grid>
 
                     <!-- Acciones del equipo (ORC-198): UpdateDeviceAsync / MoveDeviceAsync / DeleteDeviceAsync. -->

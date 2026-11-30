@@ -81,6 +81,23 @@
                 </StackPanel>
             </Grid>
 
+            <!--  P3 · ORC-228: responsable propio; vacío = hereda el de la planta.  -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+                <TextBox
+                    x:Name="ResponsibleBox"
+                    AutomationProperties.Name="Persona responsable de la sala"
+                    MaxLength="128"
+                    PlaceholderText="Sin responsable (hereda de planta)"
+                    TextChanged="ResponsibleBox_TextChanged" />
+                <TextBlock
+                    x:Name="ResponsibleHintText"
+                    FontSize="11"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Text="Déjalo vacío para heredar el responsable de la planta."
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
             <!--  P1 · ORC-212: forma dibujada en el plano (rectángulo / polígono).  -->
             <StackPanel x:Name="ShapePanel" Spacing="4" Visibility="Collapsed">
                 <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Forma dibujada" />

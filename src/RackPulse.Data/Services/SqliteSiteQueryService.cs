@@ -128,7 +128,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             f.PlanHeightPx,
             f.PxPerMeter,
             // La sala DEFAULT no tiene contorno: no se pinta y va aparte en DefaultRoomId.
-            rooms.Where(r => !r.IsDefault).Select(ToDto).ToArray(),
+            rooms.Where(r => !r.IsDefault).Select(r => ToDto(r, f.ResponsiblePerson)).ToArray(),
             racks.OrderBy(r => r.Name, StringComparer.Ordinal)
                 .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx, r.RoomId is { } rackRoom ? new RoomId(rackRoom) : null))
                 .ToArray(),
@@ -142,7 +142,8 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
 
     /// <summary>Planta → DTO.</summary>
     internal static FloorDto ToDto(FloorEntity f)
-        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter, PlanImageOf(f));
+        => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter, PlanImageOf(f),
+            ResponsiblePersonResolver.Normalize(f.ResponsiblePerson));
 
     /// <summary>Plano de fondo de una planta, o nulo.</summary>
     internal static FloorPlanImageDto? PlanImageOf(FloorEntity f)
@@ -150,9 +151,15 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             ? null
             : new FloorPlanImageDto(f.FloorPlanImagePath, f.FloorPlanSourceFileName, f.FloorPlanMediaType, f.FloorPlanWidthPx, f.FloorPlanHeightPx);
 
-    /// <summary>Habitación → DTO.</summary>
-    internal static RoomDto ToDto(RoomEntity r)
-        => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline), r.ShapeKind, r.IsDefault);
+    /// <summary>Habitación → DTO, con el responsable efectivo resuelto contra el de su planta (P3 · ORC-228).</summary>
+    /// <param name="r">Habitación.</param>
+    /// <param name="floorResponsible">Responsable de la planta de la habitación (nulo si no tiene).</param>
+    internal static RoomDto ToDto(RoomEntity r, string? floorResponsible)
+    {
+        var responsible = ResponsiblePersonResolver.Resolve(r.ResponsiblePerson, floorResponsible);
+        return new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline), r.ShapeKind, r.IsDefault,
+            responsible.Own, responsible.Effective);
+    }
 
     /// <summary>Estado de conexión persistido → estado del contrato.</summary>
     internal static CableStatus ToCableStatus(ConnectionStatus status) => status switch

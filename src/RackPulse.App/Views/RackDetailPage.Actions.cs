@@ -288,7 +288,9 @@ public sealed partial class RackDetailPage
             racks = Array.Empty<RackSummaryDto>();
         }
 
-        var dialog = new DeviceEditDialog(_commands, _library, racks, rack, device, ActualTheme);
+        // P3 · ORC-228: responsable de la planta del rack (lo hereda el equipo si no tiene uno propio).
+        var floorResponsible = await ResolveFloorResponsibleAsync(rack.Id);
+        var dialog = new DeviceEditDialog(_commands, _library, racks, rack, device, ActualTheme, floorResponsible);
         if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
         {
             var name = result.Value?.Name ?? device?.Name ?? "equipo";
@@ -384,5 +386,37 @@ public sealed partial class RackDetailPage
         {
             CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo exportar el rack", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Responsable de la planta donde está colocado el rack (P3 · ORC-228), o nulo si el rack no está en ningún plano o la
+    /// planta no tiene responsable. Recorre las plantas de la organización activa (pocas); nunca lanza.
+    /// </summary>
+    private static async Task<string?> ResolveFloorResponsibleAsync(RackId rackId)
+    {
+        if (App.Services.GetService<ISiteQueryService>() is not { } sites)
+        {
+            return null;
+        }
+
+        try
+        {
+            foreach (var site in await sites.GetSitesAsync())
+            {
+                foreach (var floor in await sites.GetFloorsAsync(site.Id))
+                {
+                    if (await sites.GetFloorPlanAsync(floor.Id) is { } plan && plan.Racks.Any(r => r.RackId == rackId))
+                    {
+                        return floor.ResponsiblePerson;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"RackDetailPage: no se pudo resolver el responsable de la planta: {ex.Message}");
+        }
+
+        return null;
     }
 }

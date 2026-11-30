@@ -72,17 +72,21 @@ public sealed class SqliteRackQueryService : IRackQueryService
     {
         var rackTask = _racks.GetWithDevicesAsync(id.Value, RackFace.Front, ct);
         var cablesTask = _connections.GetRackPortCablesAsync(id.Value, ct);
-        await Task.WhenAll(rackTask, cablesTask).ConfigureAwait(false);
+        var floorResponsibleTask = _factory is null
+            ? Task.FromResult<string?>(null)
+            : _factory.ReadAsync((db, token) => FloorResponsibleOfRackAsync(db, id.Value, token), ct);
+        await Task.WhenAll(rackTask, cablesTask, floorResponsibleTask).ConfigureAwait(false);
         var rack = rackTask.Result;
         if (rack is null) return null;
 
         var cables = PortCables.Build(cablesTask.Result);
+        var floorResponsible = floorResponsibleTask.Result;
         return new RackDetailDto(
             new RackId(rack.Id),
             rack.Name,
             rack.Location,
             rack.HeightU,
-            rack.Devices.Select(d => ToDeviceDto(d, cables: cables)).ToArray());
+            rack.Devices.Select(d => ToDeviceDto(d, cables: cables, floorResponsible: floorResponsible)).ToArray());
     }
 
     /// <summary>
@@ -142,13 +146,13 @@ public sealed class SqliteRackQueryService : IRackQueryService
         var allowedTask = ScopedIdsAsync((db, scope) => db.Outlets.ForOrganization(scope).Select(o => o.Id), ct);
         await Task.WhenAll(outletsTask, linksTask, allowedTask).ConfigureAwait(false);
         var links = linksTask.Result;
+        var allowed = allowedTask.Result;
         return outletsTask.Result
+            .Where(o => allowed is null || allowed.Contains(o.Id))
             .Select(o =>
             {
                 var link = links.GetValueOrDefault(o.Id);
-        var allowed = allowedTask.Result;
                 return new WallOutletDto(new OutletId(o.Id), o.Code, o.Location, link?.PanelName, link?.PanelPortNumber, link?.EndpointName);
-            .Where(o => allowed is null || allowed.Contains(o.Id))
             })
             .ToArray();
     }
@@ -171,11 +175,11 @@ public sealed class SqliteRackQueryService : IRackQueryService
         }
 
         return endpointsTask.Result
+            .Where(e => allowed is null || allowed.Contains(e.Id))
             .Select(e => new EndpointDeviceDto(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, outletByEndpoint.GetValueOrDefault(e.Id)))
             .ToArray();
     }
 
-            .Where(e => allowed is null || allowed.Contains(e.Id))
     /// <summary>Convierte un equipo (con sus puertos ya filtrados por cara) al DTO de la UI.</summary>
     /// <param name="d">Equipo.</param>
     /// <param name="positionU">Posición alternativa, o nulo para la del equipo.</param>

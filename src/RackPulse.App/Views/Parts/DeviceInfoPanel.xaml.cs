@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.App.ViewModels;
+using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.App.Views.Parts;
 
@@ -34,6 +35,25 @@ public sealed partial class DeviceInfoPanel : UserControl
 
     /// <summary>El usuario pulsa «Eliminar» en la ficha del equipo seleccionado (ORC-198).</summary>
     public event EventHandler? DeleteDeviceRequested;
+
+    /// <summary>Responsable efectivo del equipo (P3 · ORC-228), o «Sin responsable».</summary>
+    /// <param name="device">Equipo seleccionado.</param>
+    /// <returns>Texto.</returns>
+    public static string ResponsibleText(RackDeviceDto? device)
+        => device is null ? string.Empty
+            : string.IsNullOrWhiteSpace(device.EffectiveResponsiblePerson) ? "Sin responsable" : device.EffectiveResponsiblePerson.Trim();
+
+    /// <summary>Marca « (heredado de planta)» si el responsable efectivo viene de la planta del rack (P3 · ORC-228).</summary>
+    /// <param name="device">Equipo seleccionado.</param>
+    /// <returns>Marca o vacío.</returns>
+    public static string ResponsibleInheritedMark(RackDeviceDto? device)
+        => device is { IsResponsibleInherited: true } ? " (heredado de planta)" : string.Empty;
+
+    /// <summary>Texto completo para el tooltip y la accesibilidad (P3 · ORC-228).</summary>
+    /// <param name="device">Equipo seleccionado.</param>
+    /// <returns>Texto.</returns>
+    public static string ResponsibleToolTip(RackDeviceDto? device)
+        => device is null ? string.Empty : $"Responsable: {ResponsibleText(device)}{ResponsibleInheritedMark(device)}";
 
     private void EditDeviceButton_Click(object sender, RoutedEventArgs e) => EditDeviceRequested?.Invoke(this, EventArgs.Empty);
 

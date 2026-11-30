@@ -69,6 +69,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _gate = new PageGate(this)
             .Add(NewFloorButton, Permission.EditRacks, SiteTarget, "crear plantas en este local")
             .Add(NewRoomButton, Permission.EditRacks, FloorTarget, "crear salas en esta planta")
+            .Add(EditFloorButton, Permission.EditRacks, FloorTarget, "editar esta planta")
             .Add(SelectToolButton, Permission.EditRacks, FloorTarget, "mover racks en esta planta")
             .Add(CableToolButton, Permission.EditCabling, FloorTarget, "trazar cables en esta planta")
             .Add(UploadPlanButton, Permission.EditRacks, FloorTarget, "subir el plano de esta planta")
@@ -254,6 +255,29 @@ public sealed partial class FloorPlanEditorPage : Page
         if (await SiteStructurePresenter.CreateFloorAsync(this, StructureInfoBar, siteId) is { } floor)
         {
             await ReloadAsync(floor.Id);
+        }
+    }
+
+    // P3 · ORC-228: el responsable de la planta lo heredan sus salas y los equipos de sus racks: se recarga el plano.
+    private async void EditFloorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var floor = ViewModel.SelectedFloor?.Floor;
+        if (floor is null)
+        {
+            StructureInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(StructureInfoBar, InfoBarSeverity.Informational, "Sin planta activa", "Crea primero una planta con «+ Planta».");
+            return;
+        }
+
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "editar esta planta"))
+        {
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        if (await SiteStructurePresenter.EditFloorAsync(this, StructureInfoBar, floor) is { } updated)
+        {
+            await ReloadAsync(updated.Id);
         }
     }
 

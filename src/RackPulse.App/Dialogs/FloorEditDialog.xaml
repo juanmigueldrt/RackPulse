@@ -118,6 +118,22 @@
                 FontSize="11"
                 Style="{StaticResource RpCaptionTextStyle}" />
 
+            <!--  P3 · ORC-228: la planta es la raíz de la herencia del responsable (salas y equipos de sus racks).  -->
+            <StackPanel Spacing="6">
+                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+                <TextBox
+                    x:Name="ResponsibleBox"
+                    AutomationProperties.Name="Persona responsable de la planta"
+                    MaxLength="128"
+                    PlaceholderText="Nombre de la persona responsable (opcional)" />
+            </StackPanel>
+            <TextBlock
+                Margin="0,-10,0,0"
+                FontSize="11"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="Las salas y los equipos de los racks de esta planta heredan este responsable si no tienen uno propio."
+                TextWrapping="WrapWholeWords" />
+
             <InfoBar
                 x:Name="ErrorBar"
                 IsClosable="False"

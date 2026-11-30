@@ -1,5 +1,6 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.Mock;
@@ -26,7 +27,8 @@ public sealed class MockResourceQueryService : IResourceQueryService
                     f.Id, f.SiteId, site.Name, f.Name, f.Level, rooms.Length,
                     _store.RackPlacements.GetValueOrDefault(f.Id)?.Count ?? 0,
                     _store.OutletPlacements.GetValueOrDefault(f.Id)?.Count ?? 0,
-                    Math.Round(rooms.Sum(_store.AreaM2), 1));
+                    Math.Round(rooms.Sum(_store.AreaM2), 1),
+                    ResponsiblePersonResolver.Normalize(f.ResponsiblePerson));
             }).ToArray();
             return Task.FromResult(result);
         }
@@ -43,7 +45,9 @@ public sealed class MockResourceQueryService : IResourceQueryService
                 var site = _store.Sites.First(s => s.Id == floor.SiteId);
                 var outlets = _store.OutletPlacements.GetValueOrDefault(r.FloorId)?.Count(o => o.RoomId == r.Id) ?? 0;
                 var racks = _store.RackPlacements.GetValueOrDefault(r.FloorId)?.Count(p => _store.RoomAt(r.FloorId, p.Position)?.Id == r.Id) ?? 0;
-                return new RoomRowDto(r.Id, r.FloorId, site.Name, floor.Name, r.Name, r.Category, _store.AreaM2(r), outlets, racks);
+                var responsible = ResponsiblePersonResolver.Resolve(r.ResponsiblePerson, floor.ResponsiblePerson);
+                return new RoomRowDto(r.Id, r.FloorId, site.Name, floor.Name, r.Name, r.Category, _store.AreaM2(r), outlets, racks,
+                    responsible.Own, responsible.Effective);
             }).ToArray();
             return Task.FromResult(result);
         }
@@ -59,14 +63,18 @@ public sealed class MockResourceQueryService : IResourceQueryService
             foreach (var rack in _store.Racks)
             {
                 var (siteName, floorName, roomName) = LocationOf(rack);
+                // P3 · ORC-228: el equipo hereda el responsable de la planta de su rack.
+                var floorResponsible = _store.FloorOfRack(rack.Id) is { } rackFloor ? _store.Floors.FirstOrDefault(f => f.Id == rackFloor)?.ResponsiblePerson : null;
                 foreach (var d in rack.Front.OrderByDescending(d => d.PositionU))
                 {
                     var prefix = CodePrefix(d.Kind);
                     var n = counters.GetValueOrDefault(prefix) + 1;
                     counters[prefix] = n;
+                    var responsible = ResponsiblePersonResolver.Resolve(d.ResponsiblePerson, floorResponsible);
                     rows.Add(new DeviceRowDto(
                         d.Id, $"{prefix}{n:00}", d.Name, d.Kind, d.Model, siteName, floorName, roomName, rack.Id, rack.Name,
-                        d.PositionU, d.HeightU, d.Ports.Count, d.Ports.Count(p => p.State != PortLinkState.Free)));
+                        d.PositionU, d.HeightU, d.Ports.Count, d.Ports.Count(p => p.State != PortLinkState.Free),
+                        ResponsiblePerson: responsible.Own, EffectiveResponsiblePerson: responsible.Effective));
                 }
             }
             return Task.FromResult<IReadOnlyList<DeviceRowDto>>(rows);

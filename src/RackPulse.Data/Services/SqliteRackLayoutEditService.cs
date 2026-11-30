@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
@@ -50,7 +51,10 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
         var cables = _connections is null
             ? null
             : SqliteRackQueryService.PortCables.Build(await _connections.GetRackPortCablesAsync(rack.Id, ct).ConfigureAwait(false));
-        return new RackFaceDto(new RackId(rack.Id), rack.Name, face, rack.HeightU, rack.Devices.Select(d => SqliteRackQueryService.ToDeviceDto(d, cables: cables)).ToArray());
+        // P3 · ORC-228: responsable efectivo de cada equipo (propio o heredado de la planta del rack).
+        var floorResponsible = await _factory.ReadAsync((db, token) => SqliteRackQueryService.FloorResponsibleOfRackAsync(db, rack.Id, token), ct).ConfigureAwait(false);
+        return new RackFaceDto(new RackId(rack.Id), rack.Name, face, rack.HeightU,
+            rack.Devices.Select(d => SqliteRackQueryService.ToDeviceDto(d, cables: cables, floorResponsible: floorResponsible)).ToArray());
     }
 
     /// <inheritdoc />
@@ -130,8 +134,11 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
             await db.SaveChangesAsync(token).ConfigureAwait(false);
 
             var facePorts = device.Ports.Where(p => p.Face == face).OrderBy(p => p.Number).ToList();
+            // P3 · ORC-228: un equipo recién montado no tiene responsable propio; hereda el de la planta del rack.
+            var floorResponsible = await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, rack.Id, token).ConfigureAwait(false);
+            var responsible = ResponsiblePersonResolver.Resolve(device.ResponsiblePerson, floorResponsible);
             return new RackDeviceDto(new DeviceId(device.Id), device.Name, device.Kind, device.Model, device.PositionU, device.HeightU,
-                facePorts.Select(SqliteRackQueryService.ToPortDto).ToArray(), DeviceInventory.ToDto(device));
+                facePorts.Select(SqliteRackQueryService.ToPortDto).ToArray(), DeviceInventory.ToDto(device), responsible.Own, responsible.Effective);
         }, ct).ConfigureAwait(false);
         _graph.Invalidate();
         return result;

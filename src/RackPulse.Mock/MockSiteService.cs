@@ -1,5 +1,6 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.Mock;
@@ -61,9 +62,17 @@ public sealed class MockSiteService : ISiteQueryService
             floor.PlanWidthPx,
             floor.PlanHeightPx,
             floor.PxPerMeter,
-            store.Rooms.Where(r => r.FloorId == floorId).ToArray(),
+            // P3 · ORC-228: cada habitación resuelve su responsable efectivo contra el de la planta.
+            store.Rooms.Where(r => r.FloorId == floorId).Select(r => WithResponsible(r, floor.ResponsiblePerson)).ToArray(),
             (store.RackPlacements.GetValueOrDefault(floorId) ?? new List<RackPlacementDto>()).ToArray(),
             (store.OutletPlacements.GetValueOrDefault(floorId) ?? new List<OutletPlacementDto>()).ToArray(),
             (store.CableRuns.GetValueOrDefault(floorId) ?? new List<CableRunDto>()).ToArray());
+    }
+
+    /// <summary>Habitación con su responsable propio normalizado y el efectivo (propio o heredado de la planta).</summary>
+    internal static RoomDto WithResponsible(RoomDto room, string? floorResponsible)
+    {
+        var responsible = ResponsiblePersonResolver.Resolve(room.ResponsiblePerson, floorResponsible);
+        return room with { ResponsiblePerson = responsible.Own, EffectiveResponsiblePerson = responsible.Effective };
     }
 }

@@ -120,6 +120,18 @@
                             <TextBlock Text="Planta" />
                         </StackPanel>
                     </Button>
+                    <!--  P3 · ORC-228: edición de la planta activa (nombre, nivel y persona responsable).  -->
+                    <Button
+                        x:Name="EditFloorButton"
+                        Style="{StaticResource BarButtonStyle}"
+                        Click="EditFloorButton_Click"
+                        ToolTipService.ToolTip="Editar la planta activa (nombre, nivel y responsable)"
+                        AutomationProperties.Name="Editar planta">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
+                            <TextBlock Text="Editar planta" />
+                        </StackPanel>
+                    </Button>
                     <Button
                         x:Name="NewRoomButton"
                         Style="{StaticResource BarButtonStyle}"

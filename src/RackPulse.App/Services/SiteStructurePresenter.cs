@@ -5,6 +5,7 @@ using RackPulse.App.Dialogs;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.Services;
@@ -91,6 +92,92 @@ public static class SiteStructurePresenter
     }
 
     /// <summary>
+    /// P3 · ORC-228: edición de un local (datos y persona responsable) con <see cref="SiteEditDialog"/> en modo edición.
+    /// Devuelve el local actualizado para que la página refresque su vista. El llamador comprueba antes <c>EditRacks</c>.
+    /// </summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema).</param>
+    /// <param name="infoBar">InfoBar de la página para el resultado, o nulo.</param>
+    /// <param name="site">Local a editar.</param>
+    /// <returns>El local actualizado, o nulo si se canceló.</returns>
+    public static async Task<SiteDto?> EditSiteAsync(FrameworkElement owner, InfoBar? infoBar, SiteDto site)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(site);
+        if (!TryGetServices(infoBar, out var commands, out _, "La edición de locales requiere la base de datos (no está disponible con datos simulados)."))
+        {
+            return null;
+        }
+
+        var dialog = new SiteEditDialog(commands, owner.ActualTheme) { XamlRoot = owner.XamlRoot };
+        dialog.InitializeForEdit(site);
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Updated is { } updated && infoBar is not null)
+        {
+            infoBar.ActionButton = null;
+            CommandFeedback.Show(infoBar, InfoBarSeverity.Success, $"Local «{updated.Name}» actualizado", ResponsibleSummary(updated.ResponsiblePerson, null));
+        }
+
+        return dialog.Updated;
+    }
+
+    /// <summary>
+    /// P3 · ORC-228: edición de una planta (nombre, nivel y persona responsable) con <see cref="FloorEditDialog"/> en modo
+    /// edición. El responsable de la planta lo heredan sus salas y los equipos de sus racks sin responsable propio, así
+    /// que la página debe recargar plano/recursos al recibir la planta actualizada. El llamador comprueba antes
+    /// <c>EditRacks</c>.
+    /// </summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema).</param>
+    /// <param name="infoBar">InfoBar de la página para el resultado, o nulo.</param>
+    /// <param name="floor">Planta a editar.</param>
+    /// <returns>La planta actualizada, o nulo si se canceló.</returns>
+    public static async Task<FloorDto?> EditFloorAsync(FrameworkElement owner, InfoBar? infoBar, FloorDto floor)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(floor);
+        if (!TryGetServices(infoBar, out var commands, out var queries, "La edición de plantas requiere la base de datos (no está disponible con datos simulados)."))
+        {
+            return null;
+        }
+
+        var dialog = new FloorEditDialog(commands, queries, owner.ActualTheme) { XamlRoot = owner.XamlRoot };
+        await dialog.InitializeForEditAsync(floor).ConfigureAwait(true);
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Updated is { } updated && infoBar is not null)
+        {
+            infoBar.ActionButton = null;
+            var changedResponsible = !string.Equals(
+                ResponsiblePersonResolver.Normalize(floor.ResponsiblePerson),
+                ResponsiblePersonResolver.Normalize(updated.ResponsiblePerson),
+                StringComparison.Ordinal);
+            CommandFeedback.Show(
+                infoBar,
+                InfoBarSeverity.Success,
+                $"Planta «{updated.Name}» actualizada",
+                changedResponsible
+                    ? ResponsibleSummary(updated.ResponsiblePerson, null) + " Las salas y equipos sin responsable propio lo heredan."
+                    : string.Empty);
+        }
+
+        return dialog.Updated;
+    }
+
+    /// <summary>Texto breve del responsable para las InfoBar (P3 · ORC-228).</summary>
+    /// <param name="own">Responsable propio.</param>
+    /// <param name="effective">Responsable efectivo (heredado), o nulo.</param>
+    /// <returns>Texto.</returns>
+    public static string ResponsibleSummary(string? own, string? effective)
+    {
+        if (ResponsiblePersonResolver.Normalize(own) is { } o)
+        {
+            return $"Responsable: {o}.";
+        }
+
+        return ResponsiblePersonResolver.Normalize(effective) is { } e
+            ? $"Responsable heredado de planta: {e}."
+            : "Sin responsable.";
+    }
+
+    /// <summary>
     /// P1 · ORC-212: alta de una sala dibujada en el plano (rectángulo o polígono). Abre <see cref="RoomEditDialog"/>
     /// pre-rellenado con la forma; el resultado se publica en la InfoBar.
     /// </summary>
@@ -158,11 +245,24 @@ public static class SiteStructurePresenter
         {
             infoBar.ActionButton = null;
             var renamed = !string.Equals(updated.Name, room.Name, StringComparison.Ordinal);
+            var changedResponsible = !string.Equals(
+                ResponsiblePersonResolver.Normalize(room.ResponsiblePerson),
+                ResponsiblePersonResolver.Normalize(updated.ResponsiblePerson),
+                StringComparison.Ordinal);
+            var detail = string.IsNullOrWhiteSpace(updated.Category) ? string.Empty : updated.Category;
+            if (changedResponsible)
+            {
+                // P3 · ORC-228: el DTO devuelto puede no traer el efectivo heredado; se usa el de la sala original.
+                var inherited = updated.EffectiveResponsiblePerson
+                    ?? (room.IsResponsibleInherited ? room.EffectiveResponsiblePerson : null);
+                detail = string.Join(" · ", new[] { detail, ResponsibleSummary(updated.ResponsiblePerson, inherited) }.Where(s => s.Length > 0));
+            }
+
             CommandFeedback.Show(
                 infoBar,
                 InfoBarSeverity.Success,
                 renamed ? $"Sala «{room.Name}» renombrada a «{updated.Name}»" : $"Sala «{updated.Name}» actualizada",
-                string.IsNullOrWhiteSpace(updated.Category) ? string.Empty : updated.Category);
+                detail);
         }
 
         return dialog.Updated;

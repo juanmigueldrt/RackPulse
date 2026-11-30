@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.App.Controls.Resources;
 
@@ -21,6 +22,12 @@ public enum ResourceCellKind
 
     /// <summary>Barra de ocupación con texto monoespaciado.</summary>
     Usage,
+
+    /// <summary>
+    /// Persona responsable (P3 · ORC-228): valor efectivo y, si viene heredado de la planta, una marca sutil
+    /// «· heredado de planta» en <c>RpTextSecondaryBrush</c>.
+    /// </summary>
+    Responsible,
 }
 
 /// <summary>Tono semántico de una pill o barra; se traduce a un token <c>Rp*Brush</c>.</summary>
@@ -54,7 +61,9 @@ public sealed class ResourceColumn
         ResourceCellKind kind,
         Func<object, string> text,
         Func<object, ResourceTone>? tone,
-        Func<object, double>? ratio)
+        Func<object, double>? ratio,
+        Type? rowType = null,
+        Func<object, bool>? inherited = null)
     {
         Header = header;
         Width = width;
@@ -62,7 +71,15 @@ public sealed class ResourceColumn
         Text = text;
         Tone = tone;
         Ratio = ratio;
+        RowType = rowType;
+        Inherited = inherited;
     }
+
+    /// <summary>Cabecera de la columna de persona responsable (P3 · ORC-228).</summary>
+    public const string ResponsibleHeader = "Responsable";
+
+    /// <summary>Marca sutil que acompaña a un responsable heredado de la planta (P3 · ORC-228).</summary>
+    public const string InheritedMark = " · heredado de planta";
 
     /// <summary>Texto de la cabecera.</summary>
     public string Header { get; }
@@ -82,6 +99,12 @@ public sealed class ResourceColumn
     /// <summary>Ocupación de 0 a 1 (solo <see cref="ResourceCellKind.Usage"/>).</summary>
     public Func<object, double>? Ratio { get; }
 
+    /// <summary>Tipo de fila para el que se creó la columna (<see cref="For{T}"/>), o nulo.</summary>
+    public Type? RowType { get; }
+
+    /// <summary>Indica si el valor de la fila viene heredado (solo <see cref="ResourceCellKind.Responsible"/>).</summary>
+    public Func<object, bool>? Inherited { get; }
+
     /// <summary>Crea una columna tipada. Si la fila no es <typeparamref name="T"/>, la celda queda vacía.</summary>
     public static ResourceColumn For<T>(
         string header,
@@ -99,7 +122,90 @@ public sealed class ResourceColumn
             kind,
             row => row is T typed ? text(typed) ?? string.Empty : string.Empty,
             tone is null ? null : (Func<object, ResourceTone>)(row => row is T typed ? tone(typed) : ResourceTone.Neutral),
-            ratio is null ? null : (Func<object, double>)(row => row is T typed ? Math.Clamp(ratio(typed), 0, 1) : 0));
+            ratio is null ? null : (Func<object, double>)(row => row is T typed ? Math.Clamp(ratio(typed), 0, 1) : 0),
+            typeof(T));
+    }
+
+    /// <summary>
+    /// Columna «Responsable» (P3 · ORC-228): valor efectivo (o «—») y marca sutil si viene heredado de la planta.
+    /// </summary>
+    /// <typeparam name="T">Tipo de fila.</typeparam>
+    /// <param name="effective">Responsable efectivo de la fila.</param>
+    /// <param name="inherited">Si el efectivo viene de la planta.</param>
+    /// <param name="width">Ancho, o nulo para proporcional 1.1.</param>
+    /// <returns>La columna.</returns>
+    public static ResourceColumn Responsible<T>(Func<T, string?> effective, Func<T, bool> inherited, GridLength? width = null)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(effective);
+        ArgumentNullException.ThrowIfNull(inherited);
+        return new ResourceColumn(
+            ResponsibleHeader,
+            width ?? Star(1.1),
+            ResourceCellKind.Responsible,
+            row => row is T typed ? ResponsibleText(effective(typed)) : string.Empty,
+            null,
+            null,
+            typeof(T),
+            row => row is T typed && !string.IsNullOrWhiteSpace(effective(typed)) && inherited(typed));
+    }
+
+    /// <summary>Texto de la celda «Responsable»: el nombre recortado o «—».</summary>
+    /// <param name="value">Responsable efectivo.</param>
+    /// <returns>Texto.</returns>
+    public static string ResponsibleText(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value.Trim();
+
+    /// <summary>
+    /// Columna «Responsable» predefinida para las filas que exponen persona responsable (P3 · ORC-228): locales
+    /// (<see cref="SiteDto"/>), plantas (<see cref="FloorRowDto"/>), habitaciones (<see cref="RoomRowDto"/>) y
+    /// dispositivos (<see cref="DeviceRowDto"/>); nulo para cualquier otro tipo.
+    /// </summary>
+    /// <param name="rowType">Tipo de fila.</param>
+    /// <returns>La columna, o nulo.</returns>
+    public static ResourceColumn? ResponsibleFor(Type? rowType)
+    {
+        if (rowType == typeof(SiteDto))
+        {
+            return Responsible<SiteDto>(s => s.ResponsiblePerson, _ => false);
+        }
+
+        if (rowType == typeof(FloorRowDto))
+        {
+            return Responsible<FloorRowDto>(f => f.ResponsiblePerson, _ => false);
+        }
+
+        if (rowType == typeof(RoomRowDto))
+        {
+            return Responsible<RoomRowDto>(
+                r => r.EffectiveResponsiblePerson ?? r.ResponsiblePerson,
+                r => string.IsNullOrWhiteSpace(r.ResponsiblePerson) && !string.IsNullOrWhiteSpace(r.EffectiveResponsiblePerson));
+        }
+
+        if (rowType == typeof(DeviceRowDto))
+        {
+            return Responsible<DeviceRowDto>(
+                d => d.EffectiveResponsiblePerson ?? d.ResponsiblePerson,
+                d => string.IsNullOrWhiteSpace(d.ResponsiblePerson) && !string.IsNullOrWhiteSpace(d.EffectiveResponsiblePerson));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Añade la columna «Responsable» al final si las columnas son de un tipo de fila que la expone y aún no la tienen
+    /// (P3 · ORC-228); si no, devuelve las mismas columnas.
+    /// </summary>
+    /// <param name="columns">Columnas configuradas.</param>
+    /// <returns>Columnas a pintar.</returns>
+    public static IReadOnlyList<ResourceColumn>? WithResponsible(IReadOnlyList<ResourceColumn>? columns)
+    {
+        if (columns is null || columns.Count == 0 || columns.Any(c => c.Kind == ResourceCellKind.Responsible || c.Header == ResponsibleHeader))
+        {
+            return columns;
+        }
+
+        var rowType = columns.Select(c => c.RowType).FirstOrDefault(t => t is not null);
+        return ResponsibleFor(rowType) is { } responsible ? columns.Append(responsible).ToArray() : columns;
     }
 
     /// <summary>Ancho fijo en píxeles.</summary>
@@ -151,6 +257,7 @@ public sealed partial class ResourceTable : Grid
     private readonly ListView _list;
     private int _layoutVersion;
     private Palette? _palette;
+    private IReadOnlyList<ResourceColumn>? _effectiveColumns;
 
     public ResourceTable()
     {
@@ -241,6 +348,8 @@ public sealed partial class ResourceTable : Grid
 
     private void OnColumnsChanged()
     {
+        // P3 · ORC-228: columna «Responsable» automática en Locales, Plantas, Habitaciones y Dispositivos.
+        _effectiveColumns = ResourceColumn.WithResponsible(Columns);
         _layoutVersion++;
         BuildHeader();
         RefreshRealizedRows();
@@ -250,7 +359,7 @@ public sealed partial class ResourceTable : Grid
     {
         _header.Children.Clear();
         _header.ColumnDefinitions.Clear();
-        var columns = Columns;
+        var columns = _effectiveColumns;
         if (columns is null)
         {
             return;
@@ -305,7 +414,7 @@ public sealed partial class ResourceTable : Grid
 
     private void RenderRow(Grid root, object item)
     {
-        var columns = Columns;
+        var columns = _effectiveColumns;
         var palette = _palette ??= Palette.Resolve(this);
         if (root.Tag is not RowState state || state.Version != _layoutVersion)
         {
@@ -325,6 +434,9 @@ public sealed partial class ResourceTable : Grid
             var text = column.Text(item);
             switch (state.Cells[i])
             {
+                case TextBlock block when column.Kind == ResourceCellKind.Responsible:
+                    RenderResponsible(block, text, column.Inherited?.Invoke(item) == true, palette);
+                    break;
                 case TextBlock block:
                     block.Text = text;
                     break;
@@ -388,6 +500,24 @@ public sealed partial class ResourceTable : Grid
         var state = new RowState(_layoutVersion, cells) { Hovered = hovered };
         root.Tag = state;
         return state;
+    }
+
+    /// <summary>Celda «Responsable»: nombre + marca sutil si es heredado (tooltip con el texto completo).</summary>
+    private static void RenderResponsible(TextBlock block, string text, bool inherited, Palette palette)
+    {
+        block.Inlines.Clear();
+        block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = text });
+        if (inherited)
+        {
+            block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run
+            {
+                Text = ResourceColumn.InheritedMark,
+                FontSize = 11,
+                Foreground = palette.Neutral,
+            });
+        }
+
+        ToolTipService.SetToolTip(block, inherited ? text + ResourceColumn.InheritedMark : null);
     }
 
     private void SetHover(Grid root, bool on)
