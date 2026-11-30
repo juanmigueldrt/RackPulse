@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Controls.InfiniteCanvas;
+using RackPulse.Core.Canvas;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Networks;
 using RackPulse.Contracts;
@@ -18,7 +20,6 @@ namespace RackPulse.App.Views.Networks;
 public sealed partial class PortAssignmentPage : Page
 {
     private readonly PageGate _gate;
-    private const float ZoomStep = 1.25f;
 
     private readonly PortAssignmentLayer _layer = new();
     private bool _fitPending;
@@ -42,13 +43,10 @@ public sealed partial class PortAssignmentPage : Page
             ViewModel.RefreshBrushes();
             RedrawMarkers();
         };
-        PlanScroller.SizeChanged += (_, _) =>
-        {
-            if (_fitPending)
-            {
-                FitToView();
-            }
-        };
+        // ORC-230B: lienzo infinito con pan por Mano / botón central / Espacio.
+        InfiniteCanvasKeyboard.AttachSpacePan(PlanFocusHost, PlanCanvasHost);
+        PlanCanvasHost.ViewportChanged += PlanCanvasHost_ViewportChanged;
+        PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
     }
 
     public PortAssignmentViewModel ViewModel { get; }
@@ -69,6 +67,11 @@ public sealed partial class PortAssignmentPage : Page
         PlanCanvas.Load(plan);
         _fitPending = true;
         FitToView();
+        if (_fitPending)
+        {
+            // Primera carga: el host puede no tener tamaño todavía (Visibility ligada a HasPlan).
+            DispatcherQueue.TryEnqueue(() => FitToView());
+        }
     }
 
     private void OnMarkersChanged(object? sender, EventArgs e) => RedrawMarkers();
@@ -112,47 +115,52 @@ public sealed partial class PortAssignmentPage : Page
         }
     }
 
-    private void OnZoomInClick(object sender, RoutedEventArgs e) => ZoomBy(ZoomStep);
+    private void OnZoomInClick(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomIn();
 
-    private void OnZoomOutClick(object sender, RoutedEventArgs e) => ZoomBy(1 / ZoomStep);
+    private void OnZoomOutClick(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomOut();
+
+    private void OnZoomResetClick(object sender, RoutedEventArgs e) => PlanCanvasHost.ResetZoom();
 
     private void OnZoomFitClick(object sender, RoutedEventArgs e) => FitToView();
 
-    private void ZoomBy(float factor)
+    private void FitToView(bool animate = false)
     {
-        _fitPending = false;
-        var target = Math.Clamp(PlanScroller.ZoomFactor * factor, PlanScroller.MinZoomFactor, PlanScroller.MaxZoomFactor);
-
-        // Mantiene el centro de la vista al cambiar el zoom.
-        var centerX = (PlanScroller.HorizontalOffset + (PlanScroller.ViewportWidth / 2)) / PlanScroller.ZoomFactor;
-        var centerY = (PlanScroller.VerticalOffset + (PlanScroller.ViewportHeight / 2)) / PlanScroller.ZoomFactor;
-        PlanScroller.ChangeView(
-            Math.Max(0, (centerX * target) - (PlanScroller.ViewportWidth / 2)),
-            Math.Max(0, (centerY * target) - (PlanScroller.ViewportHeight / 2)),
-            target);
-    }
-
-    private void FitToView()
-    {
-        var plan = PlanCanvas.CurrentPlan;
-        if (plan is null || plan.PlanWidthPx <= 0 || plan.PlanHeightPx <= 0)
+        _ = animate;
+        if (PlanCanvas.CurrentPlan is not { } plan || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
         {
-            return;
-        }
-
-        var viewportWidth = PlanScroller.ActualWidth;
-        var viewportHeight = PlanScroller.ActualHeight;
-        if (viewportWidth <= 0 || viewportHeight <= 0)
-        {
-            // Aún sin layout: se reintenta en SizeChanged.
+            _fitPending = true;
             return;
         }
 
         _fitPending = false;
-        var factor = (float)Math.Min(viewportWidth / plan.PlanWidthPx, viewportHeight / plan.PlanHeightPx);
-        factor = Math.Clamp(factor * 0.98f, PlanScroller.MinZoomFactor, PlanScroller.MaxZoomFactor);
-        PlanScroller.ChangeView(0, 0, factor, disableAnimation: true);
+        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
+        PlanCanvasHost.FitToView();
+        SyncZoomUi(PlanCanvasHost.Viewport);
     }
+
+    private void SyncZoomUi(CanvasViewport viewport)
+    {
+        UpdateZoomLabel(viewport.Zoom);
+    }
+
+    private void PlanCanvasHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_fitPending)
+        {
+            FitToView();
+        }
+    }
+
+    private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport) => SyncZoomUi(viewport);
+
+    private void HandToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        PlanCanvasHost.IsHandPanMode = HandToolButton.IsChecked == true;
+        PlanFocusHost.Focus(FocusState.Programmatic);
+    }
+
+    private void UpdateZoomLabel(double zoom) =>
+        ZoomResetButton.Content = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Round(zoom * 100):0} %");
 
     // P1 · ORC-210: asignar / liberar redes de puertos exige EditNetworks.
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)

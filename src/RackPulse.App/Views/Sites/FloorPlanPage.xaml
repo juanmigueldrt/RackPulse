@@ -10,6 +10,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:floor="using:RackPulse.App.Controls.FloorPlan"
+    xmlns:ic="using:RackPulse.App.Controls.InfiniteCanvas"
     xmlns:vm="using:RackPulse.App.ViewModels.Sites"
     Background="{ThemeResource RpCanvasBrush}">
 
@@ -45,11 +46,12 @@
 
         <!-- ============================== Cabecera ============================== -->
         <Grid
-            Padding="16,12,24,12"
+            Padding="16,12,16,12"
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
             BorderThickness="0,0,0,1"
-            ColumnSpacing="16">
+            ColumnSpacing="8">
+            <!--  UI-B2: espaciado compacto + selector de local acotado para que «Editar plano» quepa a 1280×800.  -->
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -69,7 +71,13 @@
                 </StackPanel>
             </Button>
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <!--  UI-B2: con poco ancho (1280×800) el título se oculta en vez de mostrarse como «Loc… / H…».  -->
+            <StackPanel
+                x:Name="HeaderTitlePanel"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                SizeChanged="HeaderTitlePanel_SizeChanged"
+                Spacing="2">
                 <TextBlock
                     FontSize="12"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -83,14 +91,14 @@
 
             <ComboBox
                 Grid.Column="2"
-                MinWidth="200"
+                Width="176"
                 VerticalAlignment="Center"
                 ItemsSource="{x:Bind ViewModel.SiteOptions}"
                 PlaceholderText="Local"
                 SelectedIndex="{x:Bind ViewModel.SelectedSiteIndex, Mode=TwoWay}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:SiteOptionItem">
-                        <TextBlock Text="{x:Bind Name}" />
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
                     </DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
@@ -142,7 +150,7 @@
                 Grid.Column="4"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="8">
+                Spacing="6">
                 <!--  P1 · ORC-207: altas rápidas (gateadas con EditRacks sobre el local / la planta activa).  -->
                 <Button
                     x:Name="NewFloorButton"
@@ -222,7 +230,7 @@
             Padding="24,10"
             BorderBrush="{ThemeResource RpBorderBrush}"
             BorderThickness="0,0,0,1"
-            ColumnSpacing="32">
+            ColumnSpacing="24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -256,7 +264,6 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="8">
-                <floor:PlanScaleBar x:Name="ScaleBar" Margin="0,0,8,0" />
                 <Slider
                     x:Name="PlanOpacitySlider"
                     Width="96"
@@ -313,6 +320,20 @@
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="4">
+                <ToggleButton
+                    x:Name="HandToolButton"
+                    Height="30"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    CornerRadius="{StaticResource RpCornerRadius}"
+                    Click="HandToolButton_Click"
+                    ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
+                    AutomationProperties.Name="Mano: desplazar lienzo">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
+                        <TextBlock FontSize="12" Text="Mano" />
+                    </StackPanel>
+                </ToggleButton>
                 <Button
                     Click="ZoomOut_Click"
                     Content="−"
@@ -349,20 +370,35 @@
                 <ColumnDefinition Width="300" />
             </Grid.ColumnDefinitions>
 
-            <ScrollViewer
-                x:Name="PlanScroller"
-                HorizontalScrollBarVisibility="Auto"
-                HorizontalScrollMode="Enabled"
-                MaxZoomFactor="4"
-                MinZoomFactor="0.25"
-                VerticalScrollBarVisibility="Auto"
-                VerticalScrollMode="Enabled"
-                ViewChanged="PlanScroller_ViewChanged"
-                ZoomMode="Enabled">
-                <Border Padding="24">
-                    <floor:FloorPlanCanvas x:Name="PlanCanvas" />
-                </Border>
-            </ScrollViewer>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!--  ORC-230B: lienzo infinito (rueda = zoom al cursor; pan con Mano / botón central / Espacio).  -->
+            <ContentControl
+                x:Name="PlanFocusHost"
+                IsTabStop="True"
+                UseSystemFocusVisuals="False"
+                HorizontalContentAlignment="Stretch"
+                VerticalContentAlignment="Stretch"
+                AutomationProperties.Name="Plano de planta">
+                <ic:InfiniteCanvasHost x:Name="PlanCanvasHost">
+                    <ic:InfiniteCanvasHost.CanvasContent>
+                        <floor:FloorPlanCanvas x:Name="PlanCanvas" />
+                    </ic:InfiniteCanvasHost.CanvasContent>
+                </ic:InfiniteCanvasHost>
+            </ContentControl>
+
+            <!--  UI-B2: pie del lienzo con la escala completa (como FloorPlanEditorPage), fuera de la barra de KPIs.  -->
+            <Border
+                Grid.Row="1"
+                Padding="16,6"
+                Background="{ThemeResource RpSurfaceBrush}"
+                BorderBrush="{ThemeResource RpBorderBrush}"
+                BorderThickness="0,1,0,0">
+                <floor:PlanScaleBar x:Name="ScaleBar" HorizontalAlignment="Right" />
+            </Border>
 
             <ProgressRing
                 HorizontalAlignment="Center"

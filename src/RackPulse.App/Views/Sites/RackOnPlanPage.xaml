@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:fp="using:RackPulse.App.Controls.FloorPlan"
+    xmlns:ic="using:RackPulse.App.Controls.InfiniteCanvas"
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
@@ -80,6 +81,20 @@
 
                 <!-- Zoom -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <ToggleButton
+                        x:Name="HandToolButton"
+                        Height="30"
+                        Padding="8,0"
+                        VerticalAlignment="Center"
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        Click="HandToolButton_Click"
+                        ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
+                        AutomationProperties.Name="Mano: desplazar lienzo">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
+                            <TextBlock FontSize="12" Text="Mano" />
+                        </StackPanel>
+                    </ToggleButton>
                     <Button Style="{StaticResource ZoomButtonStyle}" Content="−" Click="ZoomOutButton_Click" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar" />
                     <Button
                         x:Name="ZoomResetButton"
@@ -103,24 +118,23 @@
             <!-- Plano -->
             <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="0">
                 <Grid>
-                    <ScrollViewer
-                        x:Name="PlanScrollViewer"
-                        ZoomMode="Enabled"
-                        MinZoomFactor="0.25"
-                        MaxZoomFactor="4"
-                        HorizontalScrollMode="Auto"
-                        VerticalScrollMode="Auto"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Auto"
-                        SizeChanged="PlanScrollViewer_SizeChanged"
-                        ViewChanged="PlanScrollViewer_ViewChanged"
-                        AutomationProperties.Name="Plano de planta con racks">
-                        <fp:FloorPlanCanvas
-                            x:Name="PlanCanvas"
-                            Margin="16"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Top" />
-                    </ScrollViewer>
+                    <!--  ORC-230B: lienzo infinito (rueda = zoom al cursor; pan con Mano / botón central / Espacio).  -->
+                    <ContentControl
+                        x:Name="PlanFocusHost"
+                        IsTabStop="True"
+                        UseSystemFocusVisuals="False"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch">
+                        <ic:InfiniteCanvasHost x:Name="PlanCanvasHost">
+                            <ic:InfiniteCanvasHost.CanvasContent>
+                                <fp:FloorPlanCanvas
+                                    x:Name="PlanCanvas"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    AutomationProperties.Name="Plano de planta con racks" />
+                            </ic:InfiniteCanvasHost.CanvasContent>
+                        </ic:InfiniteCanvasHost>
+                    </ContentControl>
 
                     <!-- Burbuja del rack seleccionado: «MDF / RACK-CPD-01 · Editar Rack» -->
                     <Border

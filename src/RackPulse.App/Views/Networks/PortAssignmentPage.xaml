@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:RackPulse.App.ViewModels.Networks"
     xmlns:fp="using:RackPulse.App.Controls.FloorPlan"
+    xmlns:ic="using:RackPulse.App.Controls.InfiniteCanvas"
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
@@ -221,11 +222,37 @@
                         SelectedIndex="{x:Bind ViewModel.ScopeFilterIndex, Mode=TwoWay}"
                         AutomationProperties.Name="Filtrar cableado o inalámbrico" />
                     <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4">
-                        <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomInClick" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar">
-                            <FontIcon FontSize="14" Glyph="&#xE8A3;" />
-                        </Button>
+                        <ToggleButton
+                            x:Name="HandToolButton"
+                            Height="28"
+                            Padding="8,0"
+                            VerticalAlignment="Center"
+                            CornerRadius="{StaticResource RpCornerRadius}"
+                            Click="HandToolButton_Click"
+                            ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
+                            AutomationProperties.Name="Mano: desplazar lienzo">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
+                                <TextBlock FontSize="12" Text="Mano" />
+                            </StackPanel>
+                        </ToggleButton>
                         <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomOutClick" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar">
                             <FontIcon FontSize="14" Glyph="&#xE71F;" />
+                        </Button>
+                        <Button
+                            x:Name="ZoomResetButton"
+                            Height="28"
+                            MinWidth="56"
+                            Padding="6,0"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            FontFamily="{StaticResource RpMonoFontFamily}"
+                            FontSize="12"
+                            Content="100 %"
+                            Click="OnZoomResetClick"
+                            ToolTipService.ToolTip="Zoom al 100 %"
+                            AutomationProperties.Name="Zoom al 100 por ciento" />
+                        <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomInClick" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar">
+                            <FontIcon FontSize="14" Glyph="&#xE8A3;" />
                         </Button>
                         <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomFitClick" ToolTipService.ToolTip="Ajustar a la vista" AutomationProperties.Name="Ajustar a la vista">
                             <FontIcon FontSize="14" Glyph="&#xE9A6;" />
@@ -240,22 +267,24 @@
                     BorderThickness="{StaticResource RpBorderThickness}"
                     CornerRadius="{StaticResource RpCornerRadius}">
                     <Grid>
-                        <ScrollViewer
-                            x:Name="PlanScroller"
-                            ZoomMode="Enabled"
-                            MinZoomFactor="0.2"
-                            MaxZoomFactor="4"
-                            HorizontalScrollMode="Enabled"
-                            HorizontalScrollBarVisibility="Auto"
-                            VerticalScrollMode="Enabled"
-                            VerticalScrollBarVisibility="Auto"
+                        <!--  ORC-230B: lienzo infinito (rueda = zoom al cursor; pan con Mano / botón central / Espacio).  -->
+                        <ContentControl
+                            x:Name="PlanFocusHost"
+                            IsTabStop="True"
+                            UseSystemFocusVisuals="False"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
                             Visibility="{x:Bind ViewModel.HasPlan, Mode=OneWay}">
-                            <fp:FloorPlanCanvas
-                                x:Name="PlanCanvas"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Top"
-                                AutomationProperties.Name="Plano de asignación de puertos" />
-                        </ScrollViewer>
+                            <ic:InfiniteCanvasHost x:Name="PlanCanvasHost">
+                                <ic:InfiniteCanvasHost.CanvasContent>
+                                    <fp:FloorPlanCanvas
+                                        x:Name="PlanCanvas"
+                                        HorizontalAlignment="Left"
+                                        VerticalAlignment="Top"
+                                        AutomationProperties.Name="Plano de asignación de puertos" />
+                                </ic:InfiniteCanvasHost.CanvasContent>
+                            </ic:InfiniteCanvasHost>
+                        </ContentControl>
 
                         <ProgressRing
                             IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"

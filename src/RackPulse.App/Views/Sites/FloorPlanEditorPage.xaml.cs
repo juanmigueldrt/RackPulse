@@ -6,12 +6,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Controls.InfiniteCanvas;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
+using RackPulse.Core.Canvas;
 using RackPulse.Core.Geometry;
 using Windows.System;
 
@@ -24,10 +26,6 @@ namespace RackPulse.App.Views.Sites;
 /// </summary>
 public sealed partial class FloorPlanEditorPage : Page
 {
-    private const double ZoomStep = 1.25;
-    private const float MinZoom = 0.25f;
-    private const float MaxZoom = 4f;
-
     private readonly INavigationService _navigation;
     private readonly PageGate _gate;
     private readonly RackPlanBackdropLayer _backdrop = new();
@@ -59,7 +57,12 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
         _cables.Tool.EditService = ViewModel.EditService;
 
-        PlanScrollViewer.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanScrollViewer_PointerPressed), true);
+        // ORC-230B: lienzo infinito. Espacio lo gestiona la página (CableRunTool / RoomVertexEditLayer lo usan antes).
+        PlanCanvasHost.EnableSpaceKeyPan = false;
+        PlanCanvasHost.ViewportChanged += PlanCanvasHost_ViewportChanged;
+        PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
+        PlanFocusHost.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanFocusHost_PointerPressed), true);
+        PlanFocusHost.LostFocus += (_, _) => PlanCanvasHost.IsSpacePanActive = false;
         ApplyTool(ViewModel.Tool);
 
         // P1 · ORC-210 / ORC-207: herramientas y altas gateadas por ámbito (local / planta activos).
@@ -313,6 +316,7 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         PlanCanvas.Load(plan);
+        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
         UpdatePlanBackgroundUi(plan);
         UpdateRoomPanel();
         if (!_keepViewOnReload)
@@ -326,7 +330,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private void UpdatePlanBackgroundUi(FloorPlanDto plan)
     {
         ScaleBar.PxPerMeter = plan.PxPerMeter;
-        ScaleBar.Zoom = PlanScrollViewer.ZoomFactor;
+        ScaleBar.Zoom = PlanCanvasHost.Zoom;
         var image = plan.PlanImage;
         RemovePlanButton.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
         OpacityRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
@@ -382,8 +386,9 @@ public sealed partial class FloorPlanEditorPage : Page
 
         _cables.Tool.Cancel();
         StopRoomTools();
+        SetHandMode(false);
         _calibration.Start();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void Calibration_PhaseChanged(object? sender, EventArgs e)
@@ -437,7 +442,7 @@ public sealed partial class FloorPlanEditorPage : Page
                 break;
         }
 
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void PlanOpacitySlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -527,12 +532,13 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void EnterRoomToolMode()
     {
+        SetHandMode(false);
         _cables.Tool.IsActive = false;
         _racks.IsInteractive = false;
         SelectToolButton.IsChecked = false;
         CableToolButton.IsChecked = false;
         UpdateRoomToolUi();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Apaga las herramientas de salas y devuelve el lienzo a la herramienta de racks / cables.</summary>
@@ -571,7 +577,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private void ClosePolygonButton_Click(object sender, RoutedEventArgs e)
     {
         _roomDrawing.ClosePolygon();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void SyncRoomToolButtons()
@@ -620,7 +626,7 @@ public sealed partial class FloorPlanEditorPage : Page
             {
                 // Cancelado: se puede volver a dibujar con la misma herramienta.
                 _roomDrawing.Restart();
-                PlanScrollViewer.Focus(FocusState.Programmatic);
+                PlanFocusHost.Focus(FocusState.Programmatic);
                 return;
             }
 
@@ -773,7 +779,7 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             _roomBusy = false;
             UpdateRoomToolUi();
-            PlanScrollViewer.Focus(FocusState.Programmatic);
+            PlanFocusHost.Focus(FocusState.Programmatic);
         }
     }
 
@@ -1056,6 +1062,7 @@ public sealed partial class FloorPlanEditorPage : Page
             StopRoomTools();
         }
 
+        SetHandMode(false);
         ViewModel.Tool = tool;
         var cable = tool == FloorPlanEditorTool.Cable;
         _cables.Tool.IsActive = cable;
@@ -1063,36 +1070,76 @@ public sealed partial class FloorPlanEditorPage : Page
         SelectToolButton.IsChecked = !cable;
         CableToolButton.IsChecked = cable;
         ViewModel.StatusText = cable ? "Esperando clic en origen (rack o roseta)" : "Selecciona un rack o un cable";
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void SelectToolButton_Click(object sender, RoutedEventArgs e) => ApplyTool(FloorPlanEditorTool.Select);
+
+    /// <summary>ORC-230B: herramienta mano. Activarla apaga cableado, salas y calibración; apagarla restaura la herramienta del VM.</summary>
+    private void HandToolButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (HandToolButton.IsChecked == true)
+        {
+            _cables.Tool.Cancel();
+            if (_calibration.IsActive)
+            {
+                _calibration.Cancel();
+            }
+
+            StopRoomTools();
+            _cables.Tool.IsActive = false;
+            _racks.IsInteractive = false;
+            SelectToolButton.IsChecked = false;
+            CableToolButton.IsChecked = false;
+            SetHandMode(true);
+            ViewModel.StatusText = "Mano: arrastra para desplazar el lienzo";
+            PlanFocusHost.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            ApplyTool(ViewModel.Tool);
+        }
+    }
+
+    private void SetHandMode(bool on)
+    {
+        PlanCanvasHost.IsHandPanMode = on;
+        HandToolButton.IsChecked = on;
+    }
 
     private void CableToolButton_Click(object sender, RoutedEventArgs e) => ApplyTool(FloorPlanEditorTool.Cable);
 
     private void FlipButton_Click(object sender, RoutedEventArgs e)
     {
         _cables.Tool.FlipLiveLeg();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void UndoVertexButton_Click(object sender, RoutedEventArgs e)
     {
         _cables.Tool.UndoLastVertex();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void CancelRouteButton_Click(object sender, RoutedEventArgs e)
     {
         _cables.Tool.Cancel();
-        PlanScrollViewer.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>Teclas del trazado (Espacio, Retroceso, Esc, Supr, R) enrutadas a las capas del lienzo.</summary>
+    /// <summary>Teclas del trazado (Espacio, Retroceso, Esc, Supr, R) enrutadas a las capas del lienzo.
+    /// ORC-230B: si ninguna capa consume Espacio, mantenerlo activa el pan temporal del lienzo infinito.</summary>
     private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or ComboBox or ComboBoxItem)
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or PasswordBox or NumberBox or AutoSuggestBox or ComboBox or ComboBoxItem)
         {
+            return;
+        }
+
+        if (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
+        {
+            // Autorrepetición mientras se mantiene Espacio: no volver a invertir el tramo vivo.
+            e.Handled = true;
             return;
         }
 
@@ -1122,10 +1169,26 @@ public sealed partial class FloorPlanEditorPage : Page
                 e.Handled = true;
                 break;
         }
+
+        if (e.Key == VirtualKey.Space && !e.Handled)
+        {
+            // Ninguna capa/herramienta consumió Espacio: pan temporal mientras se mantenga.
+            PlanCanvasHost.IsSpacePanActive = true;
+            e.Handled = true;
+        }
     }
 
-    private void PlanScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e) =>
-        PlanScrollViewer.Focus(FocusState.Pointer);
+    private void RootGrid_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
+        {
+            PlanCanvasHost.IsSpacePanActive = false;
+            e.Handled = true;
+        }
+    }
+
+    private void PlanFocusHost_PointerPressed(object sender, PointerRoutedEventArgs e) =>
+        PlanFocusHost.Focus(FocusState.Pointer);
 
     // ===================== Eventos de capas =====================
 
@@ -1275,43 +1338,36 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void FitToView(bool animate)
     {
-        var plan = ViewModel.Plan;
-        var viewportWidth = PlanScrollViewer.ViewportWidth > 0 ? PlanScrollViewer.ViewportWidth : PlanScrollViewer.ActualWidth;
-        var viewportHeight = PlanScrollViewer.ViewportHeight > 0 ? PlanScrollViewer.ViewportHeight : PlanScrollViewer.ActualHeight;
-        if (plan is null || viewportWidth <= 0 || viewportHeight <= 0)
+        _ = animate;
+        if (ViewModel.Plan is null || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
         {
             _fitPending = true;
             return;
         }
 
         _fitPending = false;
-        var margin = PlanCanvas.Margin;
-        var contentWidth = plan.PlanWidthPx + margin.Left + margin.Right;
-        var contentHeight = plan.PlanHeightPx + margin.Top + margin.Bottom;
-        var zoom = (float)Math.Clamp(Math.Min(viewportWidth / contentWidth, viewportHeight / contentHeight), MinZoom, 2);
-        PlanScrollViewer.ChangeView(0, 0, zoom, !animate);
-        UpdateZoomLabel(zoom);
-        ScaleBar.Zoom = zoom;
+        PlanCanvasHost.FitToView();
+        SyncZoomUi(PlanCanvasHost.Viewport);
     }
 
-    private void ZoomBy(double factor)
+    private void SyncZoomUi(CanvasViewport viewport)
     {
-        var zoom = (float)Math.Clamp(PlanScrollViewer.ZoomFactor * factor, MinZoom, MaxZoom);
-        PlanScrollViewer.ChangeView(null, null, zoom, false);
+        UpdateZoomLabel(viewport.Zoom);
+        ScaleBar.Zoom = viewport.Zoom;
     }
 
-    private void UpdateZoomLabel(float zoom) =>
+    private void UpdateZoomLabel(double zoom) =>
         ZoomResetButton.Content = string.Create(CultureInfo.CurrentCulture, $"{Math.Round(zoom * 100):0} %");
 
-    private void ZoomOutButton_Click(object sender, RoutedEventArgs e) => ZoomBy(1 / ZoomStep);
+    private void ZoomOutButton_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomOut();
 
-    private void ZoomInButton_Click(object sender, RoutedEventArgs e) => ZoomBy(ZoomStep);
+    private void ZoomInButton_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomIn();
 
-    private void ZoomResetButton_Click(object sender, RoutedEventArgs e) => PlanScrollViewer.ChangeView(null, null, 1f, false);
+    private void ZoomResetButton_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ResetZoom();
 
     private void ZoomFitButton_Click(object sender, RoutedEventArgs e) => FitToView(animate: true);
 
-    private void PlanScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
+    private void PlanCanvasHost_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_fitPending)
         {
@@ -1319,12 +1375,5 @@ public sealed partial class FloorPlanEditorPage : Page
         }
     }
 
-    private void PlanScrollViewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
-    {
-        if (!e.IsIntermediate)
-        {
-            UpdateZoomLabel(PlanScrollViewer.ZoomFactor);
-            ScaleBar.Zoom = PlanScrollViewer.ZoomFactor;
-        }
-    }
+    private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport) => SyncZoomUi(viewport);
 }

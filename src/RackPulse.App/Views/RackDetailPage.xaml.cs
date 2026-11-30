@@ -16,6 +16,7 @@ using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Services;
 using VirtualKey = Windows.System.VirtualKey;
+using RackPulse.Core.Canvas;
 
 namespace RackPulse.App.Views;
 
@@ -747,10 +748,17 @@ public sealed partial class RackDetailPage : Page
         return height + margin.Top + margin.Bottom;
     }
 
-    private void ZoomBy(double factor)
+    private void ZoomBy(double factor) => ZoomCentered(RackScrollViewer.ZoomFactor * factor);
+
+    /// <summary>ORC-230B: zoom por botones anclado al centro del viewport (no a la esquina superior izquierda),
+    /// conservando el <c>ScrollViewer</c> + <c>ChangeView</c>.</summary>
+    private void ZoomCentered(double targetZoom)
     {
-        var zoom = (float)Math.Clamp(RackScrollViewer.ZoomFactor * factor, MinZoom, MaxZoom);
-        RackScrollViewer.ChangeView(null, null, zoom, false);
+        var sv = RackScrollViewer;
+        var current = new CanvasViewport(sv.ZoomFactor, -sv.HorizontalOffset, -sv.VerticalOffset);
+        var next = InfiniteCanvasMath.ZoomAtPoint(current, targetZoom, sv.ViewportWidth / 2, sv.ViewportHeight / 2, MinZoom, MaxZoom);
+        var (h, v) = InfiniteCanvasMath.ToScrollOffsets(next);
+        sv.ChangeView(h, v, (float)next.Zoom, false);
     }
 
     private void UpdateZoomLabel(float zoom) =>
@@ -760,7 +768,7 @@ public sealed partial class RackDetailPage : Page
 
     private void ZoomInButton_Click(object sender, RoutedEventArgs e) => ZoomBy(ZoomStep);
 
-    private void ZoomResetButton_Click(object sender, RoutedEventArgs e) => RackScrollViewer.ChangeView(null, null, 1f, false);
+    private void ZoomResetButton_Click(object sender, RoutedEventArgs e) => ZoomCentered(1.0);
 
     private void ZoomFitButton_Click(object sender, RoutedEventArgs e) => FitToHeight(animate: true);
 

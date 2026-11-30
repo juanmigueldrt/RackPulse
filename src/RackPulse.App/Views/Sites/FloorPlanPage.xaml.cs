@@ -7,6 +7,8 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Controls.InfiniteCanvas;
+using RackPulse.Core.Canvas;
 using RackPulse.App.Controls.Ports;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
@@ -24,10 +26,6 @@ namespace RackPulse.App.Views.Sites;
 /// </summary>
 public sealed partial class FloorPlanPage : Page
 {
-    private const float ZoomStep = 1.25f;
-    private const float MinZoom = 0.25f;
-    private const float MaxZoom = 4f;
-    private const double CanvasPadding = 24;
 
     private readonly RoomLayer _rooms = new();
     private readonly PlanRackMarkerLayer _racks = new();
@@ -35,6 +33,12 @@ public sealed partial class FloorPlanPage : Page
     private readonly ScaleCalibrationLayer _calibration = new();
     private readonly PageGate _gate;
     private bool _fitPending;
+
+    /// <summary>UI-B2: ancho mínimo legible del título de cabecera; por debajo se oculta (Opacity, sin re-layout).</summary>
+    private const double MinHeaderTitleWidth = 120;
+
+    private void HeaderTitlePanel_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        HeaderTitlePanel.Opacity = e.NewSize.Width >= MinHeaderTitleWidth ? 1 : 0;
 
     public FloorPlanPage()
     {
@@ -61,7 +65,10 @@ public sealed partial class FloorPlanPage : Page
         _outlets.OutletClicked += OnOutletClicked;
         _rooms.RoomClicked += OnRoomClicked;
         _racks.RackClicked += OnRackClicked;
-        PlanScroller.SizeChanged += OnScrollerSizeChanged;
+        // ORC-230B: lienzo infinito con pan por Mano / botón central / Espacio.
+        InfiniteCanvasKeyboard.AttachSpacePan(PlanFocusHost, PlanCanvasHost);
+        PlanCanvasHost.ViewportChanged += PlanCanvasHost_ViewportChanged;
+        PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
     }
 
     public FloorPlanViewModel ViewModel { get; }
@@ -98,73 +105,69 @@ public sealed partial class FloorPlanPage : Page
         _rooms.HighlightRoom(null);
         _outlets.SelectOutlet(null);
 
-        // Se ajusta cuando el ScrollViewer ya tiene tamaño (primera carga) o de inmediato (cambio de planta).
+        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
+
+        // Se ajusta cuando el lienzo ya tiene tamaño (primera carga) o de inmediato (cambio de planta).
         _fitPending = true;
-        if (PlanScroller.ActualWidth > 0)
+        if (PlanCanvasHost.ActualWidth > 0)
         {
-            DispatcherQueue.TryEnqueue(FitToView);
+            DispatcherQueue.TryEnqueue(() => FitToView());
         }
     }
 
     // ------------------------------------------------------------ zoom
 
-    private void OnScrollerSizeChanged(object sender, SizeChangedEventArgs e)
+    private void FitToView(bool animate = false)
     {
-        if (_fitPending && e.NewSize.Width > 0)
+        _ = animate;
+        if (PlanCanvas.CurrentPlan is not { } plan || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
+        {
+            _fitPending = true;
+            return;
+        }
+
+        _fitPending = false;
+        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
+        PlanCanvasHost.FitToView();
+        SyncZoomUi(PlanCanvasHost.Viewport);
+    }
+
+    private void SyncZoomUi(CanvasViewport viewport)
+    {
+        UpdateZoomLabel(viewport.Zoom);
+        ScaleBar.Zoom = viewport.Zoom;
+    }
+
+    private void PlanCanvasHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_fitPending)
         {
             FitToView();
         }
     }
 
-    private void FitToView()
+    private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport) => SyncZoomUi(viewport);
+
+    private void HandToolButton_Click(object sender, RoutedEventArgs e)
     {
-        if (PlanCanvas.CurrentPlan is not { } plan || PlanScroller.ActualWidth <= 0 || PlanScroller.ActualHeight <= 0)
+        var on = HandToolButton.IsChecked == true;
+        if (on && _calibration.IsActive)
         {
-            return;
+            _calibration.Cancel();
         }
 
-        _fitPending = false;
-        var w = plan.PlanWidthPx + CanvasPadding * 2;
-        var h = plan.PlanHeightPx + CanvasPadding * 2;
-        var factor = (float)Math.Min(PlanScroller.ActualWidth / w, PlanScroller.ActualHeight / h);
-        factor = Math.Clamp(factor, MinZoom, MaxZoom);
-        PlanScroller.ChangeView(0, 0, factor, disableAnimation: true);
-        UpdateZoomText(factor);
-        ScaleBar.Zoom = factor;
+        PlanCanvasHost.IsHandPanMode = on;
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
-    private void SetZoom(float factor)
-    {
-        factor = Math.Clamp(factor, MinZoom, MaxZoom);
+    private void UpdateZoomLabel(double zoom) =>
+        ZoomText.Text = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Round(zoom * 100):0} %");
 
-        // Mantiene el centro de la vista al cambiar el zoom.
-        var current = PlanScroller.ZoomFactor;
-        var cx = (PlanScroller.HorizontalOffset + PlanScroller.ViewportWidth / 2) / current;
-        var cy = (PlanScroller.VerticalOffset + PlanScroller.ViewportHeight / 2) / current;
-        PlanScroller.ChangeView(
-            Math.Max(0, cx * factor - PlanScroller.ViewportWidth / 2),
-            Math.Max(0, cy * factor - PlanScroller.ViewportHeight / 2),
-            factor);
-        UpdateZoomText(factor);
-    }
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomIn();
 
-    private void UpdateZoomText(float factor) =>
-        ZoomText.Text = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{Math.Round(factor * 100):0} %");
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ZoomOut();
 
-    private void PlanScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
-    {
-        UpdateZoomText(PlanScroller.ZoomFactor);
-        if (!e.IsIntermediate)
-        {
-            ScaleBar.Zoom = PlanScroller.ZoomFactor;
-        }
-    }
-
-    private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetZoom(PlanScroller.ZoomFactor * ZoomStep);
-
-    private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetZoom(PlanScroller.ZoomFactor / ZoomStep);
-
-    private void ZoomReset_Click(object sender, RoutedEventArgs e) => SetZoom(1f);
+    private void ZoomReset_Click(object sender, RoutedEventArgs e) => PlanCanvasHost.ResetZoom();
 
     private void ZoomFit_Click(object sender, RoutedEventArgs e) => FitToView();
 
@@ -227,7 +230,7 @@ public sealed partial class FloorPlanPage : Page
     private void UpdatePlanBackgroundUi(FloorPlanDto plan)
     {
         ScaleBar.PxPerMeter = plan.PxPerMeter;
-        ScaleBar.Zoom = PlanScroller.ZoomFactor;
+        ScaleBar.Zoom = PlanCanvasHost.Zoom;
         var hasImage = plan.PlanImage is not null;
         RemovePlanButton.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
         PlanOpacitySlider.Visibility = hasImage ? Visibility.Visible : Visibility.Collapsed;
@@ -283,8 +286,10 @@ public sealed partial class FloorPlanPage : Page
             return;
         }
 
+        PlanCanvasHost.IsHandPanMode = false;
+        HandToolButton.IsChecked = false;
         _calibration.Start();
-        PlanScroller.Focus(FocusState.Programmatic);
+        PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
     private void Page_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
