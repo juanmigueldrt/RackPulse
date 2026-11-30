@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Resources;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.ViewModels.Resources;
@@ -114,6 +115,8 @@ public sealed partial class ResourcesViewModel : ObservableObject
                 OnPropertyChanged(nameof(ActiveTitle));
                 OnPropertyChanged(nameof(BreadcrumbText));
                 OnPropertyChanged(nameof(SearchPlaceholder));
+                OnPropertyChanged(nameof(CreateLabel));
+                OnPropertyChanged(nameof(CanCreate));
                 ApplyFilter();
             }
         }
@@ -216,6 +219,119 @@ public sealed partial class ResourcesViewModel : ObservableObject
     }
 
     private int ActiveTotal => _data.TryGetValue(_activeTab, out var data) ? data.Rows.Count : 0;
+
+    // ---- P3 · ORC-227: acciones y exportación ----
+
+    /// <summary>Texto del botón «Crear» contextual de la pestaña activa, o nulo si la pestaña no admite altas.</summary>
+    public string? CreateLabel => CreateLabelFor(_activeTab);
+
+    /// <summary>Indica si la pestaña activa admite altas (Locales, Pisos, Habitaciones y Dispositivos).</summary>
+    public bool CanCreate => CreateLabel is not null;
+
+    /// <summary>Texto del botón «Crear» de una pestaña, o nulo.</summary>
+    public static string? CreateLabelFor(ResourceTab tab) => tab switch
+    {
+        ResourceTab.Sites => "Nuevo local",
+        ResourceTab.Floors => "Nueva planta",
+        ResourceTab.Rooms => "Nueva habitación",
+        ResourceTab.Devices => "Nuevo dispositivo",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Petición de exportación de lo que ve el usuario: pestaña activa, búsqueda y las filas visibles en el orden de la
+    /// tabla (<see cref="ResourceExportRequest.VisibleIds"/>), así CSV/PDF coinciden exactamente con la pantalla.
+    /// </summary>
+    /// <param name="format">Formato.</param>
+    /// <param name="outputFilePath">Ruta del PDF, o nula (CSV).</param>
+    /// <param name="culture">Cultura (ORC-222), o nula para la por defecto («es-ES»).</param>
+    /// <returns>La petición.</returns>
+    public ResourceExportRequest BuildExportRequest(ResourceExportFormat format, string? outputFilePath = null, string? culture = null)
+    {
+        var query = _searchQuery.Trim();
+        var filter = new ResourceFilterDto(_activeTab, query.Length == 0 ? null : query);
+        var ids = _visibleRows.Select(RowId).Where(id => id != Guid.Empty).ToArray();
+        return new ResourceExportRequest(filter, format, outputFilePath, ids, culture);
+    }
+
+    /// <summary>Id estable de una fila (el de <see cref="ResourceExportRequest.VisibleIds"/>; conexiones = puerto origen).</summary>
+    /// <param name="row">DTO de la fila.</param>
+    /// <returns>Id, o <see cref="Guid.Empty"/>.</returns>
+    public static Guid RowId(object row) => row switch
+    {
+        SiteDto s => s.Id.Value,
+        FloorRowDto f => f.Id.Value,
+        RoomRowDto r => r.Id.Value,
+        DeviceRowDto d => d.Id.Value,
+        PortRowDto p => p.Id.Value,
+        ConnectionRowDto c => c.OriginPortId.Value,
+        _ => Guid.Empty,
+    };
+
+    /// <summary>Nombre visible de una fila (mensajes y confirmaciones).</summary>
+    /// <param name="row">DTO de la fila.</param>
+    /// <returns>Nombre.</returns>
+    public static string RowName(object row) => row switch
+    {
+        SiteDto s => s.Name,
+        FloorRowDto f => $"{f.SiteName} · {f.Name}",
+        RoomRowDto r => r.Name,
+        DeviceRowDto d => d.Name,
+        PortRowDto p => $"{p.DeviceName} · {PortText(p.Number)}",
+        ConnectionRowDto c => c.Origin,
+        _ => string.Empty,
+    };
+
+    /// <summary>Pestaña a la que pertenece una fila.</summary>
+    /// <param name="row">DTO de la fila.</param>
+    /// <returns>Pestaña.</returns>
+    public static ResourceTab TabOf(object row) => row switch
+    {
+        SiteDto => ResourceTab.Sites,
+        FloorRowDto => ResourceTab.Floors,
+        RoomRowDto => ResourceTab.Rooms,
+        DeviceRowDto => ResourceTab.Devices,
+        PortRowDto => ResourceTab.Ports,
+        _ => ResourceTab.Connections,
+    };
+
+    /// <summary>
+    /// Acciones aplicables a una fila (<see cref="ResourceRowActions.For"/>), sin las que no tienen sentido para ella: la
+    /// sala reservada <c>DEFAULT</c> nunca se edita, mueve ni borra. Los permisos los aplica la página.
+    /// </summary>
+    /// <param name="row">DTO de la fila.</param>
+    /// <returns>Acciones en orden de menú.</returns>
+    public static IReadOnlyList<ResourceRowAction> ActionsFor(object row)
+    {
+        var actions = ResourceRowActions.For(TabOf(row));
+        if (row is RoomRowDto room && IsReservedRoomName(room.Name))
+        {
+            return actions.Where(a => a is not (ResourceRowAction.Edit or ResourceRowAction.Move or ResourceRowAction.Delete)).ToArray();
+        }
+
+        return actions;
+    }
+
+    /// <summary>Sala reservada <c>DEFAULT</c> (misma regla que <c>RoomEditDialog.IsReservedName</c>).</summary>
+    /// <param name="name">Nombre.</param>
+    /// <returns>Verdadero si es la reservada.</returns>
+    public static bool IsReservedRoomName(string? name) =>
+        string.Equals(name?.Trim(), "DEFAULT", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Fila de equipo cargada (para ir a su rack desde Puertos/Conexiones).</summary>
+    /// <param name="id">Equipo.</param>
+    /// <returns>Fila, o nula.</returns>
+    public DeviceRowDto? FindDevice(DeviceId id) =>
+        _data.TryGetValue(ResourceTab.Devices, out var data) ? data.Rows.OfType<DeviceRowDto>().FirstOrDefault(d => d.Id == id) : null;
+
+    /// <summary>Fila de puerto cargada.</summary>
+    /// <param name="id">Puerto.</param>
+    /// <returns>Fila, o nula.</returns>
+    public PortRowDto? FindPort(PortId id) =>
+        _data.TryGetValue(ResourceTab.Ports, out var data) ? data.Rows.OfType<PortRowDto>().FirstOrDefault(p => p.Id == id) : null;
+
+    /// <summary>Rack sugerido para un alta de equipo: el del primer equipo visible, o nulo.</summary>
+    public RackId? SuggestedRackId => _visibleRows.OfType<DeviceRowDto>().Select(d => (RackId?)d.RackId).FirstOrDefault();
 
     /// <summary>Activa una pestaña.</summary>
     [RelayCommand]

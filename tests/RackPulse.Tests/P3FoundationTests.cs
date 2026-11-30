@@ -262,14 +262,25 @@ public sealed class P3FoundationTests
     }
 
     [Fact]
-    public async Task Stubs_AreRegistered_AndFailWithNotImplemented()
+    public async Task P3Services_AreRegistered_AndBehaveForReal()
     {
+        // P3-B Integración: ya no quedan servicios NotImplemented en RackPulse.Data.
         await using var fx = await SqliteTestFixture.CreateAsync();
+        Assert.NotEmpty(await fx.Get<IOrganizationService>().GetOrganizationsAsync());
         Assert.Empty(await fx.Get<IUserInvitationService>().GetInvitationsAsync());
+
         var move = await fx.Get<IHierarchyMoveService>().MoveRoomToFloorAsync(new RoomId(Guid.NewGuid()), new FloorId(Guid.NewGuid()));
-        Assert.Equal(Contracts.Commands.CommandErrorCode.NotImplemented, move.ErrorCode);
+        Assert.True(move.Failed);
+        Assert.Equal(Contracts.Commands.CommandErrorCode.NotFound, move.ErrorCode);
+        Assert.NotEqual(Contracts.Commands.CommandErrorCode.NotImplemented, move.ErrorCode);
+
+        var naming = await fx.Get<INamingSchemeService>().GetConfigAsync();
+        Assert.NotEmpty(naming.Rules);
+
         var export = await fx.Get<IResourceExportService>().ExportAsync(new ResourceExportRequest(new ResourceFilterDto(ResourceTab.Devices), ResourceExportFormat.Csv));
-        Assert.False(export.Success);
+        Assert.True(export.Success, export.ErrorMessage);
+        Assert.Equal(ResourceExportFormat.Csv, export.Format);
+        Assert.True(export.Content is { Length: > 0 } || export.OutputFilePath is not null);
     }
 
     // =====================================================================================================

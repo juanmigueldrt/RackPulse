@@ -117,27 +117,63 @@
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     IsHitTestVisible="False" />
             </Grid>
-            <Button
+            <!-- P3 · ORC-227: barra de acciones (Crear contextual + exportación de la vista filtrada) -->
+            <StackPanel
                 Grid.Column="1"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
-                Style="{StaticResource RpSubtleButtonStyle}"
-                Click="OnExportCsvClick"
-                ToolTipService.ToolTip="Exportar todos los equipos a CSV (Excel)"
-                AutomationProperties.Name="Exportar CSV">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xEDE1;" />
-                    <TextBlock Text="Exportar CSV" />
-                </StackPanel>
-            </Button>
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    x:Name="CreateButton"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    Click="OnCreateClick"
+                    Visibility="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind ViewModel.CreateLabel, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE710;" />
+                        <TextBlock Text="{x:Bind ViewModel.CreateLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="ExportCsvButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Click="OnExportCsvClick"
+                    ToolTipService.ToolTip="Exportar a CSV (Excel) la pestaña activa con la búsqueda aplicada"
+                    AutomationProperties.Name="Exportar CSV">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                        <TextBlock Text="Exportar CSV" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="ExportPdfButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Click="OnExportPdfClick"
+                    ToolTipService.ToolTip="Exportar a PDF la pestaña activa con la búsqueda aplicada"
+                    AutomationProperties.Name="Exportar PDF">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xEA90;" />
+                        <TextBlock Text="Exportar PDF" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
-        <InfoBar
-            Grid.Row="3"
-            Severity="Error"
-            Title="No se pudieron cargar los recursos"
-            IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+        <StackPanel Grid.Row="3" Spacing="8">
+            <InfoBar
+                Severity="Error"
+                Title="No se pudieron cargar los recursos"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+            <!-- P3 · ORC-227: resultado de acciones (crear, editar, borrar, mover) y exportaciones -->
+            <InfoBar
+                x:Name="ActionInfoBar"
+                IsOpen="False"
+                IsClosable="True"
+                Closed="OnActionInfoBarClosed" />
+        </StackPanel>
 
         <!-- Tabla -->
         <Border

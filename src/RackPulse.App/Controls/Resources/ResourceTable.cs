@@ -228,6 +228,9 @@ public sealed partial class ResourceTable : Grid
     /// <summary>Alto de cada fila.</summary>
     public const double RowHeight = 40;
 
+    /// <summary>Ancho de la columna de acciones por fila (P3 · ORC-227).</summary>
+    public const double ActionsColumnWidth = 40;
+
     private const double CellSpacing = 16;
     private const double UsageBarWidth = 56;
 
@@ -258,6 +261,7 @@ public sealed partial class ResourceTable : Grid
     private int _layoutVersion;
     private Palette? _palette;
     private IReadOnlyList<ResourceColumn>? _effectiveColumns;
+    private Func<object, MenuFlyout?>? _rowMenuFactory;
 
     public ResourceTable()
     {
@@ -323,6 +327,32 @@ public sealed partial class ResourceTable : Grid
         set => SetValue(TableNameProperty, value);
     }
 
+    /// <summary>
+    /// P3 · ORC-227: constructor del menú de acciones de una fila (botón «⋯» al final de la fila y clic derecho). Recibe
+    /// el DTO de la fila y devuelve el menú (o nulo si la fila no tiene acciones). Nulo = tabla de solo lectura (sin
+    /// columna de acciones). La página decide qué acciones y permisos aplican; la tabla solo las presenta.
+    /// </summary>
+    public Func<object, MenuFlyout?>? RowMenuFactory
+    {
+        get => _rowMenuFactory;
+        set
+        {
+            var hadActions = _rowMenuFactory is not null;
+            _rowMenuFactory = value;
+            if (hadActions != (value is not null))
+            {
+                _layoutVersion++;
+                BuildHeader();
+                RefreshRealizedRows();
+            }
+        }
+    }
+
+    /// <summary>P3 · ORC-227: doble clic (o Intro) sobre una fila: la página ejecuta su acción por defecto (ir al detalle).</summary>
+    public event EventHandler<object>? RowInvoked;
+
+    private bool HasRowActions => _rowMenuFactory is not null;
+
     private static Style BuildContainerStyle()
     {
         var style = new Style(typeof(ListViewItem));
@@ -384,6 +414,12 @@ public sealed partial class ResourceTable : Grid
             SetColumn(text, i);
             _header.Children.Add(text);
         }
+
+        if (HasRowActions)
+        {
+            // Columna de acciones sin texto visible (nombre accesible para lectores de pantalla).
+            _header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ActionsColumnWidth) });
+        }
     }
 
     private void RefreshRealizedRows()
@@ -419,6 +455,12 @@ public sealed partial class ResourceTable : Grid
         if (root.Tag is not RowState state || state.Version != _layoutVersion)
         {
             state = BuildRow(root, columns);
+        }
+
+        state.Item = item;
+        if (state.Actions is { } actions)
+        {
+            actions.Tag = item;
         }
 
         root.BorderBrush = palette.Border;
@@ -471,6 +513,24 @@ public sealed partial class ResourceTable : Grid
             root.PointerExited += (_, _) => SetHover(root, false);
             root.PointerCanceled += (_, _) => SetHover(root, false);
             root.PointerCaptureLost += (_, _) => SetHover(root, false);
+
+            // P3 · ORC-227: menú contextual (clic derecho / mantener pulsado) y doble clic = acción por defecto.
+            root.IsDoubleTapEnabled = true;
+            root.RightTapped += (_, e) =>
+            {
+                if (root.Tag is RowState { Item: { } row } && ShowRowMenu(root, row, e.GetPosition(root)))
+                {
+                    e.Handled = true;
+                }
+            };
+            root.DoubleTapped += (_, e) =>
+            {
+                if (root.Tag is RowState { Item: { } row })
+                {
+                    e.Handled = true;
+                    RowInvoked?.Invoke(this, row);
+                }
+            };
         }
 
         root.Children.Clear();
@@ -497,9 +557,78 @@ public sealed partial class ResourceTable : Grid
             cells[i] = cell;
         }
 
-        var state = new RowState(_layoutVersion, cells) { Hovered = hovered };
+        Button? actions = null;
+        if (HasRowActions)
+        {
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ActionsColumnWidth) });
+            actions = CreateActionsButton();
+            SetColumn(actions, count);
+            root.Children.Add(actions);
+        }
+
+        var state = new RowState(_layoutVersion, cells) { Hovered = hovered, Actions = actions };
         root.Tag = state;
         return state;
+    }
+
+    /// <summary>Botón «⋯» de acciones de fila (FontIcon de 14 px: no usa PathIcon, así que no necesita Viewbox).</summary>
+    private Button CreateActionsButton()
+    {
+        var button = new Button
+        {
+            Width = 32,
+            Height = 28,
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new FontIcon { Glyph = "\uE712", FontSize = 14 },
+        };
+        if (AppStyle("RpSubtleButtonStyle") is { } subtle)
+        {
+            button.Style = subtle;
+        }
+
+        ToolTipService.SetToolTip(button, "Acciones");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, "Acciones de la fila");
+        button.Click += (sender, _) =>
+        {
+            if (sender is Button { Tag: { } row } b)
+            {
+                ShowRowMenu(b, row, null);
+            }
+        };
+        return button;
+    }
+
+    /// <summary>Pide el menú a <see cref="RowMenuFactory"/> y lo abre junto a <paramref name="target"/>.</summary>
+    private bool ShowRowMenu(FrameworkElement target, object row, Windows.Foundation.Point? position)
+    {
+        if (_rowMenuFactory?.Invoke(row) is not { } menu || menu.Items.Count == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (position is { } p)
+            {
+                menu.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = p });
+            }
+            else
+            {
+                menu.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+                {
+                    Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight,
+                });
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"ResourceTable.ShowRowMenu: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>Celda «Responsable»: nombre + marca sutil si es heredado (tooltip con el texto completo).</summary>
@@ -598,6 +727,12 @@ public sealed partial class ResourceTable : Grid
         public FrameworkElement[] Cells { get; } = cells;
 
         public bool Hovered { get; set; }
+
+        /// <summary>DTO pintado ahora mismo en la fila (contenedores reciclados).</summary>
+        public object? Item { get; set; }
+
+        /// <summary>Botón de acciones de la fila, o nulo en tablas de solo lectura.</summary>
+        public Button? Actions { get; init; }
     }
 
     private sealed record UsageParts(Border Track, Border Fill, TextBlock Label);
