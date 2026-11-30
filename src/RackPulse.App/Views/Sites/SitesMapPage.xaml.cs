@@ -320,7 +320,7 @@ public sealed partial class SitesMapPage : Page
             return;
         }
 
-        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "edit-site" or "delete").ToList();
+        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "edit-site" or "delete" or "move-site" or "move-floor" or "move-room").ToList();
         foreach (var gatedItem in gated)
         {
             // Deshabilitados hasta confirmar el permiso (evita un clic antes de que llegue la respuesta).
@@ -336,14 +336,18 @@ public sealed partial class SitesMapPage : Page
     private async Task ApplyActionsGateAsync(IReadOnlyList<MenuFlyoutItem> items, SiteCardItem target)
     {
         bool allowed;
+        bool canManageOrganizations;
         try
         {
             allowed = await _gate.CanAsync(Permission.EditRacks, ResourceScopeTarget.Of(target.Id));
+            // P3 · ORC-223: mover un local de organización exige además gestionar usuarios/organizaciones.
+            canManageOrganizations = allowed && await _gate.CanAsync(Permission.ManageUsers, ResourceScopeTarget.Organization);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"SitesMapPage: comprobación de permisos fallida: {ex.Message}");
             allowed = false;
+            canManageOrganizations = false;
         }
 
         if (!ReferenceEquals(_actionsTarget, target))
@@ -353,14 +357,27 @@ public sealed partial class SitesMapPage : Page
 
         foreach (var item in items)
         {
-            item.IsEnabled = allowed;
+            // P3 · ORC-223: requisitos estructurales de los movimientos (plantas en el local / otro local destino).
+            var (structural, structuralReason) = item.Tag switch
+            {
+                "move-floor" when !target.HasFloors => (false, "Este local no tiene plantas que mover."),
+                "move-floor" when !ViewModel.HasOtherSites(target.Id) => (false, "No hay otro local al que mover la planta."),
+                "move-room" when !target.HasFloors => (false, "Este local no tiene plantas ni salas que mover."),
+                _ => (true, (string?)null),
+            };
+            var permitted = item.Tag is "move-site" ? canManageOrganizations : allowed;
+            item.IsEnabled = permitted && structural;
             var action = item.Tag switch
             {
                 "delete" => "eliminar este local",
                 "edit-site" => "editar este local",
+                "move-site" => "mover este local a otra organización",
+                "move-floor" => "mover plantas de este local",
+                "move-room" => "mover salas de este local",
                 _ => "editar las notas de este local",
             };
-            ToolTipService.SetToolTip(item, allowed ? null : _gate.DeniedReason(Permission.EditRacks, action));
+            var required = item.Tag is "move-site" && allowed ? Permission.ManageUsers : Permission.EditRacks;
+            ToolTipService.SetToolTip(item, !permitted ? _gate.DeniedReason(required, action) : structuralReason);
         }
     }
 
@@ -441,6 +458,76 @@ public sealed partial class SitesMapPage : Page
             await ViewModel.LoadCommand.ExecuteAsync(null); // SitesChanged → MapHost.SetSites: el marcador desaparece.
             await _gate.RefreshAsync();
         }
+    }
+
+    // ===================== P3 · ORC-223: mover local / planta / sala a otro padre =====================
+
+    private async void MoveSiteItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "mover este local")
+            || !await _gate.EnsureAsync(this, Permission.ManageUsers, ResourceScopeTarget.Organization, "mover locales a otra organización"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.MoveSiteAsync(this, PdfInfoBar, item.Site) is not null)
+        {
+            // El local suele salir de la organización activa: recarga sin intentar enfocarlo.
+            _tooltip?.CloseNow();
+            if (ReferenceEquals(ViewModel.SelectedSite, item))
+            {
+                ViewModel.SelectedSite = null;
+            }
+
+            _actionsTarget = null;
+            await ReloadAfterMoveAsync(item.Id);
+        }
+    }
+
+    private async void MoveFloorItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "mover plantas de este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.MoveFloorFromSiteAsync(this, PdfInfoBar, item.Id) is { } result)
+        {
+            await ReloadAfterMoveAsync(new SiteId(result.ToParentId));
+            AddOpenPlanAction(new SiteId(result.ToParentId), new FloorId(result.MovedId));
+        }
+    }
+
+    private async void MoveRoomItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "mover salas de este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.MoveRoomFromSiteAsync(this, PdfInfoBar, item.Id) is { } result)
+        {
+            var floorId = new FloorId(result.ToParentId);
+            await ReloadAfterMoveAsync(item.Id);
+            AddOpenPlanAction(item.Id, floorId);
+        }
+    }
+
+    /// <summary>Recarga lista y mapa tras un movimiento (recuentos de plantas/racks/rosetas) y enfoca el local si sigue visible.</summary>
+    private async Task ReloadAfterMoveAsync(SiteId focusSiteId)
+    {
+        ViewModel.SearchText = string.Empty;
+        await ViewModel.LoadCommand.ExecuteAsync(null);
+        if (ViewModel.Sites.FirstOrDefault(s => s.Id == focusSiteId) is { } card)
+        {
+            ViewModel.FocusSiteCommand.Execute(card);
+            SitesList.ScrollIntoView(card);
+        }
+
+        await _gate.RefreshAsync();
     }
 
     /// <summary>Copia texto al portapapeles de Windows; muestra el error en la InfoBar si falla.</summary>

@@ -356,6 +356,108 @@ public static class SiteStructurePresenter
             $"No se puede {verb} la sala {RoomEditDialog.ReservedDefaultName}: recoge los racks y rosetas sin sala de la planta.");
     }
 
+    // ===================== P3 · ORC-223: mover a otro padre (delegan en HierarchyMovePresenter) =====================
+
+    /// <summary>
+    /// Mueve una sala a otra planta (<see cref="MoveToParentDialog"/>). La sala <c>DEFAULT</c> no se mueve. El llamador
+    /// comprueba antes <c>EditRacks</c> sobre la sala; el servicio lo comprueba también sobre la planta destino.
+    /// </summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema).</param>
+    /// <param name="infoBar">InfoBar de la página para el resultado, o nulo.</param>
+    /// <param name="room">Sala a mover.</param>
+    /// <returns>El impacto aplicado, o nulo si se canceló o falló.</returns>
+    public static async Task<HierarchyMoveResultDto?> MoveRoomAsync(FrameworkElement owner, InfoBar? infoBar, RoomDto room)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.IsDefault || RoomEditDialog.IsReservedName(room.Name))
+        {
+            ShowDefaultProtected(infoBar, "mover");
+            return null;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(infoBar);
+            return null;
+        }
+
+        return await presenter.MoveRoomAsync(owner, infoBar, room).ConfigureAwait(true);
+    }
+
+    /// <summary>Elige una sala (no DEFAULT) del local y la mueve a otra planta.</summary>
+    /// <param name="owner">Elemento de la página.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <param name="siteId">Local de origen.</param>
+    /// <returns>El impacto aplicado, o nulo.</returns>
+    public static async Task<HierarchyMoveResultDto?> MoveRoomFromSiteAsync(FrameworkElement owner, InfoBar? infoBar, SiteId siteId)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(infoBar);
+            return null;
+        }
+
+        return await presenter.MoveRoomFromSiteAsync(owner, infoBar, siteId).ConfigureAwait(true);
+    }
+
+    /// <summary>Mueve una planta a otro local. El llamador comprueba antes <c>EditRacks</c> sobre la planta.</summary>
+    /// <param name="owner">Elemento de la página.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <param name="floor">Planta a mover.</param>
+    /// <returns>El impacto aplicado, o nulo.</returns>
+    public static async Task<HierarchyMoveResultDto?> MoveFloorAsync(FrameworkElement owner, InfoBar? infoBar, FloorDto floor)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(floor);
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(infoBar);
+            return null;
+        }
+
+        return await presenter.MoveFloorAsync(owner, infoBar, floor).ConfigureAwait(true);
+    }
+
+    /// <summary>Elige una planta del local y la mueve a otro local.</summary>
+    /// <param name="owner">Elemento de la página.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <param name="siteId">Local de origen.</param>
+    /// <returns>El impacto aplicado, o nulo.</returns>
+    public static async Task<HierarchyMoveResultDto?> MoveFloorFromSiteAsync(FrameworkElement owner, InfoBar? infoBar, SiteId siteId)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(infoBar);
+            return null;
+        }
+
+        return await presenter.MoveFloorFromSiteAsync(owner, infoBar, siteId).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Mueve un local a otra organización. El llamador comprueba antes <c>EditRacks</c> sobre el local y
+    /// <c>ManageUsers</c> sobre la organización.
+    /// </summary>
+    /// <param name="owner">Elemento de la página.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <param name="site">Local a mover.</param>
+    /// <returns>El impacto aplicado, o nulo.</returns>
+    public static async Task<HierarchyMoveResultDto?> MoveSiteAsync(FrameworkElement owner, InfoBar? infoBar, SiteDto site)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(site);
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(infoBar);
+            return null;
+        }
+
+        return await presenter.MoveSiteAsync(owner, infoBar, site).ConfigureAwait(true);
+    }
+
     // ===================== P2 · ORC-216: notas y borrado de local desde su tarjeta =====================
 
     /// <summary>

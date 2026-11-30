@@ -188,6 +188,17 @@ public sealed partial class SitesMapViewModel : ObservableObject
     /// <summary>Busca un local cargado por id (tooltip).</summary>
     public SiteDto? FindSite(SiteId id) => _all.FirstOrDefault(s => s.Id == id)?.Site;
 
+    /// <summary>
+    /// P3 · ORC-223: indica si hay algún otro local cargado (incluidos los ocultos por el filtro) al que mover una planta
+    /// de <paramref name="id"/>.
+    /// </summary>
+    /// <param name="id">Local de origen.</param>
+    /// <returns>Verdadero si existe otro local destino.</returns>
+    public bool HasOtherSites(SiteId id) => _all.Any(s => s.Id != id);
+
+    /// <summary>P3 · ORC-223: indica si algún local cargado tiene plantas (destinos de «Mover sala»).</summary>
+    public bool AnySiteHasFloors => _all.Any(s => s.HasFloors);
+
     [RelayCommand]
     private async Task LoadAsync()
     {

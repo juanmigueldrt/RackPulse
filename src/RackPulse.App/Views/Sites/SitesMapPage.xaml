@@ -58,6 +58,24 @@
                     <FontIcon Glyph="&#xE70F;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <!--  P3 · ORC-223: mover a otro padre (EditRacks sobre el local; el local además ManageUsers).  -->
+            <MenuFlyoutSeparator />
+            <MenuFlyoutItem Click="MoveSiteItem_Click" Tag="move-site" Text="Mover local a otra organización…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE8AB;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Click="MoveFloorItem_Click" Tag="move-floor" Text="Mover planta a otro local…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE8A1;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Click="MoveRoomItem_Click" Tag="move-room" Text="Mover sala a otra planta…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE80F;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutSeparator />
             <MenuFlyoutItem Click="DeleteSiteItem_Click" Tag="delete" Text="Eliminar local…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Foreground="{ThemeResource RpLinkDownBrush}" Glyph="&#xE74D;" />

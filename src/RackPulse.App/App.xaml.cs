@@ -109,6 +109,8 @@ public partial class App : Application
         services.AddTransient<SettingsViewModel>();          // ORC-191
         services.AddTransient<BillingViewModel>();           // ORC-191
         services.AddTransient<OrganizationsViewModel>();     // P3 · ORC-229
+        services.AddTransient<RackPulse.App.Services.HierarchyMovePresenter>();               // P3 · ORC-223
+        services.AddTransient<RackPulse.App.ViewModels.Settings.NamingSchemeSettingsViewModel>(); // P3 · ORC-224
 
         // P2 · ORC-213: exportación CSV desde las páginas de listado.
         services.AddSingleton<CsvExportUiHelper>();
