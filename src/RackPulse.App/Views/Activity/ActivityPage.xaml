@@ -163,10 +163,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Cabecera: título, subtítulo y contador total -->
-        <Grid>
+        <!-- Cabecera: título, subtítulo, «Exportar CSV» y contador total -->
+        <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Spacing="4">
@@ -180,8 +181,21 @@
                         Text="Auditoría de cambios" />
                 </StackPanel>
             </StackPanel>
-            <Border
+            <Button
                 Grid.Column="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Style="{StaticResource RpSubtleButtonStyle}"
+                Click="OnExportCsvClick"
+                ToolTipService.ToolTip="Exportar el registro de actividad completo a CSV (máx. 10.000 filas)"
+                AutomationProperties.Name="Exportar CSV">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                    <TextBlock Text="Exportar CSV" />
+                </StackPanel>
+            </Button>
+            <Border
+                Grid.Column="2"
                 Padding="16,8"
                 VerticalAlignment="Bottom"
                 Style="{StaticResource RpCardStyle}">

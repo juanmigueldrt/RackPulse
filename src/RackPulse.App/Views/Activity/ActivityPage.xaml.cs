@@ -2,7 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Activity;
+using RackPulse.Contracts.Export;
 
 namespace RackPulse.App.Views.Activity;
 
@@ -25,6 +27,10 @@ public sealed partial class ActivityPage : Page
         base.OnNavigatedTo(e);
         await ViewModel.LoadCommand.ExecuteAsync(null);
     }
+
+    /// <summary>Exporta el registro de actividad completo (sin filtros, máx. 10.000 filas) a CSV (ORC-213).</summary>
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.ActivityLog);
 
     private async void OnPreviousClick(object sender, RoutedEventArgs e) =>
         await ViewModel.PreviousPageCommand.ExecuteAsync(null);

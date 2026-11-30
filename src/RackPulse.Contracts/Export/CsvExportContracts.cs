@@ -46,7 +46,10 @@ public sealed record CsvExportOptions(int MaxRows = CsvExportOptions.DefaultMaxR
 /// <param name="Truncated">Había más filas que <see cref="CsvExportOptions.MaxRows"/>.</param>
 public sealed record CsvExportResult(byte[] Content, string SuggestedFileName, int RowCount, bool Truncated);
 
-/// <summary>Exportación CSV de los listados principales (ORC-213). Solo lectura: no registra Actividad ni pide permisos de edición.</summary>
+/// <summary>
+/// Exportación CSV de los listados principales (ORC-213). Solo lectura sobre los datos: no pide permisos de edición; la
+/// implementación puede anotar la exportación en Actividad de forma best-effort (si falla, la exportación no se interrumpe).
+/// </summary>
 public interface ICsvExportService
 {
     /// <summary>Exporta un listado completo a CSV.</summary>

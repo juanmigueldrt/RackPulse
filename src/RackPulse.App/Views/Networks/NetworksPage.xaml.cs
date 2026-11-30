@@ -7,6 +7,7 @@ using RackPulse.App.Controls.Networks;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Networks;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Networks;
@@ -35,6 +36,10 @@ public sealed partial class NetworksPage : Page
     }
 
     private async void OnNewNetworkClick(object sender, RoutedEventArgs e) => await ShowEditorAsync(null);
+
+    /// <summary>Exporta todas las redes LAN/VLAN a CSV (ORC-213).</summary>
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Vlans);
 
     private async void OnEditClick(object sender, RoutedEventArgs e)
     {

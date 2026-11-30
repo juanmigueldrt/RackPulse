@@ -93,6 +93,9 @@ public partial class App : Application
         services.AddTransient<SettingsViewModel>();          // ORC-191
         services.AddTransient<BillingViewModel>();           // ORC-191
 
+        // P2 · ORC-213: exportación CSV desde las páginas de listado.
+        services.AddSingleton<CsvExportUiHelper>();
+
         return services.BuildServiceProvider();
     }
 

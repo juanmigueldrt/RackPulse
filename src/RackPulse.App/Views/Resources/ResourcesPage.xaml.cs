@@ -3,9 +3,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Resources;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Resources;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Export;
 using static RackPulse.App.Controls.Resources.ResourceColumn;
 using Vm = RackPulse.App.ViewModels.Resources.ResourcesViewModel;
 
@@ -156,6 +158,10 @@ public sealed partial class ResourcesPage : Page
         base.OnNavigatedTo(e);
         await ViewModel.LoadCommand.ExecuteAsync(null);
     }
+
+    /// <summary>Exporta todos los equipos (pestaña Dispositivos) a CSV (ORC-213).</summary>
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Resources);
 
     private void OnTabClick(object sender, RoutedEventArgs e)
     {

@@ -9,6 +9,7 @@ using RackPulse.App.ViewModels.Users;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Users;
@@ -220,6 +221,10 @@ public sealed partial class UsersPage : Page
     // =================================================================================================
     // Alta, edición y baja
     // =================================================================================================
+
+    /// <summary>Exporta todos los usuarios a CSV (ORC-213; nunca incluye contraseñas ni hashes).</summary>
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Users);
 
     private async void AddUser_Click(object sender, RoutedEventArgs e)
     {

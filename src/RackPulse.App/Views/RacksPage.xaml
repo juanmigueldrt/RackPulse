@@ -163,19 +163,32 @@
                     VerticalAlignment="Bottom"
                     Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
             </StackPanel>
-            <!-- ORC-198: alta real con IRackCommandService. Clic derecho en una tarjeta: editar / eliminar. -->
-            <Button
-                Grid.Column="1"
-                Style="{StaticResource RpPrimaryButtonStyle}"
-                VerticalAlignment="Bottom"
-                x:Name="NewRackButton"
-                Click="NewRackButton_Click"
-                AutomationProperties.Name="Nuevo rack">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon FontSize="12" Glyph="&#xE710;" />
-                    <TextBlock Text="Nuevo rack" />
-                </StackPanel>
-            </Button>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                <!-- P2 · ORC-213: exportación CSV del listado de racks. -->
+                <Button
+                    x:Name="ExportCsvButton"
+                    VerticalAlignment="Bottom"
+                    Click="OnExportCsvClick"
+                    ToolTipService.ToolTip="Exportar el listado de racks a CSV"
+                    AutomationProperties.Name="Exportar CSV">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xEDE1;" />
+                        <TextBlock Text="Exportar CSV" />
+                    </StackPanel>
+                </Button>
+                <!-- ORC-198: alta real con IRackCommandService. Clic derecho en una tarjeta: editar / eliminar. -->
+                <Button
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    VerticalAlignment="Bottom"
+                    x:Name="NewRackButton"
+                    Click="NewRackButton_Click"
+                    AutomationProperties.Name="Nuevo rack">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE710;" />
+                        <TextBlock Text="Nuevo rack" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />

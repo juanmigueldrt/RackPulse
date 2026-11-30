@@ -7,6 +7,7 @@ using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
 
@@ -62,6 +63,10 @@ public sealed partial class RacksPage : Page
             await PdfExportPresenter.ExportAsync(StatusInfoBar, null, PdfReportScopeKind.Rack, item.Rack.Id.Value, item.Rack.Name);
         }
     }
+
+    // P2 · ORC-213: listado de racks a CSV.
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Racks);
 
     private void NewRackButton_Click(object sender, RoutedEventArgs e) => _ = EditRackAsync(null);
 

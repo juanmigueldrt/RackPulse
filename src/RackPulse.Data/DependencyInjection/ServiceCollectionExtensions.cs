@@ -140,6 +140,9 @@ public static class ServiceCollectionExtensions
 
         // P1 · ORC-209: informes PDF (QuestPDF + QRCoder) de local, planta, sala y rack.
         services.TryAddSingleton<IPdfReportService, PdfReportService>();
+
+        // P2 · ORC-213: exportación CSV de listados (Recursos, Racks, VLAN, WLAN, Usuarios, Actividad).
+        services.TryAddSingleton<ICsvExportService, SqliteCsvExportService>();
         return services;
     }
 
