@@ -68,7 +68,8 @@ internal sealed partial class AutoVerifyRunner
         {
             var row = panel.RowsByKey.TryGetValue(item.Key, out var border) ? border : null;
             var icon = FindDescendant<PathIcon>(row, _ => true);
-            var viewbox = icon is null ? null : VisualTreeHelper.GetParent(icon) as Viewbox;
+            // El Viewbox de WinUI inserta un Border interno (escala) entre él y su hijo: se busca el ancestro más cercano.
+            var viewbox = icon is null ? null : FindAncestorViewbox(icon, row);
             var width = viewbox?.ActualWidth ?? icon?.ActualWidth ?? double.NaN;
             var height = viewbox?.ActualHeight ?? icon?.ActualHeight ?? double.NaN;
             var small = double.IsFinite(width) && width < Orc236IconLimit && double.IsFinite(height) && height < Orc236IconLimit;
@@ -91,6 +92,13 @@ internal sealed partial class AutoVerifyRunner
 
         var kindsOk = items.Count == 8
             && items.All(i => i.EndpointKind is { } k && expectedKinds.Contains(k) && i.NamingCategory == Contracts.Naming.NamingCategory.ForEndpoint(k));
+        // La captura (posterior al check) debe mostrar el grupo: se desplaza la paleta hasta su cabecera.
+        if (panel.GroupHeaders.FirstOrDefault(h => h.Group == groupName).Header is { } hospitalityHeader)
+        {
+            hospitalityHeader.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0, AnimationDesired = false });
+            await DelayAsync(300);
+        }
+
         Log($"ORC-236 paleta: grupo «{groupName}» {(headerFound ? "visible" : "ausente")}, {items.Count} entradas, iconos OK={allIconsOk}");
         return new Dictionary<string, object?>
         {
@@ -160,5 +168,20 @@ internal sealed partial class AutoVerifyRunner
             ["siteOk"] = siteOk,
             ["pass"] = legacyKept && newPresent && noDuplicates && roomLabelsOk && unknownKept && siteOk,
         };
+    }
+
+    /// <summary>Viewbox ancestro de <paramref name="element"/> sin salir de <paramref name="boundary"/> (ORC-236).</summary>
+    private static Viewbox? FindAncestorViewbox(DependencyObject element, DependencyObject? boundary)
+    {
+        for (var current = VisualTreeHelper.GetParent(element); current is not null && !ReferenceEquals(current, boundary);
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is Viewbox viewbox)
+            {
+                return viewbox;
+            }
+        }
+
+        return null;
     }
 }

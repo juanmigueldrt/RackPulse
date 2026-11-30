@@ -16,7 +16,7 @@ namespace RackPulse.App.Diagnostics;
 
 /// <summary>
 /// ORC-238 · Atajos básicos del editor (A, Espacio y su supresión en campos de texto) y Deshacer/Rehacer transaccional.
-/// Se invoca desde <c>CaptureTourAsync</c> (tema oscuro). El check de historial gira una sala +30° de verdad y la deja
+/// Se invoca desde <c>CaptureTourAsync</c> (tema oscuro). El check de historial gira una sala de verdad (+30° u otro ángulo sin solape) y la deja
 /// exactamente como estaba (Deshacer final verificado por huella): la BD demo queda intacta.
 /// </summary>
 internal sealed partial class AutoVerifyRunner
@@ -28,7 +28,7 @@ internal sealed partial class AutoVerifyRunner
     {
         await UiCheckAsync("ui-orc238-shortcuts", "ORC-238 · Atajos: A = Seleccionar, Espacio = Mano, suprimidos en campos de texto",
             PageKeys.FloorPlanEditor, floorPlanEditorParameter, 1500, CheckOrc238ShortcutsAsync);
-        await UiCheckAsync("ui-orc238-undo-redo", "ORC-238 · Deshacer/Rehacer transaccional (giro +30°, BD demo intacta)",
+        await UiCheckAsync("ui-orc238-undo-redo", "ORC-238 · Deshacer/Rehacer transaccional (giro real sin solape, BD demo intacta)",
             PageKeys.FloorPlanEditor, floorPlanEditorParameter, 1500, CheckOrc238UndoRedoAsync);
     }
 
@@ -144,27 +144,28 @@ internal sealed partial class AutoVerifyRunner
             page.ViewModel.ClearHistory();
             await WaitUntilAsync(() => page.RoomSelection.Selection.Plan is not null, 4000);
 
-            // Una sala cuyo giro de +30° no solape con ninguna otra (sin diálogo de solape).
-            var room = ctx.Plan.Rooms
-                .Where(r => !r.IsDefault && r.Outline.Count >= 3)
-                .FirstOrDefault(r =>
-                {
-                    var pivot = RoomRotationPivot(r);
-                    return FloorPlanEditorPage.PredictRotationOverlaps(ctx.Plan, new[] { r.Id }, 30, pivot).Count == 0;
-                });
-            if (room is null)
+            // Una sala y un ángulo cuyo giro no solape con ninguna otra (sin diálogo de solape). En la planta demo las salas
+            // son contiguas, así que +30° suele solapar: se prueban otros ángulos (180° deja un rectángulo en su huella).
+            var candidates = ctx.Plan.Rooms.Where(r => !r.IsDefault && r.Outline.Count >= 3).ToArray();
+            var choice = Orc238RotationAngles
+                .SelectMany(angle => candidates.Select(r => (Room: r, Angle: angle)))
+                .FirstOrDefault(c => FloorPlanEditorPage.PredictRotationOverlaps(
+                    ctx.Plan, new[] { c.Room.Id }, c.Angle, RoomRotationPivot(c.Room)).Count == 0);
+            if (choice.Room is null)
             {
-                result["reason"] = "No hay ninguna sala que gire +30° sin solapar.";
+                result["reason"] = "No hay ninguna sala que gire sin solapar en ninguno de los ángulos probados.";
                 result["pass"] = false;
                 return result;
             }
 
+            var room = choice.Room;
             result["room"] = room.Name;
+            result["angle"] = choice.Angle;
             page.RoomSelection.Selection.Set(new[] { room.Id });
             await PerfSweepButton.NextFrameAsync();
 
-            // 1) Giro +30° persistido por el flujo rastreado del editor.
-            await page.RotateSelectionAsync(30);
+            // 1) Giro persistido por el flujo rastreado del editor.
+            await page.RotateSelectionAsync(choice.Angle);
             await WaitUntilAsync(() => page.ViewModel.History.CanUndo, 8000);
             await PerfSweepButton.NextFrameAsync();
             var rotated = await commands.CaptureFloorPlanSnapshotAsync(floorId);
@@ -239,6 +240,9 @@ internal sealed partial class AutoVerifyRunner
     }
 
     /// <summary>Pivote por defecto del giro de una sala (centroide común de la selección de una sala).</summary>
+    /// <summary>Ángulos probados (en orden) para el giro reversible del check de Deshacer/Rehacer.</summary>
+    private static readonly double[] Orc238RotationAngles = { 30, -30, 15, -15, 45, -45, 90, -90, 180 };
+
     private static PlanPoint RoomRotationPivot(RoomDto room) =>
         RackPulse.Core.Geometry.RoomRotationMath.GroupPivot(new[] { room });
 }
