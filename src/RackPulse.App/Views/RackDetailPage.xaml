@@ -121,6 +121,20 @@
                         <TextBlock Text="Exportar PDF" />
                     </StackPanel>
                 </Button>
+                <!-- P2 · ORC-214: lista de materiales (BOM) del rack con exportación CSV. -->
+                <Button
+                    x:Name="ShowBomButton"
+                    Style="{StaticResource ZoomButtonStyle}"
+                    FontFamily="{StaticResource RpFontFamily}"
+                    Padding="10,0"
+                    Click="OnShowRackBomClick"
+                    ToolTipService.ToolTip="Lista de materiales de este rack"
+                    AutomationProperties.Name="Lista de materiales">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontSize="12" Glyph="&#xE8FD;" Foreground="{ThemeResource RpAccentBrush}" />
+                        <TextBlock Text="Materiales" />
+                    </StackPanel>
+                </Button>
                 <Button
                     x:Name="RackMoreButton"
                     Style="{StaticResource ZoomButtonStyle}"

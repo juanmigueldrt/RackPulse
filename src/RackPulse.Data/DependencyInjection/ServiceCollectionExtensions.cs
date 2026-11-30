@@ -143,6 +143,9 @@ public static class ServiceCollectionExtensions
 
         // P2 · ORC-213: exportación CSV de listados (Recursos, Racks, VLAN, WLAN, Usuarios, Actividad).
         services.TryAddSingleton<ICsvExportService, SqliteCsvExportService>();
+
+        // P2 · ORC-214: lista de materiales (BOM) del rack y su CSV.
+        services.TryAddSingleton<IRackBomService, SqliteRackBomService>();
         return services;
     }
 

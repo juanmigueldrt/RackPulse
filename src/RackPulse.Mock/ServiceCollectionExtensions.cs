@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.Mock;
@@ -38,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataExchangeService, MockDataExchangeService>();
         services.AddSingleton<IBillingService, MockBillingService>();
         services.AddSingleton<ICsvExportService, MockCsvExportService>();   // P2 · ORC-213
+        services.AddSingleton<IRackBomService, MockRackBomService>();       // P2 · ORC-214
         return services;
     }
 }
