@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Geocoding;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Security;
@@ -146,6 +147,9 @@ public static class ServiceCollectionExtensions
 
         // P2 · ORC-214: lista de materiales (BOM) del rack y su CSV.
         services.TryAddSingleton<IRackBomService, SqliteRackBomService>();
+
+        // P2 · ORC-217: geocodificación de direcciones con Nominatim/OSM (factory: evita ambigüedad de constructores).
+        services.TryAddSingleton<IGeocodingService>(_ => new RackPulse.Data.Geocoding.NominatimGeocodingService());
         return services;
     }
 

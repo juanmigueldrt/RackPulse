@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Geocoding;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Services;
 
@@ -40,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBillingService, MockBillingService>();
         services.AddSingleton<ICsvExportService, MockCsvExportService>();   // P2 · ORC-213
         services.AddSingleton<IRackBomService, MockRackBomService>();       // P2 · ORC-214
+        services.AddSingleton<IGeocodingService, MockGeocodingService>();   // P2 · ORC-217
         return services;
     }
 }

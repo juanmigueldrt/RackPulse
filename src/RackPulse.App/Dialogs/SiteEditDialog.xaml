@@ -4,6 +4,7 @@
     x:Class="RackPulse.App.Dialogs.SiteEditDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RackPulse.App.Dialogs"
     Title="Nuevo local"
     Background="{ThemeResource RpSurfaceBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}"
@@ -73,6 +74,90 @@
                     PlaceholderText="Madrid, España" />
             </StackPanel>
 
+            <!--  P2 · ORC-217: búsqueda de dirección con Nominatim / OpenStreetMap; al elegir rellena latitud y longitud.  -->
+            <Border
+                Padding="12"
+                Background="{ThemeResource RpElevatedBrush}"
+                BorderBrush="{ThemeResource RpBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6">
+                <StackPanel Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            VerticalAlignment="Center"
+                            FontSize="14"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Glyph="&#xE707;" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource FieldLabelStyle}"
+                            Text="Buscar dirección (OpenStreetMap)" />
+                        <ProgressRing
+                            x:Name="GeoProgress"
+                            Grid.Column="2"
+                            Width="16"
+                            Height="16"
+                            IsActive="False" />
+                    </Grid>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="GeoQueryBox"
+                            AutomationProperties.Name="Dirección a buscar en OpenStreetMap"
+                            KeyDown="OnGeoQueryKeyDown"
+                            MaxLength="200"
+                            PlaceholderText="Calle, número, ciudad… (vacío = usar Dirección y Ciudad)" />
+                        <Button
+                            x:Name="GeoSearchButton"
+                            Grid.Column="1"
+                            AutomationProperties.Name="Buscar dirección"
+                            Click="OnGeoSearchClick"
+                            Content="Buscar"
+                            Style="{StaticResource RpSubtleButtonStyle}" />
+                    </Grid>
+                    <ListView
+                        x:Name="GeoResultsList"
+                        MaxHeight="168"
+                        AutomationProperties.Name="Resultados de la búsqueda de dirección"
+                        IsItemClickEnabled="True"
+                        ItemClick="OnGeoResultClick"
+                        SelectionMode="Single"
+                        Visibility="Collapsed">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:GeocodingResultItem">
+                                <StackPanel Padding="0,4" Spacing="2">
+                                    <TextBlock
+                                        MaxLines="1"
+                                        Style="{StaticResource RpBodyTextStyle}"
+                                        Text="{x:Bind Title}"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTipService.ToolTip="{x:Bind Result.DisplayName}" />
+                                    <TextBlock
+                                        FontSize="11"
+                                        MaxLines="1"
+                                        Style="{StaticResource RpCaptionTextStyle}"
+                                        Text="{x:Bind Coordinates}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <InfoBar
+                        x:Name="GeoStatusBar"
+                        IsClosable="True"
+                        Severity="Informational" />
+                </StackPanel>
+            </Border>
+
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -105,7 +190,7 @@
                 Margin="0,-10,0,0"
                 FontSize="11"
                 Style="{StaticResource RpCaptionTextStyle}"
-                Text="Opcionales. Sin coordenadas el local se sitúa en el centro por defecto del mapa (Madrid)."
+                Text="Opcionales. Búscalas arriba o escríbelas a mano. Sin coordenadas el local se sitúa en el centro por defecto del mapa (Madrid)."
                 TextWrapping="WrapWholeWords" />
 
             <StackPanel Spacing="6">

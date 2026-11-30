@@ -1,7 +1,11 @@
+using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Geocoding;
 
 namespace RackPulse.App.Dialogs;
 
@@ -9,6 +13,9 @@ namespace RackPulse.App.Dialogs;
 /// Alta de local (P1 · ORC-207) con <see cref="ISiteCommandService.CreateSiteAsync"/>. Los errores de validación y los
 /// del <see cref="CommandResult"/> (incluido <c>Forbidden</c>) se muestran en la InfoBar sin cerrar el diálogo; con
 /// éxito el local queda en <see cref="Created"/>. El llamador fija <see cref="ContentDialog.XamlRoot"/>.
+/// P2 · ORC-217: bloque «Buscar dirección (OpenStreetMap)» con <see cref="IGeocodingService"/>; al elegir un resultado
+/// rellena latitud, longitud y (si estaba vacía o la puso una búsqueda anterior) la dirección. Sin red o sin resultados
+/// muestra un aviso no bloqueante y las coordenadas siguen editándose a mano.
 /// </summary>
 public sealed partial class SiteEditDialog : ContentDialog
 {
@@ -17,13 +24,20 @@ public sealed partial class SiteEditDialog : ContentDialog
 
     private static readonly string[] Statuses = { "Operativo", "En obra", "Planificado", "Inactivo" };
 
+    private const int GeoResultLimit = 6;
+
     private readonly ISiteCommandService _commands;
+    private readonly IGeocodingService? _geocoding;
+    private CancellationTokenSource? _geoCts;
+    private string? _autoFilledAddress;
 
     /// <param name="commands">Servicio de comandos de locales.</param>
     /// <param name="theme">Tema real de la página que abre el diálogo.</param>
-    public SiteEditDialog(ISiteCommandService commands, ElementTheme theme)
+    /// <param name="geocoding">Geocodificador (ORC-217); nulo = se resuelve de <see cref="App.Services"/> si está registrado.</param>
+    public SiteEditDialog(ISiteCommandService commands, ElementTheme theme, IGeocodingService? geocoding = null)
     {
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
+        _geocoding = geocoding ?? ResolveGeocoding();
         InitializeComponent();
         RequestedTheme = theme;
         foreach (var status in Statuses)
@@ -34,6 +48,16 @@ public sealed partial class SiteEditDialog : ContentDialog
         StatusCombo.SelectedIndex = 0;
         LatBox.Value = double.NaN;
         LonBox.Value = double.NaN;
+
+        GeoStatusBar.IsOpen = false;
+        if (_geocoding is null)
+        {
+            GeoQueryBox.IsEnabled = false;
+            GeoSearchButton.IsEnabled = false;
+            ShowGeoStatus(InfoBarSeverity.Informational, "La búsqueda de direcciones no está disponible. Introduce las coordenadas manualmente.");
+        }
+
+        Closed += (_, _) => CancelGeoSearch();
     }
 
     /// <summary>Local creado, o nulo si se canceló.</summary>
@@ -84,6 +108,182 @@ public sealed partial class SiteEditDialog : ContentDialog
         return new SiteDraft(cleanName, address?.Trim() ?? string.Empty, city?.Trim() ?? string.Empty, status?.Trim() ?? string.Empty, location, cleanNotes);
     }
 
+    /// <summary>Texto a geocodificar: el del buscador o, si está vacío, «Dirección, Ciudad».</summary>
+    /// <param name="query">Texto del buscador.</param>
+    /// <param name="address">Dirección del formulario.</param>
+    /// <param name="city">Ciudad del formulario.</param>
+    /// <returns>Consulta recortada (puede ser vacía).</returns>
+    public static string ComposeGeoQuery(string? query, string? address, string? city)
+    {
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            return query.Trim();
+        }
+
+        var parts = new[] { address?.Trim(), city?.Trim() }.Where(p => !string.IsNullOrEmpty(p));
+        return string.Join(", ", parts);
+    }
+
+    private static IGeocodingService? ResolveGeocoding()
+    {
+        try
+        {
+            return App.Services?.GetService<IGeocodingService>();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private void OnGeoQueryKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            // Enter busca en lugar de pulsar el botón primario (crear local).
+            e.Handled = true;
+            _ = RunGeoSearchAsync();
+        }
+    }
+
+    private void OnGeoSearchClick(object sender, RoutedEventArgs e) => _ = RunGeoSearchAsync();
+
+    private async Task RunGeoSearchAsync()
+    {
+        if (_geocoding is null)
+        {
+            return;
+        }
+
+        var query = ComposeGeoQuery(GeoQueryBox.Text, AddressBox.Text, CityBox.Text);
+        if (query.Length < 3)
+        {
+            ShowGeoStatus(InfoBarSeverity.Informational, "Escribe al menos 3 caracteres de la dirección (o rellena Dirección y Ciudad) para buscar.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(GeoQueryBox.Text))
+        {
+            GeoQueryBox.Text = query;
+        }
+
+        CancelGeoSearch();
+        var cts = new CancellationTokenSource();
+        _geoCts = cts;
+        GeoProgress.IsActive = true;
+        GeoSearchButton.IsEnabled = false;
+        GeoStatusBar.IsOpen = false;
+        try
+        {
+            var response = await _geocoding.SearchAddressAsync(query, GeoResultLimit, cts.Token).ConfigureAwait(true);
+            if (!cts.IsCancellationRequested)
+            {
+                ShowGeoResults(response);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Búsqueda sustituida por otra o diálogo cerrado.
+        }
+        catch (Exception ex)
+        {
+            ShowGeoResults(GeocodingSearchResponse.Offline($"No se pudo buscar la dirección ({ex.Message}). Puedes introducir la latitud y la longitud manualmente."));
+        }
+        finally
+        {
+            if (ReferenceEquals(_geoCts, cts))
+            {
+                _geoCts = null;
+                GeoProgress.IsActive = false;
+                GeoSearchButton.IsEnabled = true;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private void ShowGeoResults(GeocodingSearchResponse response)
+    {
+        var items = response.Results.Select(r => new GeocodingResultItem(r)).ToList();
+        GeoResultsList.ItemsSource = items;
+        GeoResultsList.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (response.IsOfflineFallback)
+        {
+            ShowGeoStatus(InfoBarSeverity.Warning, response.Notice ?? "No se pudo consultar OpenStreetMap. Puedes introducir la latitud y la longitud manualmente.");
+        }
+        else if (items.Count == 0)
+        {
+            ShowGeoStatus(InfoBarSeverity.Informational, (response.Notice ?? "No se encontraron direcciones para esa búsqueda.") + " Prueba con otra búsqueda o introduce las coordenadas manualmente.");
+        }
+        else if (!string.IsNullOrWhiteSpace(response.Notice))
+        {
+            ShowGeoStatus(InfoBarSeverity.Informational, response.Notice);
+        }
+        else
+        {
+            GeoStatusBar.IsOpen = false;
+        }
+    }
+
+    private void OnGeoResultClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not GeocodingResultItem item)
+        {
+            return;
+        }
+
+        var result = item.Result;
+        LatBox.Value = Math.Round(result.Latitude, 6);
+        LonBox.Value = Math.Round(result.Longitude, 6);
+
+        // Solo pisa la dirección si estaba vacía o la puso una búsqueda anterior (respeta la escrita a mano).
+        var current = AddressBox.Text?.Trim() ?? string.Empty;
+        if (current.Length == 0 || string.Equals(current, _autoFilledAddress, StringComparison.Ordinal))
+        {
+            var address = result.AddressSummary ?? result.DisplayName;
+            if (AddressBox.MaxLength > 0 && address.Length > AddressBox.MaxLength)
+            {
+                address = address[..AddressBox.MaxLength].TrimEnd();
+            }
+
+            AddressBox.Text = address;
+            _autoFilledAddress = address;
+        }
+
+        ShowGeoStatus(InfoBarSeverity.Success, $"Coordenadas aplicadas: {item.Coordinates}. El marcador se colocará en ese punto del mapa.");
+    }
+
+    private void ShowGeoStatus(InfoBarSeverity severity, string message)
+    {
+        GeoStatusBar.Severity = severity;
+        GeoStatusBar.Title = string.Empty;
+        GeoStatusBar.Message = message;
+        GeoStatusBar.IsOpen = true;
+    }
+
+    private void CancelGeoSearch()
+    {
+        var cts = _geoCts;
+        _geoCts = null;
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Ya terminada.
+        }
+
+        GeoProgress.IsActive = false;
+        GeoSearchButton.IsEnabled = _geocoding is not null;
+    }
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         CommandFeedback.Clear(ErrorBar);
@@ -121,4 +321,25 @@ public sealed partial class SiteEditDialog : ContentDialog
             deferral.Complete();
         }
     }
+}
+
+/// <summary>Fila de la lista de resultados de geocodificación de <see cref="SiteEditDialog"/> (ORC-217).</summary>
+public sealed class GeocodingResultItem
+{
+    /// <param name="result">Resultado del geocodificador.</param>
+    public GeocodingResultItem(GeocodingResultDto result)
+    {
+        Result = result ?? throw new ArgumentNullException(nameof(result));
+        Title = string.IsNullOrWhiteSpace(result.AddressSummary) ? result.DisplayName : result.AddressSummary;
+        Coordinates = string.Create(CultureInfo.InvariantCulture, $"({result.Latitude:0.######}, {result.Longitude:0.######})");
+    }
+
+    /// <summary>Resultado original.</summary>
+    public GeocodingResultDto Result { get; }
+
+    /// <summary>Texto principal (resumen o nombre completo).</summary>
+    public string Title { get; }
+
+    /// <summary>Coordenadas «(lat, lon)» con punto decimal.</summary>
+    public string Coordinates { get; }
 }
