@@ -415,6 +415,24 @@ public sealed partial class UsersPage : Page
         }
     }
 
+    /// <summary>
+    /// AutoVerify (ORC-230A): abre <see cref="AddUserDialog"/> en modo alta sin esperar a que se cierre
+    /// (no bloquea sobre <c>ShowAsync</c>). Devuelve el diálogo para inspeccionarlo y cerrarlo con <c>Hide()</c>.
+    /// </summary>
+    internal AddUserDialog? OpenAddUserDialogForVerification()
+    {
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return null;
+        }
+
+        _dialogOpen = true;
+        var dialog = new AddUserDialog(ViewModel.RoleTemplates, null, this) { XamlRoot = XamlRoot };
+        dialog.Closed += (_, _) => _dialogOpen = false;
+        _ = dialog.ShowAsync();
+        return dialog;
+    }
+
     private async Task RunSafeAsync(Func<Task> action)
     {
         try

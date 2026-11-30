@@ -9,12 +9,15 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using RackPulse.App.Controls.Chassis;
+using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Controls.InfiniteCanvas;
 using RackPulse.App.Controls.Ports;
 using RackPulse.App.Controls.Rack;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.App.Views;
 using RackPulse.App.Views.Sites;
+using RackPulse.App.Views.Users;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
@@ -68,6 +71,7 @@ internal sealed class AutoVerifyRunner
     private readonly StringBuilder _log = new();
     private readonly Dictionary<string, object?> _results = new(StringComparer.Ordinal);
     private readonly List<Dictionary<string, object?>> _pages = new();
+    private readonly List<Dictionary<string, object?>> _uiChecks = new();
     private readonly List<string> _errors = new();
     private Frame? _frame;
 
@@ -178,6 +182,8 @@ internal sealed class AutoVerifyRunner
 
         _theme.SetTheme(ElementTheme.Dark);
         _results["pages"] = _pages;
+        _results["uiChecks"] = _uiChecks;
+        Log($"Páginas OK: {_pages.Count(p => Equals(p.GetValueOrDefault("ok"), true))}/{_pages.Count} · checks UI (ORC-230/231/232) OK: {_uiChecks.Count(p => Equals(p.GetValueOrDefault("ok"), true))}/{_uiChecks.Count}");
         Log("AutoVerify end");
     }
 
@@ -479,6 +485,8 @@ internal sealed class AutoVerifyRunner
         {
             await VisitAsync("dark-rack-detail-3col", "Detalle RACK-CPD-01 (42U) · 3 columnas con Traza física fijada", PageKeys.RackDetail, cpd.Id, 1200,
                 async () => await HoverForCaptureAsync(await CurrentPageAsync<RackDetailPage>(), cpdDetail, "SW-Core-01", 14, pin: true));
+            await UiCheckAsync("ui-trace-poe", "ORC-232 · Traza física fijada con píldora PoE (rayo 10 px) en modo embebido", PageKeys.RackDetail, cpd.Id, 1200,
+                _ => CheckTracePoeAsync(cpdDetail));
         }
 
         if (p1 is not null)
@@ -492,6 +500,10 @@ internal sealed class AutoVerifyRunner
         await VisitAsync("dark-07-sites-map", "Locales · mapa (WebView2)", PageKeys.Sites, null, 6000);
         await VisitAsync("dark-08-floor-plan", "Plano de planta", PageKeys.FloorPlan, site?.Id, 1500);
         await VisitAsync("dark-09-floor-plan-editor-utp", "Editor de plano con cables UTP en L", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500, CheckFloorPlanEditorAsync);
+        await UiCheckAsync("ui-floorplan-infinite", "ORC-230B / ORC-231 · Editor de plano: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
+            _ => CheckFloorPlanInfiniteAsync<FloorPlanEditorPage>(checkInvariant: true));
+        await UiCheckAsync("ui-floorplan-viewer", "ORC-230B / ORC-231 · Plano de planta: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlan, site?.Id, 1500,
+            _ => CheckFloorPlanInfiniteAsync<FloorPlanPage>(checkInvariant: true));
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -502,6 +514,8 @@ internal sealed class AutoVerifyRunner
         await VisitAsync("dark-17-device-library", "Librería de dispositivos", PageKeys.Library, null, 1200);
         await VisitAsync("dark-18-projects", "Proyectos", PageKeys.Projects, null, 1200);
         await VisitAsync("dark-19-users", "Usuarios y permisos", PageKeys.Users, null, 1200);
+        await UiCheckAsync("ui-adduser-dialog", "ORC-230A · Modal «Invitar usuario» (scroll con gutter, sin recorte superior)", PageKeys.Users, null, 1200,
+            CheckAddUserDialogAsync);
         await VisitAsync("dark-20-settings", "Configuración", PageKeys.Settings, null, 1200);
         await VisitAsync("dark-21-billing", "Pagos y suscripciones", PageKeys.Billing, null, 1200);
 
@@ -858,6 +872,290 @@ internal sealed class AutoVerifyRunner
         Log($"FloorPlanEditor: {count} cables UTP");
         return new Dictionary<string, object?> { ["cableRuns"] = count };
     }
+
+    // ===================== 3. Checks UI (ORC-230 / ORC-231 / ORC-232) =====================
+
+    /// <summary>
+    /// Navega a <paramref name="pageKey"/>, ejecuta <paramref name="check"/> (que puede capturar por sí mismo con el
+    /// delegado recibido, p. ej. con un diálogo abierto) y captura la ventana si el check no lo hizo. El resultado del
+    /// check debe incluir <c>pass</c>. Se registran aparte de <c>pages</c> para no alterar el recuento de páginas.
+    /// </summary>
+    private async Task UiCheckAsync(
+        string file,
+        string title,
+        string pageKey,
+        object? parameter,
+        int settleMs,
+        Func<Func<Task>, Task<Dictionary<string, object?>>> check)
+    {
+        var entry = new Dictionary<string, object?>
+        {
+            ["file"] = file + ".png",
+            ["title"] = title,
+            ["page"] = pageKey,
+            ["theme"] = _theme.CurrentTheme.ToString(),
+        };
+        _uiChecks.Add(entry);
+        var errorsBefore = UnhandledErrors.Count;
+        try
+        {
+            if (!_navigation.NavigateTo(pageKey, parameter))
+            {
+                throw new InvalidOperationException($"NavigateTo({pageKey}) devolvió false.");
+            }
+
+            var loaded = await WaitUntilAsync(() => _frame?.Content is Page { IsLoaded: true }, 10000);
+            entry["contentType"] = _frame?.Content?.GetType().Name;
+            await DelayAsync(settleMs);
+
+            var path = Path.Combine(_captureDir, file + ".png");
+            var captured = false;
+            async Task Capture()
+            {
+                entry["capture"] = await CaptureWindowAsync(path);
+                entry["path"] = path;
+                captured = true;
+            }
+
+            var result = await check(Capture);
+            if (!captured)
+            {
+                await Capture();
+            }
+
+            entry["check"] = result;
+            var pass = Equals(result.GetValueOrDefault("pass"), true);
+            entry["ok"] = loaded && pass && UnhandledErrors.Count == errorsBefore;
+            if (!pass)
+            {
+                Error($"{file}: check UI fallido ({JsonSerializer.Serialize(result)})");
+            }
+        }
+        catch (Exception ex)
+        {
+            entry["ok"] = false;
+            entry["error"] = ex.ToString();
+            Error($"{file}: {ex}");
+        }
+
+        if (UnhandledErrors.Count > errorsBefore)
+        {
+            entry["unhandled"] = UnhandledErrors.Skip(errorsBefore).ToList();
+        }
+
+        Log($"[{(Equals(entry["ok"], true) ? "OK" : "FAIL")}] {file} · {entry.GetValueOrDefault("contentType")} · {JsonSerializer.Serialize(entry.GetValueOrDefault("check"))}");
+    }
+
+    /// <summary>
+    /// ORC-232: fija un puerto PoE de SW-Core-01 y comprueba en el árbol visual que la píldora «PoE» del
+    /// <c>PortTraceTooltip</c> embebido es visible, que su <c>Viewbox</c> mide 9..12 px sin recorte y que
+    /// <c>HeaderCaption</c> está colapsado en modo embebido.
+    /// </summary>
+    private async Task<Dictionary<string, object?>> CheckTracePoeAsync(RackDetailDto rack)
+    {
+        var page = await CurrentPageAsync<RackDetailPage>();
+        var device = rack.Devices.FirstOrDefault(d => d.Name == "SW-Core-01");
+        var candidates = device?.Ports.Where(p => p.PoE).OrderBy(p => p.Number).Select(p => p.Number).ToList() ?? new List<int>();
+        // Preferencia: puerto 1 (traza completa PoE → PP-01 → R-101 → CAM-Entrada-01), luego 13 y el resto.
+        candidates = candidates.OrderBy(n => n == 1 ? 0 : n == 13 ? 1 : 2).ThenBy(n => n).Take(12).ToList();
+
+        Border? pill = null;
+        var chosen = -1;
+        Dictionary<string, object?>? hover = null;
+        foreach (var number in candidates)
+        {
+            hover = await HoverForCaptureAsync(page, rack, "SW-Core-01", number, pin: true);
+            await PerfSweepButton.NextFrameAsync();
+            await DelayAsync(250);
+            pill = FindDescendant<Border>(
+                page.TracePanelElement,
+                b => b.Name is "S0Poe" or "S1Poe" or "S2Poe" or "S3Poe" && b.Visibility == Visibility.Visible && b.ActualWidth > 0);
+            if (pill is not null)
+            {
+                chosen = number;
+                break;
+            }
+        }
+
+        var viewbox = pill is null ? null : FindDescendant<Viewbox>(pill, _ => true);
+        var viewboxWidth = viewbox?.ActualWidth ?? 0;
+        var viewboxHeight = viewbox?.ActualHeight ?? 0;
+        var unclipped = false;
+        if (pill is not null && viewbox is not null)
+        {
+            var b = viewbox.TransformToVisual(pill).TransformBounds(new Windows.Foundation.Rect(0, 0, viewboxWidth, viewboxHeight));
+            const double tol = 0.5;
+            unclipped = b.Left >= -tol && b.Top >= -tol && b.Right <= pill.ActualWidth + tol && b.Bottom <= pill.ActualHeight + tol;
+        }
+
+        var tooltip = page.TracePanelElement as Controls.Tooltip.PortTraceTooltip
+            ?? FindDescendant<Controls.Tooltip.PortTraceTooltip>(page.TracePanelElement, _ => true);
+        var caption = FindDescendant<TextBlock>(page.TracePanelElement, t => t.Name == "HeaderCaption");
+        var embedded = tooltip?.IsEmbedded == true;
+        var captionCollapsed = caption?.Visibility == Visibility.Collapsed;
+        // Viewbox Stretch=Uniform: su tamaño renderizado sigue la proporción del glifo (el rayo es más alto que ancho), así
+        // que la caja de 10×10 se mide por su lado mayor (10 px nominales; 10,4 tras el redondeo de layout a escala 1,25).
+        var viewboxSide = Math.Max(viewboxWidth, viewboxHeight);
+        var pass = pill is not null && viewboxSide >= 9 && viewboxSide <= 12 && unclipped && embedded && captionCollapsed;
+        Log($"ui-trace-poe: puerto={chosen}, píldora={pill?.Name}, viewbox={viewboxWidth:0.##}x{viewboxHeight:0.##}, sin recorte={unclipped}, embebido={embedded}, HeaderCaption colapsado={captionCollapsed}");
+        return new Dictionary<string, object?>
+        {
+            ["pass"] = pass,
+            ["device"] = "SW-Core-01",
+            ["port"] = chosen,
+            ["poePill"] = pill?.Name,
+            ["poePillVisible"] = pill is not null,
+            ["poeViewboxWidth"] = Math.Round(viewboxWidth, 2),
+            ["poeViewboxHeight"] = Math.Round(viewboxHeight, 2),
+            ["poeViewboxNominal"] = viewbox is null ? null : $"{viewbox.Width:0.##}x{viewbox.Height:0.##}",
+            ["poeViewboxRenderedSide"] = Math.Round(viewboxSide, 2),
+            ["poeViewboxUnclipped"] = unclipped,
+            ["isEmbedded"] = embedded,
+            ["headerCaptionCollapsed"] = captionCollapsed,
+            ["trace"] = hover,
+        };
+    }
+
+    /// <summary>
+    /// ORC-230A: abre <c>AddUserDialog</c> desde <see cref="UsersPage"/> sin bloquear en <c>ShowAsync</c>, espera a
+    /// <c>Opened</c> + layout, captura y comprueba gutter del <c>ScrollViewer</c> (&gt;= 16 px), que el subtítulo no queda
+    /// recortado por arriba y que no quedan textos obsoletos. Cierra con <c>Hide()</c>.
+    /// </summary>
+    private async Task<Dictionary<string, object?>> CheckAddUserDialogAsync(Func<Task> capture)
+    {
+        var page = await CurrentPageAsync<UsersPage>();
+        await WaitUntilAsync(() => !page.ViewModel.IsLoading, 5000);
+        var dialog = page.OpenAddUserDialogForVerification();
+        if (dialog is null)
+        {
+            return new Dictionary<string, object?> { ["pass"] = false, ["reason"] = "No se pudo abrir AddUserDialog (otro diálogo abierto o sin XamlRoot)." };
+        }
+
+        var opened = false;
+        var closed = false;
+        dialog.Opened += (_, _) => opened = true;
+        dialog.Closed += (_, _) => closed = true;
+        try
+        {
+            await WaitUntilAsync(() => opened || dialog.IsLoaded, 5000);
+            await PerfSweepButton.NextFrameAsync();
+            await DelayAsync(500);
+
+            var scroller = dialog.Content as ScrollViewer ?? FindDescendant<ScrollViewer>(dialog, _ => true);
+            var subtitle = dialog.FindName("SubtitleText") as TextBlock
+                ?? FindDescendant<TextBlock>(dialog, t => t.Name == "SubtitleText");
+            var paddingRight = scroller?.Padding.Right ?? 0;
+            double subtitleY = double.NaN;
+            if (scroller is not null && subtitle is not null)
+            {
+                subtitleY = subtitle.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            }
+
+            var text = subtitle?.Text ?? string.Empty;
+            var obsolete = text.Contains("Fase 1", StringComparison.OrdinalIgnoreCase) || text.Contains("simulada", StringComparison.OrdinalIgnoreCase);
+            var scrollBar = scroller?.ComputedVerticalScrollBarVisibility.ToString();
+            var scrollable = scroller?.ScrollableHeight ?? 0;
+
+            await capture();
+
+            var pass = opened && scroller is not null && paddingRight >= 16 && subtitle is not null && subtitleY >= 0 && !obsolete;
+            Log($"ui-adduser-dialog: abierto={opened}, padding.Right={paddingRight}, subtítulo Y={subtitleY:0.##}, obsoleto={obsolete}, barra vertical={scrollBar}, desplazable={scrollable:0.#} px");
+            return new Dictionary<string, object?>
+            {
+                ["pass"] = pass,
+                ["opened"] = opened,
+                ["scrollViewerPaddingRight"] = paddingRight,
+                ["subtitleYRelativeToScrollViewer"] = double.IsNaN(subtitleY) ? null : Math.Round(subtitleY, 2),
+                ["subtitleText"] = text,
+                ["subtitleHasObsoleteText"] = obsolete,
+                ["verticalScrollBar"] = scrollBar,
+                ["scrollableHeight"] = Math.Round(scrollable, 1),
+            };
+        }
+        finally
+        {
+            dialog.Hide();
+            await WaitUntilAsync(() => closed, 3000);
+            await DelayAsync(200);
+        }
+    }
+
+    /// <summary>
+    /// ORC-230B / ORC-231: el plano usa <see cref="InfiniteCanvasHost"/> (<c>PlanCanvasHost</c>); <c>ZoomAtPoint</c> mantiene
+    /// el punto de mundo bajo el cursor (±1.5 px, comprobado también con el <c>RenderTransform</c> real del lienzo) y
+    /// <c>PanBy</c> lo desplaza exactamente; el panel de salas expone «Editar sala» y «Borrar sala».
+    /// </summary>
+    private async Task<Dictionary<string, object?>> CheckFloorPlanInfiniteAsync<TPage>(bool checkInvariant)
+        where TPage : Page
+    {
+        const double tolerance = 1.5;
+        var page = await CurrentPageAsync<TPage>();
+        var host = page.FindName("PlanCanvasHost") as InfiniteCanvasHost;
+        var canvas = page.FindName("PlanCanvas") as FloorPlanCanvas;
+        var result = new Dictionary<string, object?> { ["hostFound"] = host is not null, ["canvasFound"] = canvas is not null };
+        if (host is null || canvas is null)
+        {
+            result["pass"] = false;
+            return result;
+        }
+
+        await WaitUntilAsync(() => host.ActualWidth > 0 && host.ActualHeight > 0 && canvas.CurrentPlan is not null && host.WorldBounds.IsValid, 6000);
+        await PerfSweepButton.NextFrameAsync();
+        var plan = canvas.CurrentPlan;
+        var fit = host.Viewport;
+        result["worldBounds"] = $"{host.WorldBounds.Width:0}x{host.WorldBounds.Height:0}";
+        result["fitZoom"] = Math.Round(fit.Zoom, 4);
+        result["hostSize"] = $"{host.ActualWidth:0}x{host.ActualHeight:0}";
+
+        var invariantOk = true;
+        if (checkInvariant && plan is not null)
+        {
+            // Cursor sobre el contenido (35 % / 60 % del plano) → punto de mundo bajo él.
+            var world = new Windows.Foundation.Point(plan.PlanWidthPx * 0.35, plan.PlanHeightPx * 0.6);
+            var cursor = host.WorldToScreen(world.X, world.Y);
+            host.ZoomAtPoint(fit.Zoom * 1.6, cursor.X, cursor.Y);
+            await PerfSweepButton.NextFrameAsync();
+            var afterZoom = host.WorldToScreen(world.X, world.Y);
+            var renderedZoom = canvas.TransformToVisual(host).TransformPoint(world);
+            var zoomDrift = Math.Max(Distance(afterZoom.X, afterZoom.Y, cursor.X, cursor.Y), Distance(renderedZoom.X, renderedZoom.Y, cursor.X, cursor.Y));
+
+            const double dx = 48, dy = -32;
+            host.PanBy(dx, dy);
+            await PerfSweepButton.NextFrameAsync();
+            var afterPan = host.WorldToScreen(world.X, world.Y);
+            var renderedPan = canvas.TransformToVisual(host).TransformPoint(world);
+            var panDrift = Math.Max(
+                Distance(afterPan.X, afterPan.Y, cursor.X + dx, cursor.Y + dy),
+                Distance(renderedPan.X, renderedPan.Y, cursor.X + dx, cursor.Y + dy));
+            var zoomedTo = host.Zoom;
+
+            var scaleBar = page.FindName("ScaleBar") as PlanScaleBar;
+            var scaleBarSynced = scaleBar is null || Math.Abs(scaleBar.Zoom - host.Zoom) < 0.001;
+
+            invariantOk = zoomDrift <= tolerance && panDrift <= tolerance && zoomedTo > fit.Zoom && scaleBarSynced;
+            result["zoomAtPointDriftPx"] = Math.Round(zoomDrift, 3);
+            result["panByDriftPx"] = Math.Round(panDrift, 3);
+            result["zoomAfter"] = Math.Round(zoomedTo, 4);
+            result["scaleBarSynced"] = scaleBarSynced;
+
+            host.FitToView();
+            await PerfSweepButton.NextFrameAsync();
+            await DelayAsync(200);
+        }
+
+        var edit = page.FindName("EditRoomButton") as Button;
+        var delete = page.FindName("DeleteRoomButton") as Button;
+        var hand = page.FindName("HandToolButton") as Microsoft.UI.Xaml.Controls.Primitives.ToggleButton;
+        bool Shown(FrameworkElement? e) => e is { Visibility: Visibility.Visible, ActualWidth: > 0, ActualHeight: > 0 };
+        result["editRoomButtonVisible"] = Shown(edit);
+        result["deleteRoomButtonVisible"] = Shown(delete);
+        result["handToolButtonVisible"] = Shown(hand);
+        result["pass"] = invariantOk && Shown(edit) && Shown(delete) && Shown(hand);
+        Log($"{typeof(TPage).Name} lienzo infinito: {JsonSerializer.Serialize(result)}");
+        return result;
+    }
+
+    private static double Distance(double x1, double y1, double x2, double y2) => Math.Sqrt(((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)));
 
     private async Task<T> CurrentPageAsync<T>()
         where T : Page
