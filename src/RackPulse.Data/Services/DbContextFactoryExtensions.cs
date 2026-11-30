@@ -52,7 +52,17 @@ public static class DbContextFactoryExtensions
         return Task.Run(async () =>
         {
             await using var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
-            return await work(db, ct).ConfigureAwait(false);
+            try
+            {
+                return await work(db, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                // OPT-B3 · ORC-240: cualquier escritura (también de servicios que no llaman a Bump por su cuenta,
+                // p. ej. la biblioteca de equipos) invalida las cachés de lectura versionadas. Se sube también si
+                // la unidad falla: una subida «de más» solo provoca una recarga, nunca una lectura obsoleta.
+                WorkspaceDataVersion.Bump();
+            }
         }, ct);
     }
 

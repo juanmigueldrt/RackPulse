@@ -256,16 +256,10 @@ public sealed class DeepLinkRouter
 
     private async Task<bool> FloorExistsAsync(FloorId floorId, CancellationToken ct)
     {
-        foreach (var site in await _sites.GetSitesAsync(ct))
-        {
-            ct.ThrowIfCancellationRequested();
-            if ((await _sites.GetFloorsAsync(site.Id, ct)).Any(f => f.Id == floorId))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // OPT-B1 (ORC-240): una consulta (plantas de la organización activa) en lugar de una por local.
+        var floors = await _sites.GetAllFloorsAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        return floors.Any(f => f.Id == floorId);
     }
 
     private async Task<FloorId?> FindFloorOfRoomAsync(RoomId roomId, CancellationToken ct)

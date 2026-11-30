@@ -53,10 +53,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             foreach (var o in outlets) if (siteOfFloor.TryGetValue(o.FloorId, out var s)) outletCount[s] = outletCount.GetValueOrDefault(s) + o.Count;
             var floorCount = floors.GroupBy(f => f.SiteId).ToDictionary(g => g.Key, g => g.Count());
 
-            return sites.Select(s => new SiteDto(
-                new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
-                floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), s.Notes,
-                new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category)).ToArray();
+            return sites.Select(s => ToSiteDto(s, floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id))).ToArray();
         }, ct).ConfigureAwait(false);
     }
 
@@ -71,6 +68,93 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     /// <inheritdoc />
     public Task<FloorPlanDto?> GetFloorPlanAsync(FloorId floorId, CancellationToken ct = default)
         => _factory.ReadAsync((db, token) => BuildPlanAsync(db, floorId.Value, token), ct);
+
+    /// <inheritdoc />
+    /// <remarks>OPT-B1 (ORC-240): una sola consulta, filtrada por la organización activa (<c>ForOrganization</c>).</remarks>
+    public async Task<IReadOnlyList<FloorDto>> GetAllFloorsAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<IReadOnlyList<FloorDto>>(async (db, token) =>
+        {
+            var floors = await OrderedFloorsOf(db, scope).ToListAsync(token).ConfigureAwait(false);
+            return floors.Select(ToDto).ToArray();
+        }, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// OPT-B1 (ORC-240): dos consultas, ambas dentro de la organización activa: (1) las plantas visibles ordenadas (con, si
+    /// se pide un rack, la marca de la planta donde está colocado) y (2) el local elegido con sus recuentos. Nunca carga
+    /// un plano completo. Un rack o planta de otra organización no se encuentra (se devuelve la primera planta visible).
+    /// </remarks>
+    public async Task<PlanLocationDto?> LocatePlanAsync(FloorId? floorId, RackId? rackId, CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<PlanLocationDto?>(async (db, token) =>
+        {
+            List<FloorEntity> floors;
+            FloorEntity? target = null;
+            if (floorId is null && rackId is { } rid)
+            {
+                var rack = rid.Value;
+                var rows = await OrderedFloorsOf(db, scope)
+                    .Select(f => new
+                    {
+                        Floor = f,
+                        HasRack = db.Racks.Any(r => r.Id == rack && r.FloorId == f.Id && r.PlanX != null && r.PlanY != null),
+                    })
+                    .ToListAsync(token).ConfigureAwait(false);
+                floors = rows.Select(r => r.Floor).ToList();
+                target = rows.FirstOrDefault(r => r.HasRack)?.Floor;
+            }
+            else
+            {
+                floors = await OrderedFloorsOf(db, scope).ToListAsync(token).ConfigureAwait(false);
+                if (floorId is { } fid)
+                {
+                    target = floors.FirstOrDefault(f => f.Id == fid.Value);
+                }
+            }
+
+            target ??= floors.FirstOrDefault();
+            if (target is null)
+            {
+                return null;
+            }
+
+            var siteId = target.SiteId;
+            var site = await db.Sites.ForOrganization(scope)
+                .Where(s => s.Id == siteId)
+                .Select(s => new
+                {
+                    Site = s,
+                    FloorCount = db.Floors.Count(f => f.SiteId == s.Id),
+                    RackCount = db.Racks.Count(r => r.FloorId != null && r.PlanX != null && r.PlanY != null && r.Floor!.SiteId == s.Id),
+                    OutletCount = db.Outlets.Count(o => o.FloorId != null && o.PlanX != null && o.PlanY != null && o.Floor!.SiteId == s.Id),
+                })
+                .FirstOrDefaultAsync(token).ConfigureAwait(false);
+            if (site is null)
+            {
+                return null;
+            }
+
+            var siteFloors = floors.Where(f => f.SiteId == siteId).Select(ToDto).ToArray();
+            return new PlanLocationDto(ToDto(target), ToSiteDto(site.Site, site.FloorCount, site.RackCount, site.OutletCount), siteFloors);
+        }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Plantas de la organización ordenadas como los locales (<c>SortOrder</c>) y, en cada local, por nivel.</summary>
+    private static IQueryable<FloorEntity> OrderedFloorsOf(RackPulseDbContext db, OrganizationScope scope) =>
+        db.Floors.AsNoTracking().ForOrganization(scope)
+            .OrderBy(f => f.Site!.SortOrder)
+            .ThenBy(f => f.SiteId)
+            .ThenBy(f => f.Level);
+
+    /// <summary>Local → DTO con sus recuentos.</summary>
+    private static SiteDto ToSiteDto(SiteEntity s, int floorCount, int rackCount, int outletCount) => new(
+        new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
+        floorCount, rackCount, outletCount, s.Notes,
+        new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category);
 
     /// <summary>Construye el plano de una planta en el contexto dado (cinco consultas, sin N+1).</summary>
     /// <param name="db">Contexto.</param>

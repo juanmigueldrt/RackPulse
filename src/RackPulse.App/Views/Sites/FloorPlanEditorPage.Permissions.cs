@@ -45,20 +45,46 @@ public sealed partial class FloorPlanEditorPage
             var target = FloorTarget();
             var canCable = await _gate.CanAsync(Permission.EditCabling, target);
             var canRacks = await _gate.CanAsync(Permission.EditRacks, target);
-            ApplyCablePermission(canCable);
-            ApplyPalettePermission(canCable, canRacks);
-            ApplyRackAndRoomPermissions(canRacks);
-            UpdateHistoryUi();
-            UpdateRoomSelectionTools();
-            UpdateCloneUi();
-            UpdateRoomPanel();
-            ShowReadOnlyStatusIfNeeded(canCable, canRacks);
+            var floorId = ViewModel.SelectedFloor?.Floor.Id ?? ViewModel.Plan?.FloorId;
+            _appliedPermissions = floorId is { } fid ? new AppliedEditPermissions(fid, canCable, canRacks) : null;
+            ApplyPermissionState(canCable, canRacks);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al aplicar permisos: {ex}");
         }
     }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Reaplica (sin consultar PermissionGate) los últimos permisos evaluados para la planta activa: los
+    /// botones gateados conservan su estado y solo se refrescan herramientas, historial, selección y panel de salas.
+    /// </summary>
+    private void ApplyCachedEditPermissions(AppliedEditPermissions applied)
+    {
+        try
+        {
+            ApplyPermissionState(applied.CanCable, applied.CanRacks);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al reaplicar permisos: {ex}");
+        }
+    }
+
+    private void ApplyPermissionState(bool canCable, bool canRacks)
+    {
+        ApplyCablePermission(canCable);
+        ApplyPalettePermission(canCable, canRacks);
+        ApplyRackAndRoomPermissions(canRacks);
+        UpdateHistoryUi();
+        UpdateRoomSelectionTools();
+        UpdateCloneUi();
+        UpdateRoomPanel();
+        ShowReadOnlyStatusIfNeeded(canCable, canRacks);
+    }
+
+    /// <summary>OPT-B1 (ORC-240) · Permisos evaluados para una planta (caché de la recarga incremental).</summary>
+    private sealed record AppliedEditPermissions(FloorId FloorId, bool CanCable, bool CanRacks);
 
     /// <summary>Sin <see cref="Permission.EditCabling"/> se abandona la herramienta de cable; si no, se activa según la herramienta.</summary>
     private void ApplyCablePermission(bool canCable)

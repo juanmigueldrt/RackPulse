@@ -57,6 +57,15 @@ public sealed partial class FloorPlanEditorPage : Page
     private bool _spaceDragged;         // ORC-238: hubo paneo mientras se mantenía Espacio.
     private bool _spaceHandWasOn;       // ORC-238: la Mano ya estaba activa al pulsar Espacio.
 
+    // OPT-B1 (ORC-240): recarga incremental. _renderedPlan es el plano ya pintado en el lienzo (evita LoadCanvas doble);
+    // _permissionsTask/_permissionsPlan evitan reevaluar permisos dos veces por el mismo plano; _appliedPermissions guarda
+    // el último resultado de permisos (por planta) para reaplicarlo sin consultar mientras _incrementalReloads > 0.
+    private FloorPlanDto? _renderedPlan;
+    private Task? _permissionsTask;
+    private FloorPlanDto? _permissionsPlan;
+    private AppliedEditPermissions? _appliedPermissions;
+    private int _incrementalReloads;
+
     public FloorPlanEditorPage()
     {
         ViewModel = App.Services.GetRequiredService<FloorPlanEditorViewModel>();
@@ -124,7 +133,11 @@ public sealed partial class FloorPlanEditorPage : Page
             .Add(RotatePlus45Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
             .Add(RotatePlus90Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta");
         AutoReassignToggle.IsOn = ViewModel.AutoReassign;
-        _gate.Changed += (_, _) => _ = ApplyEditPermissionsAsync();
+        _gate.Changed += (_, _) =>
+        {
+            _appliedPermissions = null; // OPT-B1: cambió la sesión/organización: nada de permisos en caché.
+            _ = ApplyEditPermissionsAsync();
+        };
     }
 
     public FloorPlanEditorViewModel ViewModel { get; }
@@ -163,8 +176,8 @@ public sealed partial class FloorPlanEditorPage : Page
         if (!ct.IsCancellationRequested)
         {
             SyncFloorCombo();
-            LoadCanvas();
-            await ApplyEditPermissionsAsync();
+            LoadCanvasIfStale();
+            await ApplyEditPermissionsOncePerPlanAsync();
         }
     }
 
@@ -181,6 +194,10 @@ public sealed partial class FloorPlanEditorPage : Page
         ViewModel.ClearHistory(); // ORC-238: el historial no sobrevive a la página.
         EndSpacePan();
         Detach();
+        _appliedPermissions = null; // OPT-B1: al volver se reevalúan los permisos.
+        _permissionsTask = null;
+        _permissionsPlan = null;
+        _renderedPlan = null;
     }
 
     // ===================== Enganche =====================
@@ -268,22 +285,86 @@ public sealed partial class FloorPlanEditorPage : Page
         if (e.PropertyName == nameof(FloorPlanEditorViewModel.Plan))
         {
             LoadCanvas();
-            _ = ApplyEditPermissionsAsync();
+
+            // OPT-B1 (ORC-240): en la recarga incremental de la misma planta los permisos no cambian: se reaplican los
+            // últimos evaluados sin volver a consultar PermissionGate.
+            if (_incrementalReloads > 0
+                && _appliedPermissions is { } applied
+                && ViewModel.Plan is { } plan
+                && applied.FloorId == plan.FloorId
+                && ViewModel.SelectedFloor?.Floor.Id == plan.FloorId)
+            {
+                ApplyCachedEditPermissions(applied);
+            }
+            else
+            {
+                _ = ApplyEditPermissionsOncePerPlanAsync();
+            }
         }
     }
 
-    /// <summary>Recarga sin reajustar el zoom (tras editar salas en el lienzo).</summary>
+    /// <summary>
+    /// Recarga sin reajustar el zoom (tras editar salas en el lienzo). OPT-B1 (ORC-240): si la planta es la activa y ya
+    /// se evaluaron sus permisos, recarga solo su plano (sin PlanLocator, sin reconstruir el selector ni reconsultar
+    /// permisos); si no, recarga completa.
+    /// </summary>
     private async Task ReloadKeepingViewAsync(FloorId floorId)
     {
         _keepViewOnReload = true;
         try
         {
-            await ReloadAsync(floorId);
+            if (!await ReloadCurrentFloorIncrementallyAsync(floorId))
+            {
+                await ReloadAsync(floorId);
+            }
         }
         finally
         {
             _keepViewOnReload = false;
         }
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Recarga incremental de la planta activa: una sola consulta (<c>GetFloorPlanAsync</c>), lienzo
+    /// repintado una vez y permisos reaplicados desde la caché. Devuelve falso si no procede (sin tocar nada).
+    /// </summary>
+    private async Task<bool> ReloadCurrentFloorIncrementallyAsync(FloorId floorId)
+    {
+        if (_loadCts is not { IsCancellationRequested: false } cts
+            || !ViewModel.CanReloadIncrementally(floorId)
+            || _appliedPermissions is not { } applied
+            || applied.FloorId != floorId)
+        {
+            return false;
+        }
+
+        // OPT-B0 (ORC-240): editor.reload hasta el primer fotograma tras recargar el lienzo (solo RACKPULSE_PERF=1).
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin("editor.reload");
+        var ct = cts.Token;
+        _incrementalReloads++;
+        bool reloaded;
+        try
+        {
+            reloaded = await ViewModel.ReloadCurrentFloorPlanAsync(ct);
+        }
+        finally
+        {
+            _incrementalReloads--;
+        }
+
+        if (!reloaded)
+        {
+            return false;
+        }
+
+        if (!ct.IsCancellationRequested)
+        {
+            // El cambio de Plan ya repintó el lienzo y reaplicó permisos; solo si no hubo cambio se repinta aquí.
+            LoadCanvasIfStale();
+            RackPulse.App.Diagnostics.PerfProbe.EndOnNextFrame("editor.reload", perfStart);
+        }
+
+        return true;
     }
 
     /// <summary>Recarga el selector de plantas y el lienzo dejando activa <paramref name="floorId"/>.</summary>
@@ -298,10 +379,35 @@ public sealed partial class FloorPlanEditorPage : Page
         if (!ct.IsCancellationRequested)
         {
             SyncFloorCombo();
-            LoadCanvas();
-            await ApplyEditPermissionsAsync();
+            LoadCanvasIfStale(); // OPT-B1: el cambio de Plan ya repintó el lienzo; no se repinta dos veces.
+            await ApplyEditPermissionsOncePerPlanAsync();
             RackPulse.App.Diagnostics.PerfProbe.EndOnNextFrame("editor.reload", perfStart);
         }
+    }
+
+    /// <summary>OPT-B1 (ORC-240) · Repinta el lienzo solo si el plano del ViewModel no es el ya pintado.</summary>
+    private void LoadCanvasIfStale()
+    {
+        if (!ReferenceEquals(_renderedPlan, ViewModel.Plan))
+        {
+            LoadCanvas();
+        }
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Evalúa los permisos una sola vez por plano cargado (el cambio de <c>Plan</c> y el final de la
+    /// recarga comparten la misma evaluación en lugar de lanzar dos).
+    /// </summary>
+    private Task ApplyEditPermissionsOncePerPlanAsync()
+    {
+        var plan = ViewModel.Plan;
+        if (plan is not null && _permissionsTask is { } pending && ReferenceEquals(_permissionsPlan, plan))
+        {
+            return pending;
+        }
+
+        _permissionsPlan = plan;
+        return _permissionsTask = ApplyEditPermissionsAsync();
     }
 
     /// <summary>
@@ -326,6 +432,7 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
+        _renderedPlan = plan; // OPT-B1 (ORC-240)
         PlanCanvas.Load(plan);
         _roomSelectionModel.SetPlan(plan); // ORC-234: conserva la selección (por id) de las salas que siguen existiendo.
         UpdateSnapContext(PlanCanvasHost.Viewport); // ORC-237: paso de ajuste según la escala de la planta.

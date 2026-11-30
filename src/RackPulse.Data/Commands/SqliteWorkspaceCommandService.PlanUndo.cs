@@ -52,6 +52,8 @@ public sealed partial class SqliteWorkspaceCommandService
             if (await _gate.CheckAsync<FloorPlanSnapshotDto>(Permission.EditRacks, "deshacer o rehacer cambios en esta planta", ct, ResourceScopeTarget.Of(floorId)).ConfigureAwait(false) is { } denied)
                 return denied;
 
+            // B6: se compara la «huella de grafo» (ver GraphTopologyKey) antes y después de restaurar.
+            var graphRelevant = false;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 // 4) Transacción atómica: cualquier retorno sin Commit (o excepción) deshace todo.
@@ -201,12 +203,15 @@ public sealed partial class SqliteWorkspaceCommandService
                 // 14) Guardar, confirmar y devolver el estado verificado.
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 var restored = await ReadPlanSnapshotAsync(db, floorId, token).ConfigureAwait(false);
+                graphRelevant = !string.Equals(GraphTopologyKey(current), GraphTopologyKey(restored), StringComparison.Ordinal);
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult<FloorPlanSnapshotDto>.Ok(restored);
             }, ct).ConfigureAwait(false);
 
-            // 15) El grafo de trazabilidad se reconstruye en el siguiente acceso.
-            if (result.Succeeded) _graph.Invalidate();
+            // 15) B6: el grafo se invalida solo si cambió algo que lee (nombres de sala, RoomId/planta de racks y rosetas,
+            //     extremos de los CableRuns o su existencia); deshacer un movimiento puramente geométrico no lo recarga.
+            if (result.Succeeded && graphRelevant) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -245,6 +250,25 @@ public sealed partial class SqliteWorkspaceCommandService
         room.Outline = PlanGeometry.ToVertices(source.Outline ?? Array.Empty<PlanPoint>());
         room.SortOrder = source.SortOrder;
         room.ResponsiblePerson = source.ResponsiblePerson;
+    }
+
+    /// <summary>
+    /// OPT-B2 · B6: huella de lo que <c>SqliteTraceabilityGraphSource</c> (o una traza mostrada) puede ver de un plano:
+    /// nombre de cada sala, planta y <c>RoomId</c> de racks y rosetas y, de cada tendido, su Id y sus extremos
+    /// (<c>FromPortId</c>/<c>ToOutletId</c>). Excluye a propósito vértices, posiciones, giros y contornos (solo geometría).
+    /// </summary>
+    internal static string GraphTopologyKey(FloorPlanSnapshotDto s)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var r in (s.Rooms ?? Array.Empty<RoomSnapshotDto>()).OrderBy(r => r.Id.Value))
+            sb.Append("R|").Append(r.Id.Value).Append('|').Append(r.Name).Append(';');
+        foreach (var r in (s.Racks ?? Array.Empty<RackPlanSnapshotDto>()).OrderBy(r => r.RackId.Value))
+            sb.Append("K|").Append(r.RackId.Value).Append('|').Append(r.FloorId?.Value).Append('|').Append(r.RoomId?.Value).Append(';');
+        foreach (var o in (s.Outlets ?? Array.Empty<OutletPlanSnapshotDto>()).OrderBy(o => o.OutletId.Value))
+            sb.Append("O|").Append(o.OutletId.Value).Append('|').Append(o.FloorId?.Value).Append('|').Append(o.RoomId?.Value).Append(';');
+        foreach (var c in (s.CableRuns ?? Array.Empty<CableRunSnapshotDto>()).OrderBy(c => c.Id.Value))
+            sb.Append("C|").Append(c.Id.Value).Append('|').Append(c.FromPortId?.Value).Append('|').Append(c.ToOutletId?.Value).Append(';');
+        return sb.ToString();
     }
 
     /// <summary>Huella solo de rosetas, asignaciones y cables (decide si hace falta permiso de cableado).</summary>

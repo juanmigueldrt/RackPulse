@@ -75,6 +75,18 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
     private RoomGeometryEditKind _dragEditKind;
     private RoomId? _restoreSelection;
 
+    // OPT-B1 (ORC-240): asas reutilizables (puntos medios bajo las asas de vértice, como antes), índice de solapes de las
+    // demás salas creado una vez por plano y sala, y medida de la insignia cacheada por texto.
+    private readonly Canvas _midpointHost = new() { IsHitTestVisible = false };
+    private readonly Canvas _vertexHost = new() { IsHitTestVisible = false };
+    private readonly FloorPlanVisualPool<Grid> _midpointPool;
+    private readonly FloorPlanVisualPool<Rectangle> _vertexPool;
+    private RoomOverlapIndex? _overlapIndex;
+    private FloorPlanDto? _overlapIndexPlan;
+    private RoomId _overlapIndexRoom;
+    private string? _badgeMeasuredText;
+    private Size _badgeDesired;
+
     public RoomVertexEditLayer()
     {
         IsHitTestVisible = false;
@@ -82,6 +94,16 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         Children.Add(_outline);
         Children.Add(_handles);
         Children.Add(_badge);
+        _handles.Children.Add(_midpointHost);
+        _handles.Children.Add(_vertexHost);
+        _midpointPool = new FloorPlanVisualPool<Grid>(_midpointHost, CreateMidpointHandle);
+        _vertexPool = new FloorPlanVisualPool<Rectangle>(_vertexHost, () => new Rectangle
+        {
+            Width = HandleSize,
+            Height = HandleSize,
+            StrokeThickness = 2,
+            IsHitTestVisible = false,
+        });
         Loaded += (_, _) => ApplyTheme();
         Clear();
     }
@@ -545,7 +567,6 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
 
     private void Redraw()
     {
-        _handles.Children.Clear();
         if (_room is null || _working.Count < 3)
         {
             Clear();
@@ -553,28 +574,58 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         }
 
         var palette = Palette;
-        _overlaps = _plan is null ? Array.Empty<RoomDto>() : RoomGeometryHelper.FindOverlaps(_working, _plan.Rooms.Where(r => r.Id != _room.Id));
+        _overlaps = _plan is null ? Array.Empty<RoomDto>() : OverlapIndexFor(_plan, _room.Id).FindOverlaps(_working);
         var overlap = _overlaps.Count > 0;
         var stroke = overlap ? palette.LinkDown : palette.Accent;
         DrawWorkingOutline(stroke, overlap);
+        _midpointPool.Begin();
+        _vertexPool.Begin();
         if (IsEditable)
         {
             DrawMidpointHandles(palette, stroke);
             DrawVertexHandles(palette, stroke);
         }
 
+        _midpointPool.End();
+        _vertexPool.End();
         UpdateBadge(_room, stroke, overlap);
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Índice de solapes de las demás salas (cajas precalculadas una vez por plano y sala, no en cada
+    /// PointerMoved). Mismo resultado que <c>FindOverlaps(_working, rooms sin la editada)</c>.
+    /// </summary>
+    private RoomOverlapIndex OverlapIndexFor(FloorPlanDto plan, RoomId roomId)
+    {
+        if (_overlapIndex is null || !ReferenceEquals(_overlapIndexPlan, plan) || _overlapIndexRoom != roomId)
+        {
+            _overlapIndex = new RoomOverlapIndex(plan.Rooms, roomId);
+            _overlapIndexPlan = plan;
+            _overlapIndexRoom = roomId;
+        }
+
+        return _overlapIndex;
+    }
+
+    private static Grid CreateMidpointHandle()
+    {
+        var dot = new Grid { Width = MidpointRadius * 2, Height = MidpointRadius * 2, Opacity = 0.55, IsHitTestVisible = false };
+        dot.Children.Add(new Ellipse { StrokeThickness = 1 });
+        dot.Children.Add(new TextBlock
+        {
+            Text = "+",
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, -2, 0, 0),
+        });
+        return dot;
     }
 
     private void DrawWorkingOutline(Brush stroke, bool overlap)
     {
-        var points = new PointCollection();
-        foreach (var v in _working)
-        {
-            points.Add(new Point(v.X, v.Y));
-        }
-
-        _outline.Points = points;
+        FloorPlanShapes.SetPoints(_outline, _working); // OPT-B1: solo si cambia.
         _outline.Stroke = stroke;
         _outline.Fill = RoomDrawingLayer.Translucent(stroke, overlap ? 0.2 : 0.12);
         _outline.Visibility = Visibility.Visible;
@@ -583,23 +634,17 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
     /// <summary>Puntos «+» en el centro de cada arista (insertar vértice).</summary>
     private void DrawMidpointHandles(PortBrushPalette palette, Brush stroke)
     {
-        foreach (var mid in RoomGeometryHelper.EdgeMidpoints(_working))
+        var n = _working.Count;
+        for (var i = 0; i < n; i++)
         {
-            var dot = new Grid { Width = MidpointRadius * 2, Height = MidpointRadius * 2, Opacity = 0.55, IsHitTestVisible = false };
-            dot.Children.Add(new Ellipse { Fill = palette.Elevated, Stroke = stroke, StrokeThickness = 1 });
-            dot.Children.Add(new TextBlock
-            {
-                Text = "+",
-                FontSize = 10,
-                FontWeight = FontWeights.Bold,
-                Foreground = stroke,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, -2, 0, 0),
-            });
-            SetLeft(dot, mid.X - MidpointRadius);
-            SetTop(dot, mid.Y - MidpointRadius);
-            _handles.Children.Add(dot);
+            var a = _working[i];
+            var b = _working[(i + 1) % n];
+            var dot = _midpointPool.Next();
+            var ring = (Ellipse)dot.Children[0];
+            ring.Fill = palette.Elevated;
+            ring.Stroke = stroke;
+            ((TextBlock)dot.Children[1]).Foreground = stroke;
+            FloorPlanShapes.Place(dot, ((a.X + b.X) / 2) - MidpointRadius, ((a.Y + b.Y) / 2) - MidpointRadius);
         }
     }
 
@@ -610,18 +655,10 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         {
             var v = _working[i];
             var selected = i == _selectedVertex;
-            var handle = new Rectangle
-            {
-                Width = HandleSize,
-                Height = HandleSize,
-                Fill = selected ? stroke : palette.Surface,
-                Stroke = stroke,
-                StrokeThickness = 2,
-                IsHitTestVisible = false,
-            };
-            SetLeft(handle, v.X - (HandleSize / 2));
-            SetTop(handle, v.Y - (HandleSize / 2));
-            _handles.Children.Add(handle);
+            var handle = _vertexPool.Next();
+            handle.Fill = selected ? stroke : palette.Surface;
+            handle.Stroke = stroke;
+            FloorPlanShapes.Place(handle, v.X - (HandleSize / 2), v.Y - (HandleSize / 2));
         }
     }
 
@@ -642,18 +679,26 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
             text += " · guardando…";
         }
 
-        _badgeText.Text = text;
         _badge.BorderBrush = stroke;
         _badge.Visibility = Visibility.Visible;
-        _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        // OPT-B1 (ORC-240): solo se vuelve a medir si cambia el texto.
+        if (!string.Equals(_badgeMeasuredText, text, StringComparison.Ordinal))
+        {
+            _badgeText.Text = text;
+            _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _badgeDesired = _badge.DesiredSize;
+            _badgeMeasuredText = text;
+        }
+
         var box = RoomGeometryHelper.ComputeBoundingBox(_working);
-        SetLeft(_badge, box.X + (box.Width / 2) - (_badge.DesiredSize.Width / 2));
-        SetTop(_badge, box.Y - _badge.DesiredSize.Height - 8);
+        FloorPlanShapes.Place(_badge, box.X + (box.Width / 2) - (_badgeDesired.Width / 2), box.Y - _badgeDesired.Height - 8);
     }
 
     private void Clear()
     {
-        _handles.Children.Clear();
+        _midpointPool.HideAll();
+        _vertexPool.HideAll();
         _outline.Visibility = Visibility.Collapsed;
         _badge.Visibility = Visibility.Collapsed;
         _overlaps = Array.Empty<RoomDto>();
@@ -674,6 +719,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         _badge.Background = _palette.Elevated;
         _badgeText.Foreground = _palette.TextPrimary;
         _badgeText.FontFamily = _palette.MonoFont;
+        _badgeMeasuredText = null; // OPT-B1: la fuente pudo cambiar; se vuelve a medir.
         Redraw();
     }
 }

@@ -28,8 +28,10 @@ public partial class App : Application
     private Window? _window;
 
     /// <summary>
-    /// Migración + semilla idempotente + precarga del grafo de trazabilidad (ORC-194). Arranca en el pool de hilos
-    /// desde el constructor para solaparse con el arranque de WinUI; <see cref="OnLaunched"/> la espera.
+    /// Migración + semilla idempotente + sesión + organización activa + idioma (ORC-194, ORC-229, ORC-222). Arranca en el
+    /// pool de hilos desde el constructor para solaparse con el arranque de WinUI; <see cref="OnLaunched"/> la espera.
+    /// La precarga del grafo de trazabilidad y de las consultas de rack ya no forma parte de esta espera (OPT-B3 · ORC-240):
+    /// corre en segundo plano tras <c>Activate()</c> con <see cref="StartBackgroundWarmUp"/>.
     /// </summary>
     private readonly Task<bool> _databaseReady;
 
@@ -44,7 +46,7 @@ public partial class App : Application
         _databaseReady = Task.Run(async () =>
         {
             var dbInitStart = PerfProbe.Begin("db.ready.init");
-            var ready = await services.InitializeRackPulseDatabaseAsync().ConfigureAwait(false);
+            var ready = await services.PrepareRackPulseDatabaseAsync().ConfigureAwait(false);
             PerfProbe.End("db.ready.init", dbInitStart);
 
             // P3 · ORC-229: organización activa cargada antes de la primera navegación (las consultas filtran por ella).
@@ -163,6 +165,9 @@ public partial class App : Application
         MainWindow = _window;
         _window.Activate();
 
+        // OPT-B3 (ORC-240): precargas no imprescindibles fuera del bloqueo de arranque.
+        StartBackgroundWarmUp(Services);
+
         // P2 · ORC-216: protocolo rackpulse:// (registro HKCU + enlace de arranque). Nunca bloquea ni lanza, y en
         // AutoVerify no se toca el registro ni se navega para no alterar la verificación.
         if (!AutoVerifyRunner.IsRequested)
@@ -186,6 +191,32 @@ public partial class App : Application
             };
             AutoVerifyRunner.Start(_window);
         }
+    }
+
+    /// <summary>
+    /// Precarga en el pool de hilos el grafo de trazabilidad y las consultas de rack (OPT-B3 · ORC-240). No bloquea el hilo
+    /// de UI ni lanza: si falla, el grafo se carga bajo demanda en el primer hover o en la primera apertura de un rack (la
+    /// reconstrucción del grafo está serializada, así que una carga bajo demanda concurrente reutiliza el mismo índice).
+    /// Se mide con <c>db.warmup</c> (solo con RACKPULSE_PERF=1).
+    /// </summary>
+    private static void StartBackgroundWarmUp(IServiceProvider services)
+    {
+        _ = Task.Run(async () =>
+        {
+            var warmUpStart = PerfProbe.Begin("db.warmup");
+            try
+            {
+                await services.WarmUpRackPulseCachesAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"App: precarga en segundo plano no completada (se cargará bajo demanda): {ex.Message}");
+            }
+            finally
+            {
+                PerfProbe.End("db.warmup", warmUpStart);
+            }
+        });
     }
 
     /// <summary>

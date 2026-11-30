@@ -241,6 +241,9 @@ public sealed partial class RackDetailPage : Page
 
         DetachCanvas();
 
+        // OPT-B3 · ORC-240: los chasis quedan aparcados para que reabrir el rack no recree los frontales sin cambios.
+        RackCanvasControl.ParkChassisForReuse();
+
         if (_hoverSuspendedByView)
         {
             _hoverSuspendedByView = false;

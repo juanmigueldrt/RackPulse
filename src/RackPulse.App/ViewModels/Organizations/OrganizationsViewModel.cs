@@ -6,6 +6,7 @@ using Microsoft.UI.Dispatching;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Organizations;
+using RackPulse.Core.Collections;
 using RackPulse.Data.Organizations;
 
 namespace RackPulse.App.ViewModels.Organizations;
@@ -78,6 +79,9 @@ public sealed partial class OrganizationsViewModel : ObservableObject
     private readonly DispatcherQueue? _dispatcher;
     private readonly List<OrganizationDto> _all = new();
     private IReadOnlyDictionary<OrganizationId, OrganizationUsage>? _usage;
+    private Dictionary<OrganizationDto, OrganizationRowItem> _rows = new(ReferenceEqualityComparer.Instance);
+    private IReadOnlyDictionary<OrganizationId, OrganizationUsage>? _rowsUsage;
+    private OrganizationId? _rowsActiveId;
     private int _loadVersion;
     private bool _attached;
 
@@ -295,9 +299,28 @@ public sealed partial class OrganizationsViewModel : ObservableObject
     {
         var text = SearchText.Trim();
         var activeId = _active.CurrentId;
-        Organizations.Clear();
+        // OPT-B2 · B5: la fila depende del DTO, del uso y de la organización activa; se reutiliza la misma instancia
+        // mientras no cambie ninguno de los tres (si cambia el uso o la activa, se regeneran todas) y se sincroniza
+        // de forma incremental en lugar de Clear() + Add().
+        if (!ReferenceEquals(_rowsUsage, _usage) || _rowsActiveId != activeId)
+        {
+            _rows.Clear();
+            _rowsUsage = _usage;
+            _rowsActiveId = activeId;
+        }
+
+        var rows = new Dictionary<OrganizationDto, OrganizationRowItem>(ReferenceEqualityComparer.Instance);
+        var visible = new List<OrganizationRowItem>();
         foreach (var o in _all)
         {
+            if (!_rows.TryGetValue(o, out var row))
+            {
+                OrganizationUsage? usage = null;
+                _usage?.TryGetValue(o.Id, out usage);
+                row = new OrganizationRowItem(o, usage, o.Id == activeId, _usage is not null);
+            }
+
+            rows[o] = row;
             if (text.Length > 0
                 && !o.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)
                 && !o.Slug.Contains(text, StringComparison.CurrentCultureIgnoreCase)
@@ -306,10 +329,11 @@ public sealed partial class OrganizationsViewModel : ObservableObject
                 continue;
             }
 
-            OrganizationUsage? usage = null;
-            _usage?.TryGetValue(o.Id, out usage);
-            Organizations.Add(new OrganizationRowItem(o, usage, o.Id == activeId, _usage is not null));
+            visible.Add(row);
         }
+
+        _rows = rows;
+        ObservableCollectionSync.Sync(Organizations, visible);
 
         OnPropertyChanged(nameof(IsEmpty));
     }

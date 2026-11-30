@@ -63,6 +63,16 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
     }
 
+    /// <summary>
+    /// OPT-B2 · B4: tras una escritura confirmada sube <see cref="WorkspaceDataVersion"/> (caché de búsqueda Ctrl+K) e
+    /// invalida el grafo de trazabilidad.
+    /// </summary>
+    private void InvalidateGraph()
+    {
+        WorkspaceDataVersion.Bump();
+        _graph.Invalidate();
+    }
+
     // =================================================================================================
     // Racks
     // =================================================================================================
@@ -118,7 +128,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<RackSummaryDto>.Ok(new RackSummaryDto(new RackId(rack.Id), rack.Name, rack.Location, rack.HeightU, 0, 0, 0));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
     }
@@ -160,7 +170,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<RackSummaryDto>.Ok(await SummaryAsync(db, rack, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
     }
@@ -195,7 +205,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -232,7 +242,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
             // 4) Persistencia atómica: equipo + puertos + actividad.
             var dto = await PersistNewDeviceAsync(command, plan, deviceId, kindEff, height, ports, model, validation, ct).ConfigureAwait(false);
 
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<RackDeviceDto>.Ok(dto, validation);
         });
     }
@@ -390,7 +400,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
 
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<RackDeviceDto>.Ok(dto, validation);
         });
     }
@@ -437,7 +447,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -489,7 +499,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<PortDto>.Ok(SqliteRackQueryService.ToPortDto(port));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
     }

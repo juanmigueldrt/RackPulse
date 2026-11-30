@@ -31,8 +31,12 @@ namespace RackPulse.Tests;
 /// <remarks>
 /// En OPT-B0 solo se valida la corrección funcional (resultados no vacíos y <c>sqlCommands &gt; 0</c>): nunca topes de
 /// milisegundos, que fallarían con la CPU cargada. OPT-B1..B3 fijarán topes deterministas de <c>sqlCommands</c>.
+/// <para>OPT-B3: <see cref="RackPulse.Data.WorkspaceDataVersion"/> es global al proceso y toda escritura la sube; para que
+/// los conteos de la caché caliente sean exactos, estos benchmarks corren en una colección sin paralelismo (después de
+/// las demás, sin otras pruebas escribiendo a la vez), lo que además aísla sus tiempos.</para>
 /// </remarks>
 [Trait("Category", "Perf")]
+[Collection(OptBPerfCollection.Name)]
 public sealed class OptBPerformanceBenchmarkTests
 {
     /// <summary>Iteraciones medidas (tras 1 de calentamiento).</summary>
@@ -69,8 +73,9 @@ public sealed class OptBPerformanceBenchmarkTests
             Assert.Equal(floorId, r!.Value.Floor.Id);
         });
 
-        Assert.True(byFloor.SqlCommands > 0);
-        Assert.True(byRack.SqlCommands > 0);
+        // OPT-B3 (ORC-240): topes deterministas tras B1 (antes 5 y 11 comandos SQL).
+        Assert.InRange(byFloor.SqlCommands, 1, 2);
+        Assert.InRange(byRack.SqlCommands, 1, 2);
         Report("Bench01_PlanLocator_ByFloorId_And_ByRackId", new()
         {
             ["byFloorId"] = byFloor.ToJson(),
@@ -113,7 +118,9 @@ public sealed class OptBPerformanceBenchmarkTests
 
         Assert.True((int)firstCall["sqlCommands"]! > 0);
         Assert.True(cold.SqlCommands > 0);
-        Assert.True(warm.SqlCommands > 0);
+
+        // OPT-B3 (ORC-240): con el snapshot de B4 la búsqueda en caliente solo lanza el prefiltro de puertos (antes 8).
+        Assert.InRange(warm.SqlCommands, 0, 1);
         Report("Bench02_GlobalSearch_Cold_And_Warm", new()
         {
             ["query"] = query,
@@ -139,7 +146,7 @@ public sealed class OptBPerformanceBenchmarkTests
         });
 
         Assert.Equal(1616, ports);
-        Assert.True(m.SqlCommands > 0);
+        Assert.InRange(m.SqlCommands, 1, 6);
         Report("Bench03_GetRackAsync_Perf42U", new() { ["ports"] = ports, ["getRack"] = m.ToJson() });
     }
 
@@ -157,7 +164,7 @@ public sealed class OptBPerformanceBenchmarkTests
             count = list.Count;
         });
 
-        Assert.True(m.SqlCommands > 0);
+        Assert.InRange(m.SqlCommands, 1, 4);
         Report("Bench04_GetRacksAsync", new() { ["racks"] = count, ["getRacks"] = m.ToJson() });
     }
 
@@ -178,7 +185,7 @@ public sealed class OptBPerformanceBenchmarkTests
             Assert.NotEmpty(plan!.Racks);
         });
 
-        Assert.True(m.SqlCommands > 0);
+        Assert.InRange(m.SqlCommands, 1, 6);
         Report("Bench05_GetFloorPlanAsync", new()
         {
             ["floor"] = plan!.FloorName,
@@ -313,7 +320,7 @@ public sealed class OptBPerformanceBenchmarkTests
         var loads = source.LoadCount - before;
         Assert.Equal(Iterations + 1, loads);
         Assert.True(nodes > 0);
-        Assert.True(m.SqlCommands > 0);
+        Assert.InRange(m.SqlCommands, 1, 5);
 
         // Invalidación barata: no recarga nada hasta el siguiente acceso.
         var afterLoads = source.LoadCount;
@@ -322,6 +329,22 @@ public sealed class OptBPerformanceBenchmarkTests
         Assert.Equal(afterLoads, source.LoadCount);
         await graph.GetIndexAsync();
         Assert.Equal(afterLoads + 1, source.LoadCount);
+
+        // OPT-B3 (ORC-240) · B6: mover un rack dentro de su misma sala es una edición solo geométrica y no recarga el grafo.
+        var sites = fx.Get<ISiteQueryService>();
+        var siteCommands = fx.Get<ISiteCommandService>();
+        var located = await PlanLocator.ResolveAsync(sites, await fx.RackAsync("RACK-CPD-01"), CancellationToken.None);
+        Assert.NotNull(located);
+        var plan = await sites.GetFloorPlanAsync(located!.Value.Floor.Id);
+        var placement = Assert.Single(plan!.Racks);
+        var geometryLoads = source.LoadCount;
+        var graphVersion = graph.Version;
+        var moved = await siteCommands.PlaceRackAsync(plan.FloorId, placement with { Position = new PlanPoint(placement.Position.X + 1, placement.Position.Y) });
+        Assert.True(moved.Succeeded, moved.ToString());
+        Assert.Equal(placement.RoomId, moved.Value!.RoomId);
+        Assert.Equal(graphVersion, graph.Version);
+        await graph.GetIndexAsync();
+        Assert.Equal(geometryLoads, source.LoadCount);
 
         Report("Bench08_TraceabilityGraph_Load_And_Invalidation", new()
         {
@@ -634,4 +657,12 @@ internal sealed class BenchFixture : IAsyncDisposable
         await Connection.CloseAsync();
         await Connection.DisposeAsync();
     }
+}
+
+/// <summary>Colección sin paralelismo de los benchmarks OPT-B (OPT-B3 · ORC-240).</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class OptBPerfCollection
+{
+    /// <summary>Nombre de la colección.</summary>
+    public const string Name = "OptB-Perf";
 }

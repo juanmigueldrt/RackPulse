@@ -11,6 +11,7 @@ using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 using RackPulse.Core.Maps;
 
 namespace RackPulse.App.ViewModels.Settings;
@@ -584,11 +585,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         try
         {
             var racks = await _rackQuery.GetRacksAsync().ConfigureAwait(true);
-            ExportableRacks.Clear();
-            foreach (var rack in racks.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+            // OPT-B2 · B5: los DTO son records; cada rack sin cambios conserva la instancia ya mostrada (igualdad de
+            // valor) y la colección se sincroniza de forma incremental: si nada cambió no hay notificaciones y el
+            // ComboBox conserva la selección (antes Clear() la perdía en cada recarga).
+            var existing = new Dictionary<RackSummaryDto, RackSummaryDto>();
+            foreach (var shown in ExportableRacks)
             {
-                ExportableRacks.Add(rack);
+                existing.TryAdd(shown, shown);
             }
+
+            var desired = racks
+                .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(r => existing.TryGetValue(r, out var same) ? same : r)
+                .ToList();
+            ObservableCollectionSync.Sync(ExportableRacks, desired);
         }
         catch (Exception ex)
         {

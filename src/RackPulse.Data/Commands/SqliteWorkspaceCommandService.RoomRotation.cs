@@ -229,7 +229,15 @@ public sealed partial class SqliteWorkspaceCommandService
             }, ct).ConfigureAwait(false);
 
             // 17) El grafo de trazabilidad se reconstruye en el siguiente acceso.
-            if (result.Succeeded && result.Value is { AngleDeg: not 0 }) _graph.Invalidate();
+            // B6: girar solo el contorno de salas vacías (sin racks, rosetas, asignaciones ni cables movidos y sin
+            // reasignación de RoomId) no cambia nada leído por el grafo → solo WorkspaceDataVersion. Si se movió algún
+            // elemento, se recalculó algún cable o la reasignación cambió algún RoomId, se invalida (criterio conservador).
+            if (result.Succeeded && result.Value is { AngleDeg: not 0 } rotationResult)
+            {
+                var rotationReassigned = rotationResult.Reassignment is { } rotationReassign ? rotationReassign.RacksReassigned + rotationReassign.OutletsReassigned : 0;
+                if (rotationResult.RacksMoved + rotationResult.OutletsMoved + rotationResult.AssignmentsMoved + rotationResult.CableRunsRerouted + rotationReassigned > 0) InvalidateGraph();
+                else NotifyDataChanged();
+            }
             return result;
         });
 }

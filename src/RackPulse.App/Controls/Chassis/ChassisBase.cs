@@ -83,6 +83,7 @@ public abstract partial class ChassisBase : Canvas
     private SolidColorBrush? labelBrush;
     private SolidColorBrush? labelHighlightBrush;
     private CompositionEllipseGeometry? poeGeometry;
+    private CompositionGeometricClip? poeClip;
 
     // ORC-218: un pincel de composición por estilo de cable distinto (tipo + color + estado), compartido por
     // todos los puertos del chasis; el cambio de tema solo reescribe su Color.
@@ -90,6 +91,10 @@ public abstract partial class ChassisBase : Canvas
     private PortHitCell? hoverCell;
     private Rect cellsBounds = Rect.Empty;
     private bool needsRebuild = true;
+
+    // OPT-B3 · ORC-240: reutilización del frontal entre reconstrucciones de RackCanvas (ver ParkForReuse / TryAdopt).
+    private bool keepFaceplateWhenUnloaded;
+    private bool adoptingDevice;
 
     /// <summary>Inicializa el chasis: un <see cref="Canvas"/> con un único host de composición para los puertos.</summary>
     protected ChassisBase()
@@ -209,6 +214,104 @@ public abstract partial class ChassisBase : Canvas
         }
     }
 
+    /// <summary>
+    /// OPT-B3 · ORC-240: aparca el chasis para reutilizarlo (lo llama <c>RackCanvas</c> antes de sacarlo del árbol): quita
+    /// hover, arrastre y resaltados sin lanzar eventos y conserva el frontal aunque se descargue.
+    /// </summary>
+    internal void ParkForReuse()
+    {
+        ResetInteractionState();
+        keepFaceplateWhenUnloaded = true;
+    }
+
+    /// <summary>
+    /// OPT-B3 · ORC-240: adopta <paramref name="device"/> sin reconstruir si dibuja exactamente el mismo frontal que el
+    /// equipo actual (mismo id, nombre, modelo, tipo, alto y puertos con el mismo estado, medio, PoE, posición y cable).
+    /// Falso si hay que crear un chasis nuevo. El tema se vuelve a comprobar al cargarse (<see cref="OnLoaded"/>).
+    /// </summary>
+    internal bool TryAdopt(RackDeviceDto device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        if (needsRebuild || Device is not { } current || !DrawsSameFaceplate(current, device) || !CellsMatch(device))
+        {
+            return false;
+        }
+
+        ResetInteractionState();
+        adoptingDevice = true;
+        try
+        {
+            Device = device;
+        }
+        finally
+        {
+            adoptingDevice = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>OPT-B3 · ORC-240: el chasis aparcado no se reutilizó; si está fuera del árbol libera ya su frontal.</summary>
+    internal void ReleaseParked()
+    {
+        keepFaceplateWhenUnloaded = false;
+        if (!IsLoaded)
+        {
+            ClearFaceplate();
+            needsRebuild = true;
+        }
+    }
+
+    /// <summary>Indica si dos equipos producen exactamente el mismo frontal (los puertos se comparan por valor).</summary>
+    internal static bool DrawsSameFaceplate(RackDeviceDto a, RackDeviceDto b)
+    {
+        if (a.Id != b.Id
+            || a.Kind != b.Kind
+            || a.HeightU != b.HeightU
+            || !string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+            || !string.Equals(a.Model, b.Model, StringComparison.Ordinal)
+            || a.Ports.Count != b.Ports.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < a.Ports.Count; i++)
+        {
+            if (!Equals(a.Ports[i], b.Ports[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // El estado de enlace puede haber cambiado en vivo con SetPortState sin cambiar el DTO: se compara con las celdas.
+    private bool CellsMatch(RackDeviceDto device)
+    {
+        if (cells.Count != device.Ports.Count)
+        {
+            return false;
+        }
+
+        foreach (var port in device.Ports)
+        {
+            if (!ports.TryGetValue(port.Id, out var cell) || cell.State != port.State)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void ResetInteractionState()
+    {
+        CancelPortDrag();
+        hoverCell = null;
+        ClearPortHighlights();
+    }
+
     /// <summary>Dibuja el frontal del equipo sobre <paramref name="surface"/> (el propio chasis, ya vacío y dimensionado).</summary>
     protected abstract void BuildFaceplate(Canvas surface, RackDeviceDto device);
 
@@ -306,7 +409,7 @@ public abstract partial class ChassisBase : Canvas
         if (port.PoE)
         {
             var poe = Sprite(children, b.Poe, bodyX + poeX, bodyY + ledY, ledSize, ledSize);
-            poe.Clip = compositor.CreateGeometricClip(PoeGeometry);
+            poe.Clip = PoeClip;
         }
 
         if (port.Cable is { } cable)
@@ -337,8 +440,9 @@ public abstract partial class ChassisBase : Canvas
         var children = root.Children;
 
         var connector = Sprite(children, port.State == PortLinkState.Up ? b.TextSecondary : b.PortFree, (float)g.ConnectorLeft, (float)g.ConnectorTop, (float)g.ConnectorWidth, (float)g.ConnectorHeight);
-        var mark = Sprite(children, b.Poe, (float)g.ConnectorLeft, (float)g.MarkTop, (float)g.ConnectorWidth, (float)g.MarkHeight);
-        mark.IsVisible = false;
+        // OPT-B3 · ORC-240: la marca ámbar solo se crea si el puerto está (o pasa a estar) en Down; en el resto de puertos
+        // no se crea un sprite oculto. Su rectángulo queda guardado en PortSpriteVisuals.MarkRect.
+        var markRect = new Rect(g.ConnectorLeft, g.MarkTop, g.ConnectorWidth, g.MarkHeight);
 
         if (port.Cable is { } cable)
         {
@@ -348,7 +452,7 @@ public abstract partial class ChassisBase : Canvas
         }
 
         var label = CreateLabel(layer, port.Number, x + g.Chrome, y + g.Chrome, g.Width - (2 * g.Chrome), g.LabelHeight);
-        var visuals = new PortSpriteVisuals(root, Array.Empty<SpriteVisual>(), null, connector, mark, g.Width, g.Height);
+        var visuals = new PortSpriteVisuals(root, Array.Empty<SpriteVisual>(), null, connector, markRect, g.Width, g.Height);
         Register(layer, port, x, y, g.Width, g.Height, visuals, label);
     }
 
@@ -556,6 +660,12 @@ public abstract partial class ChassisBase : Canvas
     private static void OnDeviceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var chassis = (ChassisBase)d;
+        if (chassis.adoptingDevice)
+        {
+            // TryAdopt: mismo frontal (y mismo alto); solo cambia la instancia del DTO.
+            return;
+        }
+
         chassis.Height = GetHeightForUnits((e.NewValue as RackDeviceDto)?.HeightU ?? 1);
         chassis.Rebuild();
     }
@@ -575,6 +685,9 @@ public abstract partial class ChassisBase : Canvas
             return poeGeometry;
         }
     }
+
+    // Un único recorte circular por chasis, compartido por todos sus puntos PoE (como la geometría que lo define).
+    private CompositionGeometricClip PoeClip => poeClip ??= compositor.CreateGeometricClip(PoeGeometry);
 
     private SpriteVisual Sprite(VisualCollection parent, CompositionBrush brush, float x, float y, float width, float height)
     {
@@ -672,9 +785,17 @@ public abstract partial class ChassisBase : Canvas
                 v.Connector.Brush = state == PortLinkState.Up ? Brushes.TextSecondary : Brushes.PortFree;
             }
 
-            if (v.Mark is not null && (state == PortLinkState.Down || !initial))
+            if (v.MarkRect is Rect markRect)
             {
-                v.Mark.IsVisible = state == PortLinkState.Down;
+                if (state == PortLinkState.Down && v.Mark is null)
+                {
+                    v.Mark = Sprite(v.Root.Children, Brushes.Poe, (float)markRect.X, (float)markRect.Y, (float)markRect.Width, (float)markRect.Height);
+                }
+
+                if (v.Mark is not null && (state == PortLinkState.Down || !initial))
+                {
+                    v.Mark.IsVisible = state == PortLinkState.Down;
+                }
             }
         }
 
@@ -826,10 +947,26 @@ public abstract partial class ChassisBase : Canvas
 
     private void OnChassisPointerLeft(object sender, PointerRoutedEventArgs e) => UpdateHover(null);
 
+    /// <summary>
+    /// Ámbito del que se toma el tema: el lienzo padre si lo hay. Un chasis reutilizado (OPT-B3 · ORC-240) no siempre
+    /// recibe su propio <c>ActualThemeChanged</c> al cambiar de tema con el rack abierto; su lienzo sí, y lo propaga con
+    /// <see cref="SyncThemeWithParent"/>.
+    /// </summary>
+    private FrameworkElement ThemeScope => VisualTreeHelper.GetParent(this) as FrameworkElement ?? this;
+
+    /// <summary>Aplica el tema efectivo del lienzo padre si difiere del de la paleta actual (no-op si ya coincide).</summary>
+    internal void SyncThemeWithParent()
+    {
+        if (!needsRebuild && !ReferenceEquals(PortBrushPalette.ResolveShared(ThemeScope), palette))
+        {
+            RefreshTheme();
+        }
+    }
+
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         // Al entrar en el árbol también se lanza (Default → tema real): si la paleta ya es la del tema, no hay nada que hacer.
-        if (!ReferenceEquals(PortBrushPalette.ResolveShared(this), palette))
+        if (!ReferenceEquals(PortBrushPalette.ResolveShared(ThemeScope), palette))
         {
             RefreshTheme();
         }
@@ -838,7 +975,7 @@ public abstract partial class ChassisBase : Canvas
     private void RefreshTheme()
     {
         var probe = PerfProbe.Begin("chassis.theme");
-        palette = PortBrushPalette.ResolveShared(this);
+        palette = PortBrushPalette.ResolveShared(ThemeScope);
 
         // Pinceles compartidos: ≈ 13 escrituras de Color actualizan todos los puertos del chasis.
         compositionPalette?.Update(palette);
@@ -875,13 +1012,15 @@ public abstract partial class ChassisBase : Canvas
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // Ya en su nuevo lienzo: a partir de ahora una descarga normal vuelve a liberar el frontal.
+        keepFaceplateWhenUnloaded = false;
         if (needsRebuild)
         {
             // El tema efectivo solo es fiable dentro del árbol: se resuelve de nuevo al cargar.
             RefreshTheme();
             Rebuild();
         }
-        else if (palette is not null && palette.Theme != ActualTheme)
+        else if (palette is not null && palette.Theme != ThemeScope.ActualTheme)
         {
             RefreshTheme();
         }
@@ -889,8 +1028,9 @@ public abstract partial class ChassisBase : Canvas
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        // Al re-parentar, WinUI puede lanzar Loaded antes que Unloaded: no se limpia un chasis vivo.
-        if (IsLoaded)
+        // Al re-parentar, WinUI puede lanzar Loaded antes que Unloaded: no se limpia un chasis vivo. Tampoco uno aparcado
+        // para reutilizarlo (OPT-B3 · ORC-240).
+        if (IsLoaded || keepFaceplateWhenUnloaded)
         {
             return;
         }
@@ -962,7 +1102,7 @@ public abstract partial class ChassisBase : Canvas
             SpriteVisual[] outline,
             SpriteVisual? led,
             SpriteVisual? connector,
-            SpriteVisual? mark,
+            Rect? markRect,
             double width,
             double height)
         {
@@ -970,7 +1110,7 @@ public abstract partial class ChassisBase : Canvas
             Outline = outline;
             Led = led;
             Connector = connector;
-            Mark = mark;
+            MarkRect = markRect;
             Width = width;
             Height = height;
         }
@@ -983,7 +1123,11 @@ public abstract partial class ChassisBase : Canvas
 
         public SpriteVisual? Connector { get; }
 
-        public SpriteVisual? Mark { get; }
+        /// <summary>Rectángulo de la marca ámbar de un puerto pasivo (nulo en puertos activos).</summary>
+        public Rect? MarkRect { get; }
+
+        /// <summary>Marca ámbar de un puerto pasivo; se crea la primera vez que el puerto está en Down.</summary>
+        public SpriteVisual? Mark { get; set; }
 
         public double Width { get; }
 

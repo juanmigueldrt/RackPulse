@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 
 namespace RackPulse.App.ViewModels.Library;
 
@@ -356,11 +357,8 @@ public sealed partial class DeviceLibraryViewModel : ObservableObject
             .ThenBy(r => r.Model, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        Templates.Clear();
-        foreach (var row in visible)
-        {
-            Templates.Add(row);
-        }
+        // OPT-B2 · B5: las filas son las mismas instancias de _all → sincronización incremental (sin Clear()).
+        ObservableCollectionSync.Sync(Templates, visible);
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));

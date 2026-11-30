@@ -485,16 +485,14 @@ public sealed partial class FloorPlanViewModel : ObservableObject
 
     private async Task<SiteId?> FindSiteOfFloorAsync(FloorId floorId, CancellationToken ct)
     {
-        foreach (var option in SiteOptions)
+        // OPT-B1 (ORC-240): una consulta (plantas de la organización activa) en lugar de una por local.
+        var floors = await _sites.GetAllFloorsAsync(ct);
+        if (floors.FirstOrDefault(f => f.Id == floorId) is not { } floor)
         {
-            var floors = await _sites.GetFloorsAsync(option.Id, ct);
-            if (floors.Any(f => f.Id == floorId))
-            {
-                return option.Id;
-            }
+            return null;
         }
 
-        return null;
+        return SiteOptions.Any(o => o.Id == floor.SiteId) ? floor.SiteId : null;
     }
 
     private CancellationToken Restart()

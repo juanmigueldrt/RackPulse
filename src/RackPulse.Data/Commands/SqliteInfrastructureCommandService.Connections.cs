@@ -77,7 +77,7 @@ public sealed partial class SqliteInfrastructureCommandService
             }, ct).ConfigureAwait(false);
 
             // 3) El grafo de trazabilidad se reconstruye en el siguiente acceso.
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<ConnectionDto>.Ok(dto, validation);
         });
     }
@@ -157,7 +157,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 return ToDto(entity);
             }, ct).ConfigureAwait(false);
 
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<ConnectionDto>.Ok(dto, validation);
         });
     }
@@ -191,7 +191,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -238,7 +238,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult<int>.Ok(connections.Count);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && result.Value > 0) _graph.Invalidate();
+            if (result.Succeeded && result.Value > 0) InvalidateGraph();
             return result;
         });
 

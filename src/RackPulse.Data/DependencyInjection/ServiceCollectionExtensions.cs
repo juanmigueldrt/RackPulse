@@ -174,10 +174,29 @@ public static class ServiceCollectionExtensions
     /// Aplica las migraciones pendientes, siembra la demo de la Fase 1 si la base está vacía (idempotente) y precarga
     /// el grafo de trazabilidad para que el primer hover no espere a SQLite.
     /// </summary>
+    /// <remarks>
+    /// Equivale a <see cref="PrepareRackPulseDatabaseAsync"/> seguido de <see cref="WarmUpRackPulseCachesAsync"/>. La app
+    /// (OPT-B3 · ORC-240) llama a las dos por separado: la primera bloquea el arranque y la segunda corre en segundo
+    /// plano tras mostrar la ventana.
+    /// </remarks>
     /// <param name="services">Proveedor de servicios construido con <see cref="AddSqliteData(IServiceCollection, string?)"/>.</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Verdadero si en esta llamada se insertó la semilla demo.</returns>
     public static async Task<bool> InitializeRackPulseDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        var seeded = await services.PrepareRackPulseDatabaseAsync(ct).ConfigureAwait(false);
+        await services.WarmUpRackPulseCachesAsync(ct).ConfigureAwait(false);
+        return seeded;
+    }
+
+    /// <summary>
+    /// Parte imprescindible del arranque (OPT-B3 · ORC-240): migraciones, semilla idempotente (con las mejoras de datos
+    /// P1/P3/Ux) y sesión por defecto. Si se sembró, invalida el grafo de trazabilidad para que se reconstruya.
+    /// </summary>
+    /// <param name="services">Proveedor de servicios construido con <see cref="AddSqliteData(IServiceCollection, string?)"/>.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Verdadero si en esta llamada se insertó la semilla demo.</returns>
+    public static async Task<bool> PrepareRackPulseDatabaseAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(services);
         var factory = services.GetRequiredService<IDbContextFactory<RackPulseDbContext>>();
@@ -191,21 +210,41 @@ public static class ServiceCollectionExtensions
         if (services.GetService<ICurrentUserService>() is { } session)
             await session.EnsureDefaultSessionAsync(ct).ConfigureAwait(false);
 
+        if (seeded) services.GetRequiredService<ITraceabilityGraphService>().Invalidate();
+        return seeded;
+    }
+
+    /// <summary>
+    /// Precargas no imprescindibles (OPT-B3 · ORC-240): grafo de trazabilidad y compilación/JIT de las consultas de rack,
+    /// en paralelo. Es seguro llamarla en segundo plano: el grafo serializa su reconstrucción y, si un hover o la
+    /// apertura de un rack llega antes, lo carga bajo demanda y esta precarga reutiliza el mismo índice.
+    /// </summary>
+    /// <param name="services">Proveedor de servicios.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Tarea de la precarga.</returns>
+    public static async Task WarmUpRackPulseCachesAsync(this IServiceProvider services, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(services);
         var graph = services.GetRequiredService<ITraceabilityGraphService>();
-        if (seeded) graph.Invalidate();
-        // En paralelo con la carga del grafo: compila (caché de consultas de EF) y JIT de las consultas de rack, para que
-        // la primera apertura de un rack no pague ~200 ms de arranque en frío dentro de rack.load.
         await Task.WhenAll(
             graph.GetIndexAsync(ct).AsTask(),
             WarmUpRackQueriesAsync(services.GetService<IRackQueryService>(), ct)).ConfigureAwait(false);
-        return seeded;
     }
 
     private static async Task WarmUpRackQueriesAsync(IRackQueryService? racks, CancellationToken ct)
     {
         if (racks is null) return;
         var summaries = await racks.GetRacksAsync(ct).ConfigureAwait(false);
-        if (summaries.Count > 0) await racks.GetRackAsync(summaries[0].Id, ct).ConfigureAwait(false);
+        if (summaries.Count == 0) return;
+
+        // El rack con más puertos ejercita todas las ramas de la proyección (equipos, puertos, cables) con el volumen real.
+        var largest = summaries[0];
+        foreach (var summary in summaries)
+        {
+            if (summary.TotalPorts > largest.TotalPorts) largest = summary;
+        }
+
+        await racks.GetRackAsync(largest.Id, ct).ConfigureAwait(false);
     }
 
     /// <summary>

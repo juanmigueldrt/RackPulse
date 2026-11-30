@@ -42,6 +42,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     private readonly ITraceabilityGraphService _graph;
     private readonly IActiveOrganizationContext? _activeOrg;
 
+    // OPT-B2 · B4: snapshot inmutable de catálogo por (organización, versión de datos, versión del grafo).
+    // Campo de INSTANCIA (nunca estático): cada base de datos (y cada test) tiene su propio servicio y su propia caché.
+    // Se publica por reemplazo atómico de referencia; dos cargas concurrentes solo duplican trabajo, nunca mezclan datos.
+    private CatalogCacheEntry? _catalogCache;
+
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Grafo de trazabilidad (resuelve rosetas y equipos finales hasta el rack).</param>
@@ -63,7 +68,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         }
 
         var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
-        var snapshot = await _factory.ReadAsync((db, token) => LoadAsync(db, parsed, scope, token), ct).ConfigureAwait(false);
+        var snapshot = await LoadSnapshotAsync(parsed, scope, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
         var groups = new List<GlobalSearchGroupDto>(7);
@@ -80,7 +85,40 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     // ===================== Carga =====================
 
-    private static async Task<Snapshot> LoadAsync(RackPulseDbContext db, ParsedQuery q, OrganizationScope scope, CancellationToken ct)
+    /// <summary>
+    /// OPT-B2 · B4: catálogo (racks, equipos, rosetas, equipos finales, locales, salas, rosetas de usuario y frontales de
+    /// patch panel) desde la caché si coincide <c>(organización, WorkspaceDataVersion.Current, grafo.Version)</c>; los
+    /// puertos se prefiltran SIEMPRE en SQL (1 consulta en caliente). En frío, catálogo y puertos comparten contexto.
+    /// </summary>
+    /// <remarks>
+    /// Las versiones se capturan ANTES de leer: si una escritura confirma durante la carga (y sube la versión), la copia
+    /// queda marcada con la versión anterior y la siguiente búsqueda vuelve a leer. La versión del grafo forma parte de
+    /// la clave porque toda llamada a <c>ITraceabilityGraphService.Invalidate()</c> la incrementa (equivale a un
+    /// <see cref="WorkspaceDataVersion.Bump"/>). El filtro <c>ForOrganization</c> se aplica en SQL tanto al cargar el
+    /// catálogo como en el prefiltro de puertos: nunca se mezclan organizaciones.
+    /// </remarks>
+    private async Task<Snapshot> LoadSnapshotAsync(ParsedQuery parsed, OrganizationScope scope, CancellationToken ct)
+    {
+        var dataVersion = WorkspaceDataVersion.Current;
+        var graphVersion = _graph.Version;
+        var cached = Volatile.Read(ref _catalogCache);
+        if (cached is not null && cached.Matches(scope, dataVersion, graphVersion))
+        {
+            var ports = await _factory.ReadAsync((db, token) => LoadPortCandidatesAsync(db, parsed, scope, token), ct).ConfigureAwait(false);
+            return new Snapshot(cached.Catalog, ports);
+        }
+
+        var (catalog, coldPorts) = await _factory.ReadAsync(async (db, token) =>
+        {
+            var c = await LoadCatalogAsync(db, scope, token).ConfigureAwait(false);
+            var p = await LoadPortCandidatesAsync(db, parsed, scope, token).ConfigureAwait(false);
+            return (c, p);
+        }, ct).ConfigureAwait(false);
+        Volatile.Write(ref _catalogCache, new CatalogCacheEntry(scope.Id, scope.IncludesUnassigned, dataVersion, graphVersion, catalog));
+        return new Snapshot(catalog, coldPorts);
+    }
+
+    private static async Task<Catalog> LoadCatalogAsync(RackPulseDbContext db, OrganizationScope scope, CancellationToken ct)
     {
         var racks = await db.Racks.ForOrganization(scope)
             .Select(r => new RackRow(r.Id, r.Name, r.Location, r.HeightU, r.Floor != null ? r.Floor.Name : null))
@@ -109,7 +147,8 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             .Select(r => new RoomRow(r.Id, r.FloorId, r.Name, r.Category, r.Floor != null ? r.Floor.Name : null, r.Floor != null ? r.Floor.SiteId : (Guid?)null))
             .ToListAsync(ct).ConfigureAwait(false);
 
-        // Roseta (código y puesto) de cada equipo final, para encontrar un PC por su puesto.
+        // Roseta (código y puesto) de cada equipo final, para encontrar un PC por su puesto. Solo se usa al puntuar los
+        // equipos finales ya filtrados por organización (búsqueda por Id).
         var drops = await db.Connections
             .Where(c => c.Kind == ConnectionKind.UserDrop && c.ToEndpointId != null && c.FromOutlet != null)
             .Select(c => new { EndpointId = c.ToEndpointId!.Value, c.FromOutlet!.Code, c.FromOutlet.Workstation })
@@ -120,25 +159,19 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             dropByEndpoint.TryAdd(d.EndpointId, (d.Code, d.Workstation));
         }
 
-        var ports = await LoadPortCandidatesAsync(db, q, scope, ct).ConfigureAwait(false);
-
-        // Puertos traseros de patch panel → su frontal (el que pinta RackCanvas).
-        var panelBackDevices = ports.Where(p => p.Face == RackFace.Back && p.DeviceKind == DeviceKind.PatchPanel)
-            .Select(p => p.DeviceId).Distinct().ToArray();
+        // Frontales de patch panel de la organización: un puerto trasero candidato salta a su frontal (el que pinta
+        // RackCanvas). Precargados en el catálogo para que el camino caliente no necesite una segunda consulta.
+        var fronts = await db.Ports.AsNoTracking().ForOrganization(scope)
+            .Where(p => p.Face == RackFace.Front && p.Device!.Kind == DeviceKind.PatchPanel)
+            .Select(p => new { p.Id, p.DeviceId, p.Number })
+            .ToListAsync(ct).ConfigureAwait(false);
         var panelFront = new Dictionary<(Guid DeviceId, int Number), Guid>();
-        if (panelBackDevices.Length > 0)
+        foreach (var f in fronts)
         {
-            var fronts = await db.Ports
-                .Where(p => panelBackDevices.Contains(p.DeviceId) && p.Face == RackFace.Front)
-                .Select(p => new { p.Id, p.DeviceId, p.Number })
-                .ToListAsync(ct).ConfigureAwait(false);
-            foreach (var f in fronts)
-            {
-                panelFront.TryAdd((f.DeviceId, f.Number), f.Id);
-            }
+            panelFront.TryAdd((f.DeviceId, f.Number), f.Id);
         }
 
-        return new Snapshot(racks, devices, ports, outlets, endpoints, dropByEndpoint, panelFront, sites, rooms);
+        return new Catalog(racks, devices, outlets, endpoints, dropByEndpoint, panelFront, sites, rooms);
     }
 
     /// <summary>Prefiltro SQL de puertos: la palabra más larga (o el número de puerto) en cualquier campo.</summary>
@@ -688,16 +721,46 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         }
     }
 
-    private sealed record Snapshot(
+    /// <summary>Catálogo inmutable (todo salvo los puertos), compartible entre búsquedas de la misma versión.</summary>
+    private sealed record Catalog(
         IReadOnlyList<RackRow> Racks,
         IReadOnlyList<DeviceRow> Devices,
-        IReadOnlyList<PortRow> Ports,
         IReadOnlyList<OutletRow> Outlets,
         IReadOnlyList<EndpointRow> Endpoints,
         IReadOnlyDictionary<Guid, (string Code, string? Workstation)> DropByEndpoint,
         IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront,
         IReadOnlyList<SiteRow> Sites,
         IReadOnlyList<RoomRow> Rooms);
+
+    /// <summary>Entrada de caché: clave estricta (organización + alcance + versiones) y catálogo.</summary>
+    private sealed record CatalogCacheEntry(Guid OrganizationId, bool IncludesUnassigned, long DataVersion, long GraphVersion, Catalog Catalog)
+    {
+        public bool Matches(OrganizationScope scope, long dataVersion, long graphVersion) =>
+            OrganizationId == scope.Id
+            && IncludesUnassigned == scope.IncludesUnassigned
+            && DataVersion == dataVersion
+            && GraphVersion == graphVersion;
+    }
+
+    /// <summary>Datos de una búsqueda: catálogo (cacheable) + puertos candidatos (siempre de SQL).</summary>
+    private sealed record Snapshot(Catalog Catalog, IReadOnlyList<PortRow> Ports)
+    {
+        public IReadOnlyList<RackRow> Racks => Catalog.Racks;
+
+        public IReadOnlyList<DeviceRow> Devices => Catalog.Devices;
+
+        public IReadOnlyList<OutletRow> Outlets => Catalog.Outlets;
+
+        public IReadOnlyList<EndpointRow> Endpoints => Catalog.Endpoints;
+
+        public IReadOnlyDictionary<Guid, (string Code, string? Workstation)> DropByEndpoint => Catalog.DropByEndpoint;
+
+        public IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront => Catalog.PanelFront;
+
+        public IReadOnlyList<SiteRow> Sites => Catalog.Sites;
+
+        public IReadOnlyList<RoomRow> Rooms => Catalog.Rooms;
+    }
 
     private sealed record RackRow(Guid Id, string Name, string Location, int HeightU, string? FloorName);
 

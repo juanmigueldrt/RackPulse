@@ -78,6 +78,28 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     }
 
     // =================================================================================================
+    // OPT-B2 · B4/B6: notificación de cambios tras una escritura confirmada
+    // =================================================================================================
+
+    /// <summary>
+    /// Escritura confirmada que cambia datos leídos por <c>SqliteTraceabilityGraphSource</c> (puertos y su equipo/rack,
+    /// rosetas —código, ubicación, <c>RoomId</c>—, equipos finales, conexiones o <c>CableRuns</c>): sube
+    /// <see cref="WorkspaceDataVersion"/> e invalida el grafo de trazabilidad.
+    /// </summary>
+    private void InvalidateGraph()
+    {
+        WorkspaceDataVersion.Bump();
+        _graph.Invalidate();
+    }
+
+    /// <summary>
+    /// Escritura confirmada que NO cambia nada de lo que lee el grafo (p. ej. solo geometría de salas o posición de un
+    /// rack dentro de la misma sala): solo sube <see cref="WorkspaceDataVersion"/> (invalida la caché de búsqueda) y
+    /// conserva el grafo cargado (B6).
+    /// </summary>
+    private static void NotifyDataChanged() => WorkspaceDataVersion.Bump();
+
+    // =================================================================================================
     // Locales
     // =================================================================================================
 
@@ -105,7 +127,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
             if (draft.Location.Lat is < -90 or > 90 || draft.Location.Lon is < -180 or > 180)
                 return CommandGuard.Invalid<SiteDto>("Las coordenadas del local no son válidas.");
 
-            return await _factory.WriteAsync(async (db, token) =>
+            var result = await _factory.WriteAsync(async (db, token) =>
             {
                 SiteEntity? site = null;
                 if (siteId is { } id)
@@ -148,6 +170,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<SiteDto>.Ok(await SiteDtoAsync(db, site, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
+            // B6: el grafo no lee locales (nombre, ciudad, categoría); la búsqueda Ctrl+K sí.
+            if (result.Succeeded) NotifyDataChanged();
+            return result;
         });
 
     /// <inheritdoc />
@@ -177,7 +202,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -246,7 +271,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<FloorDto>.Ok(ToDto(floor));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && floorId is not null) _graph.Invalidate();
+            // Planta nueva: sin racks ni rosetas → el grafo no cambia (solo búsqueda: nombre de planta en racks/salas).
+            if (result.Succeeded && floorId is not null) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -274,7 +301,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -311,6 +338,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 return CommandGuard.Invalid<RoomDto>($"El nombre '{name}' está reservado para la sala por defecto de la planta. Elige otro nombre para la habitación.");
             if (draft.Outline is null || draft.Outline.Count < 3) return CommandGuard.Invalid<RoomDto>("El contorno de la habitación necesita al menos 3 vértices.");
 
+            // B6: este comando no reasigna racks ni rosetas (RoomId) ni toca cables; solo un cambio de nombre de una sala
+            // existente (o de planta) se considera relevante para el grafo y lo invalida (criterio conservador).
+            var graphRelevant = false;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 RoomEntity? room = null;
@@ -335,6 +365,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     room = new RoomEntity { Id = Guid.NewGuid(), SortOrder = order + 1 };
                     db.Rooms.Add(room);
                 }
+                graphRelevant = !isNew && (!string.Equals(room.Name, name, StringComparison.Ordinal) || room.FloorId != draft.FloorId.Value);
                 room.FloorId = draft.FloorId.Value;
                 room.Name = name;
                 room.Category = draft.Category?.Trim() ?? string.Empty;
@@ -349,7 +380,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<RoomDto>.Ok(ToDto(room, floorInfo.ResponsiblePerson));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded && graphRelevant) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -359,6 +391,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         {
             if (await _gate.CheckAsync(Permission.EditRacks, "eliminar esta habitación", ct, ResourceScopeTarget.Of(roomId)).ConfigureAwait(false) is { } denied)
                 return denied;
+            // B6: solo si la sala tenía racks o rosetas (su RoomId pasa a la DEFAULT) cambia algo leído por el grafo.
+            var graphRelevant = false;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == roomId.Value, token).ConfigureAwait(false);
@@ -377,6 +411,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     foreach (var outlet in outletsInRoom) outlet.RoomId = fallback.Id;
                 }
                 db.Rooms.Remove(room);
+                graphRelevant = racksInRoom.Count + outletsInRoom.Count > 0;
                 var moved = racksInRoom.Count + outletsInRoom.Count > 0
                     ? $" ({racksInRoom.Count} rack(s) y {outletsInRoom.Count} roseta(s) pasan a DEFAULT)"
                     : string.Empty;
@@ -384,7 +419,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded && graphRelevant) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -403,6 +439,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
             if (placement.WidthPx <= 0 || placement.DepthPx <= 0) return CommandGuard.Invalid<RackPlacementDto>("La huella del rack debe ser positiva.");
             if (Math.Abs(placement.RotationDeg % 90) > 0.001) return CommandGuard.Invalid<RackPlacementDto>("El giro del rack debe ser múltiplo de 90°.");
 
+            // B6: el grafo no lee la posición/giro/huella del rack; solo se invalida si cambia su planta o su RoomId
+            // (criterio conservador). Arrastrar un rack dentro de la misma sala no recarga el grafo.
+            var graphRelevant = false;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var floor = await db.Floors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == floorId.Value, token).ConfigureAwait(false);
@@ -413,6 +452,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     return CommandGuard.Invalid<RackPlacementDto>($"La posición ({placement.Position.X:0}, {placement.Position.Y:0}) no es una coordenada válida.", rack.Id);
 
                 var moved = rack.FloorId == floor.Id;
+                var previousFloorId = rack.FloorId;
+                var previousRoomId = rack.RoomId;
                 rack.FloorId = floor.Id;
                 rack.PlanX = placement.Position.X;
                 rack.PlanY = placement.Position.Y;
@@ -422,13 +463,15 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 // P1 · ORC-212: habitación por geometría o la sala DEFAULT.
                 var floorRooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == floor.Id).OrderBy(r => r.SortOrder).ToListAsync(token).ConfigureAwait(false);
                 rack.RoomId = await RoomAssignment.RoomOrDefaultAsync(db, floorRooms, floor.Id, placement.Position.X, placement.Position.Y, token).ConfigureAwait(false);
+                graphRelevant = previousFloorId != rack.FloorId || previousRoomId != rack.RoomId;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     $"Rack {(moved ? "movido" : "colocado")} en {floor.Name} ({placement.Position.X:0}, {placement.Position.Y:0}) · giro {placement.RotationDeg:0}°",
                     rack.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<RackPlacementDto>.Ok(placement with { RackName = rack.Name, RoomId = rack.RoomId is { } placedRoom ? new RoomId(placedRoom) : null });
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded && graphRelevant) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
     }
@@ -455,7 +498,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -465,6 +508,9 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         {
             if (await _gate.CheckAsync<OutletPlacementDto>(Permission.EditCabling, "colocar esta roseta en el plano", ct, ResourceScopeTarget.Of(floorId), ResourceScopeTarget.Of(outletId), PermissionTargets.Of(roomId)).ConfigureAwait(false) is { } denied)
                 return denied;
+            // B6: el grafo lee de la roseta su código, ubicación y RoomId (no PlanX/PlanY): solo se invalida si cambia su
+            // planta o su RoomId. Mover una roseta dentro de la misma sala no recarga el grafo.
+            var graphRelevant = false;
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 var floor = await db.Floors.AsNoTracking().FirstOrDefaultAsync(f => f.Id == floorId.Value, token).ConfigureAwait(false);
@@ -481,6 +527,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 // P1 · ORC-212: fuera de toda sala dibujada → sala DEFAULT de la planta.
                 room ??= await RoomAssignment.RoomOrDefaultAsync(db, rooms, floor.Id, position.X, position.Y, token).ConfigureAwait(false);
 
+                graphRelevant = outlet.FloorId != floor.Id || outlet.RoomId != room;
                 outlet.FloorId = floor.Id;
                 outlet.PlanX = position.X;
                 outlet.PlanY = position.Y;
@@ -494,7 +541,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 return CommandResult<OutletPlacementDto>.Ok(new OutletPlacementDto(new OutletId(outlet.Id), outlet.Code, position,
                     room is { } rid ? new RoomId(rid) : null, endpoint));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded && graphRelevant) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -516,7 +564,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -591,7 +639,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 return CommandResult<CableRunDto>.Ok(new CableRunDto(new CableRunId(run.Id), draft.FromPort, draft.ToOutlet, vertices,
                     run.FirstBend, run.Label, run.Category, run.ColorTokenKey));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -610,7 +658,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 

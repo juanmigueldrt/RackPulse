@@ -6,8 +6,14 @@ namespace RackPulse.Core.Sites;
 
 /// <summary>
 /// Búsqueda de local, planta y rack en el plano (compartida por los ViewModels de ORC-187). Vive en Core desde OPT-B0
-/// (ORC-240) para que los benchmarks xUnit midan exactamente el mismo código que la app; el algoritmo no cambia.
+/// (ORC-240) para que los benchmarks xUnit midan exactamente el mismo código que la app.
 /// </summary>
+/// <remarks>
+/// OPT-B1 (ORC-240): delega en <see cref="ISiteQueryService.LocatePlanAsync"/>, que en SQLite resuelve la planta con dos
+/// consultas (plantas candidatas de la organización activa + local) en lugar de recorrer locales y plantas cargando un
+/// <see cref="FloorPlanDto"/> completo por planta (N+1). La semántica es la de siempre: <see cref="FloorId"/> → esa planta;
+/// <see cref="RackId"/> → la planta donde está colocado; cualquier otro parámetro → la primera planta; respaldo, la primera.
+/// </remarks>
 public static class PlanLocator
 {
     /// <summary>Resuelve la planta a abrir a partir del parámetro de navegación (<see cref="FloorId"/>, <see cref="RackId"/> o nada).</summary>
@@ -18,42 +24,14 @@ public static class PlanLocator
     public static async Task<(FloorDto Floor, SiteDto Site, IReadOnlyList<FloorDto> SiteFloors)?> ResolveAsync(
         ISiteQueryService sites, object? parameter, CancellationToken ct)
     {
-        var allSites = await sites.GetSitesAsync(ct).ConfigureAwait(true);
-        (FloorDto, SiteDto, IReadOnlyList<FloorDto>)? fallback = null;
-
-        foreach (var site in allSites)
+        ArgumentNullException.ThrowIfNull(sites);
+        var location = parameter switch
         {
-            var floors = await sites.GetFloorsAsync(site.Id, ct).ConfigureAwait(true);
-            foreach (var floor in floors.OrderBy(f => f.Level))
-            {
-                switch (parameter)
-                {
-                    case FloorId floorId when floor.Id == floorId:
-                        return (floor, site, floors);
-                    case RackId rackId:
-                        var plan = await sites.GetFloorPlanAsync(floor.Id, ct).ConfigureAwait(true);
-                        if (plan?.Racks.Any(r => r.RackId == rackId) == true)
-                        {
-                            return (floor, site, floors);
-                        }
+            FloorId floorId => await sites.LocatePlanAsync(floorId, null, ct).ConfigureAwait(true),
+            RackId rackId => await sites.LocatePlanAsync(null, rackId, ct).ConfigureAwait(true),
+            _ => await sites.LocatePlanAsync(null, null, ct).ConfigureAwait(true),
+        };
 
-                        break;
-                }
-
-                if (fallback is null && parameter is not FloorId && parameter is not RackId)
-                {
-                    var plan = await sites.GetFloorPlanAsync(floor.Id, ct).ConfigureAwait(true);
-                    if (plan is { Racks.Count: > 0 })
-                    {
-                        // Sin parámetro: la primera planta con racks colocados.
-                        return (floor, site, floors);
-                    }
-                }
-
-                fallback ??= (floor, site, floors);
-            }
-        }
-
-        return fallback;
+        return location is null ? null : (location.Floor, location.Site, location.SiteFloors);
     }
 }

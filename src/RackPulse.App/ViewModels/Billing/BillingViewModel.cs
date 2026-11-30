@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 
 namespace RackPulse.App.ViewModels.Billing;
 
@@ -200,6 +201,7 @@ public sealed partial class BillingViewModel : ObservableObject
 
     private readonly IBillingService _billing;
     private readonly List<CustomerDto> _customers = new();
+    private Dictionary<CustomerDto, CustomerRowItem> _customerRows = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<SubscriptionPlan, PlanDto> _plans = new();
     private int _loadVersion;
     private int _detailVersion;
@@ -466,9 +468,15 @@ public sealed partial class BillingViewModel : ObservableObject
             ? FilterStatuses[StatusFilterIndex - 1]
             : null;
 
-        Customers.Clear();
+        // OPT-B2 · B5: una fila por cliente (misma instancia mientras el DTO no cambie) + sincronización incremental.
+        // La caché se recalcula en cada pasada solo con los clientes actuales (los sustituidos o borrados se descartan).
+        var rows = new Dictionary<CustomerDto, CustomerRowItem>(ReferenceEqualityComparer.Instance);
+        var visible = new List<CustomerRowItem>();
         foreach (var customer in _customers)
         {
+            var row = _customerRows.TryGetValue(customer, out var cached) ? cached : new CustomerRowItem(customer, PrimaryOf(customer));
+            rows[customer] = row;
+
             if (status is { } st && !customer.Subscriptions.Any(s => s.Status == st))
             {
                 continue;
@@ -482,8 +490,11 @@ public sealed partial class BillingViewModel : ObservableObject
                 continue;
             }
 
-            Customers.Add(new CustomerRowItem(customer, PrimaryOf(customer)));
+            visible.Add(row);
         }
+
+        _customerRows = rows;
+        ObservableCollectionSync.Sync(Customers, visible);
 
         OnPropertyChanged(nameof(FooterText));
         OnPropertyChanged(nameof(IsEmpty));

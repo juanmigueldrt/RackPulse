@@ -126,7 +126,7 @@ public sealed partial class SqliteWorkspaceCommandService
             if (count > 0) await db.SaveChangesAsync(token).ConfigureAwait(false);
             return count;
         }, ct).ConfigureAwait(false);
-        if (changed > 0) _graph.Invalidate();
+        if (changed > 0) InvalidateGraph();
     }
 
     // =================================================================================================
@@ -142,8 +142,13 @@ public sealed partial class SqliteWorkspaceCommandService
         if (template.Kind == DeviceKind.PatchPanel && template.Ports.Any(p => p.Medium != PortMedium.Rj45))
             return Task.FromResult(CommandGuard.Invalid<DeviceTemplateDto>("Un patch panel solo admite puertos RJ45."));
         return CommandGuard.RunAsync(async () =>
-            await _gate.CheckAsync<DeviceTemplateDto>(Permission.EditRacks, "editar la librería de equipos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
-            ?? await CommandGuard.DelegateAsync(() => _library.SaveTemplateAsync(template with { Vendor = template.Vendor.Trim(), Model = template.Model.Trim() }, ct)).ConfigureAwait(false));
+        {
+            var result = await _gate.CheckAsync<DeviceTemplateDto>(Permission.EditRacks, "editar la librería de equipos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
+                ?? await CommandGuard.DelegateAsync(() => _library.SaveTemplateAsync(template with { Vendor = template.Vendor.Trim(), Model = template.Model.Trim() }, ct)).ConfigureAwait(false);
+            // OPT-B2 · B4: el fabricante de la plantilla aparece en la búsqueda Ctrl+K de equipos.
+            if (result.Succeeded) NotifyDataChanged();
+            return result;
+        });
     }
 
     /// <inheritdoc />
@@ -154,7 +159,10 @@ public sealed partial class SqliteWorkspaceCommandService
                 return denied;
             var exists = await _factory.ReadAsync((db, token) => db.DeviceTemplates.AnyAsync(t => t.Id == templateId.Value, token), ct).ConfigureAwait(false);
             if (!exists) return CommandResult.NotFound("La plantilla no existe.", templateId.Value);
-            return await CommandGuard.DelegateAsync(() => _library.DeleteTemplateAsync(templateId, ct)).ConfigureAwait(false);
+            var result = await CommandGuard.DelegateAsync(() => _library.DeleteTemplateAsync(templateId, ct)).ConfigureAwait(false);
+            // OPT-B2 · B4: los equipos montados pierden el fabricante de la plantilla (búsqueda Ctrl+K).
+            if (result.Succeeded) NotifyDataChanged();
+            return result;
         });
 
     /// <inheritdoc />

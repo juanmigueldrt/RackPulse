@@ -98,6 +98,35 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
     private PlanPoint _dragStart;
     private PlanPoint? _cursor;
 
+    // OPT-B1 (ORC-240): formas reutilizables por índice (una sub-capa por tipo para conservar el orden Z original:
+    // salas, cables, racks, rosetas y nombres), guías y asas creadas una sola vez, sesión de giro y HUD cacheados.
+    private const double OutletGhostRadius = 7;
+    private readonly Canvas _ghostRooms = new() { IsHitTestVisible = false };
+    private readonly Canvas _ghostCables = new() { IsHitTestVisible = false };
+    private readonly Canvas _ghostRacks = new() { IsHitTestVisible = false };
+    private readonly Canvas _ghostOutlets = new() { IsHitTestVisible = false };
+    private readonly Canvas _ghostLabels = new() { IsHitTestVisible = false };
+    private readonly FloorPlanVisualPool<Polygon> _roomPool;
+    private readonly FloorPlanVisualPool<Polyline> _cablePool;
+    private readonly FloorPlanVisualPool<Rectangle> _rackPool;
+    private readonly FloorPlanVisualPool<Ellipse> _outletPool;
+    private readonly FloorPlanVisualPool<Border> _labelPool;
+    private readonly Line _referenceRadius = new() { Opacity = 0.6, IsHitTestVisible = false, StrokeDashArray = FloorPlanBrushCache.Dash(2, 3) };
+    private readonly Line _currentRadius = new() { IsHitTestVisible = false, StrokeDashArray = FloorPlanBrushCache.Dash(3, 3) };
+    private readonly RotationHandleVisual _rotatedHandle;
+    private readonly Line _pivotCrossH = new() { IsHitTestVisible = false };
+    private readonly Line _pivotCrossV = new() { IsHitTestVisible = false };
+    private readonly Ellipse _pivotDot = new() { IsHitTestVisible = false };
+    private readonly RotationHandleVisual _restHandle;
+    private RoomRotationSession? _session;
+    private IReadOnlyList<RoomId>? _sessionIds;
+    private HashSet<RoomId>? _sessionIdSet;
+    private string? _hudText;
+    private double _hudRounded = double.NaN;
+    private string? _snapHint;
+    private double _hudMeasuredZoom = double.NaN;
+    private Size _hudDesired;
+
     public RoomRotationLayer(RoomSelectionModel selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -115,6 +144,47 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         Children.Add(_guides);
         Children.Add(_handle);
         Children.Add(_hud);
+
+        // OPT-B1 (ORC-240): sub-capas y formas persistentes.
+        _ghosts.Children.Add(_ghostRooms);
+        _ghosts.Children.Add(_ghostCables);
+        _ghosts.Children.Add(_ghostRacks);
+        _ghosts.Children.Add(_ghostOutlets);
+        _ghosts.Children.Add(_ghostLabels);
+        _roomPool = new FloorPlanVisualPool<Polygon>(_ghostRooms, () => new Polygon { StrokeLineJoin = PenLineJoin.Miter, IsHitTestVisible = false });
+        _cablePool = new FloorPlanVisualPool<Polyline>(_ghostCables, () => new Polyline
+        {
+            StrokeDashArray = FloorPlanBrushCache.Dash(4, 3),
+            StrokeLineJoin = PenLineJoin.Round,
+            IsHitTestVisible = false,
+        });
+        _rackPool = new FloorPlanVisualPool<Rectangle>(_ghostRacks, () => new Rectangle
+        {
+            RadiusX = 3,
+            RadiusY = 3,
+            IsHitTestVisible = false,
+            RenderTransform = new RotateTransform(),
+        });
+        _outletPool = new FloorPlanVisualPool<Ellipse>(_ghostOutlets, () => new Ellipse
+        {
+            Width = OutletGhostRadius * 2,
+            Height = OutletGhostRadius * 2,
+            IsHitTestVisible = false,
+        });
+        _labelPool = new FloorPlanVisualPool<Border>(_ghostLabels, () =>
+        {
+            var text = new TextBlock { FontWeight = FontWeights.SemiBold, IsHitTestVisible = false };
+            return new Border { IsHitTestVisible = false, Child = text, Tag = new GhostLabelState(text) };
+        });
+        _guides.Children.Add(_referenceRadius);
+        _guides.Children.Add(_currentRadius);
+        _rotatedHandle = new RotationHandleVisual(_guides);
+        _guides.Children.Add(_pivotCrossH);
+        _guides.Children.Add(_pivotCrossV);
+        _guides.Children.Add(_pivotDot);
+        _restHandle = new RotationHandleVisual(_handle);
+        _ghosts.Visibility = Visibility.Collapsed;
+        _guides.Visibility = Visibility.Collapsed;
 
         _selection.Changed += OnSelectionChanged;
         Loaded += (_, _) => ApplyTheme();
@@ -217,8 +287,11 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         PreviewAngle = 0;
         PreviewOutlines = NoOutlines;
         _cursor = null;
-        _ghosts.Children.Clear();
-        _guides.Children.Clear();
+        _ghosts.Visibility = Visibility.Collapsed; // OPT-B1: se ocultan (las formas se reutilizan en la siguiente vista previa).
+        _guides.Visibility = Visibility.Collapsed;
+        _session = null;
+        _sessionIds = null;
+        _sessionIdSet = null;
         _hud.Visibility = Visibility.Collapsed;
         RenderHandle();
         if (wasActive)
@@ -418,81 +491,36 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         _hudAngle.FontFamily = _palette.MonoFont;
         _hudHint.Foreground = _palette.TextSecondary;
         _hudHint.FontFamily = _palette.UiFont;
+        _hudMeasuredZoom = double.NaN; // OPT-B1: la fuente pudo cambiar; se vuelve a medir.
         Rerender();
     }
 
     private void RenderHandle()
     {
-        _handle.Children.Clear();
         if (!IsHandleVisible || IsPreviewActive)
         {
             _handle.Visibility = Visibility.Collapsed;
             return;
         }
 
-        DrawHandle(_handle, FrontEdgeMid, HandleCenter(), Palette);
+        _restHandle.Update(FrontEdgeMid, HandleCenter(), Palette, _zoom);
         _handle.Visibility = Visibility.Visible;
     }
 
-    /// <summary>Tallo + círculo de contraste + glifo de giro (arco con punta de flecha), todo vectorial y escalado por zoom.</summary>
-    private void DrawHandle(Canvas target, PlanPoint stemFrom, PlanPoint center, PortBrushPalette palette)
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Sesión de giro (pertenencia de racks/rosetas/cables precalculada) para el plano y la selección
+    /// actuales; se reutiliza en todos los fotogramas del arrastre.
+    /// </summary>
+    private RoomRotationSession SessionFor(FloorPlanDto plan, IReadOnlyList<RoomId> selectedIds)
     {
-        var z = _zoom;
-        target.Children.Add(new Line
+        if (_session is null || !ReferenceEquals(_session.Plan, plan) || !ReferenceEquals(_sessionIds, selectedIds))
         {
-            X1 = stemFrom.X,
-            Y1 = stemFrom.Y,
-            X2 = center.X,
-            Y2 = center.Y,
-            Stroke = palette.Accent,
-            StrokeThickness = 1.5 / z,
-            IsHitTestVisible = false,
-        });
+            _session = new RoomRotationSession(plan, selectedIds);
+            _sessionIds = selectedIds;
+            _sessionIdSet = new HashSet<RoomId>(selectedIds);
+        }
 
-        var r = HandleRadiusPx / z;
-        var circle = new Ellipse
-        {
-            Width = r * 2,
-            Height = r * 2,
-            Fill = palette.Surface,
-            Stroke = palette.Accent,
-            StrokeThickness = 2 / z,
-            IsHitTestVisible = false,
-        };
-        SetLeft(circle, center.X - r);
-        SetTop(circle, center.Y - r);
-        target.Children.Add(circle);
-
-        // Glifo de giro: arco de 270° con punta de flecha en el extremo.
-        var gr = r * 0.5;
-        var start = new Point(center.X + gr, center.Y);
-        var end = new Point(center.X, center.Y - gr);
-        var figure = new PathFigure { StartPoint = start, IsClosed = false, IsFilled = false };
-        figure.Segments.Add(new ArcSegment
-        {
-            Point = end,
-            Size = new Size(gr, gr),
-            IsLargeArc = true,
-            SweepDirection = SweepDirection.Clockwise,
-        });
-        var arc = new PathGeometry();
-        arc.Figures.Add(figure);
-        target.Children.Add(new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Data = arc,
-            Stroke = palette.Accent,
-            StrokeThickness = 1.5 / z,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            IsHitTestVisible = false,
-        });
-
-        var head = gr * 0.7;
-        var arrow = new Polygon { Fill = palette.Accent, IsHitTestVisible = false };
-        arrow.Points.Add(new Point(end.X + head, end.Y));
-        arrow.Points.Add(new Point(end.X - (head * 0.3), end.Y - (head * 0.7)));
-        arrow.Points.Add(new Point(end.X - (head * 0.3), end.Y + (head * 0.7)));
-        target.Children.Add(arrow);
+        return _session;
     }
 
     private void UpdatePreview(double deg, PlanPoint? cursor)
@@ -506,25 +534,22 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
 
         var pivot = PreviewPivot;
         var selectedIds = _selection.Selected;
-        var preview = RoomRotationPlanner.Preview(plan, selectedIds, deg, pivot);
+        var session = SessionFor(plan, selectedIds);
+        var preview = session.Preview(deg, pivot);
         var palette = Palette;
-        var ids = selectedIds.ToHashSet();
+        var ids = _sessionIdSet!;
 
-        _ghosts.Children.Clear();
-        _guides.Children.Clear();
+        // OPT-B1 (ORC-240): las formas se reutilizan por índice (sin Children.Clear ni new por PointerMoved).
+        _ghosts.Visibility = Visibility.Visible;
+        _guides.Visibility = Visibility.Visible;
 
         // 1) Salas fantasma.
         var (outlines, labels) = DrawGhostRooms(preview, ids, palette);
 
         // 3) Cables recalculados (solo los que cambian), racks y rosetas que giran con el grupo.
         DrawGhostCables(plan, preview, palette);
-        var selectedOutlines = _selection.SelectedRooms.Select(r => new RotationOutline(r.Id.Value, r.Outline)).ToArray();
-        var unselectedOutlines = plan.Rooms
-            .Where(r => RoomSelectionModel.IsSelectable(r) && !ids.Contains(r.Id))
-            .Select(r => new RotationOutline(r.Id.Value, r.Outline))
-            .ToArray();
-        DrawGhostRacks(plan, preview, selectedOutlines, unselectedOutlines, palette);
-        DrawGhostOutlets(plan, preview, selectedOutlines, unselectedOutlines, palette);
+        DrawGhostRacks(plan, preview, session, palette);
+        DrawGhostOutlets(plan, preview, session, palette);
 
         // 2) Nombres en el nuevo centroide (encima de racks y cables).
         DrawLabels(labels, pivot, palette);
@@ -551,9 +576,10 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         FloorPlanDto preview, HashSet<RoomId> ids, PortBrushPalette palette)
     {
         var z = _zoom;
-        var outlines = new List<IReadOnlyList<PlanPoint>>();
-        var labels = new List<(string Name, PlanPoint At)>();
+        var outlines = new List<IReadOnlyList<PlanPoint>>(ids.Count);
+        var labels = new List<(string Name, PlanPoint At)>(ids.Count);
         var ghostFill = RoomDrawingLayer.Translucent(palette.Accent, 0.22);
+        _roomPool.Begin();
         foreach (var room in preview.Rooms)
         {
             if (!ids.Contains(room.Id) || !RoomSelectionModel.IsSelectable(room))
@@ -562,23 +588,15 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             }
 
             outlines.Add(room.Outline);
-            var polygon = new Polygon
-            {
-                Fill = ghostFill,
-                Stroke = palette.Accent,
-                StrokeThickness = 2.5 / z,
-                StrokeLineJoin = PenLineJoin.Miter,
-                IsHitTestVisible = false,
-            };
-            foreach (var v in room.Outline)
-            {
-                polygon.Points.Add(new Point(v.X, v.Y));
-            }
-
-            _ghosts.Children.Add(polygon);
+            var polygon = _roomPool.Next();
+            polygon.Fill = ghostFill;
+            polygon.Stroke = palette.Accent;
+            polygon.StrokeThickness = 2.5 / z;
+            FloorPlanShapes.SetPoints(polygon, room.Outline);
             labels.Add((room.Name, RoomRotationMath.Centroid(room.Outline)));
         }
 
+        _roomPool.End();
         return (outlines, labels);
     }
 
@@ -587,6 +605,7 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
     {
         var z = _zoom;
         var cableBrush = palette.LinkUp;
+        _cablePool.Begin();
         for (var i = 0; i < preview.CableRuns.Count && i < plan.CableRuns.Count; i++)
         {
             var run = preview.CableRuns[i];
@@ -595,32 +614,24 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
                 continue;
             }
 
-            var line = new Polyline
-            {
-                Stroke = cableBrush,
-                StrokeThickness = 1.5 / z,
-                StrokeDashArray = new DoubleCollection { 4, 3 },
-                StrokeLineJoin = PenLineJoin.Round,
-                IsHitTestVisible = false,
-            };
-            foreach (var v in run.Vertices)
-            {
-                line.Points.Add(new Point(v.X, v.Y));
-            }
-
-            _ghosts.Children.Add(line);
+            var line = _cablePool.Next();
+            line.Stroke = cableBrush;
+            line.StrokeThickness = 1.5 / z;
+            FloorPlanShapes.SetPoints(line, run.Vertices);
         }
+
+        _cablePool.End();
     }
 
-    /// <summary>Racks que giran con el grupo (misma regla de pertenencia que el backend).</summary>
-    private void DrawGhostRacks(
-        FloorPlanDto plan, FloorPlanDto preview, RotationOutline[] selectedOutlines, RotationOutline[] unselectedOutlines, PortBrushPalette palette)
+    /// <summary>Racks que giran con el grupo (misma regla de pertenencia que el backend, precalculada en la sesión).</summary>
+    private void DrawGhostRacks(FloorPlanDto plan, FloorPlanDto preview, RoomRotationSession session, PortBrushPalette palette)
     {
         var z = _zoom;
+        var fill = RoomDrawingLayer.Translucent(palette.Elevated, 0.85);
+        _rackPool.Begin();
         for (var i = 0; i < preview.Racks.Count && i < plan.Racks.Count; i++)
         {
-            var original = plan.Racks[i];
-            if (!RoomRotationPlanner.IsMember(original.Position, original.RoomId?.Value, selectedOutlines, unselectedOutlines))
+            if (!session.RackMoves(i))
             {
                 continue;
             }
@@ -628,82 +639,76 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             var rack = preview.Racks[i];
             var w = Math.Max(8, rack.WidthPx);
             var d = Math.Max(8, rack.DepthPx);
-            var body = new Rectangle
-            {
-                Width = w,
-                Height = d,
-                RadiusX = 3,
-                RadiusY = 3,
-                Fill = RoomDrawingLayer.Translucent(palette.Elevated, 0.85),
-                Stroke = palette.Accent,
-                StrokeThickness = 1.5 / z,
-                IsHitTestVisible = false,
-                RenderTransform = new RotateTransform { Angle = rack.RotationDeg, CenterX = w / 2, CenterY = d / 2 },
-            };
-            SetLeft(body, rack.Position.X - (w / 2));
-            SetTop(body, rack.Position.Y - (d / 2));
-            _ghosts.Children.Add(body);
+            var body = _rackPool.Next();
+            body.Width = w;
+            body.Height = d;
+            body.Fill = fill;
+            body.Stroke = palette.Accent;
+            body.StrokeThickness = 1.5 / z;
+            var rotate = (RotateTransform)body.RenderTransform;
+            rotate.Angle = rack.RotationDeg;
+            rotate.CenterX = w / 2;
+            rotate.CenterY = d / 2;
+            FloorPlanShapes.Place(body, rack.Position.X - (w / 2), rack.Position.Y - (d / 2));
         }
+
+        _rackPool.End();
     }
 
-    /// <summary>Rosetas que giran con el grupo (misma regla de pertenencia que el backend).</summary>
-    private void DrawGhostOutlets(
-        FloorPlanDto plan, FloorPlanDto preview, RotationOutline[] selectedOutlines, RotationOutline[] unselectedOutlines, PortBrushPalette palette)
+    /// <summary>Rosetas que giran con el grupo (misma regla de pertenencia que el backend, precalculada en la sesión).</summary>
+    private void DrawGhostOutlets(FloorPlanDto plan, FloorPlanDto preview, RoomRotationSession session, PortBrushPalette palette)
     {
         var z = _zoom;
+        _outletPool.Begin();
         for (var i = 0; i < preview.Outlets.Count && i < plan.Outlets.Count; i++)
         {
-            var original = plan.Outlets[i];
-            if (!RoomRotationPlanner.IsMember(original.Position, original.RoomId?.Value, selectedOutlines, unselectedOutlines))
+            if (!session.OutletMoves(i))
             {
                 continue;
             }
 
             var outlet = preview.Outlets[i];
-            const double r = 7;
-            var dot = new Ellipse
-            {
-                Width = r * 2,
-                Height = r * 2,
-                Fill = palette.Elevated,
-                Stroke = palette.Accent,
-                StrokeThickness = 1.5 / z,
-                IsHitTestVisible = false,
-            };
-            SetLeft(dot, outlet.Position.X - r);
-            SetTop(dot, outlet.Position.Y - r);
-            _ghosts.Children.Add(dot);
+            var dot = _outletPool.Next();
+            dot.Fill = palette.Elevated;
+            dot.Stroke = palette.Accent;
+            dot.StrokeThickness = 1.5 / z;
+            FloorPlanShapes.Place(dot, outlet.Position.X - OutletGhostRadius, outlet.Position.Y - OutletGhostRadius);
         }
+
+        _outletPool.End();
     }
 
     /// <summary>
     /// Nombres en el nuevo centroide (encima de racks y cables), sobre una pastilla semiopaca para que se lean aunque
-    /// caigan sobre rosetas o cables.
+    /// caigan sobre rosetas o cables. OPT-B1: la pastilla se reutiliza y solo se vuelve a medir si cambia el texto o el zoom.
     /// </summary>
     private void DrawLabels(List<(string Name, PlanPoint At)> labels, PlanPoint pivot, PortBrushPalette palette)
     {
         var z = _zoom;
+        var background = RoomDrawingLayer.Translucent(palette.Surface, 0.85);
+        _labelPool.Begin();
         foreach (var (name, at) in labels)
         {
-            var label = new Border
+            var label = _labelPool.Next();
+            var state = (GhostLabelState)label.Tag;
+            label.Background = background;
+            if (!ReferenceEquals(state.Palette, palette) || state.Zoom != z || !string.Equals(state.Text, name, StringComparison.Ordinal))
             {
-                Background = RoomDrawingLayer.Translucent(palette.Surface, 0.85),
-                CornerRadius = new CornerRadius(3 / z),
-                Padding = new Thickness(4 / z, 1 / z, 4 / z, 1 / z),
-                IsHitTestVisible = false,
-                Child = new TextBlock
-                {
-                    Text = name,
-                    FontFamily = palette.UiFont,
-                    FontSize = 11 / z,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = palette.TextPrimary,
-                    IsHitTestVisible = false,
-                },
-            };
-            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var labelW = label.DesiredSize.Width;
-            var labelH = label.DesiredSize.Height;
+                label.CornerRadius = new CornerRadius(3 / z);
+                label.Padding = new Thickness(4 / z, 1 / z, 4 / z, 1 / z);
+                state.TextBlock.Text = name;
+                state.TextBlock.FontFamily = palette.UiFont;
+                state.TextBlock.FontSize = 11 / z;
+                state.TextBlock.Foreground = palette.TextPrimary;
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                state.Size = label.DesiredSize;
+                state.Text = name;
+                state.Zoom = z;
+                state.Palette = palette;
+            }
+
+            var labelW = state.Size.Width;
+            var labelH = state.Size.Height;
             var labelLeft = at.X - (labelW / 2);
             var labelTop = at.Y - (labelH / 2);
 
@@ -716,10 +721,10 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
                 labelTop = pivot.Y - pivotClear - labelH;
             }
 
-            SetLeft(label, labelLeft);
-            SetTop(label, labelTop);
-            _ghosts.Children.Add(label);
+            FloorPlanShapes.Place(label, labelLeft, labelTop);
         }
+
+        _labelPool.End();
     }
 
     /// <summary>Pivote, asa girada y radio punteado hasta el asa (o el cursor al arrastrar); devuelve el centro del asa girada.</summary>
@@ -733,72 +738,86 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         var radialEnd = cursor ?? rotatedHandle;
 
         // Radio de referencia (posición original del asa) tenue y radio actual punteado.
-        _guides.Children.Add(new Line
-        {
-            X1 = pivot.X,
-            Y1 = pivot.Y,
-            X2 = handle.X,
-            Y2 = handle.Y,
-            Stroke = palette.TextSecondary,
-            StrokeThickness = 1 / z,
-            StrokeDashArray = new DoubleCollection { 2, 3 },
-            Opacity = 0.6,
-            IsHitTestVisible = false,
-        });
-        _guides.Children.Add(new Line
-        {
-            X1 = pivot.X,
-            Y1 = pivot.Y,
-            X2 = radialEnd.X,
-            Y2 = radialEnd.Y,
-            Stroke = palette.Accent,
-            StrokeThickness = 1.5 / z,
-            StrokeDashArray = new DoubleCollection { 3, 3 },
-            IsHitTestVisible = false,
-        });
+        SetLine(_referenceRadius, pivot.X, pivot.Y, handle.X, handle.Y, palette.TextSecondary, 1 / z);
+        SetLine(_currentRadius, pivot.X, pivot.Y, radialEnd.X, radialEnd.Y, palette.Accent, 1.5 / z);
 
-        DrawHandle(_guides, rotatedStem, rotatedHandle, palette);
+        _rotatedHandle.Update(rotatedStem, rotatedHandle, palette, z);
 
         var pr = 5 / z;
         var cross = 9 / z;
-        _guides.Children.Add(new Line { X1 = pivot.X - cross, Y1 = pivot.Y, X2 = pivot.X + cross, Y2 = pivot.Y, Stroke = palette.Accent, StrokeThickness = 1.5 / z, IsHitTestVisible = false });
-        _guides.Children.Add(new Line { X1 = pivot.X, Y1 = pivot.Y - cross, X2 = pivot.X, Y2 = pivot.Y + cross, Stroke = palette.Accent, StrokeThickness = 1.5 / z, IsHitTestVisible = false });
-        var pivotDot = new Ellipse
-        {
-            Width = pr * 2,
-            Height = pr * 2,
-            Fill = palette.Surface,
-            Stroke = palette.Accent,
-            StrokeThickness = 2 / z,
-            IsHitTestVisible = false,
-        };
-        SetLeft(pivotDot, pivot.X - pr);
-        SetTop(pivotDot, pivot.Y - pr);
-        _guides.Children.Add(pivotDot);
+        SetLine(_pivotCrossH, pivot.X - cross, pivot.Y, pivot.X + cross, pivot.Y, palette.Accent, 1.5 / z);
+        SetLine(_pivotCrossV, pivot.X, pivot.Y - cross, pivot.X, pivot.Y + cross, palette.Accent, 1.5 / z);
+        _pivotDot.Width = pr * 2;
+        _pivotDot.Height = pr * 2;
+        _pivotDot.Fill = palette.Surface;
+        _pivotDot.Stroke = palette.Accent;
+        _pivotDot.StrokeThickness = 2 / z;
+        FloorPlanShapes.Place(_pivotDot, pivot.X - pr, pivot.Y - pr);
         return rotatedHandle;
     }
 
-    /// <summary>HUD de grados, tamaño constante en pantalla, junto al cursor o encima del asa girada.</summary>
+    private static void SetLine(Line line, double x1, double y1, double x2, double y2, Brush stroke, double thickness)
+    {
+        line.X1 = x1;
+        line.Y1 = y1;
+        line.X2 = x2;
+        line.Y2 = y2;
+        line.Stroke = stroke;
+        line.StrokeThickness = thickness;
+    }
+
+    /// <summary>
+    /// HUD de grados, tamaño constante en pantalla, junto al cursor o encima del asa girada. OPT-B1: el texto se formatea
+    /// solo si cambia el ángulo redondeado y el HUD solo se vuelve a medir si cambia su contenido o el zoom.
+    /// </summary>
     private void UpdateHud(double deg, PlanPoint? cursor, PlanPoint rotatedHandle)
     {
         var z = _zoom;
-        _hudAngle.Text = FormatAngle(deg);
-        _hudHint.Text = UiText.Get("FloorPlanEditor_RotateSnapHint", "Shift: 15°");
-        _hudHint.Visibility = _snapping ? Visibility.Visible : Visibility.Collapsed;
+        var rounded = Math.Round(deg, 1);
+        if (_hudText is null || rounded != _hudRounded)
+        {
+            _hudRounded = rounded;
+            _hudText = FormatAngle(deg);
+        }
+
+        var textChanged = !string.Equals(_hudAngle.Text, _hudText, StringComparison.Ordinal);
+        if (textChanged)
+        {
+            _hudAngle.Text = _hudText;
+        }
+
+        _snapHint ??= UiText.Get("FloorPlanEditor_RotateSnapHint", "Shift: 15°");
+        if (!string.Equals(_hudHint.Text, _snapHint, StringComparison.Ordinal))
+        {
+            _hudHint.Text = _snapHint;
+            textChanged = true;
+        }
+
+        var hintVisibility = _snapping ? Visibility.Visible : Visibility.Collapsed;
+        if (_hudHint.Visibility != hintVisibility)
+        {
+            _hudHint.Visibility = hintVisibility;
+            textChanged = true;
+        }
+
         _hudScale.ScaleX = 1 / z;
         _hudScale.ScaleY = 1 / z;
-        _hud.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var hudW = _hud.DesiredSize.Width / z;
-        var hudH = _hud.DesiredSize.Height / z;
+        if (textChanged || _hudMeasuredZoom != z)
+        {
+            _hud.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _hudDesired = _hud.DesiredSize;
+            _hudMeasuredZoom = z;
+        }
+
+        var hudW = _hudDesired.Width / z;
+        var hudH = _hudDesired.Height / z;
         if (cursor is { } c)
         {
-            SetLeft(_hud, c.X + (16 / z));
-            SetTop(_hud, c.Y + (16 / z));
+            FloorPlanShapes.Place(_hud, c.X + (16 / z), c.Y + (16 / z));
         }
         else
         {
-            SetLeft(_hud, rotatedHandle.X - (hudW / 2));
-            SetTop(_hud, rotatedHandle.Y - (HandleRadiusPx / z) - hudH - (8 / z));
+            FloorPlanShapes.Place(_hud, rotatedHandle.X - (hudW / 2), rotatedHandle.Y - (HandleRadiusPx / z) - hudH - (8 / z));
         }
 
         _hud.Visibility = Visibility.Visible;
@@ -814,5 +833,84 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         }
 
         return rounded.ToString("+0.#;-0.#", CultureInfo.CurrentCulture) + "°";
+    }
+
+    /// <summary>OPT-B1 (ORC-240) · Estado de una pastilla de nombre reutilizada (para no volver a medirla).</summary>
+    private sealed class GhostLabelState
+    {
+        public GhostLabelState(TextBlock textBlock) => TextBlock = textBlock;
+
+        public TextBlock TextBlock { get; }
+
+        public string? Text { get; set; }
+
+        public double Zoom { get; set; } = double.NaN;
+
+        public PortBrushPalette? Palette { get; set; }
+
+        public Size Size { get; set; }
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Asa de giro (tallo + círculo de contraste + glifo de giro con punta de flecha), creada una vez y
+    /// actualizada in situ; todo vectorial y escalado por zoom.
+    /// </summary>
+    private sealed class RotationHandleVisual
+    {
+        private readonly Line _stem = new() { IsHitTestVisible = false };
+        private readonly Ellipse _circle = new() { IsHitTestVisible = false };
+        private readonly PathFigure _figure = new() { IsClosed = false, IsFilled = false };
+        private readonly ArcSegment _arc = new() { IsLargeArc = true, SweepDirection = SweepDirection.Clockwise };
+        private readonly Microsoft.UI.Xaml.Shapes.Path _glyph = new()
+        {
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            IsHitTestVisible = false,
+        };
+
+        private readonly Polygon _arrow = new() { IsHitTestVisible = false };
+        private readonly PlanPoint[] _arrowPoints = new PlanPoint[3];
+
+        public RotationHandleVisual(Canvas host)
+        {
+            _figure.Segments.Add(_arc);
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(_figure);
+            _glyph.Data = geometry;
+            host.Children.Add(_stem);
+            host.Children.Add(_circle);
+            host.Children.Add(_glyph);
+            host.Children.Add(_arrow);
+        }
+
+        public void Update(PlanPoint stemFrom, PlanPoint center, PortBrushPalette palette, double z)
+        {
+            SetLine(_stem, stemFrom.X, stemFrom.Y, center.X, center.Y, palette.Accent, 1.5 / z);
+
+            var r = HandleRadiusPx / z;
+            _circle.Width = r * 2;
+            _circle.Height = r * 2;
+            _circle.Fill = palette.Surface;
+            _circle.Stroke = palette.Accent;
+            _circle.StrokeThickness = 2 / z;
+            FloorPlanShapes.Place(_circle, center.X - r, center.Y - r);
+
+            // Glifo de giro: arco de 270° con punta de flecha en el extremo.
+            var gr = r * 0.5;
+            var start = new Point(center.X + gr, center.Y);
+            var end = new Point(center.X, center.Y - gr);
+            _figure.StartPoint = start;
+            _arc.Point = end;
+            _arc.Size = new Size(gr, gr);
+            _glyph.Stroke = palette.Accent;
+            _glyph.StrokeThickness = 1.5 / z;
+
+            var head = gr * 0.7;
+            _arrow.Fill = palette.Accent;
+            _arrowPoints[0] = new PlanPoint(end.X + head, end.Y);
+            _arrowPoints[1] = new PlanPoint(end.X - (head * 0.3), end.Y - (head * 0.7));
+            _arrowPoints[2] = new PlanPoint(end.X - (head * 0.3), end.Y + (head * 0.7));
+            FloorPlanShapes.SetPoints(_arrow, _arrowPoints); // solo asigna si cambian.
+        }
     }
 }

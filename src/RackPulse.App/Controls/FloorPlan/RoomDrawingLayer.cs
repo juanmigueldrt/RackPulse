@@ -79,6 +79,17 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
     private double _step;   // ORC-237: paso de ajuste efectivo del último gesto (0 con Alt o sin ajuste).
     private bool _alt;      // ORC-237: Alt mantenido en el último gesto (trazo libre).
 
+    // OPT-B1 (ORC-240): marcadores de vértice reutilizables, índice de solapes de las salas fijas (por plano) y caché del
+    // texto/medida de la insignia para no formatear ni medir en cada PointerMoved si no cambia.
+    private readonly FloorPlanVisualPool<Ellipse> _vertexPool;
+    private RoomOverlapIndex? _overlapIndex;
+    private FloorPlanDto? _overlapIndexPlan;
+    private string? _badgeMeasuredText;
+    private double _badgeMeasuredZoom = double.NaN;
+    private Size _badgeDesired;
+    private string? _hudFormat;
+    private string? _hudFormatPx;
+
     public RoomDrawingLayer()
     {
         IsHitTestVisible = false;
@@ -90,6 +101,13 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         Children.Add(_snapRing);
         Children.Add(_vertices);
         Children.Add(_badge);
+        _vertexPool = new FloorPlanVisualPool<Ellipse>(_vertices, () => new Ellipse
+        {
+            Width = VertexRadius * 2,
+            Height = VertexRadius * 2,
+            StrokeThickness = 2,
+            IsHitTestVisible = false,
+        });
         Loaded += (_, _) => ApplyTheme();
         Reset();
     }
@@ -539,6 +557,20 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     private void Redraw()
     {
+        // OPT-B1 (ORC-240): los marcadores de vértice se reutilizan; los que sobran se ocultan al terminar.
+        _vertexPool.Begin();
+        try
+        {
+            RedrawCore();
+        }
+        finally
+        {
+            _vertexPool.End();
+        }
+    }
+
+    private void RedrawCore()
+    {
         var palette = Palette;
         ResetLiveState();
         if (!IsActive)
@@ -573,7 +605,6 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
     /// <summary>Oculta las figuras vivas y vacía los datos del HUD antes de redibujar.</summary>
     private void ResetLiveState()
     {
-        _vertices.Children.Clear();
         _preview.Visibility = Visibility.Collapsed;
         _path.Visibility = Visibility.Collapsed;
         _guide.Visibility = Visibility.Collapsed;
@@ -632,13 +663,7 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     private void DrawFixedPath(PortBrushPalette palette)
     {
-        var pts = new PointCollection();
-        foreach (var v in _points)
-        {
-            pts.Add(new Point(v.X, v.Y));
-        }
-
-        _path.Points = pts;
+        FloorPlanShapes.SetPoints(_path, _points); // OPT-B1: solo si cambian los vértices fijados.
         _path.Visibility = Visibility.Visible;
         foreach (var v in _points)
         {
@@ -659,8 +684,7 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         _guide.Y1 = _points[^1].Y;
         _guide.X2 = live.X;
         _guide.Y2 = live.Y;
-        _guide.StrokeThickness = 1.25 / _zoom;
-        _guide.StrokeDashArray = new DoubleCollection { 4, 3 };
+        _guide.StrokeThickness = 1.25 / _zoom; // OPT-B1: el patrón de trazos se fija una vez (no un DoubleCollection por movimiento).
         _guide.Opacity = 0.85;
         _guide.Visibility = Visibility.Visible;
         LivePoint = live;
@@ -676,7 +700,8 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
             return;
         }
 
-        var candidate = _points.ToList();
+        var candidate = new List<PlanPoint>(_points.Count + 1);
+        candidate.AddRange(_points);
         if (_hasHover && !snapped)
         {
             candidate.Add(live);
@@ -706,9 +731,11 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         LiveAngleDeg = OctilinearPath.ScreenAngleDeg(last, live);
         LiveLengthMeters = OctilinearPath.LengthMeters(last, live, PxPerMeter);
         var angle = Math.Round(LiveAngleDeg) % 360;
+
+        // OPT-B1 (ORC-240): el formato localizado se resuelve una vez (no UiText.Get en cada PointerMoved).
         var text = PxPerMeter > 0
-            ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_DrawHud", "Tramo {0} m · {1}°"), LiveLengthMeters.ToString("0.00", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture))
-            : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_DrawHudPx", "Tramo {0} px · {1}°"), RoomGeometryHelper.Distance(last, live).ToString("0", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture));
+            ? string.Format(CultureInfo.CurrentCulture, _hudFormat ??= UiText.Get("FloorPlanEditor_DrawHud", "Tramo {0} m · {1}°"), LiveLengthMeters.ToString("0.00", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture))
+            : string.Format(CultureInfo.CurrentCulture, _hudFormatPx ??= UiText.Get("FloorPlanEditor_DrawHudPx", "Tramo {0} px · {1}°"), RoomGeometryHelper.Distance(last, live).ToString("0", CultureInfo.CurrentCulture), angle.ToString("0", CultureInfo.CurrentCulture));
         LiveHudText = text;
         if (snapped)
         {
@@ -720,7 +747,7 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     private void DrawClosed(IReadOnlyList<PlanPoint> outline, bool overlap)
     {
-        _vertices.Children.Clear();
+        _vertexPool.Begin();
         _guide.Visibility = Visibility.Collapsed;
         _snapRing.Visibility = Visibility.Collapsed;
         _path.Visibility = Visibility.Collapsed;
@@ -732,14 +759,35 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
             AddVertexMarker(v, Palette);
         }
 
-        _liveOverlaps = overlap && _plan is not null ? RoomGeometryHelper.FindOverlaps(outline, _plan.Rooms) : Array.Empty<RoomDto>();
+        _vertexPool.End();
+        _liveOverlaps = overlap && _plan is not null ? OverlapIndex().FindOverlaps(outline) : Array.Empty<RoomDto>();
         ApplyStroke();
     }
 
     private IReadOnlyList<RoomDto> OverlapsOf(IReadOnlyList<PlanPoint> outline) =>
         _plan is null || outline.Count < 3 || RoomGeometryHelper.Area(outline) <= RoomGeometryHelper.Epsilon
             ? Array.Empty<RoomDto>()
-            : RoomGeometryHelper.FindOverlaps(outline, _plan.Rooms);
+            : OverlapIndex().FindOverlaps(outline);
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Índice de solapes de las salas del plano actual (cajas envolventes precalculadas una vez por
+    /// plano, no en cada PointerMoved). Mismo resultado que <see cref="RoomGeometryHelper.FindOverlaps"/>.
+    /// </summary>
+    private RoomOverlapIndex OverlapIndex()
+    {
+        if (_plan is not { } plan)
+        {
+            return RoomOverlapIndex.Empty;
+        }
+
+        if (_overlapIndex is null || !ReferenceEquals(_overlapIndexPlan, plan))
+        {
+            _overlapIndex = new RoomOverlapIndex(plan.Rooms);
+            _overlapIndexPlan = plan;
+        }
+
+        return _overlapIndex;
+    }
 
     private void SetOverlaps(IReadOnlyList<RoomDto> overlaps)
     {
@@ -764,32 +812,33 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     private void ShowBadge(string text, PlanPoint anchor, bool above, bool alignLeft = false)
     {
-        _badgeText.Text = text;
         _badge.Visibility = Visibility.Visible;
         _badgeScale.ScaleX = 1 / _zoom;
         _badgeScale.ScaleY = 1 / _zoom;
-        _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var w = _badge.DesiredSize.Width / _zoom;
-        var h = _badge.DesiredSize.Height / _zoom;
-        SetLeft(_badge, alignLeft ? anchor.X : anchor.X - (w / 2));
-        SetTop(_badge, alignLeft ? anchor.Y : above ? anchor.Y - h - (6 / _zoom) : anchor.Y + (6 / _zoom));
+
+        // OPT-B1 (ORC-240): solo se vuelve a medir si cambia el texto o el zoom.
+        if (!string.Equals(_badgeMeasuredText, text, StringComparison.Ordinal) || _badgeMeasuredZoom != _zoom)
+        {
+            _badgeText.Text = text;
+            _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _badgeDesired = _badge.DesiredSize;
+            _badgeMeasuredText = text;
+            _badgeMeasuredZoom = _zoom;
+        }
+
+        var w = _badgeDesired.Width / _zoom;
+        var h = _badgeDesired.Height / _zoom;
+        FloorPlanShapes.Place(_badge, alignLeft ? anchor.X : anchor.X - (w / 2), alignLeft ? anchor.Y : above ? anchor.Y - h - (6 / _zoom) : anchor.Y + (6 / _zoom));
         _badge.BorderBrush = _liveOverlaps.Count > 0 ? Palette.LinkDown : Palette.Accent;
     }
 
     private void AddVertexMarker(PlanPoint p, PortBrushPalette palette)
     {
-        var marker = new Ellipse
-        {
-            Width = VertexRadius * 2,
-            Height = VertexRadius * 2,
-            StrokeThickness = 2,
-            Fill = palette.Surface,
-            Stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Accent,
-            IsHitTestVisible = false,
-        };
-        SetLeft(marker, p.X - VertexRadius);
-        SetTop(marker, p.Y - VertexRadius);
-        _vertices.Children.Add(marker);
+        // OPT-B1 (ORC-240): marcador reutilizado del pool (llamar entre _vertexPool.Begin/End).
+        var marker = _vertexPool.Next();
+        marker.Fill = palette.Surface;
+        marker.Stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Accent;
+        FloorPlanShapes.Place(marker, p.X - VertexRadius, p.Y - VertexRadius);
     }
 
     private void ApplyStroke()
@@ -801,9 +850,13 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         _path.Stroke = stroke;
         _guide.Stroke = _liveOverlaps.Count > 0 ? palette.LinkDown : palette.Poe;
         _snapRing.Stroke = palette.Poe;
-        foreach (var child in _vertices.Children.OfType<Ellipse>())
+        var markers = _vertices.Children;
+        for (var i = 0; i < markers.Count; i++)
         {
-            child.Stroke = stroke;
+            if (markers[i] is Ellipse child)
+            {
+                child.Stroke = stroke;
+            }
         }
     }
 
@@ -817,7 +870,7 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         LiveAngleDeg = 0;
         ReportSnap(null);
         _liveOverlaps = Array.Empty<RoomDto>();
-        _vertices.Children.Clear();
+        _vertexPool.HideAll();
         _preview.Visibility = Visibility.Collapsed;
         _path.Visibility = Visibility.Collapsed;
         _guide.Visibility = Visibility.Collapsed;
@@ -834,16 +887,8 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
     private static RackPulse.Contracts.Dtos.PlanRect RectOf(PlanPoint a, PlanPoint b) =>
         new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
 
-    private static void SetPolygon(Polygon polygon, IReadOnlyList<PlanPoint> outline)
-    {
-        var points = new PointCollection();
-        foreach (var p in outline)
-        {
-            points.Add(new Point(p.X, p.Y));
-        }
-
-        polygon.Points = points;
-    }
+    // OPT-B1 (ORC-240): solo asigna una colección nueva si cambian los puntos.
+    private static void SetPolygon(Polygon polygon, IReadOnlyList<PlanPoint> outline) => FloorPlanShapes.SetPoints(polygon, outline);
 
     private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
 
@@ -854,10 +899,11 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
         _badgeText.Foreground = _palette.TextPrimary;
         _badgeText.FontFamily = _palette.MonoFont;
         _snapRing.Fill = Translucent(_palette.Poe, 0.18);
+        _badgeMeasuredText = null; // OPT-B1: la fuente pudo cambiar; se vuelve a medir.
         ApplyStroke();
     }
 
     /// <summary>Copia el color del token con opacidad propia (no altera el pincel compartido del tema).</summary>
-    internal static Brush Translucent(Brush brush, double opacity) =>
-        brush is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = opacity } : brush;
+    // OPT-B1 (ORC-240): pincel compartido por (color, opacidad) en lugar de uno nuevo por llamada (PointerMoved).
+    internal static Brush Translucent(Brush brush, double opacity) => FloorPlanBrushCache.Translucent(brush, opacity);
 }

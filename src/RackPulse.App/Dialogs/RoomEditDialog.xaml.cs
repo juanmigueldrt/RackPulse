@@ -210,14 +210,11 @@ public sealed partial class RoomEditDialog : ContentDialog
         var sites = await _queries.GetSitesAsync().ConfigureAwait(true);
         if (siteId is null && floorId is { } fid)
         {
-            foreach (var site in sites)
+            // OPT-B1 (ORC-240): una consulta (plantas de la organización activa) en lugar de una por local.
+            var floors = await _queries.GetAllFloorsAsync().ConfigureAwait(true);
+            if (floors.FirstOrDefault(f => f.Id == fid) is { } floor && sites.Any(s => s.Id == floor.SiteId))
             {
-                var floors = await _queries.GetFloorsAsync(site.Id).ConfigureAwait(true);
-                if (floors.Any(f => f.Id == fid))
-                {
-                    siteId = site.Id;
-                    break;
-                }
+                siteId = floor.SiteId;
             }
         }
 

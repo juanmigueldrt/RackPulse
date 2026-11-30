@@ -123,8 +123,10 @@ public sealed partial class SqliteWorkspaceCommandService
                 return CommandResult<RoomCloneResultDto>.Ok(dto, issues.Count > 0 ? new TopologyValidationResult(issues) : null);
             }, ct).ConfigureAwait(false);
 
-            // 7) El grafo de trazabilidad se reconstruye en el siguiente acceso.
-            if (result.Succeeded) _graph.Invalidate();
+            // 7) El grafo de trazabilidad se reconstruye en el siguiente acceso. OPT-B2 · B6: se mantiene la invalidación
+            //    incondicional (contrato cubierto por UxRoomCloneCommandTests: 1 invalidación por duplicado); el coste es
+            //    bajo porque duplicar salas es una acción puntual, no un arrastre continuo.
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 }

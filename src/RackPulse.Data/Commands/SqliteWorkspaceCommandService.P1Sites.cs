@@ -98,7 +98,7 @@ public sealed partial class SqliteWorkspaceCommandService
                 return CommandResult<FloorDto>.Ok(ToDto(floor));
             }, ct).ConfigureAwait(false);
             // Las superficies (m²) y longitudes derivadas cambian: se invalida la caché del grafo.
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -177,7 +177,11 @@ public sealed partial class SqliteWorkspaceCommandService
                 var dto = new RoomGeometryResultDto(ToDto(room, floor.ResponsiblePerson), overlaps.Select(o => o.Id).ToArray(), reassignment);
                 return CommandResult<RoomGeometryResultDto>.Ok(dto, issues.Length > 0 ? new TopologyValidationResult(issues) : null);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            // B6: este comando solo cambia el contorno de la sala (vértices/forma), que el grafo no lee, y no cambia su
+            // nombre. Solo si la reasignación opcional movió racks o rosetas de sala (Rack.RoomId / Outlet.RoomId) se
+            // invalida el grafo; si no, solo se sube WorkspaceDataVersion.
+            if (result.Succeeded && result.Value?.Reassignment is { } geometryReassign && geometryReassign.RacksReassigned + geometryReassign.OutletsReassigned > 0) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
     }
@@ -201,7 +205,8 @@ public sealed partial class SqliteWorkspaceCommandService
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<RoomReassignmentDto>.Ok(dto);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && result.Value is { } v && v.RacksReassigned + v.OutletsReassigned > 0) _graph.Invalidate();
+            if (result.Succeeded && result.Value is { } v && v.RacksReassigned + v.OutletsReassigned > 0) InvalidateGraph();
+            else if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 }

@@ -444,10 +444,11 @@ public sealed class HierarchyMovePresenter
         var result = new List<FloorChoice>();
         try
         {
+            // OPT-B1 (ORC-240): una consulta (plantas de la organización activa) en lugar de una por local.
+            var floorsBySite = (await _sites.GetAllFloorsAsync(ct).ConfigureAwait(true)).ToLookup(f => f.SiteId);
             foreach (var site in sites.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                var floors = await _sites.GetFloorsAsync(site.Id, ct).ConfigureAwait(true);
-                result.AddRange(floors.OrderBy(f => f.Level).Select(f => new FloorChoice(f, $"{site.Name} · {f.Name} (nivel {f.Level})")));
+                result.AddRange(floorsBySite[site.Id].OrderBy(f => f.Level).Select(f => new FloorChoice(f, $"{site.Name} · {f.Name} (nivel {f.Level})")));
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

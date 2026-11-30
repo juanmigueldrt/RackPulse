@@ -103,11 +103,22 @@ internal static class RoomAssignment
     /// <param name="mode">Modo.</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Recuento.</returns>
+    /// <remarks>
+    /// OPT-B2 · B9: salas, racks y rosetas se leen <b>sin seguimiento</b> (proyección escalar para racks/rosetas) y solo se
+    /// cargan con seguimiento los racks/rosetas cuyo <c>RoomId</c> cambia. Para no perder cambios pendientes del llamador,
+    /// cualquier entidad ya seguida por el contexto tiene prioridad sobre la copia leída de la base de datos (mismo
+    /// comportamiento que la consulta con seguimiento anterior, que resolvía a la instancia seguida).
+    /// </remarks>
     public static async Task<RoomReassignmentDto> ReassignAsync(RackPulseDbContext db, Guid floorId, RoomReassignMode mode, CancellationToken ct)
     {
         var (defaultRoom, _) = await EnsureDefaultRoomAsync(db, floorId, ct).ConfigureAwait(false);
-        var stored = await db.Rooms.Where(r => r.FloorId == floorId).ToListAsync(ct).ConfigureAwait(false);
-        var rooms = stored.Union(db.Rooms.Local.Where(r => r.FloorId == floorId)).Distinct().OrderBy(r => r.IsDefault).ThenBy(r => r.SortOrder).ToList();
+
+        // Salas: las seguidas (no borradas) de la planta + las de la BD que el contexto no sigue (sin seguimiento: solo se leen).
+        var trackedRoomIds = db.ChangeTracker.Entries<RoomEntity>().Select(e => e.Entity.Id).ToHashSet();
+        var stored = await db.Rooms.AsNoTracking().Where(r => r.FloorId == floorId).ToListAsync(ct).ConfigureAwait(false);
+        var rooms = db.Rooms.Local.Where(r => r.FloorId == floorId)
+            .Concat(stored.Where(r => !trackedRoomIds.Contains(r.Id)))
+            .OrderBy(r => r.IsDefault).ThenBy(r => r.SortOrder).ToList();
         var byId = rooms.ToDictionary(r => r.Id);
 
         Guid Target(Guid? current, double x, double y)
@@ -118,29 +129,76 @@ internal static class RoomAssignment
             return RoomFor(rooms, x, y)?.Id ?? defaultRoom.Id;
         }
 
-        var racksChanged = 0;
-        var racks = await db.Racks.Where(r => r.FloorId == floorId && r.PlanX != null && r.PlanY != null).ToListAsync(ct).ConfigureAwait(false);
-        foreach (var rack in racks)
+        // Racks: lectura escalar sin seguimiento; solo los que cambian de sala se cargan con seguimiento.
+        var rackRows = await db.Racks.AsNoTracking()
+            .Where(r => r.FloorId == floorId && r.PlanX != null && r.PlanY != null)
+            .Select(r => new PlacedRow(r.Id, r.RoomId, r.PlanX!.Value, r.PlanY!.Value))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var trackedRacks = db.ChangeTracker.Entries<RackEntity>().ToDictionary(e => e.Entity.Id, e => e.Entity);
+        var rackTargets = new Dictionary<Guid, Guid>();
+        foreach (var row in rackRows)
         {
-            var target = Target(rack.RoomId, rack.PlanX!.Value, rack.PlanY!.Value);
-            if (rack.RoomId == target) continue;
-            rack.RoomId = target;
-            racksChanged++;
+            var (roomId, x, y) = trackedRacks.TryGetValue(row.Id, out var t)
+                ? (t.RoomId, t.PlanX, t.PlanY)
+                : (row.RoomId, (double?)row.X, (double?)row.Y);
+            if (x is not { } px || y is not { } py) continue;
+            var target = Target(roomId, px, py);
+            if (roomId != target) rackTargets[row.Id] = target;
         }
+        foreach (var rack in await LoadTrackedAsync(db.Racks, trackedRacks, rackTargets.Keys, ct).ConfigureAwait(false))
+            rack.RoomId = rackTargets[rack.Id];
 
+        // Rosetas: igual que los racks.
+        var outletRows = await db.Outlets.AsNoTracking()
+            .Where(o => o.FloorId == floorId && o.PlanX != null && o.PlanY != null)
+            .Select(o => new PlacedRow(o.Id, o.RoomId, o.PlanX!.Value, o.PlanY!.Value))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var trackedOutlets = db.ChangeTracker.Entries<OutletEntity>().ToDictionary(e => e.Entity.Id, e => e.Entity);
+        var outletTargets = new Dictionary<Guid, Guid>();
         var changedOutlets = new List<Guid>();
-        var outlets = await db.Outlets.Where(o => o.FloorId == floorId && o.PlanX != null && o.PlanY != null).ToListAsync(ct).ConfigureAwait(false);
-        foreach (var outlet in outlets)
+        foreach (var row in outletRows)
         {
-            var target = Target(outlet.RoomId, outlet.PlanX!.Value, outlet.PlanY!.Value);
-            if (outlet.RoomId == target) continue;
-            outlet.RoomId = target;
-            changedOutlets.Add(outlet.Id);
+            var (roomId, x, y) = trackedOutlets.TryGetValue(row.Id, out var t)
+                ? (t.RoomId, t.PlanX, t.PlanY)
+                : (row.RoomId, (double?)row.X, (double?)row.Y);
+            if (x is not { } px || y is not { } py) continue;
+            var target = Target(roomId, px, py);
+            if (roomId == target) continue;
+            outletTargets[row.Id] = target;
+            changedOutlets.Add(row.Id);
         }
+        foreach (var outlet in await LoadTrackedAsync(db.Outlets, trackedOutlets, outletTargets.Keys, ct).ConfigureAwait(false))
+            outlet.RoomId = outletTargets[outlet.Id];
 
         var endpoints = changedOutlets.Count == 0 ? 0 : await db.Connections
             .CountAsync(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId != null && changedOutlets.Contains(c.FromOutletId.Value), ct)
             .ConfigureAwait(false);
-        return new RoomReassignmentDto(new FloorId(floorId), new RoomId(defaultRoom.Id), racksChanged, changedOutlets.Count, endpoints);
+        return new RoomReassignmentDto(new FloorId(floorId), new RoomId(defaultRoom.Id), rackTargets.Count, changedOutlets.Count, endpoints);
     }
+
+    /// <summary>
+    /// Entidades seguidas para los <paramref name="ids"/> indicados: las que el contexto ya sigue y, para el resto, una
+    /// única consulta con seguimiento (solo cuando hay algo que modificar).
+    /// </summary>
+    private static async Task<List<T>> LoadTrackedAsync<T>(DbSet<T> set, IReadOnlyDictionary<Guid, T> tracked, IEnumerable<Guid> ids, CancellationToken ct)
+        where T : class
+    {
+        var result = new List<T>();
+        var missing = new List<Guid>();
+        foreach (var id in ids)
+        {
+            if (tracked.TryGetValue(id, out var entity)) result.Add(entity);
+            else missing.Add(id);
+        }
+
+        if (missing.Count > 0)
+        {
+            result.AddRange(await set.Where(e => missing.Contains(EF.Property<Guid>(e, "Id"))).ToListAsync(ct).ConfigureAwait(false));
+        }
+
+        return result;
+    }
+
+    /// <summary>Lectura escalar de un elemento colocado (rack o roseta).</summary>
+    private sealed record PlacedRow(Guid Id, Guid? RoomId, double X, double Y);
 }

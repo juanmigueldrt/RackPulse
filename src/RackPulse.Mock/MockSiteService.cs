@@ -49,6 +49,61 @@ public sealed class MockSiteService : ISiteQueryService
         }
     }
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<FloorDto>> GetAllFloorsAsync(CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            return Task.FromResult<IReadOnlyList<FloorDto>>(OrderedFloors(_store));
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>OPT-B1 (ORC-240): misma semántica que SQLite, sin construir ningún plano completo.</remarks>
+    public Task<PlanLocationDto?> LocatePlanAsync(FloorId? floorId, RackId? rackId, CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            var floors = OrderedFloors(_store);
+            FloorDto? target = null;
+            if (floorId is { } fid)
+            {
+                target = floors.FirstOrDefault(f => f.Id == fid);
+            }
+            else if (rackId is { } rid)
+            {
+                target = floors.FirstOrDefault(f =>
+                    _store.RackPlacements.TryGetValue(f.Id, out var racks) && racks.Any(r => r.RackId == rid));
+            }
+
+            target ??= floors.FirstOrDefault();
+            if (target is null)
+            {
+                return Task.FromResult<PlanLocationDto?>(null);
+            }
+
+            var s = _store.Sites.First(x => x.Id == target.SiteId);
+            var siteFloors = floors.Where(f => f.SiteId == target.SiteId).ToArray();
+            var siteFloorIds = siteFloors.Select(f => f.Id).ToHashSet();
+            var rackCount = _store.RackPlacements.Where(kv => siteFloorIds.Contains(kv.Key)).Sum(kv => kv.Value.Count);
+            var outletCount = _store.OutletPlacements.Where(kv => siteFloorIds.Contains(kv.Key)).Sum(kv => kv.Value.Count);
+            var site = new SiteDto(s.Id, s.Name, s.Address, s.City, s.Status, s.Location, siteFloors.Length, rackCount, outletCount, s.Notes);
+            return Task.FromResult<PlanLocationDto?>(new PlanLocationDto(target, site, siteFloors));
+        }
+    }
+
+    /// <summary>Plantas en el orden de los locales y, en cada local, por nivel. Llamar dentro del cerrojo.</summary>
+    private static FloorDto[] OrderedFloors(MockWorkspaceStore store)
+    {
+        var result = new List<FloorDto>(store.Floors.Count);
+        foreach (var site in store.Sites)
+        {
+            result.AddRange(store.Floors.Where(f => f.SiteId == site.Id).OrderBy(f => f.Level));
+        }
+
+        return result.ToArray();
+    }
+
     /// <summary>Construye el plano de una planta. Llamar dentro del cerrojo.</summary>
     internal static FloorPlanDto? BuildPlan(MockWorkspaceStore store, FloorId floorId)
     {

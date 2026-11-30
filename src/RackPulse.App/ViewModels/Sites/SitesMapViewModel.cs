@@ -9,6 +9,7 @@ using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 using RackPulse.Core.Maps;
 
 namespace RackPulse.App.ViewModels.Sites;
@@ -103,6 +104,10 @@ public sealed partial class SitesMapViewModel : ObservableObject
     private readonly List<SiteCardItem> _all = new();
     private CancellationTokenSource? _loadCts;
 
+    /// <summary>OPT-B2 · B5: espera tras la última pulsación antes de filtrar (búsqueda en vivo sin trabajo por tecla).</summary>
+    internal const int SearchDebounceMs = 160;
+    private CancellationTokenSource? _searchDebounceCts;
+
     private bool _isLoading;
     private string _searchText = string.Empty;
     private SiteCardItem? _selectedSite;
@@ -149,7 +154,16 @@ public sealed partial class SitesMapViewModel : ObservableObject
         {
             if (SetProperty(ref _searchText, value ?? string.Empty))
             {
-                ApplyFilter();
+                // OPT-B2 · B5: borrar el filtro se aplica al instante (también lo usa el código que lo limpia y lee
+                // Sites justo después); escribir se agrupa con un debounce de SearchDebounceMs.
+                if (_searchText.Length == 0)
+                {
+                    ApplyFilter();
+                }
+                else
+                {
+                    ScheduleFilter();
+                }
             }
         }
     }
@@ -548,16 +562,55 @@ public sealed partial class SitesMapViewModel : ObservableObject
         return string.IsNullOrEmpty(text) || text == key ? fallback : text;
     }
 
+    /// <summary>
+    /// OPT-B2 · B5: reprograma el filtrado tras <see cref="SearchDebounceMs"/>. La continuación vuelve al contexto de
+    /// sincronización del llamador (hilo de UI en la app); sin contexto (tests) se ejecuta en el pool, igual que antes
+    /// cualquier otra continuación de este ViewModel.
+    /// </summary>
+    private void ScheduleFilter()
+    {
+        var previous = _searchDebounceCts;
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        previous?.Cancel();
+        previous?.Dispose();
+        _ = DebouncedFilterAsync(cts.Token);
+    }
+
+    private async Task DebouncedFilterAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(SearchDebounceMs, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (!ct.IsCancellationRequested)
+        {
+            ApplyFilter();
+        }
+    }
+
+    private void CancelPendingFilter()
+    {
+        var pending = _searchDebounceCts;
+        _searchDebounceCts = null;
+        pending?.Cancel();
+        pending?.Dispose();
+    }
+
     private void ApplyFilter()
     {
+        // Una aplicación inmediata (carga, limpiar el filtro) deja sin efecto el debounce pendiente: ya usa el texto actual.
+        CancelPendingFilter();
         var query = SearchText.Trim();
         var visible = _all.Where(s => s.Matches(query)).ToList();
 
-        Sites.Clear();
-        foreach (var item in visible)
-        {
-            Sites.Add(item);
-        }
+        // OPT-B2 · B5: sincronización incremental (mismo orden, misma identidad) en lugar de Clear() + Add().
+        ObservableCollectionSync.Sync(Sites, visible);
 
         if (SelectedSite is not null && !visible.Contains(SelectedSite))
         {

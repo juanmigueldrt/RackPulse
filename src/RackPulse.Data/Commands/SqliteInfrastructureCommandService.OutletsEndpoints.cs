@@ -99,7 +99,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<WallOutletDto>.Ok(await OutletDtoAsync(db, outlet, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -128,7 +128,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 
@@ -175,7 +175,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 return ToEndpointDto(endpoint, outletCode);
             }, ct).ConfigureAwait(false);
 
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<EndpointDeviceDto>.Ok(dto, validation);
         });
     }
@@ -257,7 +257,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 return ToEndpointDto(endpoint, outletCode);
             }, ct).ConfigureAwait(false);
 
-            _graph.Invalidate();
+            InvalidateGraph();
             return CommandResult<EndpointDeviceDto>.Ok(dto, validation);
         });
     }
@@ -284,7 +284,7 @@ public sealed partial class SqliteInfrastructureCommandService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded) _graph.Invalidate();
+            if (result.Succeeded) InvalidateGraph();
             return result;
         });
 

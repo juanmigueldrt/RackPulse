@@ -1,3 +1,4 @@
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 
 namespace RackPulse.Core.Geometry;
@@ -12,6 +13,9 @@ public static class RoomGeometryHelper
 {
     /// <summary>Tolerancia en px para considerar un punto sobre un borde.</summary>
     public const double Epsilon = 1e-6;
+
+    /// <summary>Fracciones de alto de las líneas de barrido de <see cref="InteriorPoint"/> (en este orden).</summary>
+    private static readonly double[] ScanFractions = { 0.5, 0.37, 0.63, 0.21, 0.79, 0.11, 0.89 };
 
     /// <summary>Indica si el punto está dentro del polígono (regla par-impar; los puntos del borde cuentan como dentro).</summary>
     /// <param name="polygon">Vértices (≥ 3).</param>
@@ -54,8 +58,21 @@ public static class RoomGeometryHelper
     public static bool PolygonIntersects(IReadOnlyList<PlanPoint> a, IReadOnlyList<PlanPoint> b)
     {
         if (a is null || b is null || a.Count < 3 || b.Count < 3) return false;
-        var ba = ComputeBoundingBox(a);
-        var bb = ComputeBoundingBox(b);
+        return PolygonIntersects(a, ComputeBoundingBox(a), b, ComputeBoundingBox(b));
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · <see cref="PolygonIntersects(IReadOnlyList{PlanPoint}, IReadOnlyList{PlanPoint})"/> con las cajas
+    /// envolventes ya calculadas (<see cref="ComputeBoundingBox"/>): mismo resultado exacto, sin recalcularlas por pareja.
+    /// </summary>
+    /// <param name="a">Primer polígono.</param>
+    /// <param name="ba">Caja envolvente de <paramref name="a"/>.</param>
+    /// <param name="b">Segundo polígono.</param>
+    /// <param name="bb">Caja envolvente de <paramref name="b"/>.</param>
+    /// <returns>Verdadero si sus interiores se cortan.</returns>
+    public static bool PolygonIntersects(IReadOnlyList<PlanPoint> a, PlanRect ba, IReadOnlyList<PlanPoint> b, PlanRect bb)
+    {
+        if (a is null || b is null || a.Count < 3 || b.Count < 3) return false;
         if (ba.Right <= bb.X + Epsilon || bb.Right <= ba.X + Epsilon || ba.Bottom <= bb.Y + Epsilon || bb.Bottom <= ba.Y + Epsilon)
             return false;
 
@@ -91,8 +108,10 @@ public static class RoomGeometryHelper
     {
         if (points is null || points.Count == 0) return default;
         double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
-        foreach (var p in points)
+        // OPT-B1 (ORC-240): bucle por índice (foreach sobre IReadOnlyList asigna un enumerador por llamada).
+        for (var i = 0; i < points.Count; i++)
         {
+            var p = points[i];
             minX = Math.Min(minX, p.X);
             minY = Math.Min(minY, p.Y);
             maxX = Math.Max(maxX, p.X);
@@ -109,10 +128,32 @@ public static class RoomGeometryHelper
         if (polygon is null || polygon.Count != 4) return false;
         var box = ComputeBoundingBox(polygon);
         if (box.IsEmpty) return false;
-        var corners = RectToPolygon(box);
-        return polygon.All(p => corners.Any(c => Math.Abs(c.X - p.X) < Epsilon && Math.Abs(c.Y - p.Y) < Epsilon))
-            && corners.All(c => polygon.Any(p => Math.Abs(c.X - p.X) < Epsilon && Math.Abs(c.Y - p.Y) < Epsilon));
+
+        // OPT-B1 (ORC-240): misma comprobación que antes (cada vértice es una esquina y cada esquina un vértice), sin LINQ.
+        Span<PlanPoint> corners = stackalloc PlanPoint[4];
+        corners[0] = new PlanPoint(box.X, box.Y);
+        corners[1] = new PlanPoint(box.Right, box.Y);
+        corners[2] = new PlanPoint(box.Right, box.Bottom);
+        corners[3] = new PlanPoint(box.X, box.Bottom);
+        for (var i = 0; i < 4; i++)
+        {
+            var p = polygon[i];
+            var match = false;
+            for (var k = 0; k < 4 && !match; k++) match = Near(corners[k], p);
+            if (!match) return false;
+        }
+
+        for (var k = 0; k < 4; k++)
+        {
+            var match = false;
+            for (var i = 0; i < 4 && !match; i++) match = Near(corners[k], polygon[i]);
+            if (!match) return false;
+        }
+
+        return true;
     }
+
+    private static bool Near(PlanPoint c, PlanPoint p) => Math.Abs(c.X - p.X) < Epsilon && Math.Abs(c.Y - p.Y) < Epsilon;
 
     /// <summary>Forma que corresponde a un contorno.</summary>
     /// <param name="polygon">Vértices.</param>
@@ -174,8 +215,37 @@ public static class RoomGeometryHelper
     /// <param name="polygon">Polígono candidato.</param>
     /// <param name="others">Demás habitaciones de la planta.</param>
     /// <returns>Las que solapan.</returns>
+    /// <remarks>
+    /// OPT-B1 (ORC-240): la caja envolvente del candidato se calcula una sola vez y las de las salas en el mismo recorrido,
+    /// sin LINQ ni listas intermedias. Para varias consultas sobre las mismas salas (arrastres) usa
+    /// <see cref="RoomOverlapIndex"/>, que precalcula también las cajas de las salas fijas.
+    /// </remarks>
     public static IReadOnlyList<RoomDto> FindOverlaps(IReadOnlyList<PlanPoint> polygon, IEnumerable<RoomDto> others)
-        => others.Where(r => !r.IsDefault && PolygonIntersects(polygon, r.Outline)).ToArray();
+    {
+        ArgumentNullException.ThrowIfNull(others);
+        if (polygon is null || polygon.Count < 3) return Array.Empty<RoomDto>();
+        var box = ComputeBoundingBox(polygon);
+        List<RoomDto>? result = null;
+        if (others is IReadOnlyList<RoomDto> list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var room = list[i];
+                if (!room.IsDefault && room.Outline is { Count: >= 3 } outline && PolygonIntersects(polygon, box, outline, ComputeBoundingBox(outline)))
+                    (result ??= new List<RoomDto>()).Add(room);
+            }
+        }
+        else
+        {
+            foreach (var room in others)
+            {
+                if (!room.IsDefault && room.Outline is { Count: >= 3 } outline && PolygonIntersects(polygon, box, outline, ComputeBoundingBox(outline)))
+                    (result ??= new List<RoomDto>()).Add(room);
+            }
+        }
+
+        return result is null ? Array.Empty<RoomDto>() : result.ToArray();
+    }
 
     /// <summary>Un punto estrictamente interior del polígono (centro de la primera cuerda horizontal), o nulo.</summary>
     /// <param name="polygon">Vértices.</param>
@@ -185,20 +255,34 @@ public static class RoomGeometryHelper
         if (polygon is null || polygon.Count < 3) return null;
         var box = ComputeBoundingBox(polygon);
         if (box.IsEmpty) return null;
+
+        // OPT-B1 (ORC-240): mismas líneas de barrido y mismo orden, sin arrays/listas/lambdas por llamada.
+        var n = polygon.Count;
+        Span<double> buffer = n <= 128 ? stackalloc double[n] : new double[n];
         // Varias líneas de barrido evitando la Y exacta de los vértices.
-        foreach (var t in new[] { 0.5, 0.37, 0.63, 0.21, 0.79, 0.11, 0.89 })
+        foreach (var t in ScanFractions)
         {
             var y = box.Y + box.Height * t;
-            if (polygon.Any(p => Math.Abs(p.Y - y) < Epsilon)) y += box.Height * 0.0013;
-            var xs = new List<double>();
-            for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+            for (var v = 0; v < n; v++)
+            {
+                if (Math.Abs(polygon[v].Y - y) < Epsilon)
+                {
+                    y += box.Height * 0.0013;
+                    break;
+                }
+            }
+
+            var count = 0;
+            for (int i = 0, j = n - 1; i < n; j = i++)
             {
                 var a = polygon[i];
                 var b = polygon[j];
-                if ((a.Y > y) != (b.Y > y)) xs.Add((b.X - a.X) * (y - a.Y) / (b.Y - a.Y) + a.X);
+                if ((a.Y > y) != (b.Y > y)) buffer[count++] = (b.X - a.X) * (y - a.Y) / (b.Y - a.Y) + a.X;
             }
+
+            var xs = buffer[..count];
             xs.Sort();
-            for (var k = 0; k + 1 < xs.Count; k += 2)
+            for (var k = 0; k + 1 < xs.Length; k += 2)
             {
                 if (xs[k + 1] - xs[k] > Epsilon * 10)
                 {
@@ -345,5 +429,77 @@ public static class RoomGeometryHelper
         var d4 = Cross(p1, p2, q2);
         return ((d1 > Epsilon && d2 < -Epsilon) || (d1 < -Epsilon && d2 > Epsilon))
             && ((d3 > Epsilon && d4 < -Epsilon) || (d3 < -Epsilon && d4 > Epsilon));
+    }
+}
+
+/// <summary>
+/// OPT-B1 (ORC-240) · Índice de solapes de las salas FIJAS de una planta: precalcula una sola vez (al iniciar un arrastre o
+/// al cargar el plano) la lista de salas no DEFAULT con contorno y sus cajas envolventes, para que cada
+/// <c>PointerMoved</c> solo calcule la caja del polígono candidato. Resultado idéntico a
+/// <see cref="RoomGeometryHelper.FindOverlaps"/> sobre las mismas salas y en el mismo orden.
+/// </summary>
+public sealed class RoomOverlapIndex
+{
+    private readonly RoomDto[] _rooms;
+    private readonly PlanRect[] _boxes;
+
+    /// <summary>Crea el índice.</summary>
+    /// <param name="rooms">Salas de la planta (las DEFAULT y las que no tienen contorno se ignoran).</param>
+    /// <param name="exclude">Sala a excluir (la que se está editando), o nula.</param>
+    public RoomOverlapIndex(IEnumerable<RoomDto> rooms, RoomId? exclude = null)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        var list = new List<RoomDto>();
+        foreach (var room in rooms)
+        {
+            if (room is null || room.IsDefault || room.Outline is not { Count: >= 3 }) continue;
+            if (exclude is { } ex && room.Id == ex) continue;
+            list.Add(room);
+        }
+
+        _rooms = list.ToArray();
+        _boxes = new PlanRect[_rooms.Length];
+        for (var i = 0; i < _rooms.Length; i++) _boxes[i] = RoomGeometryHelper.ComputeBoundingBox(_rooms[i].Outline);
+    }
+
+    /// <summary>Índice vacío.</summary>
+    public static RoomOverlapIndex Empty { get; } = new(Array.Empty<RoomDto>());
+
+    /// <summary>Número de salas indexadas.</summary>
+    public int Count => _rooms.Length;
+
+    /// <summary>Salas indexadas (en el orden original).</summary>
+    public IReadOnlyList<RoomDto> Rooms => _rooms;
+
+    /// <summary>Salas indexadas que solapan con <paramref name="polygon"/> (mismo orden que el original).</summary>
+    /// <param name="polygon">Polígono candidato.</param>
+    /// <returns>Las que solapan (vacío si ninguna).</returns>
+    public IReadOnlyList<RoomDto> FindOverlaps(IReadOnlyList<PlanPoint> polygon)
+    {
+        if (polygon is null || polygon.Count < 3 || _rooms.Length == 0) return Array.Empty<RoomDto>();
+        var box = RoomGeometryHelper.ComputeBoundingBox(polygon);
+        List<RoomDto>? result = null;
+        for (var i = 0; i < _rooms.Length; i++)
+        {
+            if (RoomGeometryHelper.PolygonIntersects(polygon, box, _rooms[i].Outline, _boxes[i]))
+                (result ??= new List<RoomDto>()).Add(_rooms[i]);
+        }
+
+        return result is null ? Array.Empty<RoomDto>() : result.ToArray();
+    }
+
+    /// <summary>Indica si <paramref name="polygon"/> solapa con alguna sala indexada (sin asignar la lista).</summary>
+    /// <param name="polygon">Polígono candidato.</param>
+    /// <returns>Verdadero si solapa con alguna.</returns>
+    public bool AnyOverlap(IReadOnlyList<PlanPoint> polygon)
+    {
+        if (polygon is null || polygon.Count < 3) return false;
+        var box = RoomGeometryHelper.ComputeBoundingBox(polygon);
+        for (var i = 0; i < _rooms.Length; i++)
+        {
+            if (RoomGeometryHelper.PolygonIntersects(polygon, box, _rooms[i].Outline, _boxes[i])) return true;
+        }
+
+        return false;
     }
 }

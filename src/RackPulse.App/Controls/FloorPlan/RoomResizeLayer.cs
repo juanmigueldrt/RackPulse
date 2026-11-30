@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
 using RackPulse.App.Services;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Core.Geometry;
 using Windows.Foundation;
@@ -88,6 +89,15 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
     private IReadOnlyList<PlanPoint> _origin = Array.Empty<PlanPoint>();
     private PlanPoint? _cursor;
 
+    // OPT-B1 (ORC-240): 8 asas persistentes (actualizadas in situ), índice de solapes de las salas fijas creado una vez por
+    // arrastre (plano + sala) y formatos del HUD resueltos una vez.
+    private readonly Rectangle[] _handleSquares = new Rectangle[8];
+    private RoomOverlapIndex? _overlapIndex;
+    private FloorPlanDto? _overlapIndexPlan;
+    private RoomId _overlapIndexRoom;
+    private string? _hudFormat;
+    private string? _hudFormatPx;
+
     public RoomResizeLayer(RoomSelectionModel selection)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -98,6 +108,13 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         Children.Add(_preview);
         Children.Add(_handles);
         Children.Add(_hud);
+        for (var i = 0; i < _handleSquares.Length; i++)
+        {
+            _handleSquares[i] = new Rectangle { IsHitTestVisible = false, RenderTransform = new RotateTransform() };
+            _handles.Children.Add(_handleSquares[i]);
+        }
+
+        _handles.Visibility = Visibility.Collapsed;
         _selection.Changed += OnSelectionChanged;
         Loaded += (_, _) => ApplyTheme();
     }
@@ -426,26 +443,46 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         var ppm = plan.PxPerMeter;
         var minSide = Math.Max(RoomDrawingLayer.MinSidePx, ppm > 0 ? RoomDrawingLayer.MinSideMeters * ppm : 0);
         var outline = RoomResizeMath.Resize(_origin, _frame, _handle, cursor, keepAspect, step, minSide);
-        var others = plan.Rooms.Where(r => r.Id != room.Id).ToArray();
-        PreviewOverlaps = outline.Count >= 3 ? RoomGeometryHelper.FindOverlaps(outline, others) : Array.Empty<RoomDto>();
+        PreviewOverlaps = outline.Count >= 3 ? OverlapIndexFor(plan, room.Id).FindOverlaps(outline) : Array.Empty<RoomDto>();
         PreviewOutline = outline;
         IsPreviewActive = true;
         _cursor = cursor;
 
         var frame = RoomResizeMath.ComputeFrame(outline);
-        _hudText.Text = ppm > 0
+        var hud = ppm > 0
             ? string.Format(
                 CultureInfo.CurrentCulture,
-                UiText.Get("FloorPlanEditor_ResizeHud", "An {0} × Al {1} m"),
+                _hudFormat ??= UiText.Get("FloorPlanEditor_ResizeHud", "An {0} × Al {1} m"),
                 (frame.Width / ppm).ToString("0.00", CultureInfo.CurrentCulture),
                 (frame.Height / ppm).ToString("0.00", CultureInfo.CurrentCulture))
             : string.Format(
                 CultureInfo.CurrentCulture,
-                UiText.Get("FloorPlanEditor_ResizeHudPx", "An {0} × Al {1} px"),
+                _hudFormatPx ??= UiText.Get("FloorPlanEditor_ResizeHudPx", "An {0} × Al {1} px"),
                 frame.Width.ToString("0", CultureInfo.CurrentCulture),
                 frame.Height.ToString("0", CultureInfo.CurrentCulture));
+        if (!string.Equals(_hudText.Text, hud, StringComparison.Ordinal))
+        {
+            _hudText.Text = hud;
+        }
+
         ReportSnap(step > 0 ? RoomResizeMath.HandlePosition(frame, _handle) : null);
         Render();
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Índice de solapes de las demás salas (sin la redimensionada), con sus cajas precalculadas una
+    /// sola vez por arrastre en lugar de en cada PointerMoved. Mismo resultado que <c>FindOverlaps(outline, others)</c>.
+    /// </summary>
+    private RoomOverlapIndex OverlapIndexFor(FloorPlanDto plan, RoomId roomId)
+    {
+        if (_overlapIndex is null || !ReferenceEquals(_overlapIndexPlan, plan) || _overlapIndexRoom != roomId)
+        {
+            _overlapIndex = new RoomOverlapIndex(plan.Rooms, roomId);
+            _overlapIndexPlan = plan;
+            _overlapIndexRoom = roomId;
+        }
+
+        return _overlapIndex;
     }
 
     // ===================================================================== Pintado
@@ -463,7 +500,7 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
 
     private void Render()
     {
-        _handles.Children.Clear();
+        _handles.Visibility = Visibility.Collapsed; // OPT-B1: las asas persisten; se muestran al dibujarlas.
         VisibleHandleCount = 0;
         if (!IsHandlesVisible)
         {
@@ -495,13 +532,7 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
     {
         if (IsPreviewActive && PreviewOutline.Count >= 3)
         {
-            var points = new PointCollection();
-            foreach (var v in PreviewOutline)
-            {
-                points.Add(new Point(v.X, v.Y));
-            }
-
-            _preview.Points = points;
+            FloorPlanShapes.SetPoints(_preview, PreviewOutline); // OPT-B1: solo si cambia.
             _preview.Stroke = stroke;
             _preview.StrokeThickness = 2 / _zoom;
             _preview.Fill = RoomDrawingLayer.Translucent(stroke, 0.16);
@@ -524,24 +555,23 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         var z = _zoom;
         var size = HandleSizePx / z;
         var angle = frame.AngleRad * 180 / Math.PI;
-        foreach (var h in AllHandles)
+        for (var i = 0; i < AllHandles.Length; i++)
         {
-            var at = RoomResizeMath.HandlePosition(frame, h);
-            var square = new Rectangle
-            {
-                Width = size,
-                Height = size,
-                Fill = palette.Surface,
-                Stroke = stroke,
-                StrokeThickness = 1.5 / z,
-                IsHitTestVisible = false,
-                RenderTransform = new RotateTransform { Angle = angle, CenterX = size / 2, CenterY = size / 2 },
-            };
-            SetLeft(square, at.X - (size / 2));
-            SetTop(square, at.Y - (size / 2));
-            _handles.Children.Add(square);
+            var at = RoomResizeMath.HandlePosition(frame, AllHandles[i]);
+            var square = _handleSquares[i];
+            square.Width = size;
+            square.Height = size;
+            square.Fill = palette.Surface;
+            square.Stroke = stroke;
+            square.StrokeThickness = 1.5 / z;
+            var rotate = (RotateTransform)square.RenderTransform;
+            rotate.Angle = angle;
+            rotate.CenterX = size / 2;
+            rotate.CenterY = size / 2;
+            FloorPlanShapes.Place(square, at.X - (size / 2), at.Y - (size / 2));
         }
 
+        _handles.Visibility = Visibility.Visible;
         VisibleHandleCount = AllHandles.Length;
     }
 
@@ -559,8 +589,7 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         _hudScale.ScaleX = 1 / z;
         _hudScale.ScaleY = 1 / z;
         var anchor = _cursor ?? RoomResizeMath.HandlePosition(frame, _handle);
-        SetLeft(_hud, anchor.X + (16 / z));
-        SetTop(_hud, anchor.Y + (16 / z));
+        FloorPlanShapes.Place(_hud, anchor.X + (16 / z), anchor.Y + (16 / z));
         _hud.Visibility = Visibility.Visible;
     }
 }

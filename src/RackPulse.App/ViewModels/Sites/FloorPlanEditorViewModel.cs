@@ -8,6 +8,7 @@ using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Naming;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 using RackPulse.Core.Geometry;
 using RackPulse.Core.Naming;
 using RackPulse.Core.Sites;
@@ -410,18 +411,23 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
             }
 
             SiteName = found.Site.Name;
-            Floors.Clear();
+
+            // OPT-B1 (ORC-240): reutiliza las opciones idénticas (misma planta y local) y sincroniza en sitio en lugar de
+            // Clear/Add: el selector conserva sus contenedores y la opción seleccionada si no cambió.
+            var desired = new List<FloorOption>(found.SiteFloors.Count);
             FloorOption? selected = null;
             foreach (var floor in found.SiteFloors.OrderBy(f => f.Level))
             {
-                var option = new FloorOption(floor, found.Site.Name);
-                Floors.Add(option);
+                var option = Floors.FirstOrDefault(o => o.Floor == floor && o.SiteName == found.Site.Name)
+                    ?? new FloorOption(floor, found.Site.Name);
+                desired.Add(option);
                 if (floor.Id == found.Floor.Id)
                 {
                     selected = option;
                 }
             }
 
+            ObservableCollectionSync.Sync(Floors, desired);
             SelectedFloor = selected;
             await LoadPlanAsync(found.Floor.Id, ct).ConfigureAwait(true);
         }
@@ -464,6 +470,53 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
             Debug.WriteLine($"FloorPlanEditorViewModel.SelectFloorAsync: {ex}");
             ErrorText = "No se pudo cargar la planta.";
         }
+    }
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Indica si <paramref name="floorId"/> es la planta cargada y seleccionada (y sigue en el selector),
+    /// de modo que basta con <see cref="ReloadCurrentFloorPlanAsync"/> para refrescarla.
+    /// </summary>
+    /// <param name="floorId">Planta a recargar.</param>
+    /// <returns>Verdadero si la recarga incremental es válida.</returns>
+    public bool CanReloadIncrementally(FloorId floorId) =>
+        !_isLoading
+        && _plan is { } plan
+        && plan.FloorId == floorId
+        && _selectedFloor is { } selected
+        && selected.Floor.Id == floorId
+        && Floors.Contains(selected);
+
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Recarga incremental tras editar la planta actual (geometría, giro, duplicado, redimensionado,
+    /// deshacer/rehacer…): solo <c>GetFloorPlanAsync</c> de la planta activa, sin <see cref="PlanLocator"/> ni reconstruir el
+    /// selector de plantas. Devuelve falso (sin hacer nada) si no procede; el llamador usa entonces la recarga completa.
+    /// </summary>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Verdadero si se recargó (o se intentó) por la vía incremental.</returns>
+    public async Task<bool> ReloadCurrentFloorPlanAsync(CancellationToken ct = default)
+    {
+        if (_plan is not { } plan || !CanReloadIncrementally(plan.FloorId))
+        {
+            return false;
+        }
+
+        var version = ++_loadVersion;
+        ErrorText = null;
+        try
+        {
+            await LoadPlanAsync(plan.FloorId, ct, version).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Sustituida por otra carga o página abandonada.
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.ReloadCurrentFloorPlanAsync: {ex}");
+            ErrorText = "No se pudo cargar el plano.";
+        }
+
+        return true;
     }
 
     /// <summary>Vuelve a leer el plano actual (tras mover un rack).</summary>
@@ -942,6 +995,38 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         return DeviceNameFormatter.NextAvailable(NamingSchemeDefaults.RuleFor(category), NamingContext.Empty, knownNames);
     }
 
+    /// <summary>
+    /// OPT-B1 (ORC-240) · Lista de equipos sincronizada en sitio: las filas idénticas (mismo código, tipo, detalle e id) se
+    /// conservan y solo se insertan/quitan las que cambian (la lista no tiene selección que preservar).
+    /// </summary>
+    private void SyncEquipment(FloorPlanDto plan)
+    {
+        var pool = new Dictionary<(string Code, string Kind, string Detail, RackId? Rack, OutletId? Outlet), PlanEquipmentItem>(Equipment.Count);
+        foreach (var item in Equipment)
+        {
+            pool.TryAdd((item.Code, item.KindText, item.Detail, item.RackId, item.OutletId), item);
+        }
+
+        var desired = new List<PlanEquipmentItem>(plan.Racks.Count + plan.Outlets.Count);
+        foreach (var rack in plan.Racks)
+        {
+            var detail = string.Create(CultureInfo.CurrentCulture, $"({rack.Position.X:0}, {rack.Position.Y:0}) · {rack.RotationDeg:0}°");
+            desired.Add(pool.Remove((rack.RackName, "Rack", detail, rack.RackId, null), out var reused)
+                ? reused
+                : new PlanEquipmentItem(rack.RackName, "Rack", detail, rackId: rack.RackId));
+        }
+
+        foreach (var outlet in plan.Outlets.OrderBy(o => o.Code, StringComparer.Ordinal))
+        {
+            var detail = outlet.EndpointName ?? "Sin equipo";
+            desired.Add(pool.Remove((outlet.Code, "Roseta", detail, null, outlet.OutletId), out var reused)
+                ? reused
+                : new PlanEquipmentItem(outlet.Code, "Roseta", detail, outletId: outlet.OutletId));
+        }
+
+        ObservableCollectionSync.Sync(Equipment, desired);
+    }
+
     private static RoomDto? RoomAt(FloorPlanDto plan, PlanPoint position) =>
         plan.Rooms.FirstOrDefault(r => !r.IsDefault && r.Outline.Count >= 3 && RoomGeometryHelper.PointInPolygon(r.Outline, position));
 
@@ -959,17 +1044,22 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         OnPropertyChanged(nameof(Occupancy));
     }
 
-    private async Task LoadPlanAsync(FloorId floorId, CancellationToken ct)
+    private async Task LoadPlanAsync(FloorId floorId, CancellationToken ct, int? version = null)
     {
         var plan = await _sites.GetFloorPlanAsync(floorId, ct).ConfigureAwait(true);
+        if (version is { } v && v != _loadVersion)
+        {
+            return; // OPT-B1: una carga posterior ya sustituyó a esta recarga incremental.
+        }
+
         Cables.Clear();
-        Equipment.Clear();
         RoomItems.Clear();
         Occupancy = null;
         SelectedCable = null;
 
         if (plan is null)
         {
+            Equipment.Clear();
             ClearHistory(); // ORC-238
             Plan = null;
             ErrorText = "La planta no tiene plano.";
@@ -982,19 +1072,7 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
             Cables.Add(new CableRunItem(run, plan.PxPerMeter));
         }
 
-        foreach (var rack in plan.Racks)
-        {
-            Equipment.Add(new PlanEquipmentItem(
-                rack.RackName,
-                "Rack",
-                string.Create(CultureInfo.CurrentCulture, $"({rack.Position.X:0}, {rack.Position.Y:0}) · {rack.RotationDeg:0}°"),
-                rackId: rack.RackId));
-        }
-
-        foreach (var outlet in plan.Outlets.OrderBy(o => o.Code, StringComparer.Ordinal))
-        {
-            Equipment.Add(new PlanEquipmentItem(outlet.Code, "Roseta", outlet.EndpointName ?? "Sin equipo", outletId: outlet.OutletId));
-        }
+        SyncEquipment(plan);
 
         RebuildRooms(plan);
         Plan = plan;

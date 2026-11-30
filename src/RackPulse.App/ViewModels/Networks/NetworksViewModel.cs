@@ -7,6 +7,7 @@ using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 
 namespace RackPulse.App.ViewModels.Networks;
 
@@ -286,34 +287,11 @@ public sealed partial class NetworksViewModel : ObservableObject
     }
 
     /// <summary>Ajusta <paramref name="target"/> al orden de <paramref name="desired"/> sin Clear (evita parpadeo).</summary>
+    /// <remarks>
+    /// OPT-B2 · B5: delega en <see cref="ObservableCollectionSync.Sync{T}"/> (identidad por referencia, O(n) en el caso
+    /// habitual) en lugar del bucle propio con <c>IndexOf</c> (O(n²)). Lo usan también WLAN y asignación de puertos.
+    /// </remarks>
     internal static void SyncCollection<T>(ObservableCollection<T> target, IReadOnlyList<T> desired)
         where T : class
-    {
-        var keep = new HashSet<T>(desired);
-        for (var i = target.Count - 1; i >= 0; i--)
-        {
-            if (!keep.Contains(target[i]))
-            {
-                target.RemoveAt(i);
-            }
-        }
-
-        for (var i = 0; i < desired.Count; i++)
-        {
-            if (i < target.Count && ReferenceEquals(target[i], desired[i]))
-            {
-                continue;
-            }
-
-            var existing = target.IndexOf(desired[i]);
-            if (existing >= 0)
-            {
-                target.Move(existing, i);
-            }
-            else
-            {
-                target.Insert(i, desired[i]);
-            }
-        }
-    }
+        => ObservableCollectionSync.Sync(target, desired);
 }

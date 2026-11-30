@@ -6,6 +6,7 @@ using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Collections;
 
 namespace RackPulse.App.ViewModels.Projects;
 
@@ -54,6 +55,7 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private readonly IProjectService _projects;
     private readonly INavigationService _navigation;
     private readonly List<ProjectDto> _all = new();
+    private Dictionary<ProjectDto, ProjectCardItem> _cards = new(ReferenceEqualityComparer.Instance);
     private int _loadVersion;
 
     public ProjectsViewModel(IProjectService projects, INavigationService navigation)
@@ -190,9 +192,14 @@ public sealed partial class ProjectsViewModel : ObservableObject
         var text = SearchText.Trim();
         string? status = StatusFilterIndex > 0 && StatusFilterIndex < StatusFilters.Count ? StatusFilters[StatusFilterIndex] : null;
 
-        Projects.Clear();
+        // OPT-B2 · B5: una tarjeta por proyecto (misma instancia mientras el DTO no cambie) + sincronización incremental.
+        var cards = new Dictionary<ProjectDto, ProjectCardItem>(ReferenceEqualityComparer.Instance);
+        var visible = new List<ProjectCardItem>();
         foreach (var p in _all)
         {
+            var card = _cards.TryGetValue(p, out var cached) ? cached : new ProjectCardItem(p);
+            cards[p] = card;
+
             if (status is not null && !string.Equals(p.Status, status, StringComparison.CurrentCultureIgnoreCase))
             {
                 continue;
@@ -206,8 +213,11 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 continue;
             }
 
-            Projects.Add(new ProjectCardItem(p));
+            visible.Add(card);
         }
+
+        _cards = cards;
+        ObservableCollectionSync.Sync(Projects, visible);
 
         OnPropertyChanged(nameof(IsEmpty));
     }

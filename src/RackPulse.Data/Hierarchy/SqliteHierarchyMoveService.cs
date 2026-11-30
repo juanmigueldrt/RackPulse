@@ -49,6 +49,16 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
         _gate = new PermissionGate(permissions, session);
     }
 
+    /// <summary>
+    /// OPT-B2 · B4: tras una escritura confirmada sube <see cref="WorkspaceDataVersion"/> (caché de búsqueda Ctrl+K) e
+    /// invalida el grafo de trazabilidad.
+    /// </summary>
+    private void InvalidateGraph()
+    {
+        WorkspaceDataVersion.Bump();
+        _graph.Invalidate();
+    }
+
     /// <summary>Indica si una sala es la reservada DEFAULT (flag o nombre reservado).</summary>
     /// <param name="isDefault">Flag <c>IsDefault</c>.</param>
     /// <param name="name">Nombre.</param>
@@ -226,7 +236,7 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult<HierarchyMoveResultDto>.Ok(dto);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && result.Value?.Applied == true) _graph.Invalidate();
+            if (result.Succeeded && result.Value?.Applied == true) InvalidateGraph();
             return result;
         });
 
@@ -274,7 +284,9 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
 
                 await using var tx = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
 
-                var racks = await db.Racks.Where(r => r.FloorId == floor.Id).ToListAsync(token).ConfigureAwait(false);
+                // OPT-B2 · B9: los racks solo se cuentan en SQL; únicamente se cargan (con seguimiento) los que hay que
+                // modificar (organización propia distinta de la del sitio destino).
+                var rackCount = await db.Racks.CountAsync(r => r.FloorId == floor.Id, token).ConfigureAwait(false);
                 var outlets = await db.Outlets.CountAsync(o => o.FloorId == floor.Id, token).ConfigureAwait(false);
                 var assignments = await db.PortAssignments.CountAsync(a => a.FloorId == floor.Id, token).ConfigureAwait(false);
                 var endpoints = await db.Connections.CountAsync(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId != null
@@ -283,8 +295,12 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
                 // Multi-organización: los racks colocados siguen a su sitio; si alguno guardaba organización propia se alinea.
                 if (source.OrganizationId != target.OrganizationId)
                 {
-                    foreach (var rack in racks.Where(r => r.OrganizationId is not null && r.OrganizationId != target.OrganizationId))
-                        rack.OrganizationId = target.OrganizationId;
+                    var floorKey = floor.Id;
+                    var targetOrg = target.OrganizationId;
+                    var misaligned = await db.Racks.Where(r => r.FloorId == floorKey && r.OrganizationId != null && r.OrganizationId != targetOrg)
+                        .ToListAsync(token).ConfigureAwait(false);
+                    foreach (var rack in misaligned)
+                        rack.OrganizationId = targetOrg;
                 }
 
                 var fromName = floor.Name;
@@ -294,7 +310,7 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
                 await RoomAssignment.EnsureDefaultRoomAsync(db, floor.Id, token).ConfigureAwait(false);
 
                 var dto = new HierarchyMoveResultDto(HierarchyMoveKind.FloorToSite, floor.Id, source.Id, target.Id,
-                    racks.Count, outlets, endpoints, 0, assignments, 0, Applied: !opts.DryRun);
+                    rackCount, outlets, endpoints, 0, assignments, 0, Applied: !opts.DryRun);
                 if (opts.DryRun)
                 {
                     await tx.RollbackAsync(token).ConfigureAwait(false);
@@ -309,7 +325,7 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult<HierarchyMoveResultDto>.Ok(dto);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && result.Value?.Applied == true) _graph.Invalidate();
+            if (result.Succeeded && result.Value?.Applied == true) InvalidateGraph();
             return result;
         });
 
@@ -344,13 +360,17 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
 
                 var floorIds = await db.Floors.Where(f => f.SiteId == site.Id).Select(f => f.Id).ToListAsync(token).ConfigureAwait(false);
                 var floorRefs = floorIds.Select(f => (Guid?)f).ToList();
-                var racks = await db.Racks.Where(r => floorRefs.Contains(r.FloorId)).ToListAsync(token).ConfigureAwait(false);
+                // OPT-B2 · B9: recuento en SQL; solo se cargan (con seguimiento) los racks cuya organización hay que alinear.
+                var rackCount = await db.Racks.CountAsync(r => floorRefs.Contains(r.FloorId), token).ConfigureAwait(false);
                 var outlets = await db.Outlets.CountAsync(o => floorRefs.Contains(o.FloorId), token).ConfigureAwait(false);
                 var assignments = await db.PortAssignments.CountAsync(a => floorIds.Contains(a.FloorId), token).ConfigureAwait(false);
 
                 // Racks colocados: siguen al sitio; si guardaban organización propia se alinea con la nueva.
-                foreach (var rack in racks.Where(r => r.OrganizationId is not null && r.OrganizationId != target.Id))
-                    rack.OrganizationId = target.Id;
+                var targetOrgId = target.Id;
+                var misalignedRacks = await db.Racks.Where(r => floorRefs.Contains(r.FloorId) && r.OrganizationId != null && r.OrganizationId != targetOrgId)
+                    .ToListAsync(token).ConfigureAwait(false);
+                foreach (var rack in misalignedRacks)
+                    rack.OrganizationId = targetOrgId;
 
                 // Proyectos vinculados SOLO a este sitio y de la organización de origen (o sin organización) pasan con él;
                 // los compartidos con otros sitios se conservan en su organización.
@@ -363,7 +383,7 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
                 site.OrganizationId = target.Id;
 
                 var dto = new HierarchyMoveResultDto(HierarchyMoveKind.SiteToOrganization, site.Id, sourceId, target.Id,
-                    racks.Count, outlets, 0, 0, assignments, 0, Applied: !opts.DryRun);
+                    rackCount, outlets, 0, 0, assignments, 0, Applied: !opts.DryRun);
                 if (opts.DryRun)
                 {
                     await tx.RollbackAsync(token).ConfigureAwait(false);
@@ -372,13 +392,13 @@ public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
 
                 var projectNote = projects.Count == 0 ? string.Empty : $", {projects.Count} proyecto(s) movido(s)";
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
-                    $"Sitio movido de organización: {site.Name} · {sourceName} → {target.Name} ({floorIds.Count} planta(s), {racks.Count} rack(s){projectNote}).",
+                    $"Sitio movido de organización: {site.Name} · {sourceName} → {target.Name} ({floorIds.Count} planta(s), {rackCount} rack(s){projectNote}).",
                     site.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 await tx.CommitAsync(token).ConfigureAwait(false);
                 return CommandResult<HierarchyMoveResultDto>.Ok(dto);
             }, ct).ConfigureAwait(false);
-            if (result.Succeeded && result.Value?.Applied == true) _graph.Invalidate();
+            if (result.Succeeded && result.Value?.Applied == true) InvalidateGraph();
             return result;
         });
 

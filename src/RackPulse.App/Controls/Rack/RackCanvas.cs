@@ -58,6 +58,12 @@ public sealed partial class RackCanvas : Canvas
 
     private static readonly IReadOnlyDictionary<PortId, PortTraceDto> EmptyTraces = new Dictionary<PortId, PortTraceDto>();
 
+    // OPT-B3 · ORC-240: chasis del último rack representado, aparcados al reconstruir o al salir de la página para que
+    // la siguiente construcción reutilice los que dibujan el mismo frontal (ChassisBase.TryAdopt) en vez de recrear
+    // sus ~50 puertos. Solo se conserva el último rack; lo que no se reutiliza se libera al terminar la construcción.
+    [ThreadStatic]
+    private static Dictionary<DeviceId, ChassisBase>? parkedChassis;
+
     private readonly Dictionary<PortId, ChassisBase> portIndex = new();
     private readonly Dictionary<DeviceId, ChassisSlot> deviceIndex = new();
     private readonly List<ChassisSlot> slots = new();
@@ -486,6 +492,7 @@ public sealed partial class RackCanvas : Canvas
             AddChassis(rack, device, chassisPalette);
         }
 
+        ReleaseUnusedParkedChassis();
         AddOverlays();
 
         // ORC-206: el puerto fijado sobrevive a la reconstrucción si sigue en el rack (refresco en vivo).
@@ -495,11 +502,22 @@ public sealed partial class RackCanvas : Canvas
         TryCompletePendingLoadProbe();
     }
 
-    /// <summary>Cierra el hover activo, limpia resaltados, chasis e hijos y la espera pendiente del marcador fijado.</summary>
+    /// <summary>
+    /// Saca los chasis del lienzo y los aparca para reutilizarlos (OPT-B3 · ORC-240). La página lo llama al salir
+    /// (<c>OnNavigatedFrom</c>), de modo que volver a abrir el mismo rack no recrea los frontales que no han cambiado.
+    /// El lienzo queda vacío hasta la siguiente asignación de <see cref="Rack"/>.
+    /// </summary>
+    public void ParkChassisForReuse() => ResetForRebuild();
+
+    /// <summary>
+    /// Cierra el hover activo, limpia resaltados, aparca los chasis (para reutilizarlos en la siguiente construcción),
+    /// vacía el lienzo y suelta la espera pendiente del marcador fijado.
+    /// </summary>
     private void ResetForRebuild()
     {
         EndActiveHover();
         ClearAllPortHighlights();
+        ParkChassis();
         DetachChassis();
         Children.Clear();
         if (pinMarkerPendingChassis is not null)
@@ -507,6 +525,57 @@ public sealed partial class RackCanvas : Canvas
             pinMarkerPendingChassis.Loaded -= OnPinnedChassisLoaded;
             pinMarkerPendingChassis = null;
         }
+    }
+
+    /// <summary>Aparca los chasis actuales, sustituyendo a los aparcados de un rack anterior (que se liberan).</summary>
+    private void ParkChassis()
+    {
+        if (slots.Count == 0)
+        {
+            return;
+        }
+
+        ReleaseUnusedParkedChassis();
+        var pool = parkedChassis ??= new Dictionary<DeviceId, ChassisBase>();
+        foreach (var slot in slots)
+        {
+            slot.Chassis.ParkForReuse();
+            pool[slot.Device.Id] = slot.Chassis;
+        }
+    }
+
+    /// <summary>Chasis aparcado que dibuja exactamente el frontal de <paramref name="device"/>, o nulo.</summary>
+    private static ChassisBase? TakeParkedChassis(RackDeviceDto device)
+    {
+        if (parkedChassis is not { Count: > 0 } pool || !pool.Remove(device.Id, out var chassis))
+        {
+            return null;
+        }
+
+        // Debe estar fuera de cualquier árbol (otro lienzo vivo no puede compartirlo) y con el mismo frontal.
+        if (VisualTreeHelper.GetParent(chassis) is null && chassis.TryAdopt(device))
+        {
+            return chassis;
+        }
+
+        chassis.ReleaseParked();
+        return null;
+    }
+
+    /// <summary>Libera los chasis aparcados que no se han reutilizado.</summary>
+    private static void ReleaseUnusedParkedChassis()
+    {
+        if (parkedChassis is not { Count: > 0 } pool)
+        {
+            return;
+        }
+
+        foreach (var chassis in pool.Values)
+        {
+            chassis.ReleaseParked();
+        }
+
+        pool.Clear();
     }
 
     /// <summary>
@@ -571,7 +640,8 @@ public sealed partial class RackCanvas : Canvas
     /// <summary>Crea el chasis de un equipo, lo posiciona, engancha el hover y lo registra en los índices.</summary>
     private void AddChassis(RackDetailDto rack, RackDeviceDto device, PortBrushPalette chassisPalette)
     {
-        var chassis = ChassisFactory.Create(device, chassisPalette);
+        var reused = TakeParkedChassis(device);
+        var chassis = reused ?? ChassisFactory.Create(device, chassisPalette);
         var top = GetDeviceTop(rack, device);
         var height = ChassisBase.GetHeightForUnits(device.HeightU);
         SetLeft(chassis, RackFrame.RulerWidth);
@@ -580,6 +650,11 @@ public sealed partial class RackCanvas : Canvas
         chassis.PortHoverStarted += OnChassisPortHoverStarted;
         chassis.PortHoverEnded += OnChassisPortHoverEnded;
         Children.Add(chassis);
+        if (reused is not null && IsLoaded)
+        {
+            // Pudo aparcarse con otro tema: se alinea ya con el del lienzo (no-op si coincide).
+            reused.SyncThemeWithParent();
+        }
 
         var slot = new ChassisSlot(device, chassis, top, top + height);
         slots.Add(slot);
@@ -803,6 +878,12 @@ public sealed partial class RackCanvas : Canvas
     {
         palette = PortBrushPalette.Resolve(this);
         ApplyPalette(palette);
+
+        // OPT-B3 · ORC-240: los chasis reutilizados toman el tema del lienzo (cada uno solo se repinta si su paleta difiere).
+        foreach (var slot in slots)
+        {
+            slot.Chassis.SyncThemeWithParent();
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
