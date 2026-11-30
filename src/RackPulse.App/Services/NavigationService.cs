@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Diagnostics;
 using RackPulse.App.Views;
 using RackPulse.App.Views.Activity;
 using RackPulse.App.Views.Billing;
@@ -85,7 +86,15 @@ public sealed class NavigationService : INavigationService
             return false;
         }
 
-        return _frame.Navigate(pageType, parameter, new SuppressNavigationTransitionInfo());
+        // OPT-B0 (ORC-240): nav.<PageKey> hasta el primer fotograma tras Loaded y fin de carga (solo RACKPULSE_PERF=1).
+        var perfStart = PerfProbe.Begin("nav." + pageKey);
+        var navigated = _frame.Navigate(pageType, parameter, new SuppressNavigationTransitionInfo());
+        if (navigated && perfStart != 0)
+        {
+            NavigationPerfTracker.Track(_frame, pageKey, perfStart);
+        }
+
+        return navigated;
     }
 
     public bool GoBack()

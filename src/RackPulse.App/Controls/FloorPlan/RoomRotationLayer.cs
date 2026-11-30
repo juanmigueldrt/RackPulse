@@ -286,15 +286,51 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             return false;
         }
 
+        // OPT-B0 (ORC-240): duración del manejador (solo RACKPULSE_PERF=1). «e» puede ser nulo en el barrido sintético.
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin(PerfPointerMoveMetric);
         var deg = RoomRotationMath.DragDelta(_dragPivot, _dragStart, p);
-        _snapping = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift);
+        _snapping = e?.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift) == true;
         if (_snapping)
         {
             deg = RoomRotationMath.Snap(deg, RoomRotationMath.SnapStepDeg);
         }
 
         UpdatePreview(deg, p);
+        RackPulse.App.Diagnostics.PerfProbe.End(PerfPointerMoveMetric, perfStart);
         return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240): métrica de <see cref="HandlePointerMoved"/> en <c>PerfProbe</c>.</summary>
+    internal const string PerfPointerMoveMetric = "editor.pointermove.rotation";
+
+    /// <summary>
+    /// OPT-B0 (ORC-240) · AutoVerify: inicia un arrastre del asa sin puntero real ni captura (vista previa, no persiste).
+    /// Los movimientos se simulan con <see cref="HandlePointerMoved"/> y un evento nulo; se termina con
+    /// <see cref="EndPerfDrag"/>, que nunca pide el giro.
+    /// </summary>
+    /// <param name="start">Punto de inicio del arrastre (px de mundo).</param>
+    /// <returns>Falso si no hay selección.</returns>
+    internal bool BeginPerfDrag(PlanPoint start)
+    {
+        if (_selection.Plan is null || !_selection.HasSelection)
+        {
+            return false;
+        }
+
+        _isDragging = true;
+        _dragPivot = _selection.Pivot;
+        _dragStart = start;
+        _snapping = false;
+        PreviewPivot = _dragPivot;
+        UpdatePreview(0, start);
+        return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240) · AutoVerify: cancela el arrastre simulado y quita la vista previa.</summary>
+    internal void EndPerfDrag()
+    {
+        CancelDrag();
+        ClearPreview();
     }
 
     /// <inheritdoc />

@@ -37,6 +37,8 @@ public sealed partial class ShellPage : Page
     // P1 · ORC-210: el chip refleja la sesión real (Admin por defecto tras InitializeRackPulseDatabase).
     private void ShellPage_Loaded(object sender, RoutedEventArgs e)
     {
+        // OPT-B0 (ORC-240): cierra app.start en el primer fotograma tras el primer Loaded (no-op sin RACKPULSE_PERF=1).
+        RackPulse.App.Diagnostics.PerfProbe.EndAppStartOnNextFrame();
         if (_permissions is null)
         {
             _permissions = PermissionUiHelper.TryCreate();

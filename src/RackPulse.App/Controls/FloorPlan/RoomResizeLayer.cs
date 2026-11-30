@@ -309,8 +309,39 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
             return false;
         }
 
-        UpdatePreview(p, e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift), EffectiveSnapStep(e));
+        // OPT-B0 (ORC-240): duración del manejador (solo RACKPULSE_PERF=1). «e» puede ser nulo en el barrido sintético.
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin(PerfPointerMoveMetric);
+        UpdatePreview(p, e?.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift) == true, EffectiveSnapStep(e));
+        RackPulse.App.Diagnostics.PerfProbe.End(PerfPointerMoveMetric, perfStart);
         return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240): métrica de <see cref="HandlePointerMoved"/> en <c>PerfProbe</c>.</summary>
+    internal const string PerfPointerMoveMetric = "editor.pointermove.resize";
+
+    /// <summary>
+    /// OPT-B0 (ORC-240) · AutoVerify: inicia un arrastre de <paramref name="handle"/> sin puntero real ni captura (vista
+    /// previa, no persiste). Se termina con <see cref="EndPerfDrag"/>, que nunca pide el redimensionado.
+    /// </summary>
+    /// <param name="handle">Asa.</param>
+    /// <param name="cursor">Posición inicial del cursor (px de mundo).</param>
+    /// <returns>Falso si no hay una sola sala redimensionable.</returns>
+    internal bool BeginPerfDrag(ResizeHandle handle, PlanPoint cursor)
+    {
+        if (!BeginPreview(handle, cursor))
+        {
+            return false;
+        }
+
+        _isDragging = true;
+        return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240) · AutoVerify: cancela el arrastre simulado y quita la vista previa.</summary>
+    internal void EndPerfDrag()
+    {
+        CancelDrag();
+        ClearPreview();
     }
 
     /// <inheritdoc />

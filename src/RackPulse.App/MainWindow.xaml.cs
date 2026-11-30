@@ -398,7 +398,21 @@ public sealed partial class MainWindow : Window
     /// Consulta combinada: con «&gt;» solo acciones de la paleta; sin él, acciones que casen (sección «Acciones») +
     /// resultados de la búsqueda global de entidades.
     /// </summary>
-    private static async Task<IReadOnlyList<GlobalSearchSuggestion>> RunSearchAsync(string text, CancellationToken ct)
+    internal static async Task<IReadOnlyList<GlobalSearchSuggestion>> RunSearchAsync(string text, CancellationToken ct)
+    {
+        // OPT-B0 (ORC-240): search.query solo con RACKPULSE_PERF=1.
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin("search.query");
+        try
+        {
+            return await RunSearchCoreAsync(text, ct).ConfigureAwait(true);
+        }
+        finally
+        {
+            RackPulse.App.Diagnostics.PerfProbe.End("search.query", perfStart);
+        }
+    }
+
+    private static async Task<IReadOnlyList<GlobalSearchSuggestion>> RunSearchCoreAsync(string text, CancellationToken ct)
     {
         var parsed = CommandPaletteQuery.Parse(text);
         var actions = await QueryActionsAsync(text, parsed.ActionsOnly ? int.MaxValue : MaxActionsInSearch, ct).ConfigureAwait(true);

@@ -295,6 +295,8 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         }
 
         _dragMoved = true;
+        // OPT-B0 (ORC-240): duración del manejador (solo RACKPULSE_PERF=1). «e» puede ser nulo en el barrido sintético.
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin(PerfPointerMoveMetric);
         var step = EffectiveSnapStep(e); // ORC-237: rejilla por defecto; Alt = libre.
         if (_drag == DragKind.Vertex && _dragIndex >= 0 && _dragIndex < _working.Count)
         {
@@ -319,7 +321,43 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         }
 
         Redraw();
+        RackPulse.App.Diagnostics.PerfProbe.End(PerfPointerMoveMetric, perfStart);
         return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240): métrica de <see cref="HandlePointerMoved"/> en <c>PerfProbe</c>.</summary>
+    internal const string PerfPointerMoveMetric = "editor.pointermove.vertex";
+
+    /// <summary>
+    /// OPT-B0 (ORC-240) · AutoVerify: con el modo activo y una sala seleccionada, inicia el arrastre del vértice
+    /// <paramref name="index"/> sin puntero real ni captura. Se termina con <see cref="EndPerfDrag"/>, que descarta el
+    /// contorno de trabajo sin confirmar la edición (no persiste nada).
+    /// </summary>
+    /// <param name="index">Vértice.</param>
+    /// <returns>Falso si no hay sala seleccionada o el índice no es válido.</returns>
+    internal bool BeginPerfDrag(int index)
+    {
+        if (!IsActive || _room is null || index < 0 || index >= _working.Count)
+        {
+            return false;
+        }
+
+        _drag = DragKind.Vertex;
+        _dragIndex = index;
+        _dragStart = _working[index];
+        _dragOrigin = _working.ToArray();
+        _dragMoved = false;
+        _dragEditKind = RoomGeometryEditKind.MoveVertex;
+        _selectedVertex = index;
+        return true;
+    }
+
+    /// <summary>OPT-B0 (ORC-240) · AutoVerify: termina el arrastre simulado y vuelve al contorno original de la sala.</summary>
+    internal void EndPerfDrag()
+    {
+        _drag = DragKind.None;
+        ReportSnap(null);
+        RevertPending();
     }
 
     public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e)

@@ -6,6 +6,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Sites;
 
 namespace RackPulse.App.ViewModels.Sites;
 

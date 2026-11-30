@@ -182,6 +182,10 @@ internal sealed partial class AutoVerifyRunner
         }
 
         _theme.SetTheme(ElementTheme.Dark);
+
+        // OPT-B0 (ORC-240): mediciones de línea base (no añade páginas ni checks UI; no persiste nada).
+        await DelayAsync(300);
+        await RunOptBProbesAsync((object?)cpd?.Id);
         _results["pages"] = _pages;
         _results["uiChecks"] = _uiChecks;
         Log($"Páginas OK: {_pages.Count(p => Equals(p.GetValueOrDefault("ok"), true))}/{_pages.Count} · checks UI (ORC-230/231/232) OK: {_uiChecks.Count(p => Equals(p.GetValueOrDefault("ok"), true))}/{_uiChecks.Count}");

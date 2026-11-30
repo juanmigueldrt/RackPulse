@@ -35,12 +35,17 @@ public partial class App : Application
 
     public App()
     {
+        // OPT-B0 (ORC-240): app.start / db.ready solo con RACKPULSE_PERF=1 (no-op en otro caso).
+        PerfProbe.BeginAppStart();
         InitializeComponent();
         Services = ConfigureServices();
         var services = Services;
+        var dbReadyStart = PerfProbe.Begin("db.ready");
         _databaseReady = Task.Run(async () =>
         {
+            var dbInitStart = PerfProbe.Begin("db.ready.init");
             var ready = await services.InitializeRackPulseDatabaseAsync().ConfigureAwait(false);
+            PerfProbe.End("db.ready.init", dbInitStart);
 
             // P3 · ORC-229: organización activa cargada antes de la primera navegación (las consultas filtran por ella).
             try
@@ -63,6 +68,7 @@ public partial class App : Application
                 System.Diagnostics.Debug.WriteLine($"App: no se pudo aplicar el idioma del perfil (se usa es-ES): {ex.Message}");
             }
 
+            PerfProbe.End("db.ready", dbReadyStart);
             return ready;
         });
     }

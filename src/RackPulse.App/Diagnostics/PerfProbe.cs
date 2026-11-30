@@ -14,6 +14,9 @@ namespace RackPulse.App.Diagnostics;
 /// <para><see cref="EndOnNextFrame"/> debe llamarse desde el hilo de UI (usa
 /// <see cref="CompositionTarget.Rendering"/>). El resto de métodos son seguros entre hilos.</para>
 /// <para><see cref="SnapshotSamples"/> y <see cref="Reset"/> los usa <c>PerfReport</c> (ORC-173).</para>
+/// <para>OPT-B0 (ORC-240): las métricas con prefijo <c>app.</c>, <c>db.</c>, <c>nav.</c>, <c>search.</c>, <c>org.</c> o
+/// <c>editor.</c> se guardan aparte (<see cref="SnapshotOptBSamples"/>): <see cref="Reset"/> no las borra y no aparecen en
+/// <see cref="SnapshotSamples"/>, así las mediciones M2-11 existentes no cambian.</para>
 /// </remarks>
 public static class PerfProbe
 {
@@ -25,10 +28,14 @@ public static class PerfProbe
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, SampleRing> Rings = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, SampleRing> OptBRings = new(StringComparer.Ordinal);
+    private static readonly string[] OptBPrefixes = { "app.", "db.", "nav.", "search.", "org.", "editor." };
     private static readonly List<PendingSample> PendingFrame = new();
     private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
     private static readonly long Origin = Stopwatch.GetTimestamp();
     private static bool renderingHooked;
+    private static long appStartTimestamp;
+    private static int appStartClosed;
 
     /// <summary>Indica si la sonda está activa (<c>RACKPULSE_PERF=1</c> al arrancar).</summary>
     public static bool IsEnabled { get; } =
@@ -57,6 +64,28 @@ public static class PerfProbe
         }
 
         Record(metric, (Stopwatch.GetTimestamp() - startTimestamp) * TicksToMs);
+    }
+
+    /// <summary>OPT-B0: inicia <c>app.start</c> (constructor de <c>App</c>). No-op si la sonda está inactiva.</summary>
+    public static void BeginAppStart()
+    {
+        if (IsEnabled)
+        {
+            Interlocked.CompareExchange(ref appStartTimestamp, Stopwatch.GetTimestamp(), 0);
+        }
+    }
+
+    /// <summary>
+    /// OPT-B0: cierra <c>app.start</c> en el primer fotograma tras <c>ShellPage.Loaded</c> (solo la primera vez; hilo de UI).
+    /// </summary>
+    public static void EndAppStartOnNextFrame()
+    {
+        if (!IsEnabled || Interlocked.Exchange(ref appStartClosed, 1) == 1)
+        {
+            return;
+        }
+
+        EndOnNextFrame("app.start", Interlocked.Read(ref appStartTimestamp));
     }
 
     /// <summary>
@@ -113,7 +142,27 @@ public static class PerfProbe
         return result;
     }
 
-    /// <summary>Descarta todas las muestras y las mediciones pendientes de fotograma.</summary>
+    /// <summary>OPT-B0: copia de las muestras de las métricas OPT-B (<c>app.</c>, <c>db.</c>, <c>nav.</c>, <c>search.</c>, <c>org.</c>, <c>editor.</c>).</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<double>> SnapshotOptBSamples()
+    {
+        var result = new Dictionary<string, IReadOnlyList<double>>(StringComparer.Ordinal);
+        if (!IsEnabled)
+        {
+            return result;
+        }
+
+        lock (Gate)
+        {
+            foreach (var (metric, ring) in OptBRings)
+            {
+                result[metric] = ring.ToArray();
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Descarta las muestras M2-11 y las mediciones pendientes de fotograma (no las métricas OPT-B).</summary>
     public static void Reset()
     {
         lock (Gate)
@@ -127,14 +176,34 @@ public static class PerfProbe
     {
         lock (Gate)
         {
-            if (!Rings.TryGetValue(metric, out var ring))
-            {
-                ring = new SampleRing();
-                Rings[metric] = ring;
-            }
-
-            ring.Add(milliseconds);
+            RingFor(metric).Add(milliseconds);
         }
+    }
+
+    /// <summary>Búfer de la métrica (en el almacén OPT-B si su prefijo lo indica). Llamar con <see cref="Gate"/> tomado.</summary>
+    private static SampleRing RingFor(string metric)
+    {
+        var store = IsOptBMetric(metric) ? OptBRings : Rings;
+        if (!store.TryGetValue(metric, out var ring))
+        {
+            ring = new SampleRing();
+            store[metric] = ring;
+        }
+
+        return ring;
+    }
+
+    private static bool IsOptBMetric(string metric)
+    {
+        foreach (var prefix in OptBPrefixes)
+        {
+            if (metric.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void OnRendering(object? sender, object e)
@@ -151,13 +220,7 @@ public static class PerfProbe
             renderingHooked = false;
             foreach (var pending in PendingFrame)
             {
-                if (!Rings.TryGetValue(pending.Metric, out var ring))
-                {
-                    ring = new SampleRing();
-                    Rings[pending.Metric] = ring;
-                }
-
-                ring.Add((now - pending.Start) * TicksToMs);
+                RingFor(pending.Metric).Add((now - pending.Start) * TicksToMs);
             }
 
             PendingFrame.Clear();

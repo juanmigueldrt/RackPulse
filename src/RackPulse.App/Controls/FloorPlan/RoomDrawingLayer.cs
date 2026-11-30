@@ -440,13 +440,19 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
             return false;
         }
 
+        // OPT-B0 (ORC-240): duración del manejador (solo RACKPULSE_PERF=1). «e» puede ser nulo en el barrido sintético.
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin(PerfPointerMoveMetric);
         _hover = Clamp(p);
         _hasHover = true;
         _alt = IsAltDown(e);
         _step = EffectiveSnapStep(e);
         Redraw();
+        RackPulse.App.Diagnostics.PerfProbe.End(PerfPointerMoveMetric, perfStart);
         return true;
     }
+
+    /// <summary>OPT-B0 (ORC-240): métrica de <see cref="HandlePointerMoved"/> en <c>PerfProbe</c>.</summary>
+    internal const string PerfPointerMoveMetric = "editor.pointermove.drawing";
 
     public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e) => IsActive;
 

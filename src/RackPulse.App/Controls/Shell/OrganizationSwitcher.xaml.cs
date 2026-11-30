@@ -247,6 +247,8 @@ public sealed partial class OrganizationSwitcher : UserControl
         RootButton.IsEnabled = false;
         try
         {
+            // OPT-B0 (ORC-240): org.switch solo con RACKPULSE_PERF=1.
+            var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin("org.switch");
             var result = await _active.SwitchAsync(org.Id);
             if (result.Failed)
             {
@@ -255,6 +257,7 @@ public sealed partial class OrganizationSwitcher : UserControl
             }
 
             UpdateHeader();
+            RackPulse.App.Diagnostics.PerfProbe.End("org.switch", perfStart);
             if (result.Value is { } current)
             {
                 OrganizationSwitched?.Invoke(this, current);

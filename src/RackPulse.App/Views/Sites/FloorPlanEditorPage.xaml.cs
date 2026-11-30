@@ -141,6 +141,9 @@ public sealed partial class FloorPlanEditorPage : Page
     /// <summary>ORC-237 · Capa de dibujo de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
     internal RoomDrawingLayer RoomDrawing => _roomDrawing;
 
+    /// <summary>OPT-B0 (ORC-240) · AutoVerify: capa de edición de vértices (barrido sintético de puntero).</summary>
+    internal RoomVertexEditLayer RoomEdit => _roomEdit;
+
     /// <summary>ORC-237 · Indicador del punto acoplado (expuesto para <c>AutoVerifyRunner</c>).</summary>
     internal SnapIndicatorLayer SnapIndicator => _snapIndicator;
 
@@ -286,6 +289,8 @@ public sealed partial class FloorPlanEditorPage : Page
     /// <summary>Recarga el selector de plantas y el lienzo dejando activa <paramref name="floorId"/>.</summary>
     private async Task ReloadAsync(FloorId floorId)
     {
+        // OPT-B0 (ORC-240): editor.reload hasta el primer fotograma tras recargar el lienzo (solo RACKPULSE_PERF=1).
+        var perfStart = RackPulse.App.Diagnostics.PerfProbe.Begin("editor.reload");
         _loadCts?.Cancel();
         _loadCts = new CancellationTokenSource();
         var ct = _loadCts.Token;
@@ -295,7 +300,23 @@ public sealed partial class FloorPlanEditorPage : Page
             SyncFloorCombo();
             LoadCanvas();
             await ApplyEditPermissionsAsync();
+            RackPulse.App.Diagnostics.PerfProbe.EndOnNextFrame("editor.reload", perfStart);
         }
+    }
+
+    /// <summary>
+    /// OPT-B0 (ORC-240) · AutoVerify: recarga de solo lectura de la planta activa conservando la vista (mismo camino que
+    /// tras editar una sala). No persiste nada. Devuelve falso si no hay planta.
+    /// </summary>
+    internal async Task<bool> PerfReloadAsync()
+    {
+        if (ViewModel.SelectedFloor is not { } floor)
+        {
+            return false;
+        }
+
+        await ReloadKeepingViewAsync(floor.Floor.Id);
+        return true;
     }
 
     private void LoadCanvas()
