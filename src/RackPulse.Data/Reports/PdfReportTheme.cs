@@ -2,15 +2,50 @@ using System.Globalization;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Reports;
+using RackPulse.Data.Localization;
 
 namespace RackPulse.Data.Reports;
 
 /// <summary>Paleta sobria UniFi/RackPulse y utilidades de formato compartidas por las secciones del informe.</summary>
 internal static class PdfReportTheme
 {
-    /// <summary>Cultura de presentación (español).</summary>
-    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-ES");
+    /// <summary>Idioma del informe que se está componiendo en este hilo (P3 · ORC-222); nulo = «es-ES».</summary>
+    [ThreadStatic]
+    private static string? t_language;
+
+    /// <summary>Idioma de presentación actual («es-ES» o «en-US»).</summary>
+    public static string Language => t_language ?? SupportedLanguages.Default;
+
+    /// <summary>Cultura de presentación (la del idioma actual del informe).</summary>
+    public static CultureInfo Culture => SupportedLanguages.CultureOf(Language);
+
+    /// <summary>Texto localizado de una clave (<see cref="ReportTextProvider"/>) en el idioma actual.</summary>
+    /// <param name="key">Clave.</param>
+    /// <returns>Texto.</returns>
+    public static string T(string key) => ReportTextProvider.Default.Get(key, Language);
+
+    /// <summary>Texto localizado con formato en la cultura actual.</summary>
+    /// <param name="key">Clave.</param>
+    /// <param name="args">Argumentos.</param>
+    /// <returns>Texto.</returns>
+    public static string TF(string key, params object?[] args) => string.Format(Culture, T(key), args);
+
+    /// <summary>Fija el idioma del informe en el hilo actual mientras dura el ámbito (QuestPDF compone de forma síncrona).</summary>
+    /// <param name="language">Código de idioma (se normaliza).</param>
+    /// <returns>Ámbito que restaura el idioma anterior.</returns>
+    public static IDisposable UseLanguage(string? language)
+    {
+        var previous = t_language;
+        t_language = SupportedLanguages.Normalize(language);
+        return new LanguageScope(previous);
+    }
+
+    private sealed class LanguageScope(string? previous) : IDisposable
+    {
+        public void Dispose() => t_language = previous;
+    }
 
     /// <summary>Acento azul.</summary>
     public static readonly Color Accent = Color.FromHex("#006FFF");
@@ -56,9 +91,9 @@ internal static class PdfReportTheme
     /// <returns>«Sitio», «Planta», «Sala» o «Rack».</returns>
     public static string ScopeLabel(PdfReportScopeKind scope) => scope switch
     {
-        PdfReportScopeKind.Site => "Sitio",
-        PdfReportScopeKind.Floor => "Planta",
-        PdfReportScopeKind.Room => "Sala",
+        PdfReportScopeKind.Site => T("Pdf_Scope_Site"),
+        PdfReportScopeKind.Floor => T("Pdf_Floor"),
+        PdfReportScopeKind.Room => T("Pdf_Room"),
         _ => "Rack",
     };
 
@@ -70,10 +105,10 @@ internal static class PdfReportTheme
         DeviceKind.Switch => "Switch",
         DeviceKind.PatchPanel => "Patch panel",
         DeviceKind.Router => "Router",
-        DeviceKind.Server => "Servidor",
-        DeviceKind.Ups => "SAI",
+        DeviceKind.Server => T("Pdf_Kind_Server"),
+        DeviceKind.Ups => T("Pdf_Kind_Ups"),
         DeviceKind.Firewall => "Firewall",
-        _ => "Accesorio",
+        _ => T("Pdf_Kind_Accessory"),
     };
 
     /// <summary>Color de categoría de un tipo de equipo (relleno del bloque en el alzado).</summary>
@@ -112,7 +147,7 @@ internal static class PdfReportTheme
         WlanBand.Ghz24 => "2,4 GHz",
         WlanBand.Ghz5 => "5 GHz",
         WlanBand.Ghz6 => "6 GHz",
-        _ => "Doble banda",
+        _ => T("Pdf_Band_Dual"),
     };
 
     /// <summary>Etiqueta de seguridad WLAN.</summary>
@@ -120,7 +155,7 @@ internal static class PdfReportTheme
     /// <returns>Etiqueta.</returns>
     public static string SecurityLabel(WlanSecurity security) => security switch
     {
-        WlanSecurity.Open => "Abierta",
+        WlanSecurity.Open => T("Pdf_Security_Open"),
         WlanSecurity.Wpa2Personal => "WPA2-Personal",
         WlanSecurity.Wpa3Personal => "WPA3-Personal",
         _ => "WPA2-Enterprise",
@@ -129,7 +164,7 @@ internal static class PdfReportTheme
     /// <summary>Fecha corta o «—».</summary>
     /// <param name="date">Fecha.</param>
     /// <returns>Texto.</returns>
-    public static string Date(DateOnly? date) => date?.ToString("dd/MM/yyyy", Culture) ?? "—";
+    public static string Date(DateOnly? date) => date?.ToString(T("Pdf_DateFormat"), Culture) ?? "—";
 
     /// <summary>Número entero con separador de miles.</summary>
     /// <param name="value">Valor.</param>

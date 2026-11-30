@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Export;
+using RackPulse.Data.Localization;
 using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
@@ -37,6 +39,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
     private readonly IPermissionService? _permissions;
     private readonly ICurrentUserService? _currentUser;
     private readonly IActiveOrganizationContext? _activeOrg;
+    private readonly IUserLanguagePreferenceService? _languages;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -47,6 +50,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
     /// <param name="permissions">Permisos, o nulo (sin comprobación).</param>
     /// <param name="currentUser">Sesión actual (autor de la entrada de Actividad), o nulo.</param>
     /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    /// <param name="languages">Idioma por perfil (P3 · ORC-222) cuando <see cref="CsvExportOptions.Culture"/> es nulo.</param>
     public SqliteCsvExportService(
         IDbContextFactory<RackPulseDbContext> factory,
         IResourceQueryService resources,
@@ -55,9 +59,11 @@ public sealed class SqliteCsvExportService : ICsvExportService
         IActivityLogService activity,
         IPermissionService? permissions = null,
         ICurrentUserService? currentUser = null,
-        IActiveOrganizationContext? activeOrg = null)
+        IActiveOrganizationContext? activeOrg = null,
+        IUserLanguagePreferenceService? languages = null)
     {
         _activeOrg = activeOrg;
+        _languages = languages;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         _networks = networks ?? throw new ArgumentNullException(nameof(networks));
@@ -82,16 +88,20 @@ public sealed class SqliteCsvExportService : ICsvExportService
 
         // Se pide una fila más del límite para que el generador detecte el truncado.
         var take = opts.MaxRows == int.MaxValue ? int.MaxValue : opts.MaxRows + 1;
-        var (stem, headers, rows) = kind switch
+
+        // P3 · ORC-222: cabeceras y etiquetas en el idioma pedido → el del perfil activo → «es-ES».
+        var language = await ReportLanguage.ResolveAsync(opts.Culture, _currentUser, _languages, ct).ConfigureAwait(false);
+        var (stem, rows) = kind switch
         {
-            CsvExportEntityKind.Resources => ("recursos", CsvExportColumns.Resources, await ResourceRowsAsync(ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Racks => ("racks", CsvExportColumns.Racks, await RackRowsAsync(ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Vlans => ("vlan", CsvExportColumns.Vlans, await VlanRowsAsync(ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Wlans => ("wlan", CsvExportColumns.Wlans, await WlanRowsAsync(ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Users => ("usuarios", CsvExportColumns.Users, await UserRowsAsync(ct).ConfigureAwait(false)),
-            CsvExportEntityKind.ActivityLog => ("actividad", CsvExportColumns.Activity, await ActivityRowsAsync(take, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Resources => ("recursos", await ResourceRowsAsync(language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Racks => ("racks", await RackRowsAsync(language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Vlans => ("vlan", await VlanRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Wlans => ("wlan", await WlanRowsAsync(language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Users => ("usuarios", await UserRowsAsync(language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.ActivityLog => ("actividad", await ActivityRowsAsync(take, language, ct).ConfigureAwait(false)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Listado CSV no soportado."),
         };
+        var headers = CsvExportColumns.Headers(kind, language);
 
         var result = CsvDocumentBuilder.Build(stem, headers, rows, opts);
         await RecordAsync(kind, result, ct).ConfigureAwait(false);
@@ -100,7 +110,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
 
     // ------------------------------------------------------------------ filas
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> ResourceRowsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> ResourceRowsAsync(string language, CancellationToken ct)
     {
         var devices = await _resources.GetDeviceRowsAsync(ct).ConfigureAwait(false);
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -108,7 +118,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
         {
             d.Code,
             d.Name,
-            CsvExportColumns.KindLabel(d.Kind),
+            CsvExportColumns.KindLabel(d.Kind, language),
             d.Manufacturer,
             d.Model,
             d.SerialNumber,
@@ -122,11 +132,11 @@ public sealed class SqliteCsvExportService : ICsvExportService
             Int(d.PortCount),
             Date(d.PurchaseDate),
             Date(d.CommissionDate),
-            CsvExportColumns.DeviceStatus(d.CommissionDate, today),
+            CsvExportColumns.DeviceStatus(d.CommissionDate, today, language),
         }).ToArray();
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> RackRowsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> RackRowsAsync(string language, CancellationToken ct)
     {
         var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         var data = await _factory.ReadAsync(async (db, token) =>
@@ -176,7 +186,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
                 Int(r.UsedU),
                 Int(Math.Max(0, r.HeightU - r.UsedU)),
                 Int(r.DeviceCount),
-                CsvExportColumns.RackStatus(r.Placed, r.HeightU, r.UsedU),
+                CsvExportColumns.RackStatus(r.Placed, r.HeightU, r.UsedU, language),
             })
             .ToArray();
     }
@@ -187,19 +197,19 @@ public sealed class SqliteCsvExportService : ICsvExportService
         return networks.Select(CsvExportColumns.VlanRow).ToArray();
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> WlanRowsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> WlanRowsAsync(string language, CancellationToken ct)
     {
         var wlans = await _networks.GetWlansAsync(ct).ConfigureAwait(false);
-        return wlans.Select(CsvExportColumns.WlanRow).ToArray();
+        return wlans.Select(w => CsvExportColumns.WlanRow(w, language)).ToArray();
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> UserRowsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> UserRowsAsync(string language, CancellationToken ct)
     {
         var users = await _users.GetUsersAsync(ct).ConfigureAwait(false);
-        return users.OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).Select(CsvExportColumns.UserRow).ToArray();
+        return users.OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).Select(u => CsvExportColumns.UserRow(u, language)).ToArray();
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> ActivityRowsAsync(int take, CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> ActivityRowsAsync(int take, string language, CancellationToken ct)
     {
         var rows = new List<IReadOnlyList<string?>>();
         var filter = new ActivityFilterDto();
@@ -209,7 +219,7 @@ public sealed class SqliteCsvExportService : ICsvExportService
             foreach (var entry in result.Items)
             {
                 if (rows.Count >= take) break;
-                rows.Add(CsvExportColumns.ActivityRow(entry));
+                rows.Add(CsvExportColumns.ActivityRow(entry, language));
             }
 
             if (result.Items.Count < ActivityPageSize || (long)page * ActivityPageSize >= result.Total) break;
@@ -252,45 +262,81 @@ public sealed class SqliteCsvExportService : ICsvExportService
     private sealed record RackRow(string? Site, string? Floor, string? Room, string Name, string Location, int HeightU, int UsedU, int DeviceCount, bool Placed);
 }
 
-/// <summary>Cabeceras y conversión a texto compartidas por las exportaciones CSV (ORC-213).</summary>
+/// <summary>
+/// Cabeceras y conversión a texto compartidas por las exportaciones CSV (ORC-213). P3 · ORC-222: textos en «es-ES» o
+/// «en-US» con <see cref="ReportTextProvider"/> (por defecto español, igual que antes).
+/// </summary>
 internal static class CsvExportColumns
 {
-    /// <summary>Cabeceras de Recursos.</summary>
-    public static readonly IReadOnlyList<string> Resources = new[]
+    private static readonly string[] ResourceKeys =
     {
-        "Código", "Nombre", "Categoría", "Fabricante", "Modelo", "Nº de serie", "Local", "Planta", "Sala", "Rack",
-        "U inicial", "Altura (U)", "Puertos en uso", "Puertos totales", "Fecha de compra", "Puesta en servicio", "Estado",
+        "Csv_Code", "Csv_Name", "Csv_Category", "Csv_Manufacturer", "Csv_Model", "Csv_Serial", "Csv_Site", "Csv_Floor", "Csv_Room", "Csv_Rack",
+        "Csv_StartU", "Csv_HeightU", "Csv_PortsInUse", "Csv_TotalPorts", "Csv_PurchaseDate", "Csv_CommissionDate", "Csv_Status",
     };
 
-    /// <summary>Cabeceras de Racks.</summary>
-    public static readonly IReadOnlyList<string> Racks = new[]
+    private static readonly string[] RackKeys =
     {
-        "Nombre", "Local", "Planta", "Sala", "Ubicación", "U totales", "U ocupadas", "U libres", "Equipos montados", "Estado",
+        "Csv_Name", "Csv_Site", "Csv_Floor", "Csv_Room", "Csv_Location", "Csv_TotalU", "Csv_UsedU", "Csv_FreeU", "Csv_MountedDevices", "Csv_Status",
     };
 
-    /// <summary>Cabeceras de VLAN.</summary>
-    public static readonly IReadOnlyList<string> Vlans = new[]
+    private static readonly string[] VlanKeys =
     {
-        "VLAN ID", "Nombre", "Tipo", "Subred (CIDR)", "Gateway", "Descripción", "Puertos asignados",
+        "Csv_VlanId", "Csv_Name", "Csv_Type", "Csv_Subnet", "Csv_Gateway", "Csv_Description", "Csv_AssignedPorts",
     };
 
-    /// <summary>Cabeceras de WLAN.</summary>
-    public static readonly IReadOnlyList<string> Wlans = new[]
+    private static readonly string[] WlanKeys =
     {
-        "SSID", "Banda", "Seguridad", "Red vinculada", "Visibilidad", "Puntos de acceso", "Estado",
+        "Csv_Ssid", "Csv_Band", "Csv_Security", "Csv_LinkedNetwork", "Csv_Visibility", "Csv_AccessPoints", "Csv_Status",
     };
 
-    /// <summary>Cabeceras de Usuarios (sin contraseñas ni hashes).</summary>
-    public static readonly IReadOnlyList<string> Users = new[]
+    private static readonly string[] UserKeys =
     {
-        "Nombre", "Correo", "Rol", "Ámbito", "Recurso de ámbito", "Activo", "Último acceso (UTC)", "Último acceso (local)",
+        "Csv_Name", "Csv_Email", "Csv_Role", "Csv_Scope", "Csv_ScopeResource", "Csv_Active", "Csv_LastSeenUtc", "Csv_LastSeenLocal",
     };
 
-    /// <summary>Cabeceras del registro de actividad.</summary>
-    public static readonly IReadOnlyList<string> Activity = new[]
+    private static readonly string[] ActivityKeys =
     {
-        "Fecha (UTC)", "Fecha (local)", "Usuario", "Gravedad", "Acción", "Entidad", "Detalle",
+        "Csv_DateUtc", "Csv_DateLocal", "Csv_User", "Csv_Severity", "Csv_Action", "Csv_Entity", "Csv_Detail",
     };
+
+    /// <summary>Cabeceras de Recursos (español).</summary>
+    public static IReadOnlyList<string> Resources => Headers(CsvExportEntityKind.Resources, null);
+
+    /// <summary>Cabeceras de Racks (español).</summary>
+    public static IReadOnlyList<string> Racks => Headers(CsvExportEntityKind.Racks, null);
+
+    /// <summary>Cabeceras de VLAN (español).</summary>
+    public static IReadOnlyList<string> Vlans => Headers(CsvExportEntityKind.Vlans, null);
+
+    /// <summary>Cabeceras de WLAN (español).</summary>
+    public static IReadOnlyList<string> Wlans => Headers(CsvExportEntityKind.Wlans, null);
+
+    /// <summary>Cabeceras de Usuarios (sin contraseñas ni hashes, español).</summary>
+    public static IReadOnlyList<string> Users => Headers(CsvExportEntityKind.Users, null);
+
+    /// <summary>Cabeceras del registro de actividad (español).</summary>
+    public static IReadOnlyList<string> Activity => Headers(CsvExportEntityKind.ActivityLog, null);
+
+    /// <summary>Cabeceras localizadas de un listado.</summary>
+    /// <param name="kind">Listado.</param>
+    /// <param name="language">Idioma («es-ES»/«en-US»); nulo = español.</param>
+    /// <returns>Cabeceras.</returns>
+    public static IReadOnlyList<string> Headers(CsvExportEntityKind kind, string? language)
+    {
+        var keys = kind switch
+        {
+            CsvExportEntityKind.Resources => ResourceKeys,
+            CsvExportEntityKind.Racks => RackKeys,
+            CsvExportEntityKind.Vlans => VlanKeys,
+            CsvExportEntityKind.Wlans => WlanKeys,
+            CsvExportEntityKind.Users => UserKeys,
+            CsvExportEntityKind.ActivityLog => ActivityKeys,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Listado CSV no soportado."),
+        };
+        return keys.Select(k => T(k, language)).ToArray();
+    }
+
+    private static string T(string key, string? language) => ReportTextProvider.Default.Get(key, language);
 
     public static IReadOnlyList<string?> VlanRow(NetworkDto n) => new string?[]
     {
@@ -303,112 +349,112 @@ internal static class CsvExportColumns
         n.AssignedPorts.ToString(CultureInfo.InvariantCulture),
     };
 
-    public static IReadOnlyList<string?> WlanRow(WlanDto w) => new string?[]
+    public static IReadOnlyList<string?> WlanRow(WlanDto w, string? language) => new string?[]
     {
         w.Ssid,
         w.Band switch
         {
-            WlanBand.Ghz24 => "2,4 GHz",
+            WlanBand.Ghz24 => language == SupportedLanguages.English ? "2.4 GHz" : "2,4 GHz",
             WlanBand.Ghz5 => "5 GHz",
             WlanBand.Ghz6 => "6 GHz",
-            WlanBand.Dual => "Doble banda",
+            WlanBand.Dual => T("Csv_Band_Dual", language),
             _ => w.Band.ToString(),
         },
         w.Security switch
         {
-            WlanSecurity.Open => "Abierta",
+            WlanSecurity.Open => T("Csv_Security_Open", language),
             WlanSecurity.Wpa2Personal => "WPA2 Personal",
             WlanSecurity.Wpa3Personal => "WPA3 Personal",
             WlanSecurity.Wpa2Enterprise => "WPA2 Enterprise",
             _ => w.Security.ToString(),
         },
         w.NetworkName,
-        w.Hidden ? "Oculta" : "Visible",
+        w.Hidden ? T("Csv_Hidden", language) : T("Csv_Visible", language),
         w.AccessPointCount.ToString(CultureInfo.InvariantCulture),
-        w.AccessPointCount > 0 ? "Emitiendo" : "Sin puntos de acceso",
+        w.AccessPointCount > 0 ? T("Csv_Broadcasting", language) : T("Csv_NoAccessPoints", language),
     };
 
-    public static IReadOnlyList<string?> UserRow(UserDto u) => new string?[]
+    public static IReadOnlyList<string?> UserRow(UserDto u, string? language) => new string?[]
     {
         u.Name,
         u.Email,
         u.Role switch
         {
-            UserRole.Owner => "Propietario",
-            UserRole.Admin => "Administrador",
-            UserRole.Technician => "Técnico",
-            UserRole.Viewer => "Lector",
+            UserRole.Owner => T("Csv_Role_Owner", language),
+            UserRole.Admin => T("Csv_Role_Admin", language),
+            UserRole.Technician => T("Csv_Role_Technician", language),
+            UserRole.Viewer => T("Csv_Role_Viewer", language),
             _ => u.Role.ToString(),
         },
         u.ScopeLevel switch
         {
             null => null,
-            ScopeLevel.Global => "Global",
-            ScopeLevel.Organization => "Organización",
-            ScopeLevel.Site => "Local",
-            ScopeLevel.Floor => "Planta",
-            ScopeLevel.Room => "Sala",
-            ScopeLevel.Rack => "Rack",
-            ScopeLevel.Device => "Equipo",
+            ScopeLevel.Global => T("Csv_Scope_Global", language),
+            ScopeLevel.Organization => T("Csv_Scope_Organization", language),
+            ScopeLevel.Site => T("Csv_Site", language),
+            ScopeLevel.Floor => T("Csv_Floor", language),
+            ScopeLevel.Room => T("Csv_Room", language),
+            ScopeLevel.Rack => T("Csv_Rack", language),
+            ScopeLevel.Device => T("Csv_Scope_Device", language),
             _ => u.ScopeLevel.ToString(),
         },
         u.Scope ?? (u.ScopeResourceId is { } id && id != Guid.Empty ? id.ToString() : null),
-        u.Active ? "Sí" : "No",
+        u.Active ? T("Csv_Yes", language) : T("Csv_No", language),
         u.LastSeen?.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
         u.LastSeen?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
     };
 
-    public static IReadOnlyList<string?> ActivityRow(ActivityEntryDto e) => new string?[]
+    public static IReadOnlyList<string?> ActivityRow(ActivityEntryDto e, string? language) => new string?[]
     {
         e.At.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
         e.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
         e.UserName,
         e.Severity switch
         {
-            ActivitySeverity.Info => "Información",
-            ActivitySeverity.Warning => "Aviso",
-            ActivitySeverity.Error => "Error",
+            ActivitySeverity.Info => T("Csv_Severity_Info", language),
+            ActivitySeverity.Warning => T("Csv_Severity_Warning", language),
+            ActivitySeverity.Error => T("Csv_Severity_Error", language),
             _ => e.Severity.ToString(),
         },
-        CategoryLabel(e.Category),
+        CategoryLabel(e.Category, language),
         e.Target,
         e.Message,
     };
 
-    public static string KindLabel(DeviceKind kind) => kind switch
+    public static string KindLabel(DeviceKind kind, string? language = null) => kind switch
     {
         DeviceKind.Switch => "Switch",
-        DeviceKind.PatchPanel => "Panel de parcheo",
+        DeviceKind.PatchPanel => T("Csv_Kind_PatchPanel", language),
         DeviceKind.Router => "Router",
-        DeviceKind.Server => "Servidor",
-        DeviceKind.Ups => "SAI",
+        DeviceKind.Server => T("Csv_Kind_Server", language),
+        DeviceKind.Ups => T("Csv_Kind_Ups", language),
         DeviceKind.Firewall => "Firewall",
-        DeviceKind.Accessory => "Accesorio",
+        DeviceKind.Accessory => T("Csv_Kind_Accessory", language),
         _ => kind.ToString(),
     };
 
-    public static string DeviceStatus(DateOnly? commission, DateOnly today) => commission switch
+    public static string DeviceStatus(DateOnly? commission, DateOnly today, string? language = null) => commission switch
     {
-        null => "Sin fecha de servicio",
-        { } d when d > today => "Planificado",
-        _ => "En servicio",
+        null => T("Csv_NoServiceDate", language),
+        { } d when d > today => T("Csv_Planned", language),
+        _ => T("Csv_InService", language),
     };
 
-    public static string RackStatus(bool placed, int heightU, int usedU)
+    public static string RackStatus(bool placed, int heightU, int usedU, string? language = null)
     {
-        if (!placed) return "Sin colocar en plano";
-        if (heightU > 0 && usedU >= heightU) return "Lleno";
-        return usedU == 0 ? "Vacío" : "En uso";
+        if (!placed) return T("Csv_NotPlaced", language);
+        if (heightU > 0 && usedU >= heightU) return T("Csv_Full", language);
+        return usedU == 0 ? T("Csv_Empty", language) : T("Csv_InUse", language);
     }
 
-    public static string CategoryLabel(ActivityCategory category) => category switch
+    public static string CategoryLabel(ActivityCategory category, string? language = null) => category switch
     {
         ActivityCategory.Rack => "Rack",
-        ActivityCategory.Cable => "Cableado",
-        ActivityCategory.Network => "Red",
-        ActivityCategory.User => "Usuario",
-        ActivityCategory.Settings => "Ajustes",
-        ActivityCategory.Billing => "Facturación",
+        ActivityCategory.Cable => T("Csv_Cat_Cable", language),
+        ActivityCategory.Network => T("Csv_Cat_Network", language),
+        ActivityCategory.User => T("Csv_User", language),
+        ActivityCategory.Settings => T("Csv_Cat_Settings", language),
+        ActivityCategory.Billing => T("Csv_Cat_Billing", language),
         _ => category.ToString(),
     };
 

@@ -139,7 +139,7 @@ public sealed class CsvExportUiHelper
         CsvExportResult export;
         try
         {
-            export = await Task.Run(() => _exports.ExportAsync(kind, CsvExportOptions.Default, ct), ct).ConfigureAwait(true);
+            export = await Task.Run(() => _exports.ExportAsync(kind, CsvExportOptions.Default with { Culture = UiCulture.CurrentLanguage }, ct), ct).ConfigureAwait(true);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

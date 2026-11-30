@@ -25,22 +25,62 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Configuración" />
+        <TextBlock x:Uid="Settings_Settings" Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Configuración" />
 
         <SelectorBar x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
-            <SelectorBarItem x:Name="AppearanceTab" Text="Apariencia y mapa" IsSelected="True" />
-            <SelectorBarItem x:Name="ExchangeTab" Text="Importar y exportar" />
+            <SelectorBarItem x:Uid="Settings_AppearanceAndMap" x:Name="AppearanceTab" Text="Apariencia y mapa" IsSelected="True" />
+            <SelectorBarItem x:Uid="Settings_ImportAndExport" x:Name="ExchangeTab" Text="Importar y exportar" />
         </SelectorBar>
 
         <!-- ===== Apariencia y mapa (D28) ===== -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind ViewModel.IsAppearanceTab, Mode=OneWay}">
             <StackPanel Spacing="16" Padding="0,4,0,0">
 
+                <!--  P3 · ORC-222: idioma del perfil activo (UI, PDF y CSV); se guarda en Users.PreferredLanguage.  -->
                 <Border Style="{StaticResource SectionCardStyle}">
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="2">
-                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Tema de la aplicación" />
+                            <TextBlock x:Uid="Settings_LanguageTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Idioma del perfil" />
+                            <TextBlock x:Uid="Settings_LanguageDescription"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                FontSize="12"
+                                TextWrapping="Wrap"
+                                Text="Idioma de la interfaz, de los informes PDF y de las exportaciones CSV del usuario con la sesión activa. Se guarda en su perfil y se aplica al instante." />
+                        </StackPanel>
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="320" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Uid="Settings_LanguageCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.Name="Idioma del perfil"
+                                Header="Idioma"
+                                ItemsSource="{x:Bind ViewModel.LanguageOptions}"
+                                SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}" />
                             <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Margin="0,0,0,8"
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                FontSize="12"
+                                TextTrimming="CharacterEllipsis"
+                                Text="{x:Bind ViewModel.LanguageProfileText}" />
+                        </Grid>
+                        <InfoBar x:Uid="Settings_LanguageInfo"
+                            Title="Idioma"
+                            IsOpen="{x:Bind ViewModel.HasLanguageMessage, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.LanguageMessage, Mode=OneWay}"
+                            Severity="{x:Bind ViewModel.LanguageMessageSeverity, Mode=OneWay}"
+                            Closed="LanguageInfo_Closed" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SectionCardStyle}">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock x:Uid="Settings_ApplicationTheme" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Tema de la aplicación" />
+                            <TextBlock x:Uid="Settings_SwitchBetweenTheDark"
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 FontSize="12"
                                 TextWrapping="Wrap"
@@ -67,7 +107,7 @@
                                             <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" />
                                         </StackPanel>
                                     </Grid>
-                                    <RadioButton GroupName="AppTheme" Content="Oscuro (Dark)" IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}" />
+                                    <RadioButton x:Uid="Settings_Dark" GroupName="AppTheme" Content="Oscuro (Dark)" IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}" />
                                 </StackPanel>
                             </Border>
                             <!-- Vista previa Claro. -->
@@ -90,7 +130,7 @@
                                             <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" />
                                         </StackPanel>
                                     </Grid>
-                                    <RadioButton GroupName="AppTheme" Content="Claro (Light)" IsChecked="{x:Bind ViewModel.IsLightTheme, Mode=TwoWay}" />
+                                    <RadioButton x:Uid="Settings_Light" GroupName="AppTheme" Content="Claro (Light)" IsChecked="{x:Bind ViewModel.IsLightTheme, Mode=TwoWay}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -106,28 +146,28 @@
 
                         <StackPanel Spacing="14">
                             <StackPanel Spacing="2">
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="API de mapa libre (Locales)" />
-                                <TextBlock
+                                <TextBlock x:Uid="Settings_OpenMapAPISites" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="API de mapa libre (Locales)" />
+                                <TextBlock x:Uid="Settings_OpenProvidersOnlyMapLibre"
                                     Style="{StaticResource RpCaptionTextStyle}"
                                     FontSize="12"
                                     TextWrapping="Wrap"
                                     Text="Solo proveedores libres: MapLibre GL (vector) u OpenStreetMap (teselas raster). Mapbox no está soportado (licencia y token propietario)." />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="24">
-                                <RadioButton GroupName="MapProvider" Content="MapLibre GL · estilo vectorial" IsChecked="{x:Bind ViewModel.IsMapLibre, Mode=TwoWay}" />
-                                <RadioButton GroupName="MapProvider" Content="OpenStreetMap · teselas raster" IsChecked="{x:Bind ViewModel.IsOsmRaster, Mode=TwoWay}" />
+                                <RadioButton x:Uid="Settings_MapLibreGLVectorStyle" GroupName="MapProvider" Content="MapLibre GL · estilo vectorial" IsChecked="{x:Bind ViewModel.IsMapLibre, Mode=TwoWay}" />
+                                <RadioButton x:Uid="Settings_OpenStreetMapRasterTiles" GroupName="MapProvider" Content="OpenStreetMap · teselas raster" IsChecked="{x:Bind ViewModel.IsOsmRaster, Mode=TwoWay}" />
                             </StackPanel>
-                            <TextBox
+                            <TextBox x:Uid="Settings_MapLibreStyleURLVector"
                                 Header="URL de estilo MapLibre (vectorial)"
                                 Style="{StaticResource MonoTextBoxStyle}"
                                 IsEnabled="{x:Bind ViewModel.IsMapLibre, Mode=OneWay}"
                                 Text="{x:Bind ViewModel.StyleUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBox
+                            <TextBox x:Uid="Settings_OSMTileTemplateRaster"
                                 Header="Plantilla de teselas OSM (raster)"
                                 Style="{StaticResource MonoTextBoxStyle}"
                                 IsEnabled="{x:Bind ViewModel.IsOsmRaster, Mode=OneWay}"
                                 Text="{x:Bind ViewModel.TileUrlTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBox
+                            <TextBox x:Uid="Settings_AttributionRequired"
                                 Header="Atribución (obligatoria)"
                                 Text="{x:Bind ViewModel.Attribution, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <Grid ColumnSpacing="12">
@@ -136,18 +176,18 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="140" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox
+                                <TextBox x:Uid="Settings_DefaultLatitude"
                                     Header="Latitud por defecto"
                                     Style="{StaticResource MonoTextBoxStyle}"
                                     InputScope="Number"
                                     Text="{x:Bind ViewModel.LatitudeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox
+                                <TextBox x:Uid="Settings_DefaultLongitude"
                                     Grid.Column="1"
                                     Header="Longitud por defecto"
                                     Style="{StaticResource MonoTextBoxStyle}"
                                     InputScope="Number"
                                     Text="{x:Bind ViewModel.LongitudeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <NumberBox
+                                <NumberBox x:Uid="Settings_InitialZoom"
                                     Grid.Column="2"
                                     Header="Zoom inicial"
                                     Minimum="0"
@@ -160,7 +200,7 @@
                                 <Button x:Name="SaveMapButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="SaveMapButton_Click">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <FontIcon Glyph="&#xE74E;" FontSize="13" />
-                                        <TextBlock Text="Guardar ajustes de mapa" />
+                                        <TextBlock x:Uid="Settings_SaveMapSettings" Text="Guardar ajustes de mapa" />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
@@ -183,18 +223,18 @@
                             <StackPanel Spacing="12">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
-                                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" VerticalAlignment="Center" Text="Vista previa de la configuración" />
+                                    <TextBlock x:Uid="Settings_SettingsPreview" Style="{StaticResource RpSubtitleTextStyle}" VerticalAlignment="Center" Text="Vista previa de la configuración" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Proveedor" />
+                                    <TextBlock x:Uid="Settings_Provider" Style="{StaticResource RpCaptionTextStyle}" Text="Proveedor" />
                                     <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind ViewModel.ProviderPreview, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Origen" />
+                                    <TextBlock x:Uid="Settings_Source" Style="{StaticResource RpCaptionTextStyle}" Text="Origen" />
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.EndpointPreview, Mode=OneWay}" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Centro por defecto" />
+                                    <TextBlock x:Uid="Settings_DefaultCenter" Style="{StaticResource RpCaptionTextStyle}" Text="Centro por defecto" />
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.CenterPreview, Mode=OneWay}" />
                                 </StackPanel>
                                 <Border Height="1" Background="{ThemeResource RpBorderBrush}" />
@@ -222,7 +262,7 @@
                     Padding="16,12">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock
+                        <TextBlock x:Uid="Settings_DataLivesInSQLite"
                             Style="{StaticResource RpBodyTextStyle}"
                             TextWrapping="Wrap"
                             Text="Los datos viven en SQLite. La copia completa guarda todas las tablas (también usuarios, proyectos y facturación); el intercambio de infraestructura exporta toda la red física o un único rack y valida la topología antes de importar." />
@@ -238,9 +278,9 @@
                         <StackPanel Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <FontIcon Glyph="&#xEDE1;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Copia completa (JSON)" />
+                                <TextBlock x:Uid="Settings_FullBackupJSON" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Copia completa (JSON)" />
                             </StackPanel>
-                            <TextBlock
+                            <TextBlock x:Uid="Settings_SavesSitesFloorsRacks"
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 FontSize="12"
                                 TextWrapping="Wrap"
@@ -248,7 +288,7 @@
                             <Button Style="{StaticResource RpPrimaryButtonStyle}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="Export_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE896;" FontSize="13" />
-                                    <TextBlock Text="Exportar JSON…" />
+                                    <TextBlock x:Uid="Settings_ExportJSON" Text="Exportar JSON…" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -257,9 +297,9 @@
                         <StackPanel Spacing="12">
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <FontIcon Glyph="&#xE8B5;" FontSize="18" Foreground="{ThemeResource RpPoeBrush}" />
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Restaurar copia completa" />
+                                <TextBlock x:Uid="Settings_RestoreFullBackup" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Restaurar copia completa" />
                             </StackPanel>
-                            <TextBlock
+                            <TextBlock x:Uid="Settings_ReplacesAllDataWith"
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 FontSize="12"
                                 TextWrapping="Wrap"
@@ -267,7 +307,7 @@
                             <Button Style="{StaticResource RpSubtleButtonStyle}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="Import_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8E5;" FontSize="13" />
-                                    <TextBlock Text="Importar JSON…" />
+                                    <TextBlock x:Uid="Settings_ImportJSON" Text="Importar JSON…" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -281,9 +321,9 @@
                             <StackPanel Spacing="2">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <FontIcon Glyph="&#xE968;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
-                                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Infraestructura (.json)" />
+                                    <TextBlock x:Uid="Settings_InfrastructureJson" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Infraestructura (.json)" />
                                 </StackPanel>
-                                <TextBlock
+                                <TextBlock x:Uid="Settings_RacksDevicesPortsOutlets"
                                     Style="{StaticResource RpCaptionTextStyle}"
                                     FontSize="12"
                                     TextWrapping="Wrap"
@@ -301,7 +341,7 @@
                             </Border>
                         </Grid>
 
-                        <InfoBar
+                        <InfoBar x:Uid="Settings_TheInfrastructureJSONExchange"
                             IsOpen="{x:Bind ViewModel.IsInfrastructurePortMissing}"
                             IsClosable="False"
                             Severity="Warning"
@@ -317,9 +357,9 @@
                             <!-- Exportar todo -->
                             <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Toda la infraestructura" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json." />
-                                    <Button
+                                    <TextBlock x:Uid="Settings_AllInfrastructure" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Toda la infraestructura" />
+                                    <TextBlock x:Uid="Settings_FullReproducibleBackupOrdered" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json." />
+                                    <Button x:Uid="Settings_ExportAllInfrastructureJson"
                                         x:Name="ExportInfrastructureButton"
                                         Style="{StaticResource RpPrimaryButtonStyle}"
                                         HorizontalAlignment="Stretch"
@@ -328,7 +368,7 @@
                                         AutomationProperties.Name="Exportar toda la infraestructura (.json)">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE896;" FontSize="13" />
-                                            <TextBlock Text="Exportar toda la infraestructura (.json)" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Uid="Settings_ExportAllInfrastructureJson2" Text="Exportar toda la infraestructura (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -337,8 +377,8 @@
                             <!-- Exportar un rack -->
                             <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Un rack concreto" />
-                                    <ComboBox
+                                    <TextBlock x:Uid="Settings_ASpecificRack" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Un rack concreto" />
+                                    <ComboBox x:Uid="Settings_ChooseARack"
                                         x:Name="RackCombo"
                                         HorizontalAlignment="Stretch"
                                         PlaceholderText="Elige un rack…"
@@ -354,7 +394,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <Button
+                                    <Button x:Uid="Settings_ExportASpecificRack"
                                         x:Name="ExportRackButton"
                                         Style="{StaticResource RpSubtleButtonStyle}"
                                         HorizontalAlignment="Stretch"
@@ -363,7 +403,7 @@
                                         AutomationProperties.Name="Exportar un rack concreto (.json)">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE896;" FontSize="13" />
-                                            <TextBlock Text="Exportar un rack concreto (.json)" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Uid="Settings_ExportASpecificRack2" Text="Exportar un rack concreto (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -372,9 +412,9 @@
                             <!-- Importar -->
                             <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Importar" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen." />
-                                    <Button
+                                    <TextBlock x:Uid="Settings_Import" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Importar" />
+                                    <TextBlock x:Uid="Settings_MergesAndOverwritesBy" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen." />
+                                    <Button x:Uid="Settings_ImportInfrastructureJson"
                                         x:Name="ImportInfrastructureButton"
                                         Style="{StaticResource RpSubtleButtonStyle}"
                                         HorizontalAlignment="Stretch"
@@ -383,7 +423,7 @@
                                         AutomationProperties.Name="Importar infraestructura (.json)">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <FontIcon Glyph="&#xE8E5;" FontSize="13" Foreground="{ThemeResource RpPoeBrush}" />
-                                            <TextBlock Text="Importar infraestructura (.json)" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Uid="Settings_ImportInfrastructureJson2" Text="Importar infraestructura (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -420,30 +460,30 @@
                             <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummarySites, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                                    <TextBlock x:Uid="Settings_Sites" Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryRacks, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                                    <TextBlock x:Uid="Settings_Racks" Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryPorts, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Puertos" />
+                                    <TextBlock x:Uid="Settings_Ports" Style="{StaticResource RpCaptionTextStyle}" Text="Puertos" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="3" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryCableRuns, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Cables" />
+                                    <TextBlock x:Uid="Settings_Cables" Style="{StaticResource RpCaptionTextStyle}" Text="Cables" />
                                 </StackPanel>
                             </Border>
                         </Grid>
                         <StackPanel Spacing="2">
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Archivo" />
+                            <TextBlock x:Uid="Settings_File" Style="{StaticResource RpCaptionTextStyle}" Text="Archivo" />
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SummaryFile, Mode=OneWay}" />
                         </StackPanel>
                     </StackPanel>

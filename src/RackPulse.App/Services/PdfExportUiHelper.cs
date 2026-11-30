@@ -164,7 +164,8 @@ public sealed class PdfExportUiHelper
             options.IncludePhysicalTraces,
             options.IncludeVlanWlanSummary,
             options.IncludeQrCodes,
-            _currentUser?.CurrentUser?.Name);
+            _currentUser?.CurrentUser?.Name,
+            UiCulture.CurrentLanguage); // P3 · ORC-222: informe en el idioma activo de la interfaz
 
         PdfReportResult report;
         try

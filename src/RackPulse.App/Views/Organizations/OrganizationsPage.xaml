@@ -60,13 +60,13 @@
                                 Style="{StaticResource PillBorderStyle}"
                                 BorderBrush="{ThemeResource RpLinkUpBrush}"
                                 Visibility="{x:Bind IsActive}">
-                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="Activa" />
+                                <TextBlock x:Uid="Organizations_Active" Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="Activa" />
                             </Border>
                             <Border
                                 Style="{StaticResource PillBorderStyle}"
                                 BorderBrush="{ThemeResource RpAccentBrush}"
                                 Visibility="{x:Bind IsDefault}">
-                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="Por defecto" />
+                                <TextBlock x:Uid="Organizations_Default" Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="Por defecto" />
                             </Border>
                         </StackPanel>
                     </Grid>
@@ -93,7 +93,7 @@
                                 <Viewbox Width="12" Height="12" VerticalAlignment="Center">
                                     <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                                 </Viewbox>
-                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                                <TextBlock x:Uid="Organizations_Sites" Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1">
@@ -102,14 +102,14 @@
                                 <Viewbox Width="12" Height="12" VerticalAlignment="Center">
                                     <PathIcon Data="{StaticResource RpIconRack}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                                 </Viewbox>
-                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                                <TextBlock x:Uid="Organizations_Racks" Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="18" FontWeight="SemiBold" Text="{x:Bind ProjectsCount}" />
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                                <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Proyectos" />
+                                <TextBlock x:Uid="Organizations_Projects" Style="{StaticResource RpCaptionTextStyle}" Text="Proyectos" />
                             </StackPanel>
                         </StackPanel>
                     </Grid>
@@ -128,7 +128,7 @@
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis"
                             Text="{x:Bind UpdatedText}" />
-                        <Button
+                        <Button x:Uid="Organizations_WorkWithThisOrganization"
                             Grid.Column="1"
                             Style="{StaticResource RpPrimaryButtonStyle}"
                             Tag="{x:Bind}"
@@ -138,10 +138,10 @@
                             AutomationProperties.Name="Activar organización">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE73E;" FontSize="13" />
-                                <TextBlock Text="Activar" />
+                                <TextBlock x:Uid="Organizations_Activate" Text="Activar" />
                             </StackPanel>
                         </Button>
-                        <Button
+                        <Button x:Uid="Organizations_EditOrganization"
                             Grid.Column="2"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Tag="{x:Bind}"
@@ -151,10 +151,10 @@
                             AutomationProperties.Name="Editar organización">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE70F;" FontSize="13" />
-                                <TextBlock Text="Editar" />
+                                <TextBlock x:Uid="Organizations_Edit" Text="Editar" />
                             </StackPanel>
                         </Button>
-                        <Button
+                        <Button x:Uid="Organizations_DeleteOrganization"
                             Grid.Column="3"
                             Padding="8,5"
                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -181,7 +181,7 @@
 
         <StackPanel Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="16">
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Organizaciones" />
+                <TextBlock x:Uid="Organizations_Organizations" Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Organizaciones" />
                 <TextBlock
                     Style="{StaticResource RpBodyTextStyle}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -190,7 +190,7 @@
                     Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
             </StackPanel>
             <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="WrapWholeWords">
-                <Run Text="Trabajando en " /><Run FontWeight="SemiBold" Text="{x:Bind ViewModel.ActiveName, Mode=OneWay}" /><Run Text=". Locales, racks y proyectos se muestran solo para la organización activa." />
+                <Run x:Uid="Organizations_WorkingIn" Text="Trabajando en " /><Run FontWeight="SemiBold" Text="{x:Bind ViewModel.ActiveName, Mode=OneWay}" /><Run x:Uid="Organizations_SitesRacksAndProjects" Text=". Locales, racks y proyectos se muestran solo para la organización activa." />
             </TextBlock>
         </StackPanel>
 
@@ -200,7 +200,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBox
+            <TextBox x:Uid="Organizations_SearchByNameIdentifier"
                 PlaceholderText="Buscar por nombre, identificador o descripción"
                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 AutomationProperties.Name="Buscar organización" />
@@ -211,7 +211,7 @@
                 Click="Create_Click">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE710;" FontSize="13" />
-                    <TextBlock Text="Crear organización" />
+                    <TextBlock x:Uid="Organizations_CreateOrganization" Text="Crear organización" />
                 </StackPanel>
             </Button>
         </Grid>
@@ -236,7 +236,7 @@
                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
-            <TextBlock
+            <TextBlock x:Uid="Organizations_NoOrganizationsMatchThe"
                 Style="{StaticResource RpBodyTextStyle}"
                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                 HorizontalAlignment="Center"

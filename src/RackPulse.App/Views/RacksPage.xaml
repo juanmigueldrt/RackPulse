@@ -62,30 +62,30 @@
                 <!-- ORC-198: clic derecho → editar / eliminar con IRackCommandService. -->
                 <Button.ContextFlyout>
                     <MenuFlyout>
-                        <MenuFlyoutItem Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click">
+                        <MenuFlyoutItem x:Uid="Racks_Open" Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE8A7;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Text="Editar rack…" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="EditMenuItem_Click">
+                        <MenuFlyoutItem x:Uid="Racks_EditRack" Text="Editar rack…" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="EditMenuItem_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE70F;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <!-- P1 · ORC-209: informe PDF del rack. -->
-                        <MenuFlyoutItem Text="Exportar PDF…" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click">
+                        <MenuFlyoutItem x:Uid="Racks_ExportPDF" Text="Exportar PDF…" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xEA90;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <!-- P2 · ORC-215: imagen PNG de la tarjeta del rack. -->
-                        <MenuFlyoutItem Text="Exportar imagen PNG..." Tag="{x:Bind}" Click="ExportPngMenuItem_Click">
+                        <MenuFlyoutItem x:Uid="Racks_ExportPNGImage" Text="Exportar imagen PNG..." Tag="{x:Bind}" Click="ExportPngMenuItem_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xEB9F;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
-                        <MenuFlyoutItem Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click">
+                        <MenuFlyoutItem x:Uid="Racks_DeleteRack" Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click">
                             <MenuFlyoutItem.Icon>
                                 <FontIcon Glyph="&#xE74D;" />
                             </MenuFlyoutItem.Icon>
@@ -159,7 +159,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock
+                <TextBlock x:Uid="Racks_Racks"
                     Style="{StaticResource RpTitleTextStyle}"
                     VerticalAlignment="Bottom"
                     Text="Racks" />
@@ -171,7 +171,7 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
                 <!-- P2 · ORC-213: exportación CSV del listado de racks. -->
-                <Button
+                <Button x:Uid="Racks_ExportTheRackList"
                     x:Name="ExportCsvButton"
                     VerticalAlignment="Bottom"
                     Click="OnExportCsvClick"
@@ -179,11 +179,11 @@
                     AutomationProperties.Name="Exportar CSV">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xEDE1;" />
-                        <TextBlock Text="Exportar CSV" />
+                        <TextBlock x:Uid="Racks_ExportCSV" Text="Exportar CSV" />
                     </StackPanel>
                 </Button>
                 <!-- ORC-198: alta real con IRackCommandService. Clic derecho en una tarjeta: editar / eliminar. -->
-                <Button
+                <Button x:Uid="Racks_NewRack"
                     Style="{StaticResource RpPrimaryButtonStyle}"
                     VerticalAlignment="Bottom"
                     x:Name="NewRackButton"
@@ -191,7 +191,7 @@
                     AutomationProperties.Name="Nuevo rack">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xE710;" />
-                        <TextBlock Text="Nuevo rack" />
+                        <TextBlock x:Uid="Racks_NewRack2" Text="Nuevo rack" />
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -224,7 +224,7 @@
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
 
-            <TextBlock
+            <TextBlock x:Uid="Racks_NoRacksDocumented"
                 Style="{StaticResource RpBodyTextStyle}"
                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                 HorizontalAlignment="Center"

@@ -2,10 +2,12 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
+using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
 using RackPulse.Core.Traceability;
+using RackPulse.Data.Localization;
 using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
@@ -28,6 +30,7 @@ public sealed partial class PdfReportService : IPdfReportService
     private readonly ITraceabilityGraphService? _traceability;
     private readonly ICurrentUserService? _currentUser;
     private readonly IActiveOrganizationContext? _activeOrg;
+    private readonly IUserLanguagePreferenceService? _languages;
     private readonly QrCodePngHelper _qr = new();
 
     static PdfReportService()
@@ -43,13 +46,16 @@ public sealed partial class PdfReportService : IPdfReportService
     /// <param name="traceability">Motor de trazabilidad (opcional: sin él las trazas se deducen de las conexiones).</param>
     /// <param name="currentUser">Sesión actual (opcional: autor por defecto del informe).</param>
     /// <param name="activeOrg">Organización activa (P3 · ORC-229); nulo = organización por defecto.</param>
+    /// <param name="languages">Idioma por perfil (P3 · ORC-222) para peticiones sin <see cref="PdfReportRequest.Culture"/>; nulo = idioma de la sesión o «es-ES».</param>
     public PdfReportService(
         IDbContextFactory<RackPulseDbContext> dbFactory,
         ITraceabilityGraphService? traceability = null,
         ICurrentUserService? currentUser = null,
-        IActiveOrganizationContext? activeOrg = null)
+        IActiveOrganizationContext? activeOrg = null,
+        IUserLanguagePreferenceService? languages = null)
     {
         _activeOrg = activeOrg;
+        _languages = languages;
         _dbFactory = dbFactory ?? throw new ArgumentNullException(nameof(dbFactory));
         _traceability = traceability;
         _currentUser = currentUser;
@@ -87,7 +93,9 @@ public sealed partial class PdfReportService : IPdfReportService
                 .ConfigureAwait(false);
             if (load.Model is not { } model) return PdfReportResult.Fail(load.Error ?? "No se pudo recopilar la información del informe.");
 
-            return await Task.Run(() => Render(model, outputPath, ct), ct).ConfigureAwait(false);
+            // P3 · ORC-222: idioma explícito → idioma del perfil activo → «es-ES».
+            var language = await ReportLanguage.ResolveAsync(request.Culture, _currentUser, _languages, ct).ConfigureAwait(false);
+            return await Task.Run(() => Render(model, outputPath, language, ct), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -107,11 +115,16 @@ public sealed partial class PdfReportService : IPdfReportService
         }
     }
 
-    private PdfReportResult Render(PdfReportModel model, string outputPath, CancellationToken ct)
+    private PdfReportResult Render(PdfReportModel model, string outputPath, string language, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var document = new PdfReportDocumentComposer(model, _qr).Build();
-        var bytes = document.GeneratePdf();
+        byte[] bytes;
+        using (PdfReportTheme.UseLanguage(language))
+        {
+            var document = new PdfReportDocumentComposer(model, _qr).Build();
+            bytes = document.GeneratePdf();
+        }
+
         ct.ThrowIfCancellationRequested();
 
         var directory = Path.GetDirectoryName(outputPath);

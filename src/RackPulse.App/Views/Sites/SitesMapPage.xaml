@@ -36,47 +36,47 @@
           Eliminar se gatean con EditRacks sobre el local (Tag="edit" / "delete" → SiteActionsFlyout_Opening).
         -->
         <MenuFlyout x:Key="SiteCardActionsFlyout" Opening="SiteActionsFlyout_Opening" Placement="BottomEdgeAlignedRight">
-            <MenuFlyoutItem Click="CopySiteIdItem_Click" Text="Copiar ID">
+            <MenuFlyoutItem x:Uid="SitesMap_CopyID" Click="CopySiteIdItem_Click" Text="Copiar ID">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE8C8;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem Click="CopySiteLinkItem_Click" Text="Copiar enlace directo">
+            <MenuFlyoutItem x:Uid="SitesMap_CopyDirectLink" Click="CopySiteLinkItem_Click" Text="Copiar enlace directo">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE71B;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutSeparator />
             <!--  P3 · ORC-228: edición completa del local (incluida la persona responsable).  -->
-            <MenuFlyoutItem Click="EditSiteItem_Click" Tag="edit-site" Text="Editar local…">
+            <MenuFlyoutItem x:Uid="SitesMap_EditSite" Click="EditSiteItem_Click" Tag="edit-site" Text="Editar local…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70F;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem Click="EditSiteNotesItem_Click" Tag="edit" Text="Editar notas…">
+            <MenuFlyoutItem x:Uid="SitesMap_EditNotes" Click="EditSiteNotesItem_Click" Tag="edit" Text="Editar notas…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70F;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <!--  P3 · ORC-223: mover a otro padre (EditRacks sobre el local; el local además ManageUsers).  -->
             <MenuFlyoutSeparator />
-            <MenuFlyoutItem Click="MoveSiteItem_Click" Tag="move-site" Text="Mover local a otra organización…">
+            <MenuFlyoutItem x:Uid="SitesMap_MoveSiteToAnother" Click="MoveSiteItem_Click" Tag="move-site" Text="Mover local a otra organización…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE8AB;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem Click="MoveFloorItem_Click" Tag="move-floor" Text="Mover planta a otro local…">
+            <MenuFlyoutItem x:Uid="SitesMap_MoveFloorToAnother" Click="MoveFloorItem_Click" Tag="move-floor" Text="Mover planta a otro local…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE8A1;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
-            <MenuFlyoutItem Click="MoveRoomItem_Click" Tag="move-room" Text="Mover sala a otra planta…">
+            <MenuFlyoutItem x:Uid="SitesMap_MoveRoomToAnother" Click="MoveRoomItem_Click" Tag="move-room" Text="Mover sala a otra planta…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE80F;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutSeparator />
-            <MenuFlyoutItem Click="DeleteSiteItem_Click" Tag="delete" Text="Eliminar local…">
+            <MenuFlyoutItem x:Uid="SitesMap_DeleteSite" Click="DeleteSiteItem_Click" Tag="delete" Text="Eliminar local…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Foreground="{ThemeResource RpLinkDownBrush}" Glyph="&#xE74D;" />
                 </MenuFlyoutItem.Icon>
@@ -119,14 +119,14 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                    <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Locales" />
+                    <TextBlock x:Uid="SitesMap_Sites" Style="{StaticResource RpTitleTextStyle}" Text="Locales" />
                     <TextBlock
                         VerticalAlignment="Bottom"
                         Margin="0,0,0,4"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
                 </StackPanel>
-                <Button
+                <Button x:Uid="SitesMap_NewSite"
                     x:Name="NewSiteButton"
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -136,13 +136,13 @@
                     ToolTipService.ToolTip="Dar de alta un local (sitio)">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
-                        <TextBlock Text="Nuevo local" />
+                        <TextBlock x:Uid="SitesMap_NewSite2" Text="Nuevo local" />
                     </StackPanel>
                 </Button>
             </Grid>
 
             <!-- Búsqueda en vivo. -->
-            <TextBox
+            <TextBox x:Uid="SitesMap_SearchSiteCityOr"
                 Grid.Row="1"
                 PlaceholderText="Buscar local, ciudad o dirección"
                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
@@ -153,7 +153,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
+                <TextBlock x:Uid="SitesMap_Map"
                     VerticalAlignment="Center"
                     Style="{StaticResource RpCaptionTextStyle}"
                     Text="Mapa" />
@@ -198,7 +198,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <!--  P2 · ORC-216: «Más acciones» (copiar ID / enlace, notas, eliminar).  -->
-                                        <Button
+                                        <Button x:Uid="SitesMap_MoreSiteActions"
                                             Grid.Column="2"
                                             Width="32"
                                             Height="32"
@@ -298,15 +298,15 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <TextBlock Style="{StaticResource SiteMetricValueStyle}" Text="{x:Bind FloorsText}" />
-                                            <TextBlock Style="{StaticResource SiteMetricLabelStyle}" Text="Plantas" />
+                                            <TextBlock x:Uid="SitesMap_Floors" Style="{StaticResource SiteMetricLabelStyle}" Text="Plantas" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1">
                                             <TextBlock Style="{StaticResource SiteMetricValueStyle}" Text="{x:Bind RacksText}" />
-                                            <TextBlock Style="{StaticResource SiteMetricLabelStyle}" Text="Racks" />
+                                            <TextBlock x:Uid="SitesMap_Racks" Style="{StaticResource SiteMetricLabelStyle}" Text="Racks" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
                                             <TextBlock Style="{StaticResource SiteMetricValueStyle}" Text="{x:Bind OutletsText}" />
-                                            <TextBlock Style="{StaticResource SiteMetricLabelStyle}" Text="Rosetas" />
+                                            <TextBlock x:Uid="SitesMap_Outlets" Style="{StaticResource SiteMetricLabelStyle}" Text="Rosetas" />
                                         </StackPanel>
                                     </Grid>
 
@@ -324,10 +324,10 @@
                                             Style="{StaticResource RpPrimaryButtonStyle}">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE8A1;" />
-                                                <TextBlock Text="Ver plano" />
+                                                <TextBlock x:Uid="SitesMap_ViewPlan" Text="Ver plano" />
                                             </StackPanel>
                                         </Button>
-                                        <Button
+                                        <Button x:Uid="SitesMap_CenterOnTheMap"
                                             Grid.Column="1"
                                             Click="FocusButton_Click"
                                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -335,7 +335,7 @@
                                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE81D;" />
                                         </Button>
                                         <!--  P1 · ORC-209: informe PDF del local  -->
-                                        <Button
+                                        <Button x:Uid="SitesMap_ExportSitePDF"
                                             Grid.Column="2"
                                             AutomationProperties.Name="Exportar PDF del local"
                                             Click="ExportSitePdfButton_Click"
@@ -344,7 +344,7 @@
                                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xEA90;" />
                                         </Button>
                                         <!--  P1 · ORC-207: alta de planta / sala en este local (gateado con EditRacks sobre el local).  -->
-                                        <DropDownButton
+                                        <DropDownButton x:Uid="SitesMap_AddFloorOrRoom"
                                             Grid.Column="3"
                                             AutomationProperties.Name="Añadir planta o sala"
                                             Loaded="AddStructureButton_Loaded"
@@ -353,12 +353,12 @@
                                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
                                             <DropDownButton.Flyout>
                                                 <MenuFlyout Opening="AddStructureFlyout_Opening" Placement="BottomEdgeAlignedRight">
-                                                    <MenuFlyoutItem Click="NewFloorItem_Click" Text="Nueva planta">
+                                                    <MenuFlyoutItem x:Uid="SitesMap_NewFloor" Click="NewFloorItem_Click" Text="Nueva planta">
                                                         <MenuFlyoutItem.Icon>
                                                             <FontIcon Glyph="&#xE8A1;" />
                                                         </MenuFlyoutItem.Icon>
                                                     </MenuFlyoutItem>
-                                                    <MenuFlyoutItem Click="NewRoomItem_Click" Text="Nueva sala">
+                                                    <MenuFlyoutItem x:Uid="SitesMap_NewRoom" Click="NewRoomItem_Click" Text="Nueva sala">
                                                         <MenuFlyoutItem.Icon>
                                                             <FontIcon Glyph="&#xE80F;" />
                                                         </MenuFlyoutItem.Icon>
@@ -378,7 +378,7 @@
                     VerticalAlignment="Top"
                     Margin="0,32,0,0"
                     IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
-                <TextBlock
+                <TextBlock x:Uid="SitesMap_NoSiteMatchesThe"
                     HorizontalAlignment="Center"
                     Margin="0,32,0,0"
                     Style="{StaticResource RpCaptionTextStyle}"
@@ -411,7 +411,7 @@
                         FontSize="12"
                         Foreground="{ThemeResource RpTextPrimaryBrush}"
                         Text="{x:Bind ViewModel.ProviderBadgeText, Mode=OneWay}" />
-                    <TextBlock
+                    <TextBlock x:Uid="SitesMap_Offline"
                         FontSize="12"
                         Foreground="{ThemeResource RpPoeBrush}"
                         Text="· sin conexión"
@@ -430,19 +430,19 @@
                 BorderThickness="1"
                 CornerRadius="8">
                 <StackPanel Spacing="4">
-                    <Button
+                    <Button x:Uid="SitesMap_ZoomIn"
                         Click="ZoomIn_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Acercar">
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
                     </Button>
-                    <Button
+                    <Button x:Uid="SitesMap_ZoomOut"
                         Click="ZoomOut_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Alejar">
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE738;" />
                     </Button>
-                    <Button
+                    <Button x:Uid="SitesMap_FitAllSites"
                         Click="FitAll_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Centrar todos los locales">

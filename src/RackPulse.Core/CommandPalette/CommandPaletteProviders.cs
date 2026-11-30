@@ -11,16 +11,43 @@ public sealed class NavigationActionProvider : CommandPaletteProviderBase
     /// <summary>Prefijo de los ids («nav.{PageKey}»).</summary>
     public const string Prefix = "nav.";
 
-    private readonly IReadOnlyList<CommandPaletteCommand> _commands;
+    private readonly Func<IEnumerable<CommandPaletteNavigationTarget>> _targets;
+    private readonly Func<string, bool> _navigate;
 
     /// <summary>Crea el proveedor.</summary>
     /// <param name="targets">Módulos.</param>
     /// <param name="navigate">Navegación por clave de página (devuelve verdadero si navegó).</param>
     public NavigationActionProvider(IEnumerable<CommandPaletteNavigationTarget> targets, Func<string, bool> navigate)
+        : this(SnapshotOf(targets), navigate)
+    {
+    }
+
+    /// <summary>
+    /// Crea el proveedor con módulos calculados en cada consulta (P3 · ORC-222: los títulos siguen al idioma activo).
+    /// </summary>
+    /// <param name="targets">Módulos (se evalúa en cada consulta).</param>
+    /// <param name="navigate">Navegación por clave de página (devuelve verdadero si navegó).</param>
+    public NavigationActionProvider(Func<IEnumerable<CommandPaletteNavigationTarget>> targets, Func<string, bool> navigate)
+    {
+        _targets = targets ?? throw new ArgumentNullException(nameof(targets));
+        _navigate = navigate ?? throw new ArgumentNullException(nameof(navigate));
+    }
+
+    private static Func<IEnumerable<CommandPaletteNavigationTarget>> SnapshotOf(IEnumerable<CommandPaletteNavigationTarget> targets)
     {
         ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(navigate);
-        _commands = targets
+        var list = targets.ToList();
+        return () => list;
+    }
+
+    /// <inheritdoc />
+    public override string IdPrefix => Prefix;
+
+    /// <inheritdoc />
+    protected override Task<IReadOnlyList<CommandPaletteCommand>> BuildAsync(CancellationToken ct)
+    {
+        var navigate = _navigate;
+        IReadOnlyList<CommandPaletteCommand> commands = _targets()
             .Select(t => CommandPaletteCommand.Sync(
                 new CommandPaletteActionDto(
                     Prefix + t.PageKey,
@@ -32,13 +59,8 @@ public sealed class NavigationActionProvider : CommandPaletteProviderBase
                     RequiredPermission: t.RequiredPermission),
                 () => navigate(t.PageKey)))
             .ToList();
+        return Task.FromResult(commands);
     }
-
-    /// <inheritdoc />
-    public override string IdPrefix => Prefix;
-
-    /// <inheritdoc />
-    protected override Task<IReadOnlyList<CommandPaletteCommand>> BuildAsync(CancellationToken ct) => Task.FromResult(_commands);
 }
 
 /// <summary>Tema Dark/Light (usa el servicio de tema real a través de delegados).</summary>

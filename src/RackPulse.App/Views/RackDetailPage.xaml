@@ -41,7 +41,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Button
+            <Button x:Uid="RackDetail_BackToRacks"
                 x:Name="BackButton"
                 Style="{StaticResource RpSubtleButtonStyle}"
                 BorderThickness="0"
@@ -94,7 +94,7 @@
                 Spacing="4"
                 VerticalAlignment="Center"
                 Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
-                <Button
+                <Button x:Uid="RackDetail_AddADeviceTo"
                     x:Name="AddDeviceButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     FontFamily="{StaticResource RpFontFamily}"
@@ -104,11 +104,11 @@
                     AutomationProperties.Name="Añadir equipo">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock Text="Añadir equipo" />
+                        <TextBlock x:Uid="RackDetail_AddDevice" Text="Añadir equipo" />
                     </StackPanel>
                 </Button>
                 <!-- P1 · ORC-209: informe PDF del rack (alzados, trazas, VLAN/WLAN, QR). -->
-                <Button
+                <Button x:Uid="RackDetail_ExportThisRackS"
                     x:Name="ExportPdfButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     FontFamily="{StaticResource RpFontFamily}"
@@ -118,11 +118,11 @@
                     AutomationProperties.Name="Exportar PDF">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xEA90;" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock Text="Exportar PDF" />
+                        <TextBlock x:Uid="RackDetail_ExportPDF" Text="Exportar PDF" />
                     </StackPanel>
                 </Button>
                 <!-- P2 · ORC-214: lista de materiales (BOM) del rack con exportación CSV. -->
-                <Button
+                <Button x:Uid="RackDetail_BillOfMaterialsOf"
                     x:Name="ShowBomButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     FontFamily="{StaticResource RpFontFamily}"
@@ -132,10 +132,10 @@
                     AutomationProperties.Name="Lista de materiales">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontSize="12" Glyph="&#xE8FD;" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock Text="Materiales" />
+                        <TextBlock x:Uid="RackDetail_Materials" Text="Materiales" />
                     </StackPanel>
                 </Button>
-                <Button
+                <Button x:Uid="RackDetail_MoreRackActions"
                     x:Name="RackMoreButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     ToolTipService.ToolTip="Más acciones del rack"
@@ -143,18 +143,18 @@
                     <FontIcon FontSize="12" Glyph="&#xE712;" />
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuFlyoutItem Text="Editar rack…" Click="EditRackMenuItem_Click">
+                            <MenuFlyoutItem x:Uid="RackDetail_EditRack" Text="Editar rack…" Click="EditRackMenuItem_Click">
                                 <MenuFlyoutItem.Icon>
                                     <FontIcon Glyph="&#xE70F;" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
-                            <MenuFlyoutItem Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportRackJSON" Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
                                 <MenuFlyoutItem.Icon>
                                     <FontIcon Glyph="&#xEDE1;" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                             <!-- P2 · ORC-215: imagen PNG del bastidor (marco RackFrameCard). -->
-                            <MenuFlyoutItem
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportPNGImage"
                                 x:Name="ExportPngMenuItem"
                                 Text="Exportar imagen PNG…"
                                 Click="OnExportRackPngClick"
@@ -179,14 +179,14 @@
                 Orientation="Horizontal"
                 Spacing="4"
                 VerticalAlignment="Center">
-                <Button
+                <Button x:Uid="RackDetail_ZoomOut"
                     x:Name="ZoomOutButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     Content="−"
                     Click="ZoomOutButton_Click"
                     ToolTipService.ToolTip="Alejar"
                     AutomationProperties.Name="Alejar" />
-                <Button
+                <Button x:Uid="RackDetail_ZoomTo100"
                     x:Name="ZoomResetButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     MinWidth="64"
@@ -194,7 +194,7 @@
                     Click="ZoomResetButton_Click"
                     ToolTipService.ToolTip="Zoom al 100 %"
                     AutomationProperties.Name="Zoom al 100 por ciento" />
-                <Button
+                <Button x:Uid="RackDetail_Fit"
                     x:Name="ZoomFitButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     FontFamily="{StaticResource RpFontFamily}"
@@ -202,7 +202,7 @@
                     Click="ZoomFitButton_Click"
                     ToolTipService.ToolTip="Ajustar el rack al alto disponible"
                     AutomationProperties.Name="Ajustar al alto" />
-                <Button
+                <Button x:Uid="RackDetail_ZoomIn"
                     x:Name="ZoomInButton"
                     Style="{StaticResource ZoomButtonStyle}"
                     Content="+"
@@ -268,7 +268,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center" />
 
-                    <TextBlock
+                    <TextBlock x:Uid="RackDetail_TheRackWasNot"
                         Style="{StaticResource RpBodyTextStyle}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         HorizontalAlignment="Center"
@@ -289,7 +289,7 @@
                             ItemHeight="22">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
+                                <TextBlock x:Uid="RackDetail_ActiveLink" Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Grid Width="12" Height="9" VerticalAlignment="Center">
@@ -300,11 +300,11 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
+                                <TextBlock x:Uid="RackDetail_LinkDownWarning" Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
+                                <TextBlock x:Uid="RackDetail_FreePort" Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <!-- Viewbox solo para escalar el icono de 20 px de la leyenda (no es el zoom del rack). -->
@@ -313,21 +313,21 @@
                                         Data="{StaticResource RpIconWarning}"
                                         Foreground="{ThemeResource RpPoeBrush}" />
                                 </Viewbox>
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
+                                <TextBlock x:Uid="RackDetail_IncompleteChain" Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Rectangle Width="12" Height="9" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Stroke="{ThemeResource RpAccentBrush}" StrokeThickness="2" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
+                                <TextBlock x:Uid="RackDetail_PinnedPort" Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
                             </StackPanel>
                             <!-- ORC-218: estilo del cable (el color es el de la conexión). -->
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Rectangle Width="12" Height="2" VerticalAlignment="Center" Fill="{ThemeResource RpTextSecondaryBrush}" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Latiguillo (continuo)" />
+                                <TextBlock x:Uid="RackDetail_PatchCordSolid" Style="{StaticResource LegendTextStyle}" Text="Latiguillo (continuo)" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Line X1="0" X2="12" Y1="1" Y2="1" Width="12" Height="2" VerticalAlignment="Center"
                                       StrokeThickness="2" StrokeDashArray="2,1" Stroke="{ThemeResource RpTextSecondaryBrush}" />
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Estructurado (discontinuo)" />
+                                <TextBlock x:Uid="RackDetail_StructuredDashed" Style="{StaticResource LegendTextStyle}" Text="Estructurado (discontinuo)" />
                             </StackPanel>
                         </VariableSizedWrapGrid>
                     </Border>
@@ -359,7 +359,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock
+                        <TextBlock x:Uid="RackDetail_PhysicalTrace"
                             Style="{StaticResource RpSubtitleTextStyle}"
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis"
@@ -372,7 +372,7 @@
                                     <Viewbox Width="10" Height="10" VerticalAlignment="Center">
                                         <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
                                     </Viewbox>
-                                    <TextBlock
+                                    <TextBlock x:Uid="RackDetail_Pinned"
                                         Style="{StaticResource RpCaptionTextStyle}"
                                         FontSize="11"
                                         FontWeight="SemiBold"
@@ -385,7 +385,7 @@
                                     CornerRadius="9"
                                     BorderThickness="1"
                                     BorderBrush="{ThemeResource RpBorderBrush}" />
-                                <TextBlock
+                                <TextBlock x:Uid="RackDetail_Preview"
                                     Margin="8,2"
                                     Style="{StaticResource RpCaptionTextStyle}"
                                     FontSize="11"
@@ -394,7 +394,7 @@
                             </Grid>
                         </Grid>
 
-                        <Button
+                        <Button x:Uid="RackDetail_ClearSelectionEsc"
                             x:Name="ClearPinButton"
                             Grid.Column="2"
                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -446,7 +446,7 @@
                                         Data="{StaticResource RpIconWallOutlet}"
                                         Foreground="{ThemeResource RpTextSecondaryBrush}" />
                                 </Border>
-                                <TextBlock
+                                <TextBlock x:Uid="RackDetail_HoverOrSelectA"
                                     Style="{StaticResource RpBodyTextStyle}"
                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                                     HorizontalAlignment="Center"

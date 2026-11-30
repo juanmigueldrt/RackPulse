@@ -15,7 +15,7 @@ namespace RackPulse.Data.Reports;
 /// </summary>
 internal sealed class PdfReportDocumentComposer
 {
-    private const string ReportTitle = "Informe de infraestructura";
+    private static string ReportTitle => T("Pdf_ReportTitle");
     private const string TocSection = "indice";
     private const string SummarySection = "resumen";
     private const string RacksSection = "racks";
@@ -35,11 +35,11 @@ internal sealed class PdfReportDocumentComposer
         _m = model;
         _qr = qr;
 
-        _sections.Add((SummarySection, "Resumen e inventario jerárquico"));
-        _sections.Add((RacksSection, model.Request.IncludeFrontBackViews ? "Racks: alzados frontal/trasero e inventario" : "Racks e inventario de equipos"));
-        if (model.Request.IncludeQrCodes) _sections.Add((QrSection, "Códigos QR por recurso"));
-        if (model.Request.IncludePhysicalTraces) _sections.Add((TracesSection, "Trazas físicas extremo a extremo"));
-        if (model.Request.IncludeVlanWlanSummary) _sections.Add((NetworksSection, "Resumen de redes VLAN y WLAN"));
+        _sections.Add((SummarySection, T("Pdf_Section_Summary")));
+        _sections.Add((RacksSection, model.Request.IncludeFrontBackViews ? T("Pdf_Section_RacksViews") : T("Pdf_Section_Racks")));
+        if (model.Request.IncludeQrCodes) _sections.Add((QrSection, T("Pdf_Section_Qr")));
+        if (model.Request.IncludePhysicalTraces) _sections.Add((TracesSection, T("Pdf_Section_Traces")));
+        if (model.Request.IncludeVlanWlanSummary) _sections.Add((NetworksSection, T("Pdf_Section_Networks")));
     }
 
     /// <summary>Crea el documento listo para generar.</summary>
@@ -99,7 +99,7 @@ internal sealed class PdfReportDocumentComposer
                 Author = _m.GeneratedBy,
                 Subject = _m.HierarchyPath,
                 Creator = "RackPulse",
-                Keywords = "RackPulse, infraestructura, rack, trazas, VLAN, WLAN",
+                Keywords = T("Pdf_Keywords"),
             });
     }
 
@@ -136,13 +136,13 @@ internal sealed class PdfReportDocumentComposer
             col.Item().LineHorizontal(0.5f).LineColor(Line);
             col.Item().PaddingTop(4).Row(row =>
             {
-                row.RelativeItem().Text("Generado el " + LocalTime().ToString("dd/MM/yyyy HH:mm", Culture) + " por " + _m.GeneratedBy).FontSize(7).FontColor(Muted).ClampLines(1);
+                row.RelativeItem().Text(TF("Pdf_Footer_Generated", LocalTime().ToString(T("Pdf_DateTimeFormat"), Culture), _m.GeneratedBy)).FontSize(7).FontColor(Muted).ClampLines(1);
                 row.AutoItem().Text(t =>
                 {
                     t.DefaultTextStyle(s => s.FontSize(7.5f).FontColor(Muted));
-                    t.Span("Página ");
+                    t.Span(T("Pdf_Page"));
                     t.CurrentPageNumber().SemiBold().FontColor(Ink);
-                    t.Span(" de ");
+                    t.Span(T("Pdf_PageOf"));
                     t.TotalPages().SemiBold().FontColor(Ink);
                 });
             });
@@ -173,9 +173,9 @@ internal sealed class PdfReportDocumentComposer
                 row.RelativeItem().AlignMiddle().Column(c =>
                 {
                     c.Item().Text("RackPulse").FontSize(22).Bold().FontColor(White);
-                    c.Item().Text("Documentación de infraestructura de red").FontSize(9).FontColor(Line);
+                    c.Item().Text(T("Pdf_Cover_Subtitle")).FontSize(9).FontColor(Line);
                 });
-                row.AutoItem().AlignMiddle().Element(c => Badge(c, "INFORME PDF", White, Accent, 8));
+                row.AutoItem().AlignMiddle().Element(c => Badge(c, T("Pdf_Cover_Badge"), White, Accent, 8));
             });
             col.Item().Height(4).Background(Accent);
 
@@ -202,19 +202,19 @@ internal sealed class PdfReportDocumentComposer
                             table.Cell().BorderBottom(0.5f).BorderColor(Line).PaddingVertical(4).Text(value).FontSize(8.5f).SemiBold().FontColor(Ink);
                         }
 
-                        Meta("Fecha (UTC)", _m.GeneratedAtUtc.UtcDateTime.ToString("dd/MM/yyyy HH:mm 'UTC'", Culture));
+                        Meta(T("Pdf_Meta_DateUtc"), _m.GeneratedAtUtc.UtcDateTime.ToString(T("Pdf_DateTimeFormat"), Culture) + " UTC");
                         var local = LocalTime();
-                        Meta("Fecha (hora local)", local.ToString("dd/MM/yyyy HH:mm", Culture) + " (UTC" + local.ToString("zzz", CultureInfo.InvariantCulture) + ")");
-                        Meta("Generado por", _m.GeneratedBy);
-                        Meta("Alcance", ScopeLabel(_m.Scope));
+                        Meta(T("Pdf_Meta_DateLocal"), local.ToString(T("Pdf_DateTimeFormat"), Culture) + " (UTC" + local.ToString("zzz", CultureInfo.InvariantCulture) + ")");
+                        Meta(T("Pdf_Meta_GeneratedBy"), _m.GeneratedBy);
+                        Meta(T("Pdf_Meta_Scope"), ScopeLabel(_m.Scope));
                         if (_m.Site is { } site)
                         {
-                            Meta("Local", site.Name);
+                            Meta(T("Pdf_Site"), site.Name);
                             var address = string.Join(", ", new[] { site.Address, site.City }.Where(x => x != "—"));
-                            if (address.Length > 0) Meta("Dirección", address);
+                            if (address.Length > 0) Meta(T("Pdf_Address"), address);
                         }
 
-                        Meta("Identificador", _m.ResourceId.ToString("D"));
+                        Meta(T("Pdf_Identifier"), _m.ResourceId.ToString("D"));
                     });
                 });
 
@@ -225,18 +225,18 @@ internal sealed class PdfReportDocumentComposer
                     c.Item().Border(0.75f).BorderColor(Line).CornerRadius(6).Padding(8).Column(q =>
                     {
                         q.Item().Height(120).AlignCenter().Image(_qr.GetPng(uri, 10)).FitArea();
-                        q.Item().PaddingTop(4).AlignCenter().Text("Escanear para abrir en RackPulse").FontSize(6.5f).FontColor(Muted);
+                        q.Item().PaddingTop(4).AlignCenter().Text(T("Pdf_Cover_Scan")).FontSize(6.5f).FontColor(Muted);
                     });
                     c.Item().PaddingTop(4).AlignCenter().Text(t => t.Span(uri).FontSize(5.5f).FontColor(Muted).WrapAnywhere());
                 });
             });
 
-            col.Item().PaddingHorizontal(40).PaddingTop(30).Text("Resumen del alcance").FontSize(11).Bold().FontColor(Ink);
+            col.Item().PaddingHorizontal(40).PaddingTop(30).Text(T("Pdf_Cover_ScopeSummary")).FontSize(11).Bold().FontColor(Ink);
             col.Item().PaddingHorizontal(36).PaddingTop(6).Element(ComposeKpis);
 
             col.Item().PaddingHorizontal(40).PaddingTop(22).Column(c =>
             {
-                c.Item().Text("Contenido del informe").FontSize(9).Bold().FontColor(Ink);
+                c.Item().Text(T("Pdf_Cover_Contents")).FontSize(9).Bold().FontColor(Ink);
                 foreach (var section in _sections)
                 {
                     c.Item().PaddingTop(2).Text("•  " + section.Title).FontSize(8.5f).FontColor(Muted);
@@ -247,7 +247,7 @@ internal sealed class PdfReportDocumentComposer
         page.Footer().PaddingHorizontal(40).PaddingBottom(22).Column(c =>
         {
             c.Item().LineHorizontal(0.5f).LineColor(Line);
-            c.Item().PaddingTop(5).Text("Documento generado automáticamente por RackPulse a partir de la base de datos local. Uso interno.")
+            c.Item().PaddingTop(5).Text(T("Pdf_Cover_Disclaimer"))
                 .FontSize(7).FontColor(Muted);
         });
     }
@@ -260,14 +260,14 @@ internal sealed class PdfReportDocumentComposer
         var occupancy = total == 0 ? 0 : (int)Math.Round(100.0 * used / total);
         var kpis = new (string Value, string Label, string Hint)[]
         {
-            (Number(_m.Floors.Count), "Plantas", _m.Site is null ? "—" : _m.Site.Name),
-            (Number(_m.Rooms.Count(r => !r.IsDefault)), "Salas", "Habitaciones con contorno"),
-            (Number(_m.Racks.Count), "Racks", Number(_m.Racks.Sum(r => r.HeightU)) + " U totales"),
-            (Number(_m.DeviceCount), "Equipos", "Montados en rack"),
-            (Number(used), "Puertos usados", occupancy.ToString(CultureInfo.InvariantCulture) + " % de ocupación"),
-            (Number(free), "Puertos libres", "De " + Number(total) + " puertos"),
-            (_m.Request.IncludePhysicalTraces ? Number(_m.Traces.Count) : "—", "Enlaces / trazas", "Extremo a extremo"),
-            (_m.Request.IncludeVlanWlanSummary ? Number(_m.Vlans.Count) + " / " + Number(_m.Wlans.Count) : "—", "VLAN / WLAN", "Redes asociadas"),
+            (Number(_m.Floors.Count), T("Pdf_Floors"), _m.Site is null ? "—" : _m.Site.Name),
+            (Number(_m.Rooms.Count(r => !r.IsDefault)), T("Pdf_Rooms"), T("Pdf_Kpi_RoomsHint")),
+            (Number(_m.Racks.Count), "Racks", TF("Pdf_Kpi_TotalU", Number(_m.Racks.Sum(r => r.HeightU)))),
+            (Number(_m.DeviceCount), T("Pdf_Devices"), T("Pdf_Kpi_DevicesHint")),
+            (Number(used), T("Pdf_Kpi_UsedPorts"), TF("Pdf_Kpi_Occupancy", occupancy.ToString(CultureInfo.InvariantCulture))),
+            (Number(free), T("Pdf_Kpi_FreePorts"), TF("Pdf_Kpi_OfPorts", Number(total))),
+            (_m.Request.IncludePhysicalTraces ? Number(_m.Traces.Count) : "—", T("Pdf_Kpi_Traces"), T("Pdf_Kpi_TracesHint")),
+            (_m.Request.IncludeVlanWlanSummary ? Number(_m.Vlans.Count) + " / " + Number(_m.Wlans.Count) : "—", "VLAN / WLAN", T("Pdf_Kpi_NetworksHint")),
         };
 
         container.Table(table =>
@@ -297,7 +297,7 @@ internal sealed class PdfReportDocumentComposer
         {
             col.Item().PaddingBottom(10).Column(c =>
             {
-                c.Item().Text("Índice").FontSize(18).Bold().FontColor(Ink);
+                c.Item().Text(T("Pdf_Toc")).FontSize(18).Bold().FontColor(Ink);
                 c.Item().PaddingTop(6).LineHorizontal(1).LineColor(Line);
             });
 
@@ -330,7 +330,7 @@ internal sealed class PdfReportDocumentComposer
             }
 
             // Recursos incluidos (árbol local → plantas → salas → racks).
-            col.Item().PaddingTop(18).Text("Recursos incluidos").FontSize(12).Bold().FontColor(Ink);
+            col.Item().PaddingTop(18).Text(T("Pdf_Toc_Resources")).FontSize(12).Bold().FontColor(Ink);
             col.Item().PaddingTop(6).Element(ComposeResourceTree);
         });
     }
@@ -344,7 +344,7 @@ internal sealed class PdfReportDocumentComposer
             {
                 col.Item().Text(t =>
                 {
-                    t.Span("Local  ").FontSize(7.5f).FontColor(Accent).SemiBold();
+                    t.Span(T("Pdf_Tag_Site")).FontSize(7.5f).FontColor(Accent).SemiBold();
                     t.Span(site.Name).FontSize(9).SemiBold();
                 });
             }
@@ -353,9 +353,9 @@ internal sealed class PdfReportDocumentComposer
             {
                 col.Item().PaddingLeft(12).Text(t =>
                 {
-                    t.Span("Planta  ").FontSize(7.5f).FontColor(Accent).SemiBold();
+                    t.Span(T("Pdf_Tag_Floor")).FontSize(7.5f).FontColor(Accent).SemiBold();
                     t.Span(floor.Name).FontSize(8.5f).SemiBold();
-                    t.Span($"  (nivel {floor.Level.ToString(CultureInfo.InvariantCulture)})").FontSize(7.5f).FontColor(Muted);
+                    t.Span(TF("Pdf_LevelSuffix", floor.Level.ToString(CultureInfo.InvariantCulture))).FontSize(7.5f).FontColor(Muted);
                 });
 
                 foreach (var room in _m.Rooms.Where(r => r.FloorId == floor.Id))
@@ -363,8 +363,8 @@ internal sealed class PdfReportDocumentComposer
                     var racks = _m.Racks.Where(r => r.RoomId == room.Id).ToList();
                     col.Item().PaddingLeft(24).Text(t =>
                     {
-                        t.Span("Sala  ").FontSize(7.5f).FontColor(Accent).SemiBold();
-                        t.Span(room.IsDefault ? room.Name + " (sin sala asignada)" : room.Name).FontSize(8.5f);
+                        t.Span(T("Pdf_Tag_Room")).FontSize(7.5f).FontColor(Accent).SemiBold();
+                        t.Span(room.IsDefault ? room.Name + T("Pdf_NoRoomAssigned") : room.Name).FontSize(8.5f);
                         t.Span($"  · {room.Category} · {racks.Count.ToString(CultureInfo.InvariantCulture)} rack(s)").FontSize(7.5f).FontColor(Muted);
                     });
                     foreach (var rack in racks) RackLine(col, rack, 36);
@@ -385,7 +385,7 @@ internal sealed class PdfReportDocumentComposer
 
             if (_m.Site is null && _m.Floors.Count == 0 && _m.Racks.Count == 0)
             {
-                col.Item().Text("Sin recursos contenidos en el alcance.").FontSize(8.5f).Italic().FontColor(Muted);
+                col.Item().Text(T("Pdf_Toc_Empty")).FontSize(8.5f).Italic().FontColor(Muted);
             }
         });
     }
@@ -395,7 +395,7 @@ internal sealed class PdfReportDocumentComposer
         {
             t.Span("Rack  ").FontSize(7.5f).FontColor(Accent).SemiBold();
             t.Span(rack.Name).FontSize(8.5f).SemiBold();
-            t.Span($"  · {rack.HeightU.ToString(CultureInfo.InvariantCulture)}U · {rack.Devices.Count.ToString(CultureInfo.InvariantCulture)} equipo(s)").FontSize(7.5f).FontColor(Muted);
+            t.Span(TF("Pdf_RackTocSuffix", rack.HeightU.ToString(CultureInfo.InvariantCulture), rack.Devices.Count.ToString(CultureInfo.InvariantCulture))).FontSize(7.5f).FontColor(Muted);
         });
 
     private static string RackAnchor(Guid id) => "rack-" + id.ToString("N");
@@ -406,7 +406,7 @@ internal sealed class PdfReportDocumentComposer
     {
         container.Column(col =>
         {
-            col.Item().Element(c => SectionTitle(c, SummarySection, number, "Resumen e inventario jerárquico",
+            col.Item().Element(c => SectionTitle(c, SummarySection, number, T("Pdf_Section_Summary"),
                 $"{ScopeLabel(_m.Scope)} «{_m.ResourceName}» · {_m.HierarchyPath}"));
 
             if (_m.Site is { } site)
@@ -418,18 +418,18 @@ internal sealed class PdfReportDocumentComposer
                         c.Item().Text(key).FontSize(7).FontColor(Muted);
                         c.Item().Text(value).FontSize(9).SemiBold();
                     });
-                    Field("Local", site.Name);
-                    Field("Dirección", site.Address);
-                    Field("Ciudad", site.City);
-                    Field("Estado", site.Status);
+                    Field(T("Pdf_Site"), site.Name);
+                    Field(T("Pdf_Address"), site.Address);
+                    Field(T("Pdf_City"), site.City);
+                    Field(T("Pdf_Status"), site.Status);
                 });
             }
 
             // Plantas y salas.
-            col.Item().PaddingTop(4).PaddingBottom(4).Text("Plantas y salas").FontSize(11).Bold();
+            col.Item().PaddingTop(4).PaddingBottom(4).Text(T("Pdf_FloorsAndRooms")).FontSize(11).Bold();
             if (_m.Floors.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "El recurso no está colocado en ninguna planta."));
+                col.Item().Element(c => Empty(c, T("Pdf_NotPlaced")));
             }
             else
             {
@@ -445,11 +445,11 @@ internal sealed class PdfReportDocumentComposer
                     });
                     table.Header(h =>
                     {
-                        h.Cell().Element(HeaderCell).Text("Planta");
-                        h.Cell().Element(HeaderCell).Text("Nivel");
-                        h.Cell().Element(HeaderCell).Text("Salas");
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Floor"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Level"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Rooms"));
                         h.Cell().Element(HeaderCell).AlignRight().Text("Racks");
-                        h.Cell().Element(HeaderCell).AlignRight().Text("Equipos");
+                        h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Devices"));
                     });
                     foreach (var floor in _m.Floors)
                     {
@@ -457,7 +457,7 @@ internal sealed class PdfReportDocumentComposer
                         var racks = _m.Racks.Where(r => r.FloorId == floor.Id).ToList();
                         table.Cell().Element(BodyCell).Text(floor.Name).SemiBold();
                         table.Cell().Element(BodyCell).Text(floor.Level.ToString(CultureInfo.InvariantCulture));
-                        table.Cell().Element(BodyCell).Text(rooms.Count == 0 ? "—" : string.Join(", ", rooms.Select(r => r.IsDefault ? r.Name + " (por defecto)" : r.Name)));
+                        table.Cell().Element(BodyCell).Text(rooms.Count == 0 ? "—" : string.Join(", ", rooms.Select(r => r.IsDefault ? r.Name + T("Pdf_DefaultSuffix") : r.Name)));
                         table.Cell().Element(BodyCell).AlignRight().Text(Number(racks.Count));
                         table.Cell().Element(BodyCell).AlignRight().Text(Number(racks.Sum(r => r.Devices.Count)));
                     }
@@ -465,10 +465,10 @@ internal sealed class PdfReportDocumentComposer
             }
 
             // Racks.
-            col.Item().PaddingTop(14).PaddingBottom(4).Text("Racks incluidos").FontSize(11).Bold();
+            col.Item().PaddingTop(14).PaddingBottom(4).Text(T("Pdf_IncludedRacks")).FontSize(11).Bold();
             if (_m.Racks.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay racks dentro de este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_NoRacks")));
                 return;
             }
 
@@ -488,13 +488,13 @@ internal sealed class PdfReportDocumentComposer
                 table.Header(h =>
                 {
                     h.Cell().Element(HeaderCell).Text("Rack");
-                    h.Cell().Element(HeaderCell).Text("Ubicación");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("Altura");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("U ocupadas");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("Equipos");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("P. usados");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("P. libres");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("Pág.");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Location"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Height"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_UsedU"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Devices"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_UsedPortsShort"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_FreePortsShort"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_PageShort"));
                 });
                 foreach (var rack in _m.Racks)
                 {
@@ -518,12 +518,12 @@ internal sealed class PdfReportDocumentComposer
         container.Column(col =>
         {
             col.Item().Element(c => SectionTitle(c, RacksSection, number,
-                _m.Request.IncludeFrontBackViews ? "Racks: alzados frontal/trasero e inventario" : "Racks e inventario de equipos",
-                $"{Number(_m.Racks.Count)} rack(s) · {Number(_m.DeviceCount)} equipo(s)"));
+                _m.Request.IncludeFrontBackViews ? T("Pdf_Section_RacksViews") : T("Pdf_Section_Racks"),
+                TF("Pdf_RacksSubtitle", Number(_m.Racks.Count), Number(_m.DeviceCount))));
 
             if (_m.Racks.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay racks dentro de este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_NoRacks")));
                 return;
             }
 
@@ -551,15 +551,15 @@ internal sealed class PdfReportDocumentComposer
                         r.RelativeItem().Text(rack.Name).FontSize(14).Bold();
                     });
                     c.Item().PaddingTop(3).Text(rack.Path).FontSize(8).FontColor(Muted);
-                    if (rack.Location != "—") c.Item().Text("Ubicación: " + rack.Location).FontSize(8).FontColor(Muted);
+                    if (rack.Location != "—") c.Item().Text(T("Pdf_LocationPrefix") + rack.Location).FontSize(8).FontColor(Muted);
                     c.Item().PaddingTop(4).Text(t =>
                     {
                         t.DefaultTextStyle(s => s.FontSize(8));
                         t.Span($"{rack.HeightU}U").SemiBold();
-                        t.Span($"  ·  {RackElevationPdfComponent.OccupiedUnits(rack)} U ocupadas  ·  {Number(rack.Devices.Count)} equipo(s)  ·  ");
-                        t.Span($"{Number(rack.Devices.Sum(d => d.UsedPorts))} puertos usados").FontColor(Ok).SemiBold();
+                        t.Span(TF("Pdf_RackStats", RackElevationPdfComponent.OccupiedUnits(rack), Number(rack.Devices.Count)));
+                        t.Span(TF("Pdf_RackUsedPorts", Number(rack.Devices.Sum(d => d.UsedPorts)))).FontColor(Ok).SemiBold();
                         t.Span(" / ");
-                        t.Span($"{Number(rack.Devices.Sum(d => d.FreePorts))} libres").FontColor(Muted);
+                        t.Span(TF("Pdf_RackFreePorts", Number(rack.Devices.Sum(d => d.FreePorts)))).FontColor(Muted);
                     });
                 });
 
@@ -569,7 +569,7 @@ internal sealed class PdfReportDocumentComposer
                     row.ConstantItem(62).Column(q =>
                     {
                         q.Item().Height(56).AlignCenter().Image(_qr.GetPng(QrCodePngHelper.ResourceUri("rack", rack.Id), 6)).FitArea();
-                        q.Item().AlignCenter().Text("QR del rack").FontSize(6).FontColor(Muted);
+                        q.Item().AlignCenter().Text(T("Pdf_RackQr")).FontSize(6).FontColor(Muted);
                     });
                 }
             });
@@ -581,10 +581,10 @@ internal sealed class PdfReportDocumentComposer
                 col.Item().PaddingTop(10).Element(c => RackElevationPdfComponent.ComposeFrontBack(c, rack));
             }
 
-            col.Item().PaddingTop(12).PaddingBottom(4).Text("Inventario de equipos").FontSize(10).Bold();
+            col.Item().PaddingTop(12).PaddingBottom(4).Text(T("Pdf_DeviceInventory")).FontSize(10).Bold();
             if (rack.Devices.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "Rack sin equipos montados."));
+                col.Item().Element(c => Empty(c, T("Pdf_RackEmpty")));
                 return;
             }
 
@@ -605,13 +605,13 @@ internal sealed class PdfReportDocumentComposer
                 table.Header(h =>
                 {
                     h.Cell().Element(HeaderCell).Text("U");
-                    h.Cell().Element(HeaderCell).Text("Equipo");
-                    h.Cell().Element(HeaderCell).Text("Tipo");
-                    h.Cell().Element(HeaderCell).Text("Fabricante / modelo");
-                    h.Cell().Element(HeaderCell).Text("Nº serie");
-                    h.Cell().Element(HeaderCell).Text("Compra");
-                    h.Cell().Element(HeaderCell).Text("En servicio");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("Puertos");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Device"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Type"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_VendorModel"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Serial"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Purchase"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_InService"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Ports"));
                     h.Cell().Element(HeaderCell).AlignRight().Text("PoE");
                 });
 
@@ -634,7 +634,7 @@ internal sealed class PdfReportDocumentComposer
                 }
             });
 
-            col.Item().PaddingTop(3).Text("Puertos: activos (Up) / totales en ambas caras. PoE: puertos PoE activos / con PoE y presupuesto del equipo.")
+            col.Item().PaddingTop(3).Text(T("Pdf_InventoryNote"))
                 .FontSize(6.5f).FontColor(Muted);
         });
     }
@@ -652,33 +652,33 @@ internal sealed class PdfReportDocumentComposer
         var items = new List<(string Kind, string Name, string Context, string Uri)>();
         if (_m.Site is { } site && _m.Scope == PdfReportScopeKind.Site)
         {
-            items.Add(("Sitio", site.Name, site.City, QrCodePngHelper.ResourceUri("site", site.Id)));
+            items.Add((T("Pdf_Scope_Site"), site.Name, site.City, QrCodePngHelper.ResourceUri("site", site.Id)));
         }
 
         if (_m.Scope is PdfReportScopeKind.Site or PdfReportScopeKind.Floor)
         {
-            items.AddRange(_m.Floors.Select(f => ("Planta", f.Name, $"Nivel {f.Level}", QrCodePngHelper.ResourceUri("floor", f.Id))));
+            items.AddRange(_m.Floors.Select(f => (T("Pdf_Floor"), f.Name, TF("Pdf_LevelFormat", f.Level), QrCodePngHelper.ResourceUri("floor", f.Id))));
         }
 
         if (_m.Scope != PdfReportScopeKind.Rack)
         {
-            items.AddRange(_m.Rooms.Where(r => !r.IsDefault).Select(r => ("Sala", r.Name, r.Category, QrCodePngHelper.ResourceUri("room", r.Id))));
+            items.AddRange(_m.Rooms.Where(r => !r.IsDefault).Select(r => (T("Pdf_Room"), r.Name, r.Category, QrCodePngHelper.ResourceUri("room", r.Id))));
         }
 
         foreach (var rack in _m.Racks)
         {
-            items.Add(("Rack", rack.Name, $"{rack.HeightU}U · {rack.Devices.Count} equipo(s)", QrCodePngHelper.ResourceUri("rack", rack.Id)));
-            items.AddRange(rack.Devices.Select(d => ("Equipo", d.Name, $"{rack.Name} · U{d.PositionU}", QrCodePngHelper.ResourceUri("device", d.Id))));
+            items.Add(("Rack", rack.Name, TF("Pdf_RackQrHint", rack.HeightU, rack.Devices.Count), QrCodePngHelper.ResourceUri("rack", rack.Id)));
+            items.AddRange(rack.Devices.Select(d => (T("Pdf_Device"), d.Name, $"{rack.Name} · U{d.PositionU}", QrCodePngHelper.ResourceUri("device", d.Id))));
         }
 
         container.Column(col =>
         {
-            col.Item().Element(c => SectionTitle(c, QrSection, number, "Códigos QR por recurso",
-                "Etiquetas QR imprimibles. Cada código abre el recurso en RackPulse mediante su URI rackpulse://<tipo>/<id>."));
+            col.Item().Element(c => SectionTitle(c, QrSection, number, T("Pdf_Section_Qr"),
+                T("Pdf_Qr_Intro")));
 
             if (items.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay recursos para etiquetar en este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_Qr_Empty")));
                 return;
             }
 
@@ -710,12 +710,12 @@ internal sealed class PdfReportDocumentComposer
     {
         container.Column(col =>
         {
-            col.Item().Element(c => SectionTitle(c, TracesSection, number, "Trazas físicas extremo a extremo",
-                "Puerto de origen → latiguillo → patch panel → cableado estructurado → roseta → equipo final (motor de trazabilidad + enlaces de la base de datos)."));
+            col.Item().Element(c => SectionTitle(c, TracesSection, number, T("Pdf_Section_Traces"),
+                T("Pdf_Traces_Intro")));
 
             if (_m.Traces.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay trazas físicas documentadas en este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_Traces_Empty")));
                 return;
             }
 
@@ -724,7 +724,7 @@ internal sealed class PdfReportDocumentComposer
             var incomplete = _m.Traces.Count(t => t.Completeness is { } c && c != TraceCompleteness.Complete);
             col.Item().PaddingBottom(8).Row(row =>
             {
-                row.AutoItem().Element(c => Badge(c, $"{Number(_m.Traces.Count)} trazas", Accent, AccentSoft, 8));
+                row.AutoItem().Element(c => Badge(c, TF("Pdf_TracesBadge", Number(_m.Traces.Count)), Accent, AccentSoft, 8));
                 row.ConstantItem(6);
                 row.AutoItem().Element(c => Badge(c, $"{Number(up)} Up", Ok, OkSoft, 8));
                 row.ConstantItem(6);
@@ -732,7 +732,7 @@ internal sealed class PdfReportDocumentComposer
                 if (incomplete > 0)
                 {
                     row.ConstantItem(6);
-                    row.AutoItem().Element(c => Badge(c, $"{Number(incomplete)} incompletas", Warn, WarnSoft, 8));
+                    row.AutoItem().Element(c => Badge(c, TF("Pdf_IncompleteBadge", Number(incomplete)), Warn, WarnSoft, 8));
                 }
             });
 
@@ -750,13 +750,13 @@ internal sealed class PdfReportDocumentComposer
                 });
                 table.Header(h =>
                 {
-                    h.Cell().Element(HeaderCell).Text("Origen (rack / equipo / puerto)");
-                    h.Cell().Element(HeaderCell).Text("Ruta / patch panels intermedios");
-                    h.Cell().Element(HeaderCell).Text("Destino (puerto / roseta / equipo final)");
-                    h.Cell().Element(HeaderCell).Text("Cable / medio");
-                    h.Cell().Element(HeaderCell).AlignRight().Text("Longitud");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Traces_Origin"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Traces_Route"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Traces_Destination"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Traces_Cable"));
+                    h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Length"));
                     h.Cell().Element(HeaderCell).Text("VLAN");
-                    h.Cell().Element(HeaderCell).Text("Estado");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Status"));
                 });
 
                 foreach (var tr in _m.Traces)
@@ -766,7 +766,7 @@ internal sealed class PdfReportDocumentComposer
                         c.Item().Text(tr.OriginDevice + " · " + tr.OriginPort).SemiBold();
                         c.Item().Text(tr.OriginRack).FontSize(6.5f).FontColor(Muted);
                     });
-                    table.Cell().Element(BodyCell).Text(tr.Route).FontColor(tr.Route == "Directo" ? Muted : Ink);
+                    table.Cell().Element(BodyCell).Text(tr.Route == "Directo" ? T("Pdf_Direct") : tr.Route).FontColor(tr.Route == "Directo" ? Muted : Ink);
                     table.Cell().Element(BodyCell).Column(c =>
                     {
                         c.Item().Text(tr.Destination);
@@ -788,7 +788,7 @@ internal sealed class PdfReportDocumentComposer
     {
         if (trace.Faulty)
         {
-            Badge(container, "Avería", Error, ErrorSoft, 6.5f);
+            Badge(container, T("Pdf_Fault"), Error, ErrorSoft, 6.5f);
             return;
         }
 
@@ -801,21 +801,21 @@ internal sealed class PdfReportDocumentComposer
                 Badge(container, "Down", Error, ErrorSoft, 6.5f);
                 break;
             case PortLinkState.Disabled:
-                Badge(container, "Deshabilitado", Muted, Surface, 6.5f);
+                Badge(container, T("Pdf_Disabled"), Muted, Surface, 6.5f);
                 break;
             default:
-                Badge(container, "Libre", Muted, Surface, 6.5f);
+                Badge(container, T("Pdf_Free"), Muted, Surface, 6.5f);
                 break;
         }
     }
 
     private static string CompletenessLabel(TraceCompleteness completeness) => completeness switch
     {
-        TraceCompleteness.MissingPatchCord => "Incompleta: falta latiguillo",
-        TraceCompleteness.NoWallOutlet => "Incompleta: sin roseta",
-        TraceCompleteness.NoEndpoint => "Incompleta: sin equipo final",
-        TraceCompleteness.Free => "Puerto libre",
-        _ => "Completa",
+        TraceCompleteness.MissingPatchCord => T("Pdf_Incomplete_PatchCord"),
+        TraceCompleteness.NoWallOutlet => T("Pdf_Incomplete_Outlet"),
+        TraceCompleteness.NoEndpoint => T("Pdf_Incomplete_Endpoint"),
+        TraceCompleteness.Free => T("Pdf_FreePort"),
+        _ => T("Pdf_Complete"),
     };
 
     // ───────────────────────────── 7. VLAN / WLAN ─────────────────────────────
@@ -824,13 +824,13 @@ internal sealed class PdfReportDocumentComposer
     {
         container.Column(col =>
         {
-            col.Item().Element(c => SectionTitle(c, NetworksSection, number, "Resumen de redes VLAN y WLAN",
-                "Redes cableadas e inalámbricas con puertos, rosetas o radios asignados dentro del alcance."));
+            col.Item().Element(c => SectionTitle(c, NetworksSection, number, T("Pdf_Section_Networks"),
+                T("Pdf_Networks_Intro")));
 
-            col.Item().PaddingBottom(4).Text("Redes cableadas (LAN / VLAN)").FontSize(11).Bold();
+            col.Item().PaddingBottom(4).Text(T("Pdf_Networks_Wired")).FontSize(11).Bold();
             if (_m.Vlans.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay VLAN asociadas a los puertos o planos de este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_Networks_NoVlan")));
             }
             else
             {
@@ -850,13 +850,13 @@ internal sealed class PdfReportDocumentComposer
                     table.Header(h =>
                     {
                         h.Cell().Element(HeaderCell).Text("VLAN ID");
-                        h.Cell().Element(HeaderCell).Text("Nombre");
-                        h.Cell().Element(HeaderCell).Text("Subred / CIDR");
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Name"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Subnet"));
                         h.Cell().Element(HeaderCell).Text("Gateway");
-                        h.Cell().Element(HeaderCell).Text("Uso / descripción");
-                        h.Cell().Element(HeaderCell).AlignRight().Text("Puertos");
-                        h.Cell().Element(HeaderCell).AlignRight().Text("Equipos");
-                        h.Cell().Element(HeaderCell).AlignRight().Text("Asig. plano");
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Usage"));
+                        h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Ports"));
+                        h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_Devices"));
+                        h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_PlanAssign"));
                     });
                     foreach (var v in _m.Vlans)
                     {
@@ -874,10 +874,10 @@ internal sealed class PdfReportDocumentComposer
                 });
             }
 
-            col.Item().PaddingTop(16).PaddingBottom(4).Text("Redes inalámbricas (WLAN)").FontSize(11).Bold();
+            col.Item().PaddingTop(16).PaddingBottom(4).Text(T("Pdf_Networks_Wireless")).FontSize(11).Bold();
             if (_m.Wlans.Count == 0)
             {
-                col.Item().Element(c => Empty(c, "No hay redes WLAN vinculadas a las VLAN de este alcance."));
+                col.Item().Element(c => Empty(c, T("Pdf_Networks_NoWlan")));
                 return;
             }
 
@@ -894,10 +894,10 @@ internal sealed class PdfReportDocumentComposer
                 table.Header(h =>
                 {
                     h.Cell().Element(HeaderCell).Text("SSID");
-                    h.Cell().Element(HeaderCell).Text("Banda");
-                    h.Cell().Element(HeaderCell).Text("Seguridad");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Band"));
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_Security"));
                     h.Cell().Element(HeaderCell).Text("VLAN");
-                    h.Cell().Element(HeaderCell).Text("Estado / cobertura");
+                    h.Cell().Element(HeaderCell).Text(T("Pdf_StatusCoverage"));
                 });
                 foreach (var w in _m.Wlans)
                 {
@@ -908,8 +908,8 @@ internal sealed class PdfReportDocumentComposer
                         w.Security == WlanSecurity.Open ? ErrorSoft : OkSoft, 6.5f));
                     table.Cell().Element(BodyCell).Text(w.VlanTag is { } tag ? $"{w.NetworkName} (VLAN {tag})" : w.NetworkName);
                     table.Cell().Element(BodyCell).Text(
-                        (w.Hidden ? "SSID oculto" : "SSID visible") + " · " +
-                        (w.WirelessAssignments == 0 ? "sin radios AP asignadas en el alcance" : $"{w.WirelessAssignments} radio(s) AP en el alcance"));
+                        (w.Hidden ? T("Pdf_SsidHidden") : T("Pdf_SsidVisible")) + " · " +
+                        (w.WirelessAssignments == 0 ? T("Pdf_NoApRadios") : TF("Pdf_ApRadios", w.WirelessAssignments)));
                 }
             });
         });

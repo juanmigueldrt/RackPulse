@@ -51,6 +51,28 @@ public sealed partial class MainWindow : Window
         AppTitleBar.Loaded += AppTitleBar_Loaded;
 
         App.Services.GetRequiredService<IThemeService>().Initialize(this, RootGrid);
+
+        // P3 · ORC-222: LanguageChanged llega en este hilo; la caja Ctrl+K (x:Uid «Shell_Search») se repinta en caliente.
+        if (App.Services.GetService<LocalizationService>() is { } localization)
+        {
+            localization.AttachDispatcher(DispatcherQueue);
+            localization.LanguageChanged += Localization_LanguageChanged;
+            Closed += (_, _) => localization.LanguageChanged -= Localization_LanguageChanged;
+        }
+    }
+
+    /// <summary>P3 · ORC-222 — Textos de la barra de título en el idioma nuevo (el resto lo refresca el shell).</summary>
+    private void Localization_LanguageChanged(object? sender, RackPulse.Contracts.Localization.LanguageChangedEventArgs e)
+    {
+        if (sender is not RackPulse.Contracts.Localization.ILocalizationService localization)
+        {
+            return;
+        }
+
+        GlobalSearchBox.PlaceholderText = localization.GetString("Shell_Search.PlaceholderText");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(GlobalSearchBox, localization.GetString("Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(GlobalSearchBox, localization.GetString("Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText"));
+        ResetSearch();
     }
 
     // ===================== Barra de título =====================

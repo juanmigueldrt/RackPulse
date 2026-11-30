@@ -12,6 +12,7 @@ namespace RackPulse.App.Views;
 public sealed partial class ShellPage : Page
 {
     private readonly INavigationService _navigation;
+    private readonly RackPulse.Contracts.Localization.ILocalizationService? _localization;
     private PermissionUiHelper? _permissions;
 
     public ShellPage()
@@ -24,6 +25,8 @@ public sealed partial class ShellPage : Page
         _navigation.Initialize(ContentFrame);
         Loaded += ShellPage_Loaded;
         Unloaded += ShellPage_Unloaded;
+        _localization = App.Services.GetService<RackPulse.Contracts.Localization.ILocalizationService>();
+        ViewModel.LanguageApplied += ViewModel_LanguageApplied;
 
         // Compatibilidad con M2-11: la app arranca en Racks; Locales queda a un clic.
         ViewModel.NavigateCommand.Execute(PageKeys.Racks);
@@ -63,6 +66,7 @@ public sealed partial class ShellPage : Page
     private void ShellPage_Unloaded(object sender, RoutedEventArgs e)
     {
         _navigation.Navigated -= Navigation_Navigated;
+        ViewModel.LanguageApplied -= ViewModel_LanguageApplied;
         if (_permissions is not null)
         {
             _permissions.Changed -= Permissions_Changed;
@@ -84,9 +88,9 @@ public sealed partial class ShellPage : Page
         if (user is null)
         {
             UserInitialsText.Text = "?";
-            UserNameText.Text = "Sin sesión";
-            UserRoleText.Text = "Pulsa para iniciar sesión";
-            ToolTipService.SetToolTip(UserChipButton, "Iniciar sesión");
+            UserNameText.Text = Text("Shell_NoSession", "Sin sesión");
+            UserRoleText.Text = Text("Shell_SignInHint", "Pulsa para iniciar sesión");
+            ToolTipService.SetToolTip(UserChipButton, Text("Shell_SignIn", "Iniciar sesión"));
             return;
         }
 
@@ -94,7 +98,56 @@ public sealed partial class ShellPage : Page
         UserInitialsText.Text = Initials(user);
         UserNameText.Text = user.Name;
         UserRoleText.Text = $"{PermissionUiHelper.RoleLabel(user.Role)} · {scope}";
-        ToolTipService.SetToolTip(UserChipButton, $"{user.Name} ({PermissionUiHelper.RoleLabel(user.Role)}) · {scope}. Pulsa para cambiar de usuario o cerrar sesión.");
+        ToolTipService.SetToolTip(UserChipButton, string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Text("Shell_UserChipTooltipFormat", "{0} ({1}) · {2}. Pulsa para cambiar de usuario o cerrar sesión."),
+            user.Name,
+            PermissionUiHelper.RoleLabel(user.Role),
+            scope));
+    }
+
+    private string Text(string key, string fallback)
+    {
+        var text = _localization?.GetString(key);
+        return string.IsNullOrEmpty(text) || text == key ? fallback : text;
+    }
+
+    /// <summary>
+    /// P3 · ORC-222 — Repinta en el idioma nuevo los textos del menú (los mismos recursos que sus x:Uid
+    /// «Nav_{Tag}.Content») y la ficha de usuario; la página activa la recarga el ViewModel.
+    /// </summary>
+    private void ViewModel_LanguageApplied(object? sender, RackPulse.Contracts.Localization.LanguageChangedEventArgs e)
+    {
+        if (_localization is null)
+        {
+            return;
+        }
+
+        RefreshMenuTexts(NavView.MenuItems);
+        ManagementHeader.Content = Text("Nav_ManagementHeader.Content", "GESTIÓN Y CATÁLOGO");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UserChipButton, Text("Shell_UserChip.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name", "Usuario activo"));
+        UpdateUserChip();
+    }
+
+    private void RefreshMenuTexts(IList<object> items)
+    {
+        foreach (var item in items.OfType<NavigationViewItem>())
+        {
+            if (item.Tag is string tag)
+            {
+                var key = item.MenuItems.Count > 0 && tag == PageKeys.Networks ? "Nav_NetworksGroup" : "Nav_" + tag;
+                var text = _localization!.GetString(key + ".Content");
+                if (!string.IsNullOrEmpty(text) && text != key + ".Content")
+                {
+                    item.Content = text;
+                }
+            }
+
+            if (item.MenuItems.Count > 0)
+            {
+                RefreshMenuTexts(item.MenuItems);
+            }
+        }
     }
 
     private static string Initials(UserDto user)

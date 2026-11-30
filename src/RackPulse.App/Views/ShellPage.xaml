@@ -25,18 +25,18 @@
                 Margin="8,8,8,4"
                 Spacing="8">
                 <!--  P3 · ORC-229: selector de organización activa (sustituye al texto fijo «Acme Industrial S.L.»).  -->
-                <shell:OrganizationSwitcher ManageCommand="{x:Bind ViewModel.NavigateCommand}" Subtitle="{x:Bind ViewModel.ProjectLabel}" />
+                <shell:OrganizationSwitcher ManageCommand="{x:Bind ViewModel.NavigateCommand}" Subtitle="{x:Bind ViewModel.ProjectLabel, Mode=OneWay}" />
             </StackPanel>
         </NavigationView.PaneHeader>
 
         <NavigationView.MenuItems>
-            <NavigationViewItem Content="Locales" Tag="Sites">
+            <NavigationViewItem x:Uid="Nav_Sites" Content="Locales" Tag="Sites">
                 <NavigationViewItem.Icon>
                     <PathIcon Data="{StaticResource RpIconPin}" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem
+            <NavigationViewItem x:Uid="Nav_Racks"
                 Content="Racks"
                 IsExpanded="True"
                 Tag="Racks">
@@ -44,12 +44,12 @@
                     <PathIcon Data="{StaticResource RpIconRack}" />
                 </NavigationViewItem.Icon>
                 <NavigationViewItem.MenuItems>
-                    <NavigationViewItem Content="Rosetas" Tag="Outlets">
+                    <NavigationViewItem x:Uid="Nav_Outlets" Content="Rosetas" Tag="Outlets">
                         <NavigationViewItem.Icon>
                             <PathIcon Data="{StaticResource RpIconWallOutlet}" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
-                    <NavigationViewItem Content="Equipos" Tag="Endpoints">
+                    <NavigationViewItem x:Uid="Nav_Endpoints" Content="Equipos" Tag="Endpoints">
                         <NavigationViewItem.Icon>
                             <PathIcon Data="{StaticResource RpIconDevices}" />
                         </NavigationViewItem.Icon>
@@ -57,57 +57,57 @@
                 </NavigationViewItem.MenuItems>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Redes" Tag="Networks">
+            <NavigationViewItem x:Uid="Nav_NetworksGroup" Content="Redes" Tag="Networks">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE839;" />
                 </NavigationViewItem.Icon>
                 <NavigationViewItem.MenuItems>
-                    <NavigationViewItem Content="LAN / VLAN" Tag="Networks" />
-                    <NavigationViewItem Content="WLAN (Wi-Fi)" Tag="Wlan" />
-                    <NavigationViewItem Content="Asignación puertos" Tag="PortAssignment" />
+                    <NavigationViewItem x:Uid="Nav_Networks" Content="LAN / VLAN" Tag="Networks" />
+                    <NavigationViewItem x:Uid="Nav_Wlan" Content="WLAN (Wi-Fi)" Tag="Wlan" />
+                    <NavigationViewItem x:Uid="Nav_PortAssignment" Content="Asignación puertos" Tag="PortAssignment" />
                 </NavigationViewItem.MenuItems>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Recursos" Tag="Resources">
+            <NavigationViewItem x:Uid="Nav_Resources" Content="Recursos" Tag="Resources">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE8FD;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Actividad / Logs" Tag="Activity">
+            <NavigationViewItem x:Uid="Nav_Activity" Content="Actividad / Logs" Tag="Activity">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE81C;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
             <NavigationViewItemSeparator />
-            <NavigationViewItemHeader Content="GESTIÓN Y CATÁLOGO" />
+            <NavigationViewItemHeader x:Name="ManagementHeader" x:Uid="Nav_ManagementHeader" Content="GESTIÓN Y CATÁLOGO" />
 
-            <NavigationViewItem Content="Librería de dispositivos" Tag="Library">
+            <NavigationViewItem x:Uid="Nav_Library" Content="Librería de dispositivos" Tag="Library">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE8F1;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Proyectos" Tag="Projects">
+            <NavigationViewItem x:Uid="Nav_Projects" Content="Proyectos" Tag="Projects">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE8B7;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Usuarios y permisos" Tag="Users">
+            <NavigationViewItem x:Uid="Nav_Users" Content="Usuarios y permisos" Tag="Users">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE716;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Configuración" Tag="Settings">
+            <NavigationViewItem x:Uid="Nav_Settings" Content="Configuración" Tag="Settings">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE713;" />
                 </NavigationViewItem.Icon>
             </NavigationViewItem>
 
-            <NavigationViewItem Content="Pagos y suscripciones" Tag="Billing">
+            <NavigationViewItem x:Uid="Nav_Billing" Content="Pagos y suscripciones" Tag="Billing">
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE8C7;" />
                 </NavigationViewItem.Icon>
@@ -150,7 +150,7 @@
                 </Button>
 
                 <!--  P1 · ORC-210: chip de usuario activo (abre LoginDialog; se repinta con CurrentUserChanged)  -->
-                <Button
+                <Button x:Uid="Shell_UserChip"
                     x:Name="UserChipButton"
                     Padding="6,4"
                     HorizontalAlignment="Stretch"

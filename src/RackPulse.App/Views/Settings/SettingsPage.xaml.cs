@@ -121,6 +121,9 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    /// <summary>P3 · ORC-222: cerrar la confirmación del cambio de idioma.</summary>
+    private void LanguageInfo_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissLanguageMessage();
+
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (ReferenceEquals(sender.SelectedItem, ExchangeTab))

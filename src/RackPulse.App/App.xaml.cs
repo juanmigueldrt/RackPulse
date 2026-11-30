@@ -52,6 +52,17 @@ public partial class App : Application
                 System.Diagnostics.Debug.WriteLine($"App: no se pudo cargar la organización activa (se usa la por defecto): {ex.Message}");
             }
 
+            // P3 · ORC-222: idioma del perfil del usuario activo (o «es-ES») antes de crear la ventana, para que x:Uid
+            // resuelva ya en ese idioma. Nunca bloquea el arranque.
+            try
+            {
+                await services.GetRequiredService<RackPulse.Contracts.Localization.ILocalizationService>().InitializeAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"App: no se pudo aplicar el idioma del perfil (se usa es-ES): {ex.Message}");
+            }
+
             return ready;
         });
     }
@@ -85,6 +96,12 @@ public partial class App : Application
         // Navegación, tema y ViewModels (ORC-160).
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<IThemeService, ThemeService>();
+
+        // P3 · ORC-222: localización (.resw + x:Uid) e idioma por perfil.
+        services.AddSingleton(sp => new LocalizationService(
+            sp.GetService<RackPulse.Contracts.Localization.IUserLanguagePreferenceService>(),
+            sp.GetService<RackPulse.Contracts.Security.ICurrentUserService>()));
+        services.AddSingleton<RackPulse.Contracts.Localization.ILocalizationService>(sp => sp.GetRequiredService<LocalizationService>());
         services.AddSingleton<ShellViewModel>();
         services.AddTransient<RacksViewModel>();
         services.AddTransient<RackDetailViewModel>();
@@ -132,6 +149,9 @@ public partial class App : Application
         // hilos (Task.Run) y ninguna de sus continuaciones vuelve al SynchronizationContext de la UI, así que
         // esperarla aquí de forma síncrona no puede interbloquear. Si falló, la excepción se relanza aquí.
         _databaseReady.GetAwaiter().GetResult();
+
+        // P3 · ORC-222: cultura del idioma activo también en el hilo de UI (el arranque la fijó en el pool de hilos).
+        Services.GetRequiredService<LocalizationService>().ApplyToCurrentThread();
 
         _window = new MainWindow();
         MainWindow = _window;

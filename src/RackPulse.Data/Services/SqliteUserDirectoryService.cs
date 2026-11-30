@@ -131,11 +131,18 @@ public sealed class SqliteUserDirectoryService : IUserDirectoryService
             entity.ScopeLevel = level;
             entity.ScopeResourceId = level is ScopeLevel.Global or ScopeLevel.Organization ? null : user.ScopeResourceId;
         }
+
+        // P3 · ORC-222: nulo = conservar el idioma preferido actual; cualquier valor se normaliza a uno soportado.
+        if (!string.IsNullOrWhiteSpace(user.PreferredLanguage))
+        {
+            entity.PreferredLanguage = RackPulse.Contracts.Localization.SupportedLanguages.Normalize(user.PreferredLanguage);
+        }
     }
 
     /// <summary>Usuario → DTO (con el ámbito estructurado siempre informado).</summary>
     internal static UserDto ToDto(UserEntity u)
-        => new(new UserId(u.Id), u.Name, u.Email, u.Role, u.Permissions, u.Active, u.LastSeen, u.Scope, u.ScopeLevel, u.ScopeResourceId);
+        => new(new UserId(u.Id), u.Name, u.Email, u.Role, u.Permissions, u.Active, u.LastSeen, u.Scope, u.ScopeLevel, u.ScopeResourceId,
+            u.PreferredLanguage is null ? null : RackPulse.Contracts.Localization.SupportedLanguages.Normalize(u.PreferredLanguage));
 
     /// <summary>Permisos por defecto de un rol si la tabla Roles no lo tiene (mismos que la Fase 1).</summary>
     private static Permission DefaultsFor(UserRole role) => role switch

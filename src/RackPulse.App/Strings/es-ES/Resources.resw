@@ -1,0 +1,978 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RackPulse · P3 · ORC-222 — Recursos de la interfaz (x:Uid y ILocalizationService.GetString).
+  Paridad exacta de claves entre Strings/es-ES/Resources.resw y Strings/en-US/Resources.resw (P3LocalizationTests).
+  Claves x:Uid: «Uid.Propiedad»; propiedades adjuntas con espacio de nombres «Uid.[using:Ns]Clase.Propiedad».
+-->
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddUser_ASecureRackpulseInvite.Text" xml:space="preserve">
+    <value>Se generará un enlace seguro rackpulse://invite?token=… que caduca a los 7 días. El invitado elegirá su nombre y contraseña al aceptarlo; recibirá los permisos por defecto del rol.</value>
+  </data>
+  <data name="AddUser_AtLeast4Characters.Text" xml:space="preserve">
+    <value>Mínimo 4 caracteres. Déjala vacía para conservar la contraseña actual.</value>
+  </data>
+  <data name="AddUser_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AddUser_CopyLink.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar enlace</value>
+  </data>
+  <data name="AddUser_CopyLink2.Text" xml:space="preserve">
+    <value>Copiar enlace</value>
+  </data>
+  <data name="AddUser_CustomizedFromTheRole.Text" xml:space="preserve">
+    <value>Personalizado respecto al rol</value>
+  </data>
+  <data name="AddUser_EditCabling.Content" xml:space="preserve">
+    <value>Editar cableado</value>
+  </data>
+  <data name="AddUser_EditLANWLANNetworks.Content" xml:space="preserve">
+    <value>Editar redes LAN / WLAN</value>
+  </data>
+  <data name="AddUser_EditRacksAndDevices.Content" xml:space="preserve">
+    <value>Editar racks y equipos</value>
+  </data>
+  <data name="AddUser_Email.Header" xml:space="preserve">
+    <value>Email *</value>
+  </data>
+  <data name="AddUser_FullName.Header" xml:space="preserve">
+    <value>Nombre completo *</value>
+  </data>
+  <data name="AddUser_FullName.PlaceholderText" xml:space="preserve">
+    <value>p. ej. Laura Gómez</value>
+  </data>
+  <data name="AddUser_GranularPermissions.Text" xml:space="preserve">
+    <value>Permisos granulares</value>
+  </data>
+  <data name="AddUser_ImportExportJSON.Content" xml:space="preserve">
+    <value>Importar / exportar JSON</value>
+  </data>
+  <data name="AddUser_InvitationCreated.Title" xml:space="preserve">
+    <value>Invitación creada</value>
+  </data>
+  <data name="AddUser_InvitationLink.Header" xml:space="preserve">
+    <value>Enlace de invitación</value>
+  </data>
+  <data name="AddUser_InvitationLink.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Enlace de invitación</value>
+  </data>
+  <data name="AddUser_LanguageCombo.Header" xml:space="preserve">
+    <value>Idioma preferido</value>
+  </data>
+  <data name="AddUser_LanguageCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Idioma preferido del usuario</value>
+  </data>
+  <data name="AddUser_Level.Header" xml:space="preserve">
+    <value>Nivel</value>
+  </data>
+  <data name="AddUser_Level.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nivel del ámbito</value>
+  </data>
+  <data name="AddUser_ManagePayments.Content" xml:space="preserve">
+    <value>Gestionar pagos</value>
+  </data>
+  <data name="AddUser_ManageUsers.Content" xml:space="preserve">
+    <value>Gestionar usuarios</value>
+  </data>
+  <data name="AddUser_NewPassword.Header" xml:space="preserve">
+    <value>Nueva contraseña</value>
+  </data>
+  <data name="AddUser_NewPassword.PlaceholderText" xml:space="preserve">
+    <value>Vacío = no cambiar</value>
+  </data>
+  <data name="AddUser_NewPassword.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nueva contraseña</value>
+  </data>
+  <data name="AddUser_OpenEmail.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Abrir correo</value>
+  </data>
+  <data name="AddUser_OpenEmailMailto.Text" xml:space="preserve">
+    <value>Abrir correo (mailto:)</value>
+  </data>
+  <data name="AddUser_Password.Text" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="AddUser_PermissionsApplyToThe.Text" xml:space="preserve">
+    <value>Los permisos se aplican al recurso elegido y a todo lo que cuelga de él (local → plantas → habitaciones → racks → equipos), nunca a sus padres ni a recursos hermanos.</value>
+  </data>
+  <data name="AddUser_RepeatPassword.Header" xml:space="preserve">
+    <value>Repetir contraseña</value>
+  </data>
+  <data name="AddUser_RepeatPassword.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Repetir contraseña</value>
+  </data>
+  <data name="AddUser_Resource.Header" xml:space="preserve">
+    <value>Recurso</value>
+  </data>
+  <data name="AddUser_Resource.PlaceholderText" xml:space="preserve">
+    <value>Selecciona el recurso</value>
+  </data>
+  <data name="AddUser_Resource.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Recurso del ámbito</value>
+  </data>
+  <data name="AddUser_Role.Header" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="AddUser_Scope.Text" xml:space="preserve">
+    <value>Ámbito (alcance)</value>
+  </data>
+  <data name="AddUser_ScopeText.Header" xml:space="preserve">
+    <value>Texto del ámbito</value>
+  </data>
+  <data name="AddUser_ScopeText.PlaceholderText" xml:space="preserve">
+    <value>Se rellena con el recurso elegido</value>
+  </data>
+  <data name="AddUser_ScopeText.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Texto del ámbito</value>
+  </data>
+  <data name="AddUser_TheUserIsCreated.Text" xml:space="preserve">
+    <value>El usuario se da de alta con este rol; los permisos por defecto del rol se pueden ajustar antes de guardar.</value>
+  </data>
+  <data name="AddUser_Title" xml:space="preserve">
+    <value>Añadir usuario</value>
+  </data>
+  <data name="AddUser_ViewData.Content" xml:space="preserve">
+    <value>Ver datos</value>
+  </data>
+  <data name="AddUser_YouCanCopyThe.Text" xml:space="preserve">
+    <value>Puedes volver a copiar el enlace o reenviarlo (renovando la caducidad) desde la pestaña «Invitaciones».</value>
+  </data>
+  <data name="Language_ChangeFailed" xml:space="preserve">
+    <value>No se pudo cambiar el idioma: {0}</value>
+  </data>
+  <data name="Language_Changed" xml:space="preserve">
+    <value>Idioma cambiado a {0}.</value>
+  </data>
+  <data name="Language_English" xml:space="preserve">
+    <value>English (US) — en-US</value>
+  </data>
+  <data name="Language_NoSession" xml:space="preserve">
+    <value>Sin sesión activa: el idioma se aplica ahora pero no se guarda en ningún perfil.</value>
+  </data>
+  <data name="Language_Spanish" xml:space="preserve">
+    <value>Español (España) — es-ES</value>
+  </data>
+  <data name="Login_AvailableAccounts.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cuentas disponibles</value>
+  </data>
+  <data name="Login_ChooseAnAccountTo.Text" xml:space="preserve">
+    <value>Elige una cuenta para rellenar el usuario; después escribe su contraseña. Cada cuenta muestra su rol y su ámbito.</value>
+  </data>
+  <data name="Login_Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="Login_CouldNotSignIn.Title" xml:space="preserve">
+    <value>No se pudo iniciar sesión</value>
+  </data>
+  <data name="Login_CurrentSession.Text" xml:space="preserve">
+    <value>Sesión actual</value>
+  </data>
+  <data name="Login_DemoAccountsSwitchUser.Text" xml:space="preserve">
+    <value>Cuentas demo / Cambio de usuario</value>
+  </data>
+  <data name="Login_DemoPasswords.Text" xml:space="preserve">
+    <value>Contraseñas demo:</value>
+  </data>
+  <data name="Login_NotSignedIn.Text" xml:space="preserve">
+    <value>Sin sesión</value>
+  </data>
+  <data name="Login_OwnerAdministrator.Text" xml:space="preserve">
+    <value>Propietario / Administrador</value>
+  </data>
+  <data name="Login_Password.Header" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="Login_Password.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="Login_SignIn.Text" xml:space="preserve">
+    <value>Iniciar sesión</value>
+  </data>
+  <data name="Login_SignOut.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="Login_SignOut2.Text" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="Login_Technician.Text" xml:space="preserve">
+    <value>· Técnico</value>
+  </data>
+  <data name="Login_ThereIsNoOpen.Text" xml:space="preserve">
+    <value>No hay ninguna sesión abierta: las operaciones de escritura se rechazarán hasta que inicies sesión.</value>
+  </data>
+  <data name="Login_Title" xml:space="preserve">
+    <value>Sesión y cambio de usuario</value>
+  </data>
+  <data name="Login_UserEmailNameOr.Header" xml:space="preserve">
+    <value>Usuario (email, nombre o alias)</value>
+  </data>
+  <data name="Login_UserEmailNameOr.PlaceholderText" xml:space="preserve">
+    <value>p. ej. hugo.medina</value>
+  </data>
+  <data name="Login_UserEmailNameOr.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Usuario</value>
+  </data>
+  <data name="Login_Viewer.Text" xml:space="preserve">
+    <value>· Lector</value>
+  </data>
+  <data name="Nav_Activity.Content" xml:space="preserve">
+    <value>Actividad / Logs</value>
+  </data>
+  <data name="Nav_Billing.Content" xml:space="preserve">
+    <value>Pagos y suscripciones</value>
+  </data>
+  <data name="Nav_Endpoints.Content" xml:space="preserve">
+    <value>Equipos</value>
+  </data>
+  <data name="Nav_Library.Content" xml:space="preserve">
+    <value>Librería de dispositivos</value>
+  </data>
+  <data name="Nav_ManagementHeader.Content" xml:space="preserve">
+    <value>GESTIÓN Y CATÁLOGO</value>
+  </data>
+  <data name="Nav_Networks.Content" xml:space="preserve">
+    <value>LAN / VLAN</value>
+  </data>
+  <data name="Nav_NetworksGroup.Content" xml:space="preserve">
+    <value>Redes</value>
+  </data>
+  <data name="Nav_Outlets.Content" xml:space="preserve">
+    <value>Rosetas</value>
+  </data>
+  <data name="Nav_PortAssignment.Content" xml:space="preserve">
+    <value>Asignación puertos</value>
+  </data>
+  <data name="Nav_Projects.Content" xml:space="preserve">
+    <value>Proyectos</value>
+  </data>
+  <data name="Nav_Racks.Content" xml:space="preserve">
+    <value>Racks</value>
+  </data>
+  <data name="Nav_Resources.Content" xml:space="preserve">
+    <value>Recursos</value>
+  </data>
+  <data name="Nav_Settings.Content" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="Nav_Sites.Content" xml:space="preserve">
+    <value>Locales</value>
+  </data>
+  <data name="Nav_Users.Content" xml:space="preserve">
+    <value>Usuarios y permisos</value>
+  </data>
+  <data name="Nav_Wlan.Content" xml:space="preserve">
+    <value>WLAN (Wi-Fi)</value>
+  </data>
+  <data name="Organizations_Activate.Text" xml:space="preserve">
+    <value>Activar</value>
+  </data>
+  <data name="Organizations_Active.Text" xml:space="preserve">
+    <value>Activa</value>
+  </data>
+  <data name="Organizations_CreateOrganization.Text" xml:space="preserve">
+    <value>Crear organización</value>
+  </data>
+  <data name="Organizations_Default.Text" xml:space="preserve">
+    <value>Por defecto</value>
+  </data>
+  <data name="Organizations_DeleteOrganization.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Eliminar organización</value>
+  </data>
+  <data name="Organizations_Edit.Text" xml:space="preserve">
+    <value>Editar</value>
+  </data>
+  <data name="Organizations_EditOrganization.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Editar organización</value>
+  </data>
+  <data name="Organizations_EditOrganization.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Editar organización</value>
+  </data>
+  <data name="Organizations_NoOrganizationsMatchThe.Text" xml:space="preserve">
+    <value>No hay organizaciones que coincidan con la búsqueda</value>
+  </data>
+  <data name="Organizations_Organizations.Text" xml:space="preserve">
+    <value>Organizaciones</value>
+  </data>
+  <data name="Organizations_Projects.Text" xml:space="preserve">
+    <value>Proyectos</value>
+  </data>
+  <data name="Organizations_Racks.Text" xml:space="preserve">
+    <value>Racks</value>
+  </data>
+  <data name="Organizations_SearchByNameIdentifier.PlaceholderText" xml:space="preserve">
+    <value>Buscar por nombre, identificador o descripción</value>
+  </data>
+  <data name="Organizations_SearchByNameIdentifier.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Buscar organización</value>
+  </data>
+  <data name="Organizations_Sites.Text" xml:space="preserve">
+    <value>Locales</value>
+  </data>
+  <data name="Organizations_SitesRacksAndProjects.Text" xml:space="preserve">
+    <value>. Locales, racks y proyectos se muestran solo para la organización activa.</value>
+  </data>
+  <data name="Organizations_WorkWithThisOrganization.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Activar organización</value>
+  </data>
+  <data name="Organizations_WorkWithThisOrganization.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Trabajar con esta organización</value>
+  </data>
+  <data name="Organizations_WorkingIn.Text" xml:space="preserve">
+    <value>Trabajando en </value>
+  </data>
+  <data name="RackDetail_ActiveLink.Text" xml:space="preserve">
+    <value>Enlace activo</value>
+  </data>
+  <data name="RackDetail_AddADeviceTo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Añadir equipo</value>
+  </data>
+  <data name="RackDetail_AddADeviceTo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Añadir un equipo a este rack</value>
+  </data>
+  <data name="RackDetail_AddDevice.Text" xml:space="preserve">
+    <value>Añadir equipo</value>
+  </data>
+  <data name="RackDetail_BackToRacks.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Volver</value>
+  </data>
+  <data name="RackDetail_BackToRacks.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Volver a Racks</value>
+  </data>
+  <data name="RackDetail_BillOfMaterialsOf.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Lista de materiales</value>
+  </data>
+  <data name="RackDetail_BillOfMaterialsOf.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Lista de materiales de este rack</value>
+  </data>
+  <data name="RackDetail_ClearSelectionEsc.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Limpiar puerto fijado</value>
+  </data>
+  <data name="RackDetail_ClearSelectionEsc.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Limpiar selección (Esc)</value>
+  </data>
+  <data name="RackDetail_EditRack.Text" xml:space="preserve">
+    <value>Editar rack…</value>
+  </data>
+  <data name="RackDetail_ExportPDF.Text" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="RackDetail_ExportPNGImage.Text" xml:space="preserve">
+    <value>Exportar imagen PNG…</value>
+  </data>
+  <data name="RackDetail_ExportPNGImage.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar PNG</value>
+  </data>
+  <data name="RackDetail_ExportRackJSON.Text" xml:space="preserve">
+    <value>Exportar rack (JSON)…</value>
+  </data>
+  <data name="RackDetail_ExportThisRackS.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="RackDetail_ExportThisRackS.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar el informe PDF de este rack</value>
+  </data>
+  <data name="RackDetail_Fit.Content" xml:space="preserve">
+    <value>Ajustar</value>
+  </data>
+  <data name="RackDetail_Fit.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Ajustar al alto</value>
+  </data>
+  <data name="RackDetail_Fit.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ajustar el rack al alto disponible</value>
+  </data>
+  <data name="RackDetail_FreePort.Text" xml:space="preserve">
+    <value>Puerto libre</value>
+  </data>
+  <data name="RackDetail_HoverOrSelectA.Text" xml:space="preserve">
+    <value>Pasa el cursor o selecciona un puerto para inspeccionar su traza física</value>
+  </data>
+  <data name="RackDetail_IncompleteChain.Text" xml:space="preserve">
+    <value>Cadena incompleta</value>
+  </data>
+  <data name="RackDetail_LinkDownWarning.Text" xml:space="preserve">
+    <value>Enlace caído / aviso</value>
+  </data>
+  <data name="RackDetail_Materials.Text" xml:space="preserve">
+    <value>Materiales</value>
+  </data>
+  <data name="RackDetail_MoreRackActions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Más acciones del rack</value>
+  </data>
+  <data name="RackDetail_MoreRackActions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Más acciones del rack</value>
+  </data>
+  <data name="RackDetail_PatchCordSolid.Text" xml:space="preserve">
+    <value>Latiguillo (continuo)</value>
+  </data>
+  <data name="RackDetail_PhysicalTrace.Text" xml:space="preserve">
+    <value>Traza física</value>
+  </data>
+  <data name="RackDetail_Pinned.Text" xml:space="preserve">
+    <value>Fijado</value>
+  </data>
+  <data name="RackDetail_PinnedPort.Text" xml:space="preserve">
+    <value>Puerto fijado</value>
+  </data>
+  <data name="RackDetail_Preview.Text" xml:space="preserve">
+    <value>Vista previa</value>
+  </data>
+  <data name="RackDetail_StructuredDashed.Text" xml:space="preserve">
+    <value>Estructurado (discontinuo)</value>
+  </data>
+  <data name="RackDetail_TheRackWasNot.Text" xml:space="preserve">
+    <value>No se encontró el rack</value>
+  </data>
+  <data name="RackDetail_ZoomIn.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Acercar</value>
+  </data>
+  <data name="RackDetail_ZoomIn.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Acercar</value>
+  </data>
+  <data name="RackDetail_ZoomOut.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Alejar</value>
+  </data>
+  <data name="RackDetail_ZoomOut.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Alejar</value>
+  </data>
+  <data name="RackDetail_ZoomTo100.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Zoom al 100 por ciento</value>
+  </data>
+  <data name="RackDetail_ZoomTo100.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Zoom al 100 %</value>
+  </data>
+  <data name="Racks_DeleteRack.Text" xml:space="preserve">
+    <value>Eliminar rack</value>
+  </data>
+  <data name="Racks_EditRack.Text" xml:space="preserve">
+    <value>Editar rack…</value>
+  </data>
+  <data name="Racks_ExportCSV.Text" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Racks_ExportPDF.Text" xml:space="preserve">
+    <value>Exportar PDF…</value>
+  </data>
+  <data name="Racks_ExportPNGImage.Text" xml:space="preserve">
+    <value>Exportar imagen PNG...</value>
+  </data>
+  <data name="Racks_ExportTheRackList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Racks_ExportTheRackList.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar el listado de racks a CSV</value>
+  </data>
+  <data name="Racks_NewRack.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo rack</value>
+  </data>
+  <data name="Racks_NewRack2.Text" xml:space="preserve">
+    <value>Nuevo rack</value>
+  </data>
+  <data name="Racks_NoRacksDocumented.Text" xml:space="preserve">
+    <value>No hay racks documentados</value>
+  </data>
+  <data name="Racks_Open.Text" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="Racks_Racks.Text" xml:space="preserve">
+    <value>Racks</value>
+  </data>
+  <data name="Resources_ExportCSV.Text" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Resources_ExportPDF.Text" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="Resources_ExportTheActiveTab.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Resources_ExportTheActiveTab.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar a CSV (Excel) la pestaña activa con la búsqueda aplicada</value>
+  </data>
+  <data name="Resources_ExportTheActiveTab2.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="Resources_ExportTheActiveTab2.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar a PDF la pestaña activa con la búsqueda aplicada</value>
+  </data>
+  <data name="Resources_ResourceTabs.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Pestañas de recursos</value>
+  </data>
+  <data name="Resources_Resources.Text" xml:space="preserve">
+    <value>Recursos</value>
+  </data>
+  <data name="Resources_ResourcesCouldNotBe.Title" xml:space="preserve">
+    <value>No se pudieron cargar los recursos</value>
+  </data>
+  <data name="Resources_SearchTheActiveTab.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Buscar en la pestaña activa</value>
+  </data>
+  <data name="Settings_ASpecificRack.Text" xml:space="preserve">
+    <value>Un rack concreto</value>
+  </data>
+  <data name="Settings_AllInfrastructure.Text" xml:space="preserve">
+    <value>Toda la infraestructura</value>
+  </data>
+  <data name="Settings_AppearanceAndMap.Text" xml:space="preserve">
+    <value>Apariencia y mapa</value>
+  </data>
+  <data name="Settings_ApplicationTheme.Text" xml:space="preserve">
+    <value>Tema de la aplicación</value>
+  </data>
+  <data name="Settings_AttributionRequired.Header" xml:space="preserve">
+    <value>Atribución (obligatoria)</value>
+  </data>
+  <data name="Settings_Cables.Text" xml:space="preserve">
+    <value>Cables</value>
+  </data>
+  <data name="Settings_ChooseARack.PlaceholderText" xml:space="preserve">
+    <value>Elige un rack…</value>
+  </data>
+  <data name="Settings_ChooseARack.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rack a exportar</value>
+  </data>
+  <data name="Settings_Dark.Content" xml:space="preserve">
+    <value>Oscuro (Dark)</value>
+  </data>
+  <data name="Settings_DataLivesInSQLite.Text" xml:space="preserve">
+    <value>Los datos viven en SQLite. La copia completa guarda todas las tablas (también usuarios, proyectos y facturación); el intercambio de infraestructura exporta toda la red física o un único rack y valida la topología antes de importar.</value>
+  </data>
+  <data name="Settings_DefaultCenter.Text" xml:space="preserve">
+    <value>Centro por defecto</value>
+  </data>
+  <data name="Settings_DefaultLatitude.Header" xml:space="preserve">
+    <value>Latitud por defecto</value>
+  </data>
+  <data name="Settings_DefaultLongitude.Header" xml:space="preserve">
+    <value>Longitud por defecto</value>
+  </data>
+  <data name="Settings_ExportASpecificRack.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar un rack concreto (.json)</value>
+  </data>
+  <data name="Settings_ExportASpecificRack2.Text" xml:space="preserve">
+    <value>Exportar un rack concreto (.json)</value>
+  </data>
+  <data name="Settings_ExportAllInfrastructureJson.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar toda la infraestructura (.json)</value>
+  </data>
+  <data name="Settings_ExportAllInfrastructureJson2.Text" xml:space="preserve">
+    <value>Exportar toda la infraestructura (.json)</value>
+  </data>
+  <data name="Settings_ExportJSON.Text" xml:space="preserve">
+    <value>Exportar JSON…</value>
+  </data>
+  <data name="Settings_File.Text" xml:space="preserve">
+    <value>Archivo</value>
+  </data>
+  <data name="Settings_FullBackupJSON.Text" xml:space="preserve">
+    <value>Copia completa (JSON)</value>
+  </data>
+  <data name="Settings_FullReproducibleBackupOrdered.Text" xml:space="preserve">
+    <value>Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json.</value>
+  </data>
+  <data name="Settings_Import.Text" xml:space="preserve">
+    <value>Importar</value>
+  </data>
+  <data name="Settings_ImportAndExport.Text" xml:space="preserve">
+    <value>Importar y exportar</value>
+  </data>
+  <data name="Settings_ImportInfrastructureJson.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Importar infraestructura (.json)</value>
+  </data>
+  <data name="Settings_ImportInfrastructureJson2.Text" xml:space="preserve">
+    <value>Importar infraestructura (.json)</value>
+  </data>
+  <data name="Settings_ImportJSON.Text" xml:space="preserve">
+    <value>Importar JSON…</value>
+  </data>
+  <data name="Settings_InfrastructureJson.Text" xml:space="preserve">
+    <value>Infraestructura (.json)</value>
+  </data>
+  <data name="Settings_InitialZoom.Header" xml:space="preserve">
+    <value>Zoom inicial</value>
+  </data>
+  <data name="Settings_LanguageCombo.Header" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Settings_LanguageCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Idioma del perfil</value>
+  </data>
+  <data name="Settings_LanguageDescription.Text" xml:space="preserve">
+    <value>Idioma de la interfaz, de los informes PDF y de las exportaciones CSV del usuario con la sesión activa. Se guarda en su perfil y se aplica al instante.</value>
+  </data>
+  <data name="Settings_LanguageInfo.Title" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Settings_LanguageTitle.Text" xml:space="preserve">
+    <value>Idioma del perfil</value>
+  </data>
+  <data name="Settings_Light.Content" xml:space="preserve">
+    <value>Claro (Light)</value>
+  </data>
+  <data name="Settings_MapLibreGLVectorStyle.Content" xml:space="preserve">
+    <value>MapLibre GL · estilo vectorial</value>
+  </data>
+  <data name="Settings_MapLibreStyleURLVector.Header" xml:space="preserve">
+    <value>URL de estilo MapLibre (vectorial)</value>
+  </data>
+  <data name="Settings_MergesAndOverwritesBy.Text" xml:space="preserve">
+    <value>Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen.</value>
+  </data>
+  <data name="Settings_OSMTileTemplateRaster.Header" xml:space="preserve">
+    <value>Plantilla de teselas OSM (raster)</value>
+  </data>
+  <data name="Settings_OpenMapAPISites.Text" xml:space="preserve">
+    <value>API de mapa libre (Locales)</value>
+  </data>
+  <data name="Settings_OpenProvidersOnlyMapLibre.Text" xml:space="preserve">
+    <value>Solo proveedores libres: MapLibre GL (vector) u OpenStreetMap (teselas raster). Mapbox no está soportado (licencia y token propietario).</value>
+  </data>
+  <data name="Settings_OpenStreetMapRasterTiles.Content" xml:space="preserve">
+    <value>OpenStreetMap · teselas raster</value>
+  </data>
+  <data name="Settings_Ports.Text" xml:space="preserve">
+    <value>Puertos</value>
+  </data>
+  <data name="Settings_Provider.Text" xml:space="preserve">
+    <value>Proveedor</value>
+  </data>
+  <data name="Settings_Racks.Text" xml:space="preserve">
+    <value>Racks</value>
+  </data>
+  <data name="Settings_RacksDevicesPortsOutlets.Text" xml:space="preserve">
+    <value>Racks, equipos, puertos, rosetas, equipos finales, conexiones, locales, plantas, cables de plano, redes y librería con sus mismos IDs. Antes de importar se muestra qué se crea o sobrescribe y se valida la topología (puertos ocupados, solapes de U, bucles, PoE, IP y MAC).</value>
+  </data>
+  <data name="Settings_ReplacesAllDataWith.Text" xml:space="preserve">
+    <value>Sustituye todos los datos por una copia completa exportada antes (rackpulse-sqlite v2). Se pide confirmación antes de reemplazar.</value>
+  </data>
+  <data name="Settings_RestoreFullBackup.Text" xml:space="preserve">
+    <value>Restaurar copia completa</value>
+  </data>
+  <data name="Settings_SaveMapSettings.Text" xml:space="preserve">
+    <value>Guardar ajustes de mapa</value>
+  </data>
+  <data name="Settings_SavesSitesFloorsRacks.Text" xml:space="preserve">
+    <value>Guarda locales, plantas, racks, puertos, cableado, redes, usuarios y proyectos en un archivo .json que eliges. Si el selector no está disponible, se guarda en Documentos.</value>
+  </data>
+  <data name="Settings_Settings.Text" xml:space="preserve">
+    <value>Configuración</value>
+  </data>
+  <data name="Settings_SettingsPreview.Text" xml:space="preserve">
+    <value>Vista previa de la configuración</value>
+  </data>
+  <data name="Settings_Sites.Text" xml:space="preserve">
+    <value>Locales</value>
+  </data>
+  <data name="Settings_Source.Text" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="Settings_SwitchBetweenTheDark.Text" xml:space="preserve">
+    <value>Cambia entre el tema Oscuro y Claro (tokens UniFiTheme). Se aplica a toda la aplicación al instante.</value>
+  </data>
+  <data name="Settings_TheInfrastructureJSONExchange.Message" xml:space="preserve">
+    <value>El intercambio JSON de infraestructura no está registrado en esta compilación (IInfrastructureJsonPortService).</value>
+  </data>
+  <data name="Shell_NoSession" xml:space="preserve">
+    <value>Sin sesión</value>
+  </data>
+  <data name="Shell_ProjectLabel" xml:space="preserve">
+    <value>Proyecto · HQ Madrid</value>
+  </data>
+  <data name="Shell_Search.PlaceholderText" xml:space="preserve">
+    <value>Buscar equipos, rosetas, IP, MAC… o &gt; acciones (Ctrl+K)</value>
+  </data>
+  <data name="Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>Atajo Ctrl+K. Escribe &gt; para ejecutar acciones (Ctrl+Shift+P).</value>
+  </data>
+  <data name="Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Búsqueda global</value>
+  </data>
+  <data name="Shell_SignIn" xml:space="preserve">
+    <value>Iniciar sesión</value>
+  </data>
+  <data name="Shell_SignInHint" xml:space="preserve">
+    <value>Pulsa para iniciar sesión</value>
+  </data>
+  <data name="Shell_ThemeDark" xml:space="preserve">
+    <value>Tema oscuro</value>
+  </data>
+  <data name="Shell_ThemeLight" xml:space="preserve">
+    <value>Tema claro</value>
+  </data>
+  <data name="Shell_UserChip.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Usuario activo</value>
+  </data>
+  <data name="Shell_UserChip.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cambiar de usuario o iniciar sesión</value>
+  </data>
+  <data name="Shell_UserChipTooltipFormat" xml:space="preserve">
+    <value>{0} ({1}) · {2}. Pulsa para cambiar de usuario o cerrar sesión.</value>
+  </data>
+  <data name="SitesMap_AddFloorOrRoom.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Añadir planta o sala</value>
+  </data>
+  <data name="SitesMap_AddFloorOrRoom.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Añadir planta o sala a este local</value>
+  </data>
+  <data name="SitesMap_CenterOnTheMap.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Centrar en el mapa</value>
+  </data>
+  <data name="SitesMap_CopyDirectLink.Text" xml:space="preserve">
+    <value>Copiar enlace directo</value>
+  </data>
+  <data name="SitesMap_CopyID.Text" xml:space="preserve">
+    <value>Copiar ID</value>
+  </data>
+  <data name="SitesMap_DeleteSite.Text" xml:space="preserve">
+    <value>Eliminar local…</value>
+  </data>
+  <data name="SitesMap_EditNotes.Text" xml:space="preserve">
+    <value>Editar notas…</value>
+  </data>
+  <data name="SitesMap_EditSite.Text" xml:space="preserve">
+    <value>Editar local…</value>
+  </data>
+  <data name="SitesMap_ExportSitePDF.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar PDF del local</value>
+  </data>
+  <data name="SitesMap_ExportSitePDF.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar PDF del local</value>
+  </data>
+  <data name="SitesMap_FitAllSites.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Centrar todos los locales</value>
+  </data>
+  <data name="SitesMap_Floors.Text" xml:space="preserve">
+    <value>Plantas</value>
+  </data>
+  <data name="SitesMap_Map.Text" xml:space="preserve">
+    <value>Mapa</value>
+  </data>
+  <data name="SitesMap_MoreSiteActions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Más acciones del local</value>
+  </data>
+  <data name="SitesMap_MoreSiteActions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Más acciones</value>
+  </data>
+  <data name="SitesMap_MoveFloorToAnother.Text" xml:space="preserve">
+    <value>Mover planta a otro local…</value>
+  </data>
+  <data name="SitesMap_MoveRoomToAnother.Text" xml:space="preserve">
+    <value>Mover sala a otra planta…</value>
+  </data>
+  <data name="SitesMap_MoveSiteToAnother.Text" xml:space="preserve">
+    <value>Mover local a otra organización…</value>
+  </data>
+  <data name="SitesMap_NewFloor.Text" xml:space="preserve">
+    <value>Nueva planta</value>
+  </data>
+  <data name="SitesMap_NewRoom.Text" xml:space="preserve">
+    <value>Nueva sala</value>
+  </data>
+  <data name="SitesMap_NewSite.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo local</value>
+  </data>
+  <data name="SitesMap_NewSite.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Dar de alta un local (sitio)</value>
+  </data>
+  <data name="SitesMap_NewSite2.Text" xml:space="preserve">
+    <value>Nuevo local</value>
+  </data>
+  <data name="SitesMap_NoSiteMatchesThe.Text" xml:space="preserve">
+    <value>Ningún local coincide con la búsqueda</value>
+  </data>
+  <data name="SitesMap_Offline.Text" xml:space="preserve">
+    <value>· sin conexión</value>
+  </data>
+  <data name="SitesMap_Outlets.Text" xml:space="preserve">
+    <value>Rosetas</value>
+  </data>
+  <data name="SitesMap_Racks.Text" xml:space="preserve">
+    <value>Racks</value>
+  </data>
+  <data name="SitesMap_SearchSiteCityOr.PlaceholderText" xml:space="preserve">
+    <value>Buscar local, ciudad o dirección</value>
+  </data>
+  <data name="SitesMap_Sites.Text" xml:space="preserve">
+    <value>Locales</value>
+  </data>
+  <data name="SitesMap_ViewPlan.Text" xml:space="preserve">
+    <value>Ver plano</value>
+  </data>
+  <data name="SitesMap_ZoomIn.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Acercar</value>
+  </data>
+  <data name="SitesMap_ZoomOut.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Alejar</value>
+  </data>
+  <data name="Users_AcceptInvitation.Text" xml:space="preserve">
+    <value>Aceptar invitación…</value>
+  </data>
+  <data name="Users_Actions.Text" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Users_ActiveSession.Text" xml:space="preserve">
+    <value>Sesión activa</value>
+  </data>
+  <data name="Users_AddUser.Text" xml:space="preserve">
+    <value>Añadir usuario</value>
+  </data>
+  <data name="Users_CreateAnEmailInvitation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Invitar usuario</value>
+  </data>
+  <data name="Users_CreateAnEmailInvitation.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Crear una invitación por email con enlace que caduca a los 7 días</value>
+  </data>
+  <data name="Users_DefaultRolesAndPermissions.Text" xml:space="preserve">
+    <value>Roles y permisos por defecto</value>
+  </data>
+  <data name="Users_EachRoleDefinesThe.Text" xml:space="preserve">
+    <value>Cada rol define la plantilla de permisos con la que se invita a un usuario. Después se puede ajustar de forma granular por usuario.</value>
+  </data>
+  <data name="Users_EditRoleAndPermissions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Editar rol y permisos</value>
+  </data>
+  <data name="Users_EditRoleAndPermissions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Editar rol y permisos</value>
+  </data>
+  <data name="Users_ExportAllUsersTo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Users_ExportAllUsersTo.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Exportar todos los usuarios a CSV (sin contraseñas)</value>
+  </data>
+  <data name="Users_ExportCSV.Text" xml:space="preserve">
+    <value>Exportar CSV</value>
+  </data>
+  <data name="Users_FilterByRole.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar por rol</value>
+  </data>
+  <data name="Users_InviteUser.Text" xml:space="preserve">
+    <value>Invitar usuario</value>
+  </data>
+  <data name="Users_LanguageColumn" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Users_LanguageHeader.Text" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="Users_LastAccess.Text" xml:space="preserve">
+    <value>Último acceso</value>
+  </data>
+  <data name="Users_Name.Text" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Users_NoUsersMatchThe.Text" xml:space="preserve">
+    <value>No hay usuarios que coincidan con la búsqueda</value>
+  </data>
+  <data name="Users_NotSignedIn.Text" xml:space="preserve">
+    <value>Sin sesión</value>
+  </data>
+  <data name="Users_PasteARackpulseInvite.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Aceptar invitación</value>
+  </data>
+  <data name="Users_PasteARackpulseInvite.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Pegar un enlace rackpulse://invite?token=… y crear la cuenta</value>
+  </data>
+  <data name="Users_Permissions.Text" xml:space="preserve">
+    <value>Permisos</value>
+  </data>
+  <data name="Users_ReadOnly.Message" xml:space="preserve">
+    <value>Tu usuario no tiene el permiso «Gestionar usuarios»: puedes consultar la lista, pero no invitar, editar ni desactivar usuarios.</value>
+  </data>
+  <data name="Users_ReadOnly.Title" xml:space="preserve">
+    <value>Solo lectura</value>
+  </data>
+  <data name="Users_Role.Text" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="Users_Role2.Text" xml:space="preserve">
+    <value>Rol</value>
+  </data>
+  <data name="Users_SearchByEmailOr.PlaceholderText" xml:space="preserve">
+    <value>Buscar por email o nombre</value>
+  </data>
+  <data name="Users_SearchByEmailOr.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Buscar usuario</value>
+  </data>
+  <data name="Users_SignOut.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="Users_SignOut2.Text" xml:space="preserve">
+    <value>Cerrar sesión</value>
+  </data>
+  <data name="Users_Status.Text" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="Users_SwitchUserOrSign.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cambiar usuario o iniciar sesión</value>
+  </data>
+  <data name="Users_SwitchUserSignIn.Text" xml:space="preserve">
+    <value>Cambiar usuario / Login</value>
+  </data>
+  <data name="Users_TheOperationCouldNot.Title" xml:space="preserve">
+    <value>No se pudo completar la operación</value>
+  </data>
+  <data name="Users_Users.Text" xml:space="preserve">
+    <value>Usuarios</value>
+  </data>
+  <data name="Users_UsersAndPermissions.Text" xml:space="preserve">
+    <value>Usuarios y permisos</value>
+  </data>
+</root>

@@ -35,7 +35,8 @@ namespace RackPulse.Data.Export;
 /// en salas y equipos, el origen («Propio» / «Heredado de planta»).</item>
 /// <item>Permiso <see cref="Permission.ImportExport"/> con <see cref="PermissionGate"/>; sin él, fallo legible.</item>
 /// <item>Cultura (ORC-222): <see cref="ResourceExportRequest.Culture"/> → <see cref="CsvExportOptions.Culture"/> →
-/// <see cref="SupportedLanguages.Default"/> («es-ES»); cabeceras y etiquetas en es-ES/en-US.</item>
+/// idioma del perfil activo (<see cref="IUserLanguagePreferenceService"/>) → <see cref="SupportedLanguages.Default"/> («es-ES»);
+/// cabeceras y etiquetas en es-ES/en-US.</item>
 /// <item>Actividad: cada exportación correcta deja una entrada informativa (best-effort: si no se puede escribir, la
 /// exportación no falla).</item>
 /// <item>PDF: se escribe primero en un temporal junto al destino y se mueve al final (no deja archivos a medias).</item>
@@ -49,6 +50,7 @@ public sealed class SqliteResourceExportService : IResourceExportService
     private readonly ICurrentUserService? _session;
     private readonly IActiveOrganizationContext? _activeOrg;
     private readonly IDbContextFactory<RackPulseDbContext>? _factory;
+    private readonly IUserLanguagePreferenceService? _languages;
     private readonly PermissionGate _gate;
 
     static SqliteResourceExportService()
@@ -67,6 +69,7 @@ public sealed class SqliteResourceExportService : IResourceExportService
     /// <param name="activity">Registro de actividad, o nulo (no se registra).</param>
     /// <param name="activeOrg">Organización activa (ORC-229), o nula (organización por defecto).</param>
     /// <param name="factory">Fábrica de contextos (filtro jerárquico de Dispositivos/Puertos/Conexiones), o nula.</param>
+    /// <param name="languages">Idioma por perfil (ORC-222) cuando la petición no trae cultura, o nulo.</param>
     public SqliteResourceExportService(
         IResourceQueryService resources,
         IPermissionService? permissions = null,
@@ -74,8 +77,10 @@ public sealed class SqliteResourceExportService : IResourceExportService
         ISiteQueryService? sites = null,
         IActivityLogService? activity = null,
         IActiveOrganizationContext? activeOrg = null,
-        IDbContextFactory<RackPulseDbContext>? factory = null)
+        IDbContextFactory<RackPulseDbContext>? factory = null,
+        IUserLanguagePreferenceService? languages = null)
     {
+        _languages = languages;
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
         _sites = sites;
         _activity = activity;
@@ -91,7 +96,7 @@ public sealed class SqliteResourceExportService : IResourceExportService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Filter);
         var format = request.Format;
-        var language = SupportedLanguages.Normalize(request.Culture ?? request.Csv?.Culture);
+        var language = await RackPulse.Data.Localization.ReportLanguage.ResolveAsync(request.Culture ?? request.Csv?.Culture, _session, _languages, ct).ConfigureAwait(false);
         var texts = ResourceExportTexts.For(language);
 
         if (format == ResourceExportFormat.Pdf && string.IsNullOrWhiteSpace(request.OutputFilePath))

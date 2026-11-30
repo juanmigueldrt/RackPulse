@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Dispatching;
 using RackPulse.App.Services;
+using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Organizations;
 
 namespace RackPulse.App.ViewModels;
@@ -12,11 +13,17 @@ public sealed partial class ShellViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IThemeService _themeService;
     private readonly IActiveOrganizationContext? _activeOrganization;
+    private readonly ILocalizationService? _localization;
     private readonly DispatcherQueue? _dispatcher;
     private ElementTheme _currentTheme;
 
-    public ShellViewModel(INavigationService navigation, IThemeService themeService, IActiveOrganizationContext? activeOrganization = null)
+    public ShellViewModel(
+        INavigationService navigation,
+        IThemeService themeService,
+        IActiveOrganizationContext? activeOrganization = null,
+        ILocalizationService? localization = null)
     {
+        _localization = localization;
         _navigation = navigation;
         _themeService = themeService;
         _currentTheme = themeService.CurrentTheme;
@@ -32,12 +39,21 @@ public sealed partial class ShellViewModel : ObservableObject
         // El tema también puede cambiar desde Configuración: el conmutador del sidebar se mantiene al día.
         // ShellViewModel es singleton, igual que IThemeService: la suscripción vive lo que la app.
         _themeService.ThemeChanged += (_, theme) => CurrentTheme = theme;
+
+        // P3 · ORC-222: textos del shell y página activa en el idioma nuevo (el evento llega en el hilo de UI).
+        if (_localization is not null)
+        {
+            _localization.LanguageChanged += Localization_LanguageChanged;
+        }
     }
+
+    /// <summary>Se lanza tras aplicar un idioma nuevo, cuando el ViewModel ya ha refrescado sus textos.</summary>
+    public event EventHandler<LanguageChangedEventArgs>? LanguageApplied;
 
     // Cabecera del panel (design/source/ui.py · shell): organización activa (P3 · ORC-229) y proyecto.
     public string OrganizationName => _activeOrganization?.Current?.Name ?? OrganizationDefaults.DefaultName;
     public string OrganizationInitials => OrganizationDefaults.InitialsOf(OrganizationName);
-    public string ProjectLabel => "Proyecto · HQ Madrid";
+    public string ProjectLabel => Text("Shell_ProjectLabel", "Proyecto · HQ Madrid");
 
     // Ficha de perfil del pie del panel.
     public string UserName => "Laura Gómez";
@@ -58,7 +74,27 @@ public sealed partial class ShellViewModel : ObservableObject
     }
 
     /// <summary>Texto del conmutador: indica el tema al que se cambiará.</summary>
-    public string ThemeLabel => CurrentTheme == ElementTheme.Dark ? "Tema claro" : "Tema oscuro";
+    public string ThemeLabel => CurrentTheme == ElementTheme.Dark ? Text("Shell_ThemeLight", "Tema claro") : Text("Shell_ThemeDark", "Tema oscuro");
+
+    private string Text(string key, string fallback)
+    {
+        var text = _localization?.GetString(key);
+        return string.IsNullOrEmpty(text) || text == key ? fallback : text;
+    }
+
+    private void Localization_LanguageChanged(object? sender, LanguageChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(ThemeLabel));
+        OnPropertyChanged(nameof(ProjectLabel));
+        LanguageApplied?.Invoke(this, e);
+
+        // La página activa se recarga para que sus x:Uid y textos de código salgan en el idioma nuevo.
+        var current = _navigation.CurrentPageKey;
+        if (current is not null)
+        {
+            _navigation.NavigateTo(ReloadTargetFor(current));
+        }
+    }
 
     [RelayCommand]
     private void ToggleTheme()

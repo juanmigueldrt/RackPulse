@@ -68,7 +68,7 @@ internal static class RackElevationPdfComponent
         {
             col.Item().PaddingBottom(4).Row(r =>
             {
-                r.RelativeItem().Text(face == RackFace.Front ? "Vista frontal" : "Vista trasera").FontSize(9).Bold().FontColor(Ink);
+                r.RelativeItem().Text(face == RackFace.Front ? T("Pdf_FrontView") : T("Pdf_RearView")).FontSize(9).Bold().FontColor(Ink);
                 r.AutoItem().Text($"{rack.HeightU}U").FontSize(8).FontColor(Muted);
             });
 
@@ -175,7 +175,7 @@ internal static class RackElevationPdfComponent
         if (device.Manufacturer != "—") parts.Add(device.Manufacturer);
         if (device.Model != "—") parts.Add(device.Model);
         if (device.SerialNumber is not null) parts.Add("S/N " + device.SerialNumber);
-        return parts.Count == 0 ? "Sin datos de fabricante" : string.Join(" · ", parts);
+        return parts.Count == 0 ? T("Pdf_NoVendor") : string.Join(" · ", parts);
     }
 
     private static string PortSummary(ReportDevice device, RackFace face)
@@ -183,7 +183,7 @@ internal static class RackElevationPdfComponent
         var total = face == RackFace.Front ? device.FrontPorts : device.BackPorts;
         var active = face == RackFace.Front ? device.FrontActivePorts : device.BackActivePorts;
         return total == 0
-            ? "Sin puertos en esta cara"
+            ? T("Pdf_NoPortsFace")
             : $"{active.ToString(CultureInfo.InvariantCulture)}/{total.ToString(CultureInfo.InvariantCulture)} puertos activos";
     }
 

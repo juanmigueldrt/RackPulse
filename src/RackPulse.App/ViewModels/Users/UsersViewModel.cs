@@ -126,6 +126,13 @@ public sealed class UserRowItem
     public string Initials { get; }
     public string Name => User.Name;
     public string Email => User.Email;
+
+    /// <summary>P3 · ORC-222: idioma preferido del perfil («Español · es-ES»).</summary>
+    public string LanguageCode => RackPulse.Contracts.Localization.SupportedLanguages.Normalize(User.PreferredLanguage);
+
+    /// <summary>Texto del idioma preferido para la tabla.</summary>
+    public string LanguageText => $"{RackPulse.Contracts.Localization.SupportedLanguages.DisplayNameOf(LanguageCode)} · {LanguageCode}";
+
     public string RoleText { get; }
     public bool IsPrivileged { get; }
     public bool IsStandard => !IsPrivileged;

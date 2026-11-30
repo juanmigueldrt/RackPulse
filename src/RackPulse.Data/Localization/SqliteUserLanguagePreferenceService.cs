@@ -9,7 +9,7 @@ namespace RackPulse.Data.Localization;
 
 /// <summary>
 /// Idioma preferido por perfil en <c>Users.PreferredLanguage</c> (P3 · ORC-222). Implementación completa desde la Ola
-/// P3-0 (lectura/escritura simple); el worker de ORC-222 puede añadir aquí Actividad o restricciones si las necesita.
+/// P3-0; ORC-222 añade la entrada de Actividad al cambiar el idioma.
 /// </summary>
 public sealed class SqliteUserLanguagePreferenceService : IUserLanguagePreferenceService
 {
@@ -38,6 +38,8 @@ public sealed class SqliteUserLanguagePreferenceService : IUserLanguagePreferenc
             var value = string.IsNullOrWhiteSpace(language) ? null : SupportedLanguages.Normalize(language);
             if (user.PreferredLanguage == value) return CommandResult.Ok();
             user.PreferredLanguage = value;
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.User,
+                $"Idioma del perfil cambiado a {SupportedLanguages.DisplayNameOf(value)} ({value ?? SupportedLanguages.Default})", user.Name, ct: token).ConfigureAwait(false);
             await db.SaveChangesAsync(token).ConfigureAwait(false);
             return CommandResult.Ok();
         }, ct);

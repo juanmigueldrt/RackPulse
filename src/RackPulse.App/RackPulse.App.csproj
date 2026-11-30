@@ -19,12 +19,25 @@
     <SelfContained>true</SelfContained>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- P3 · ORC-222: idioma por defecto de los recursos (.resw) y del PRI. -->
+    <DefaultLanguage>es-ES</DefaultLanguage>
   </PropertyGroup>
 
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Map\**" CopyToOutputDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
+  </ItemGroup>
+
+  <!--
+    P3 · ORC-222: cadenas de la interfaz (x:Uid) en es-ES y en-US. Se quitan y vuelven a incluir como PRIResource para que
+    entren en el PRI con o sin los elementos por defecto del SDK (sin duplicados), en Debug/Release, empaquetado o no.
+    También se incrustan en el ensamblado: LocalizationService las lee como respaldo cuando MRT Core no tiene PRI/contexto.
+  -->
+  <ItemGroup>
+    <PRIResource Remove="Strings\**\*.resw" />
+    <PRIResource Include="Strings\**\*.resw" />
+    <EmbeddedResource Include="Strings\**\*.resw" LogicalName="RackPulse.App.Strings.%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

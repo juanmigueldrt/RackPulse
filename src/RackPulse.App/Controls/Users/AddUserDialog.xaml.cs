@@ -40,6 +40,11 @@ public sealed partial class AddUserDialog : ContentDialog
         InitializeComponent();
         RequestedTheme = themeScope.ActualTheme;
 
+        // P3 · ORC-222: textos de la raíz del diálogo (x:Uid no se aplica al elemento raíz).
+        Title = RackPulse.App.Services.UiText.Get("AddUser_Title", "Añadir usuario");
+        PrimaryButtonText = Title as string ?? "Añadir usuario";
+        CloseButtonText = RackPulse.App.Services.UiText.Get("AddUser_Cancel", "Cancelar");
+
         _checks = new Dictionary<Permission, CheckBox>
         {
             [Permission.View] = ViewCheck,
@@ -52,6 +57,12 @@ public sealed partial class AddUserDialog : ContentDialog
         };
 
         RoleCombo.ItemsSource = PermissionCatalog.Roles.Select(PermissionCatalog.RoleLabel).ToList();
+
+        // P3 · ORC-222: idioma preferido (por defecto el del usuario editado o «es-ES»).
+        LanguageCombo.ItemsSource = RackPulse.Contracts.Localization.SupportedLanguages.All
+            .Select(RackPulse.App.Services.LocalizationService.SelectorLabelOf).ToList();
+        LanguageCombo.SelectedIndex = Math.Max(0, RackPulse.Contracts.Localization.SupportedLanguages.All.ToList()
+            .IndexOf(RackPulse.Contracts.Localization.SupportedLanguages.Normalize(existing?.PreferredLanguage)));
 
         if (existing is not null)
         {
@@ -108,6 +119,7 @@ public sealed partial class AddUserDialog : ContentDialog
         ScopeSection.Visibility = Visibility.Collapsed;
         PasswordSection.Visibility = Visibility.Collapsed;
         PermissionsSection.Visibility = Visibility.Collapsed;
+        LanguageCombo.Visibility = Visibility.Collapsed; // el invitado elige su idioma al aceptar (AcceptInvitationRequest)
         InviteInfoCard.Visibility = Visibility.Visible;
         Opened += (_, _) => EmailBox.Focus(FocusState.Programmatic);
     }
@@ -225,6 +237,12 @@ public sealed partial class AddUserDialog : ContentDialog
     /// <summary>Usuario resultante tras pulsar el botón principal, o nulo si se canceló.</summary>
     public UserDto? Result { get; private set; }
 
+    /// <summary>P3 · ORC-222: idioma preferido elegido («es-ES»/«en-US»).</summary>
+    private string SelectedLanguage =>
+        LanguageCombo.SelectedIndex >= 0 && LanguageCombo.SelectedIndex < RackPulse.Contracts.Localization.SupportedLanguages.All.Count
+            ? RackPulse.Contracts.Localization.SupportedLanguages.All[LanguageCombo.SelectedIndex]
+            : RackPulse.Contracts.Localization.SupportedLanguages.Default;
+
     /// <summary>Nueva contraseña escrita en el modal (ya validada), o nulo para no cambiarla.</summary>
     public string? NewPassword { get; private set; }
 
@@ -334,8 +352,8 @@ public sealed partial class AddUserDialog : ContentDialog
         ErrorText.Visibility = Visibility.Collapsed;
         var (level, resourceId, scopeText) = CurrentScope();
         Result = _existing is not null
-            ? _existing with { Name = name, Role = SelectedRole, Permissions = CurrentPermissions(), ScopeLevel = level, ScopeResourceId = resourceId, Scope = scopeText }
-            : new UserDto(new UserId(Guid.Empty), name, email, SelectedRole, CurrentPermissions(), Active: true, LastSeen: null, scopeText, level, resourceId);
+            ? _existing with { Name = name, Role = SelectedRole, Permissions = CurrentPermissions(), ScopeLevel = level, ScopeResourceId = resourceId, Scope = scopeText, PreferredLanguage = SelectedLanguage }
+            : new UserDto(new UserId(Guid.Empty), name, email, SelectedRole, CurrentPermissions(), Active: true, LastSeen: null, scopeText, level, resourceId, SelectedLanguage);
         NewPassword = NewPasswordBox.Password.Length > 0 ? NewPasswordBox.Password : null;
     }
 

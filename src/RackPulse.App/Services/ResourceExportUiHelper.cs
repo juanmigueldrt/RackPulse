@@ -101,6 +101,13 @@ public static class ResourceExportUiHelper
         ArgumentNullException.ThrowIfNull(xamlRoot);
         ArgumentNullException.ThrowIfNull(request);
         var format = request.Format;
+
+        // P3 · ORC-222: cabeceras y textos en el idioma activo de la interfaz (el del perfil).
+        if (request.Culture is null && UiCulture.CurrentLanguage is { } language)
+        {
+            request = request with { Culture = language };
+        }
+
         if (App.Services.GetService<IResourceExportService>() is not { } service)
         {
             return ResourceExportUiResult.Fail(format, "La exportación de Recursos no está disponible en esta configuración.");

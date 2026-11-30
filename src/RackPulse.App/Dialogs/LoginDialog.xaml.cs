@@ -70,6 +70,11 @@ public sealed partial class LoginDialog : ContentDialog
         _directory = directory;
         InitializeComponent();
         RequestedTheme = themeScope.ActualTheme;
+
+        // P3 · ORC-222: textos de la raíz del diálogo (x:Uid no se aplica al elemento raíz).
+        Title = RackPulse.App.Services.UiText.Get("Login_Title", "Sesión y cambio de usuario");
+        PrimaryButtonText = RackPulse.App.Services.UiText.Get("Shell_SignIn", "Iniciar sesión");
+        CloseButtonText = RackPulse.App.Services.UiText.Get("Login_Close", "Cerrar");
         RenderCurrent();
         UpdatePrimaryButton();
         Opened += async (_, _) =>

@@ -166,6 +166,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<INamingSchemeService, RackPulse.Data.Naming.SqliteNamingSchemeService>();                 // ORC-224
         services.TryAddSingleton<IResourceExportService, SqliteResourceExportService>();                                   // ORC-227
         services.TryAddSingleton<IUserLanguagePreferenceService, RackPulse.Data.Localization.SqliteUserLanguagePreferenceService>(); // ORC-222
+        services.TryAddSingleton<IReportTextProvider>(_ => RackPulse.Data.Localization.ReportTextProvider.Default);                 // ORC-222
         return services;
     }
 

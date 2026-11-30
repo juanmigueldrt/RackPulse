@@ -78,12 +78,12 @@
         <!-- Cabecera -->
         <StackPanel Spacing="4">
             <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind ViewModel.BreadcrumbText, Mode=OneWay}" />
-            <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Recursos" />
+            <TextBlock x:Uid="Resources_Resources" Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Recursos" />
         </StackPanel>
 
         <!-- Tab strip de 6 pestañas con contadores (D19/D20) -->
         <Border Grid.Row="1" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
-            <ItemsControl
+            <ItemsControl x:Uid="Resources_ResourceTabs"
                 ItemsSource="{x:Bind ViewModel.Tabs}"
                 ItemTemplate="{StaticResource ResourceTabTemplate}"
                 IsTabStop="False"
@@ -103,7 +103,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid>
-                <TextBox
+                <TextBox x:Uid="Resources_SearchTheActiveTab"
                     Padding="34,6,6,6"
                     PlaceholderText="{x:Bind ViewModel.SearchPlaceholder, Mode=OneWay}"
                     AutomationProperties.Name="Buscar en la pestaña activa"
@@ -135,7 +135,7 @@
                         <TextBlock Text="{x:Bind ViewModel.CreateLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
-                <Button
+                <Button x:Uid="Resources_ExportTheActiveTab"
                     x:Name="ExportCsvButton"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Click="OnExportCsvClick"
@@ -143,10 +143,10 @@
                     AutomationProperties.Name="Exportar CSV">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xEDE1;" />
-                        <TextBlock Text="Exportar CSV" />
+                        <TextBlock x:Uid="Resources_ExportCSV" Text="Exportar CSV" />
                     </StackPanel>
                 </Button>
-                <Button
+                <Button x:Uid="Resources_ExportTheActiveTab2"
                     x:Name="ExportPdfButton"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Click="OnExportPdfClick"
@@ -154,14 +154,14 @@
                     AutomationProperties.Name="Exportar PDF">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon FontSize="14" Glyph="&#xEA90;" />
-                        <TextBlock Text="Exportar PDF" />
+                        <TextBlock x:Uid="Resources_ExportPDF" Text="Exportar PDF" />
                     </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
 
         <StackPanel Grid.Row="3" Spacing="8">
-            <InfoBar
+            <InfoBar x:Uid="Resources_ResourcesCouldNotBe"
                 Severity="Error"
                 Title="No se pudieron cargar los recursos"
                 IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"

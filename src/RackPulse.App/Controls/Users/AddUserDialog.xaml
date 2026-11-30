@@ -22,7 +22,7 @@
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="500" Spacing="16">
             <StackPanel x:Name="FormPanel" Spacing="16">
-            <TextBlock
+            <TextBlock x:Uid="AddUser_TheUserIsCreated"
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
                 FontSize="12"
@@ -30,23 +30,30 @@
                 TextWrapping="Wrap"
                 Text="El usuario se da de alta con este rol; los permisos por defecto del rol se pueden ajustar antes de guardar." />
 
-            <TextBox x:Name="NameBox" Header="Nombre completo *" PlaceholderText="p. ej. Laura Gómez" />
-            <TextBox
+            <TextBox x:Uid="AddUser_FullName" x:Name="NameBox" Header="Nombre completo *" PlaceholderText="p. ej. Laura Gómez" />
+            <TextBox x:Uid="AddUser_Email"
                 x:Name="EmailBox"
                 Header="Email *"
                 PlaceholderText="nombre@empresa.es"
                 InputScope="EmailSmtpAddress"
                 FontFamily="{StaticResource RpMonoFontFamily}" />
-            <ComboBox
+            <ComboBox x:Uid="AddUser_Role"
                 x:Name="RoleCombo"
                 Header="Rol"
                 HorizontalAlignment="Stretch"
                 SelectionChanged="OnRoleChanged" />
 
+            <!--  P3 · ORC-222: idioma preferido del perfil (UI, PDF y CSV); se guarda en Users.PreferredLanguage.  -->
+            <ComboBox x:Uid="AddUser_LanguageCombo"
+                x:Name="LanguageCombo"
+                HorizontalAlignment="Stretch"
+                AutomationProperties.Name="Idioma preferido del usuario"
+                Header="Idioma preferido" />
+
             <!-- P1 · ORC-210: ámbito estructurado (ScopeLevel + ScopeResourceId) con permisos en cascada. -->
             <StackPanel x:Name="ScopeSection" Spacing="8">
-                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Ámbito (alcance)" />
-                <TextBlock
+                <TextBlock x:Uid="AddUser_Scope" Style="{StaticResource RpSubtitleTextStyle}" Text="Ámbito (alcance)" />
+                <TextBlock x:Uid="AddUser_PermissionsApplyToThe"
                     Style="{StaticResource RpCaptionTextStyle}"
                     FontSize="12"
                     TextWrapping="Wrap"
@@ -56,14 +63,14 @@
                         <ColumnDefinition Width="170" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ComboBox
+                    <ComboBox x:Uid="AddUser_Level"
                         x:Name="ScopeLevelCombo"
                         Header="Nivel"
                         HorizontalAlignment="Stretch"
                         SelectionChanged="OnScopeLevelChanged"
                         AutomationProperties.Name="Nivel del ámbito" />
                     <Grid Grid.Column="1">
-                        <ComboBox
+                        <ComboBox x:Uid="AddUser_Resource"
                             x:Name="ScopeResourceCombo"
                             Header="Recurso"
                             HorizontalAlignment="Stretch"
@@ -80,7 +87,7 @@
                             IsActive="False" />
                     </Grid>
                 </Grid>
-                <TextBox
+                <TextBox x:Uid="AddUser_ScopeText"
                     x:Name="ScopeTextBox"
                     Header="Texto del ámbito"
                     PlaceholderText="Se rellena con el recurso elegido"
@@ -89,16 +96,16 @@
 
             <!-- P1 · ORC-210: contraseña local (ICurrentUserService.SetPasswordAsync). -->
             <StackPanel x:Name="PasswordSection" Spacing="8">
-                <TextBlock x:Name="PasswordTitle" Style="{StaticResource RpSubtitleTextStyle}" Text="Contraseña" />
+                <TextBlock x:Uid="AddUser_Password" x:Name="PasswordTitle" Style="{StaticResource RpSubtitleTextStyle}" Text="Contraseña" />
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <PasswordBox x:Name="NewPasswordBox" Header="Nueva contraseña" PlaceholderText="Vacío = no cambiar" AutomationProperties.Name="Nueva contraseña" />
-                    <PasswordBox x:Name="ConfirmPasswordBox" Grid.Column="1" Header="Repetir contraseña" AutomationProperties.Name="Repetir contraseña" />
+                    <PasswordBox x:Uid="AddUser_NewPassword" x:Name="NewPasswordBox" Header="Nueva contraseña" PlaceholderText="Vacío = no cambiar" AutomationProperties.Name="Nueva contraseña" />
+                    <PasswordBox x:Uid="AddUser_RepeatPassword" x:Name="ConfirmPasswordBox" Grid.Column="1" Header="Repetir contraseña" AutomationProperties.Name="Repetir contraseña" />
                 </Grid>
-                <TextBlock
+                <TextBlock x:Uid="AddUser_AtLeast4Characters"
                     x:Name="PasswordHelpText"
                     Style="{StaticResource RpCaptionTextStyle}"
                     FontSize="12"
@@ -108,8 +115,8 @@
 
             <StackPanel x:Name="PermissionsSection" Spacing="8">
                 <Grid>
-                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Permisos granulares" />
-                    <TextBlock
+                    <TextBlock x:Uid="AddUser_GranularPermissions" Style="{StaticResource RpSubtitleTextStyle}" Text="Permisos granulares" />
+                    <TextBlock x:Uid="AddUser_CustomizedFromTheRole"
                         x:Name="CustomizedText"
                         HorizontalAlignment="Right"
                         Style="{StaticResource RpCaptionTextStyle}"
@@ -129,13 +136,13 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <CheckBox x:Name="ViewCheck" Content="Ver datos" Click="OnPermissionClick" />
-                        <CheckBox x:Name="EditRacksCheck" Grid.Column="1" Content="Editar racks y equipos" Click="OnPermissionClick" />
-                        <CheckBox x:Name="EditCablingCheck" Grid.Row="1" Content="Editar cableado" Click="OnPermissionClick" />
-                        <CheckBox x:Name="EditNetworksCheck" Grid.Row="1" Grid.Column="1" Content="Editar redes LAN / WLAN" Click="OnPermissionClick" />
-                        <CheckBox x:Name="ManageUsersCheck" Grid.Row="2" Content="Gestionar usuarios" Click="OnPermissionClick" />
-                        <CheckBox x:Name="ManageBillingCheck" Grid.Row="2" Grid.Column="1" Content="Gestionar pagos" Click="OnPermissionClick" />
-                        <CheckBox x:Name="ImportExportCheck" Grid.Row="3" Content="Importar / exportar JSON" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_ViewData" x:Name="ViewCheck" Content="Ver datos" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_EditRacksAndDevices" x:Name="EditRacksCheck" Grid.Column="1" Content="Editar racks y equipos" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_EditCabling" x:Name="EditCablingCheck" Grid.Row="1" Content="Editar cableado" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_EditLANWLANNetworks" x:Name="EditNetworksCheck" Grid.Row="1" Grid.Column="1" Content="Editar redes LAN / WLAN" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_ManageUsers" x:Name="ManageUsersCheck" Grid.Row="2" Content="Gestionar usuarios" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_ManagePayments" x:Name="ManageBillingCheck" Grid.Row="2" Grid.Column="1" Content="Gestionar pagos" Click="OnPermissionClick" />
+                        <CheckBox x:Uid="AddUser_ImportExportJSON" x:Name="ImportExportCheck" Grid.Row="3" Content="Importar / exportar JSON" Click="OnPermissionClick" />
                     </Grid>
                 </Border>
             </StackPanel>
@@ -153,7 +160,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE823;" FontSize="16" VerticalAlignment="Top" Foreground="{ThemeResource RpAccentBrush}" />
-                    <TextBlock
+                    <TextBlock x:Uid="AddUser_ASecureRackpulseInvite"
                         x:Name="InviteInfoText"
                         Grid.Column="1"
                         Style="{StaticResource RpCaptionTextStyle}"
@@ -166,13 +173,13 @@
 
             <!-- P3 · ORC-225: resultado de la invitación (enlace generado + copiar / correo). -->
             <StackPanel x:Name="InviteResultPanel" Spacing="12" Visibility="Collapsed">
-                <InfoBar
+                <InfoBar x:Uid="AddUser_InvitationCreated"
                     x:Name="InviteResultInfoBar"
                     IsOpen="True"
                     IsClosable="False"
                     Severity="Success"
                     Title="Invitación creada" />
-                <TextBox
+                <TextBox x:Uid="AddUser_InvitationLink"
                     x:Name="InviteLinkBox"
                     Header="Enlace de invitación"
                     IsReadOnly="True"
@@ -185,20 +192,20 @@
                     FontSize="12"
                     TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="CopyInviteLinkButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="OnCopyInviteLinkClick" AutomationProperties.Name="Copiar enlace">
+                    <Button x:Uid="AddUser_CopyLink" x:Name="CopyInviteLinkButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="OnCopyInviteLinkClick" AutomationProperties.Name="Copiar enlace">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon x:Name="CopyInviteLinkIcon" Glyph="&#xE8C8;" FontSize="13" />
-                            <TextBlock x:Name="CopyInviteLinkText" Text="Copiar enlace" />
+                            <TextBlock x:Uid="AddUser_CopyLink2" x:Name="CopyInviteLinkText" Text="Copiar enlace" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource RpSubtleButtonStyle}" Click="OnOpenMailClick" AutomationProperties.Name="Abrir correo">
+                    <Button x:Uid="AddUser_OpenEmail" Style="{StaticResource RpSubtleButtonStyle}" Click="OnOpenMailClick" AutomationProperties.Name="Abrir correo">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE715;" FontSize="13" />
-                            <TextBlock Text="Abrir correo (mailto:)" />
+                            <TextBlock x:Uid="AddUser_OpenEmailMailto" Text="Abrir correo (mailto:)" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <TextBlock
+                <TextBlock x:Uid="AddUser_YouCanCopyThe"
                     Style="{StaticResource RpCaptionTextStyle}"
                     FontSize="12"
                     TextWrapping="Wrap"

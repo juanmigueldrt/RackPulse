@@ -215,7 +215,7 @@
                 Búsqueda global (ORC-201). Es la única zona interactiva de la barra: MainWindow la declara como
                 región «Passthrough» de InputNonClientPointerSource para que no la tape la zona de arrastre.
             -->
-            <AutoSuggestBox
+            <AutoSuggestBox x:Uid="Shell_Search"
                 x:Name="GlobalSearchBox"
                 Grid.Column="2"
                 MinWidth="200"

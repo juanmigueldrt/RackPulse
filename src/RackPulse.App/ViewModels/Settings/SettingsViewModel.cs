@@ -7,6 +7,8 @@ using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Localization;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 
 namespace RackPulse.App.ViewModels.Settings;
@@ -28,7 +30,25 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IDataExchangeService _exchange;
     private readonly IInfrastructureJsonPortService? _infrastructurePort;
     private readonly IRackQueryService? _rackQuery;
+    private readonly ILocalizationService? _localization;
+    private readonly ICurrentUserService? _session;
     private bool _mapLoaded;
+    private bool _syncingLanguage;
+
+    /// <summary>
+    /// Confirmación del último cambio de idioma: cambiar de idioma recarga la página, así que el mensaje se entrega al
+    /// ViewModel nuevo (una sola vez).
+    /// </summary>
+    private static (string Message, bool IsError)? s_pendingLanguageMessage;
+
+    [ObservableProperty]
+    private int _selectedLanguageIndex;
+
+    [ObservableProperty]
+    private string _languageMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _languageMessageIsError;
 
     [ObservableProperty]
     private bool _isAppearanceTab = true;
@@ -104,13 +124,128 @@ public sealed partial class SettingsViewModel : ObservableObject
         IAppSettingsService settings,
         IDataExchangeService exchange,
         IInfrastructureJsonPortService? infrastructurePort = null,
-        IRackQueryService? rackQuery = null)
+        IRackQueryService? rackQuery = null,
+        ILocalizationService? localization = null,
+        ICurrentUserService? session = null)
     {
+        _localization = localization;
+        _session = session;
+        _syncingLanguage = true;
+        _selectedLanguageIndex = IndexOfLanguage(localization?.CurrentLanguage);
+        _syncingLanguage = false;
+        if (s_pendingLanguageMessage is { } pending)
+        {
+            s_pendingLanguageMessage = null;
+            _languageMessage = pending.Message;
+            _languageMessageIsError = pending.IsError;
+        }
+
         _theme = theme;
         _settings = settings;
         _exchange = exchange;
         _infrastructurePort = infrastructurePort;
         _rackQuery = rackQuery;
+    }
+
+    // ===== Idioma del perfil (P3 · ORC-222) =====
+
+    /// <summary>Opciones del selector, en el orden de <see cref="SupportedLanguages.All"/>.</summary>
+    public IReadOnlyList<string> LanguageOptions { get; } = SupportedLanguages.All.Select(LocalizationService.SelectorLabelOf).ToList();
+
+    /// <summary>Hay confirmación o error que mostrar.</summary>
+    public bool HasLanguageMessage => !string.IsNullOrEmpty(LanguageMessage);
+
+    /// <summary>Gravedad del InfoBar del idioma.</summary>
+    public Microsoft.UI.Xaml.Controls.InfoBarSeverity LanguageMessageSeverity => LanguageMessageIsError
+        ? Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error
+        : Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success;
+
+    /// <summary>Usuario al que se aplica el idioma («Laura Gómez · laura@…»), o el aviso de sin sesión.</summary>
+    public string LanguageProfileText => _session?.CurrentUser is { } user
+        ? $"{user.Name} · {user.Email}"
+        : Text("Language_NoSession", "Sin sesión activa: el idioma se aplica ahora pero no se guarda en ningún perfil.");
+
+    partial void OnLanguageMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasLanguageMessage));
+    }
+
+    partial void OnLanguageMessageIsErrorChanged(bool value)
+    {
+        OnPropertyChanged(nameof(LanguageMessageSeverity));
+    }
+
+    partial void OnSelectedLanguageIndexChanged(int value)
+    {
+        if (_syncingLanguage || value < 0 || value >= SupportedLanguages.All.Count)
+        {
+            return;
+        }
+
+        _ = ChangeLanguageAsync(SupportedLanguages.All[value]);
+    }
+
+    /// <summary>Aplica el idioma elegido, lo guarda en el perfil activo (con su entrada de Actividad) y confirma.</summary>
+    /// <param name="language">Código.</param>
+    /// <returns>Tarea.</returns>
+    public async Task ChangeLanguageAsync(string language)
+    {
+        if (_localization is null || string.Equals(_localization.CurrentLanguage, language, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var label = LocalizationService.SelectorLabelOf(language);
+        try
+        {
+            // El mensaje se prepara antes: aplicar el idioma recarga esta página y lo recoge el ViewModel nuevo.
+            s_pendingLanguageMessage = (string.Format(
+                CultureInfo.CurrentCulture,
+                LocalizationService.Lookup("Language_Changed", language) ?? "Idioma cambiado a {0}.",
+                label), false);
+            var result = await _localization.SetLanguageAsync(language, persistForCurrentUser: true);
+            if (!result.Succeeded)
+            {
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    LocalizationService.Lookup("Language_ChangeFailed", language) ?? "No se pudo cambiar el idioma: {0}",
+                    result.ErrorMessage);
+                s_pendingLanguageMessage = (message, true);
+                LanguageMessageIsError = true;
+                LanguageMessage = message;
+            }
+            else if (s_pendingLanguageMessage is { } pending)
+            {
+                // Si la página no se recargó (sin navegación activa), se muestra aquí mismo.
+                LanguageMessageIsError = false;
+                LanguageMessage = pending.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            s_pendingLanguageMessage = null;
+            LanguageMessageIsError = true;
+            LanguageMessage = ex.Message;
+        }
+    }
+
+    /// <summary>Descarta la confirmación (el InfoBar se cerró).</summary>
+    public void DismissLanguageMessage()
+    {
+        s_pendingLanguageMessage = null;
+        LanguageMessage = string.Empty;
+    }
+
+    private static int IndexOfLanguage(string? language)
+    {
+        var index = SupportedLanguages.All.ToList().IndexOf(SupportedLanguages.Normalize(language));
+        return index < 0 ? 0 : index;
+    }
+
+    private string Text(string key, string fallback)
+    {
+        var text = _localization?.GetString(key);
+        return string.IsNullOrEmpty(text) || text == key ? fallback : text;
     }
 
     // ===== Apariencia =====
