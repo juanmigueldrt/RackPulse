@@ -4,7 +4,9 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.Contracts;
+using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Connections;
 
 namespace RackPulse.App.Controls.Tooltip;
 
@@ -49,6 +51,7 @@ public sealed partial class PortTraceTooltip : UserControl
     private readonly TraceHopPresenter _presenter = new();
     private readonly SlotView[] _slots;
     private bool _settingFromApi;
+    private ConnectionVisualTheme _cableTheme = ConnectionVisualTheme.Dark;
     private Brush? _floatingBackground;
 
     // Estado ya aplicado a la fila de acciones (coincide con el XAML inicial: margen 0, «Cablear», sin «Liberar»).
@@ -65,10 +68,10 @@ public sealed partial class PortTraceTooltip : UserControl
 
         _slots = new[]
         {
-            new SlotView(S0Root, S0Icon, S0MissingFrame, S0ConnHost, S0ConnSolid, S0ConnDash, S0Title, S0MissingText, S0Subtitle, S0Pills, S0Pill1, S0Pill1Text, S0Pill2, S0Pill2Text, S0Pill3, S0Pill3Text, S0Poe, S0Note, S0NoteText),
-            new SlotView(S1Root, S1Icon, S1MissingFrame, S1ConnHost, S1ConnSolid, S1ConnDash, S1Title, S1MissingText, S1Subtitle, S1Pills, S1Pill1, S1Pill1Text, S1Pill2, S1Pill2Text, S1Pill3, S1Pill3Text, S1Poe, S1Note, S1NoteText),
-            new SlotView(S2Root, S2Icon, S2MissingFrame, S2ConnHost, S2ConnSolid, S2ConnDash, S2Title, S2MissingText, S2Subtitle, S2Pills, S2Pill1, S2Pill1Text, S2Pill2, S2Pill2Text, S2Pill3, S2Pill3Text, S2Poe, S2Note, S2NoteText),
-            new SlotView(S3Root, S3Icon, S3MissingFrame, S3ConnHost, S3ConnSolid, S3ConnDash, S3Title, S3MissingText, S3Subtitle, S3Pills, S3Pill1, S3Pill1Text, S3Pill2, S3Pill2Text, S3Pill3, S3Pill3Text, S3Poe, S3Note, S3NoteText),
+            new SlotView(S0Root, S0Icon, S0MissingFrame, S0ConnHost, S0ConnSolid, S0ConnDash, S0Title, S0MissingText, S0Subtitle, S0Pills, S0Pill1, S0Pill1Text, S0Pill2, S0Pill2Text, S0Pill3, S0Pill3Text, S0Poe, S0Note, S0NoteText, S0CableSolid, S0CableDash, S0Cable, S0CableChipSolid, S0CableChipDash, S0CableText),
+            new SlotView(S1Root, S1Icon, S1MissingFrame, S1ConnHost, S1ConnSolid, S1ConnDash, S1Title, S1MissingText, S1Subtitle, S1Pills, S1Pill1, S1Pill1Text, S1Pill2, S1Pill2Text, S1Pill3, S1Pill3Text, S1Poe, S1Note, S1NoteText, S1CableSolid, S1CableDash, S1Cable, S1CableChipSolid, S1CableChipDash, S1CableText),
+            new SlotView(S2Root, S2Icon, S2MissingFrame, S2ConnHost, S2ConnSolid, S2ConnDash, S2Title, S2MissingText, S2Subtitle, S2Pills, S2Pill1, S2Pill1Text, S2Pill2, S2Pill2Text, S2Pill3, S2Pill3Text, S2Poe, S2Note, S2NoteText, S2CableSolid, S2CableDash, S2Cable, S2CableChipSolid, S2CableChipDash, S2CableText),
+            new SlotView(S3Root, S3Icon, S3MissingFrame, S3ConnHost, S3ConnSolid, S3ConnDash, S3Title, S3MissingText, S3Subtitle, S3Pills, S3Pill1, S3Pill1Text, S3Pill2, S3Pill2Text, S3Pill3, S3Pill3Text, S3Poe, S3Note, S3NoteText, S3CableSolid, S3CableDash, S3Cable, S3CableChipSolid, S3CableChipDash, S3CableText),
         };
 
         // La línea discontinua sigue la altura de su celda (un único manejador compartido).
@@ -78,6 +81,9 @@ public sealed partial class PortTraceTooltip : UserControl
         }
 
         FreeNote.Text = TraceHopPresenter.FreeNoteText;
+
+        // ORC-218: los colores de cable dependen del tema (contraste ≥ 3:1): se repintan al cambiarlo.
+        ActualThemeChanged += (_, _) => Apply();
         Apply();
     }
 
@@ -150,11 +156,18 @@ public sealed partial class PortTraceTooltip : UserControl
         // La línea discontinua vive en un Canvas (tamaño deseado 0): ajustar Y2 aquí ya no cambia el alto
         // del host. Antes la Line era hija directa del Grid: Y2 = alto → el host crecía 1 px → SizeChanged →
         // bucle hasta LayoutCycleException (M2-11, ORC-173).
-        if (sender is Grid host && host.Children.Count > 1 && host.Children[1] is Canvas { Children.Count: > 0 } canvas
-            && canvas.Children[0] is Line dash)
+        if (sender is Grid host && host.Children.Count > 1 && host.Children[1] is Canvas canvas)
         {
-            dash.X1 = dash.X2 = Math.Floor(e.NewSize.Width / 2) + 0.5;
-            dash.Y2 = e.NewSize.Height;
+            // Línea de cadena incompleta (1 px) y línea del cable estructurado (2 px, ORC-218).
+            var x = Math.Floor(e.NewSize.Width / 2);
+            foreach (var child in canvas.Children)
+            {
+                if (child is Line dash)
+                {
+                    dash.X1 = dash.X2 = dash.StrokeThickness > 1 ? x : x + 0.5;
+                    dash.Y2 = e.NewSize.Height;
+                }
+            }
         }
     }
 
@@ -167,6 +180,7 @@ public sealed partial class PortTraceTooltip : UserControl
             return;
         }
 
+        _cableTheme = ConnectionBrushFactory.ThemeOf(this);
         HeaderTitle.Text = p.HeaderTitle;
         BadgeComplete.Visibility = Vis(p.Badge == TraceBadgeKind.Complete);
         BadgeUplink.Visibility = Vis(p.Badge == TraceBadgeKind.Uplink);
@@ -314,10 +328,63 @@ public sealed partial class PortTraceTooltip : UserControl
         v.Pills.Visibility = Vis(m.Pill1 is not null || m.HasPoe);
         SetPill(v.Note, v.NoteText, m.Note);
 
-        // Conector hacia el salto siguiente.
+        // Conector hacia el salto siguiente: con cable real (ORC-218) se pinta con su color y estilo
+        // (estructurado = discontinuo, latiguillo = continuo); sin él, el conector genérico de siempre.
+        var cable = m.Connector == TraceConnectorStyle.Solid ? m.Cable : null;
         v.ConnHost.Visibility = Vis(m.Connector != TraceConnectorStyle.Hidden);
-        v.ConnSolid.Visibility = Vis(m.Connector == TraceConnectorStyle.Solid);
+        v.ConnSolid.Visibility = Vis(m.Connector == TraceConnectorStyle.Solid && cable is null);
         v.ConnDash.Visibility = Vis(m.Connector == TraceConnectorStyle.Dashed);
+        ApplyCable(v, cable, m.CableText);
+    }
+
+    /// <summary>Pinta el cable real de una fila con pinceles cacheados por <see cref="ConnectionBrushFactory"/> (sin reservas en hover).</summary>
+    private void ApplyCable(SlotView v, CableVisualDto? cable, string? text)
+    {
+        if (cable is null)
+        {
+            v.CableSolid.Visibility = Visibility.Collapsed;
+            v.CableDash.Visibility = Visibility.Collapsed;
+            v.Cable.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var style = ConnectionBrushFactory.Get(cable, _cableTheme);
+        var dashed = style.IsDashed;
+        var brush = style.Brush;
+        if (dashed)
+        {
+            SetStroke(v.CableDash, brush);
+            SetStroke(v.CableChipDash, brush);
+        }
+        else
+        {
+            SetFill(v.CableSolid, brush);
+            SetFill(v.CableChipSolid, brush);
+        }
+
+        v.CableSolid.Visibility = Vis(!dashed);
+        v.CableDash.Visibility = Vis(dashed);
+        v.CableChipSolid.Visibility = Vis(!dashed);
+        v.CableChipDash.Visibility = Vis(dashed);
+        v.CableSolid.Opacity = v.CableDash.Opacity = v.Cable.Opacity = style.Opacity;
+        v.Cable.Visibility = Visibility.Visible;
+        v.CableText.Text = text ?? string.Empty;
+    }
+
+    private static void SetFill(Shape shape, Brush brush)
+    {
+        if (!ReferenceEquals(shape.Fill, brush))
+        {
+            shape.Fill = brush;
+        }
+    }
+
+    private static void SetStroke(Shape shape, Brush brush)
+    {
+        if (!ReferenceEquals(shape.Stroke, brush))
+        {
+            shape.Stroke = brush;
+        }
     }
 
     private Geometry? GetIcon(int slot, TraceIconKind kind)
@@ -414,5 +481,11 @@ public sealed partial class PortTraceTooltip : UserControl
         TextBlock Pill3Text,
         Border Poe,
         Border Note,
-        TextBlock NoteText);
+        TextBlock NoteText,
+        Rectangle CableSolid,
+        Line CableDash,
+        StackPanel Cable,
+        Rectangle CableChipSolid,
+        Line CableChipDash,
+        TextBlock CableText);
 }

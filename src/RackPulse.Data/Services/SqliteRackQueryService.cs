@@ -1,6 +1,7 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Validation;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Repositories;
 
@@ -53,10 +54,68 @@ public sealed class SqliteRackQueryService : IRackQueryService
     /// <inheritdoc />
     public async Task<RackDetailDto?> GetRackAsync(RackId id, CancellationToken ct = default)
     {
-        var rack = await _racks.GetWithDevicesAsync(id.Value, RackFace.Front, ct).ConfigureAwait(false);
-        return rack is null
-            ? null
-            : new RackDetailDto(new RackId(rack.Id), rack.Name, rack.Location, rack.HeightU, rack.Devices.Select(d => ToDeviceDto(d)).ToArray());
+        var rackTask = _racks.GetWithDevicesAsync(id.Value, RackFace.Front, ct);
+        var cablesTask = _connections.GetRackPortCablesAsync(id.Value, ct);
+        await Task.WhenAll(rackTask, cablesTask).ConfigureAwait(false);
+        var rack = rackTask.Result;
+        if (rack is null) return null;
+
+        var cables = PortCables.Build(cablesTask.Result);
+        return new RackDetailDto(
+            new RackId(rack.Id),
+            rack.Name,
+            rack.Location,
+            rack.HeightU,
+            rack.Devices.Select(d => ToDeviceDto(d, cables: cables)).ToArray());
+    }
+
+    /// <summary>
+    /// Cable que se pinta en cada puerto del rack (ORC-218): la conexión propia del puerto (latiguillo antes que
+    /// estructurado) o, si no tiene, la de su gemelo trasero (regleta del patch panel, cableado estructurado).
+    /// </summary>
+    internal sealed class PortCables
+    {
+        private readonly Dictionary<Guid, PortCableLink> _byPort = new();
+        private readonly Dictionary<(Guid DeviceId, int Number), PortCableLink> _byBackPort = new();
+
+        public static PortCables Build(IReadOnlyList<PortCableLink> links)
+        {
+            var result = new PortCables();
+            foreach (var link in links)
+            {
+                if (!result._byPort.TryGetValue(link.PortId, out var current) || Rank(link) < Rank(current))
+                {
+                    result._byPort[link.PortId] = link;
+                }
+
+                if (link.Face == RackFace.Back)
+                {
+                    result._byBackPort.TryAdd((link.DeviceId, link.PortNumber), link);
+                }
+            }
+
+            return result;
+        }
+
+        public CableVisualDto? For(PortEntity port)
+        {
+            if (_byPort.TryGetValue(port.Id, out var own) || (port.Face == RackFace.Front && _byBackPort.TryGetValue((port.DeviceId, port.Number), out own)))
+            {
+                return new CableVisualDto(
+                    own.Kind switch
+                    {
+                        ConnectionKind.StructuredCabling => TopologyConnectionKind.StructuredCabling,
+                        ConnectionKind.UserDrop => TopologyConnectionKind.UserDrop,
+                        _ => TopologyConnectionKind.PatchCable,
+                    },
+                    own.Color,
+                    SqliteSiteQueryService.ToCableStatus(own.Status));
+            }
+
+            return null;
+        }
+
+        private static int Rank(PortCableLink link) => link.Kind == ConnectionKind.StructuredCabling ? 1 : 0;
     }
 
     /// <inheritdoc />
@@ -99,14 +158,15 @@ public sealed class SqliteRackQueryService : IRackQueryService
     /// <param name="d">Equipo.</param>
     /// <param name="positionU">Posición alternativa, o nulo para la del equipo.</param>
     /// <returns>El DTO.</returns>
-    internal static RackDeviceDto ToDeviceDto(DeviceEntity d, int? positionU = null) => new(
+    /// <param name="cables">Cables por puerto (ORC-218), o nulo para no pintar cables.</param>
+    internal static RackDeviceDto ToDeviceDto(DeviceEntity d, int? positionU = null, PortCables? cables = null) => new(
         new DeviceId(d.Id),
         d.Name,
         d.Kind,
         d.Model,
         positionU ?? d.PositionU,
         d.HeightU,
-        d.Ports.Select(ToPortDto).ToArray(),
+        d.Ports.Select(p => cables is null ? ToPortDto(p) : ToPortDto(p) with { Cable = cables.For(p) }).ToArray(),
         DeviceInventory.ToDto(d));
 
     /// <summary>Convierte un puerto al DTO de la UI.</summary>

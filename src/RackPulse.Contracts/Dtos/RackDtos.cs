@@ -59,6 +59,10 @@ public sealed record RackDeviceDto(
 /// <param name="PoE">Indica si el puerto suministra alimentación PoE.</param>
 /// <param name="Row">Fila del puerto en la rejilla del frontal; la fila 0 es la superior.</param>
 /// <param name="Column">Columna del puerto en la rejilla del frontal.</param>
+/// <param name="Cable">
+/// Cable que llega al puerto para pintarlo en el chasis (P2 · ORC-218): el latiguillo/conexión propia del puerto o,
+/// en un patch panel sin latiguillo, el cableado estructurado de su regleta trasera; nulo si no hay ninguno.
+/// </param>
 public sealed record PortDto(
     PortId Id,
     int Number,
@@ -68,4 +72,5 @@ public sealed record PortDto(
     string? VlanLabel,
     bool PoE,
     int Row,
-    int Column);
+    int Column,
+    CableVisualDto? Cable = null);

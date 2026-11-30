@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Core.Connections;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
@@ -300,13 +301,36 @@ public sealed partial class PortWiringDialog : ContentDialog
     private CableAttributes BuildAttributes()
     {
         var status = (StatusCombo.SelectedItem as ComboBoxItem)?.Tag as string == "planned" ? CableStatus.Planned : CableStatus.Active;
-        var color = ColorCombo.SelectedItem as string ?? ColorCombo.Text;
         return new CableAttributes(
             string.IsNullOrWhiteSpace(CableLabelBox.Text) ? null : CableLabelBox.Text.Trim(),
             CategoryCombo.SelectedItem as string,
             double.IsNaN(LengthBox.Value) ? null : LengthBox.Value,
-            string.IsNullOrWhiteSpace(color) ? null : color.Trim(),
+            NormalizedColor(out _),
             status);
+    }
+
+    /// <summary>
+    /// Color a guardar en <c>ConnectionEntity.Color</c> (ORC-218): los nombres de la lista («Azul», «Rojo»…) se guardan
+    /// tal cual; un hex se normaliza a <c>#AARRGGBB</c> con <see cref="ConnectionVisualHelper.TryNormalizeColor"/>.
+    /// </summary>
+    /// <param name="valid">Falso si se escribió algo que no es un color reconocible.</param>
+    /// <returns>Color a guardar, o nulo si está vacío o no es válido.</returns>
+    private string? NormalizedColor(out bool valid)
+    {
+        var text = (ColorCombo.SelectedItem as string ?? ColorCombo.Text)?.Trim();
+        valid = true;
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        if (!ConnectionVisualHelper.TryNormalizeColor(text, out var normalized) || normalized is null)
+        {
+            valid = false;
+            return null;
+        }
+
+        return text.StartsWith('#') ? normalized : text;
     }
 
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
@@ -316,6 +340,14 @@ public sealed partial class PortWiringDialog : ContentDialog
         {
             args.Cancel = true;
             CommandFeedback.ShowError(ErrorBar, "Elige un destino para la conexión.");
+            return;
+        }
+
+        NormalizedColor(out var colorValid);
+        if (!colorValid)
+        {
+            args.Cancel = true;
+            CommandFeedback.ShowError(ErrorBar, "Color no reconocido: elige uno de la lista o escribe #RRGGBB.");
             return;
         }
 

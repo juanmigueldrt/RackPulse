@@ -39,6 +39,10 @@ public sealed record OutletPlacementDto(
 /// <param name="Label">Etiqueta del cable.</param>
 /// <param name="Category">Categoría del cable.</param>
 /// <param name="ColorTokenKey">Clave del token de color (por VLAN), o nulo.</param>
+/// <param name="Cable">
+/// Conexión de cableado estructurado que representa el tendido (tipo, <c>ConnectionEntity.Color</c> y estado,
+/// P2 · ORC-218), o nulo si no hay conexión registrada para su roseta (se pinta como estructurado sin color).
+/// </param>
 public sealed record CableRunDto(
     CableRunId Id,
     PortId? FromPort,
@@ -47,7 +51,8 @@ public sealed record CableRunDto(
     CableBendOrder FirstBend,
     string Label,
     string Category = "Cat6A",
-    string? ColorTokenKey = null);
+    string? ColorTokenKey = null,
+    CableVisualDto? Cable = null);
 
 /// <summary>Plano completo de una planta, listo para pintarse.</summary>
 /// <param name="FloorId">Identificador de la planta.</param>

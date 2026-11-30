@@ -1,5 +1,7 @@
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Validation;
 
 namespace RackPulse.Core.Traceability;
 
@@ -25,7 +27,9 @@ public static class PortTraceDtoBuilder
         var hops = new TraceHopDto[result.Nodes.Count];
         for (var i = 0; i < hops.Length; i++)
         {
-            hops[i] = HopOf(result, i);
+            var hop = HopOf(result, i);
+            // Edges[i - 1] une Nodes[i - 1] con Nodes[i]: es el cable que «llega» a este salto (ORC-218).
+            hops[i] = i > 0 && i - 1 < result.Edges.Count ? hop with { IncomingCable = CableOf(result.Edges[i - 1]) } : hop;
         }
 
         var (patchPanelPortId, patchedDevicePortId) = PatchPartners(result);
@@ -56,6 +60,24 @@ public static class PortTraceDtoBuilder
         if (queried.IsPatchPanel && edge.FaceAt(queried.Key) != TraceFace.Front) return null;
         if (result.Nodes[neighbourIndex] is not PortGraphNode partner) return null;
         return partner.IsPatchPanel ? (partner.PortId, null) : (null, partner.PortId);
+    }
+
+    /// <summary>Tipo, color y estado de una arista, para pintar el cable en el tooltip.</summary>
+    /// <param name="edge">Arista.</param>
+    /// <returns>Datos visuales del cable.</returns>
+    public static CableVisualDto CableOf(GraphEdge edge)
+    {
+        ArgumentNullException.ThrowIfNull(edge);
+        var kind = edge.Kind switch
+        {
+            TraceEdgeKind.StructuredCabling => TopologyConnectionKind.StructuredCabling,
+            TraceEdgeKind.UserDrop => TopologyConnectionKind.UserDrop,
+            _ => TopologyConnectionKind.PatchCable,
+        };
+        var status = edge.CableStatus != CableStatus.Active
+            ? edge.CableStatus
+            : edge.State == TraceEdgeState.LinkDown ? CableStatus.Faulty : CableStatus.Active;
+        return new CableVisualDto(kind, edge.Color, status);
     }
 
     private static TraceHopDto HopOf(TraceResolutionResult result, int i) => result.Nodes[i] switch

@@ -130,7 +130,12 @@
                     <Canvas IsHitTestVisible="False">
                         <Line x:Name="S0ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                        <!-- ORC-218: cable real (color de ConnectionEntity.Color) en estructurado = discontinuo -->
+                        <Line x:Name="S0CableDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="2"
+                          StrokeDashArray="2,1" Visibility="Collapsed" />
                     </Canvas>
+                    <!-- ORC-218: cable real en latiguillo = continuo -->
+                    <Rectangle x:Name="S0CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -166,6 +171,16 @@
                         <TextBlock x:Name="S0NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
+                    <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
+                    <StackPanel x:Name="S0Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Grid Width="18" Height="6" VerticalAlignment="Center">
+                            <Rectangle x:Name="S0CableChipSolid" Height="2" VerticalAlignment="Center" />
+                            <Line x:Name="S0CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
+                                  StrokeDashArray="2,1" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="S0CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
 
@@ -201,7 +216,12 @@
                     <Canvas IsHitTestVisible="False">
                         <Line x:Name="S1ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                        <!-- ORC-218: cable real (color de ConnectionEntity.Color) en estructurado = discontinuo -->
+                        <Line x:Name="S1CableDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="2"
+                          StrokeDashArray="2,1" Visibility="Collapsed" />
                     </Canvas>
+                    <!-- ORC-218: cable real en latiguillo = continuo -->
+                    <Rectangle x:Name="S1CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -237,6 +257,16 @@
                         <TextBlock x:Name="S1NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
+                    <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
+                    <StackPanel x:Name="S1Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Grid Width="18" Height="6" VerticalAlignment="Center">
+                            <Rectangle x:Name="S1CableChipSolid" Height="2" VerticalAlignment="Center" />
+                            <Line x:Name="S1CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
+                                  StrokeDashArray="2,1" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="S1CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
 
@@ -272,7 +302,12 @@
                     <Canvas IsHitTestVisible="False">
                         <Line x:Name="S2ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                        <!-- ORC-218: cable real (color de ConnectionEntity.Color) en estructurado = discontinuo -->
+                        <Line x:Name="S2CableDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="2"
+                          StrokeDashArray="2,1" Visibility="Collapsed" />
                     </Canvas>
+                    <!-- ORC-218: cable real en latiguillo = continuo -->
+                    <Rectangle x:Name="S2CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -308,6 +343,16 @@
                         <TextBlock x:Name="S2NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
+                    <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
+                    <StackPanel x:Name="S2Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Grid Width="18" Height="6" VerticalAlignment="Center">
+                            <Rectangle x:Name="S2CableChipSolid" Height="2" VerticalAlignment="Center" />
+                            <Line x:Name="S2CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
+                                  StrokeDashArray="2,1" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="S2CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
 
@@ -343,7 +388,12 @@
                     <Canvas IsHitTestVisible="False">
                         <Line x:Name="S3ConnDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="1"
                           StrokeDashArray="3,2" Stroke="{ThemeResource RpPoeBrush}" Visibility="Collapsed" />
+                        <!-- ORC-218: cable real (color de ConnectionEntity.Color) en estructurado = discontinuo -->
+                        <Line x:Name="S3CableDash" X1="10" X2="10" Y1="0" Y2="0" StrokeThickness="2"
+                          StrokeDashArray="2,1" Visibility="Collapsed" />
                     </Canvas>
+                    <!-- ORC-218: cable real en latiguillo = continuo -->
+                    <Rectangle x:Name="S3CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
                 <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
@@ -379,6 +429,16 @@
                         <TextBlock x:Name="S3NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
+                    <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
+                    <StackPanel x:Name="S3Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                        <Grid Width="18" Height="6" VerticalAlignment="Center">
+                            <Rectangle x:Name="S3CableChipSolid" Height="2" VerticalAlignment="Center" />
+                            <Line x:Name="S3CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
+                                  StrokeDashArray="2,1" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBlock x:Name="S3CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
 

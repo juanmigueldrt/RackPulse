@@ -12,6 +12,7 @@ using RackPulse.App.Controls.Ports;
 using RackPulse.App.Diagnostics;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Connections;
 using Windows.Foundation;
 
 namespace RackPulse.App.Controls.Chassis;
@@ -82,6 +83,10 @@ public abstract partial class ChassisBase : Canvas
     private SolidColorBrush? labelBrush;
     private SolidColorBrush? labelHighlightBrush;
     private CompositionEllipseGeometry? poeGeometry;
+
+    // ORC-218: un pincel de composición por estilo de cable distinto (tipo + color + estado), compartido por
+    // todos los puertos del chasis; el cambio de tema solo reescribe su Color.
+    private readonly Dictionary<CableVisualDto, CompositionColorBrush> cableBrushes = new();
     private PortHitCell? hoverCell;
     private Rect cellsBounds = Rect.Empty;
     private bool needsRebuild = true;
@@ -304,6 +309,13 @@ public abstract partial class ChassisBase : Canvas
             poe.Clip = compositor.CreateGeometricClip(PoeGeometry);
         }
 
+        if (port.Cable is { } cable)
+        {
+            // Marca de cable en la franja exterior del lado del conector (el número queda al otro lado).
+            var markY = labelAbove ? (float)footprint.Height - inset : 0;
+            AddCableMark(children, cable, bodyX, markY, bodyW, inset);
+        }
+
         var label = CreateLabel(layer, port.Number, x + bodyX, y + labelY, bodyW, labelH);
         var visuals = new PortSpriteVisuals(root, outline, led, null, null, footprint.Width, footprint.Height);
         Register(layer, port, x, y, footprint.Width, footprint.Height, visuals, label);
@@ -328,9 +340,53 @@ public abstract partial class ChassisBase : Canvas
         var mark = Sprite(children, b.Poe, (float)g.ConnectorLeft, (float)g.MarkTop, (float)g.ConnectorWidth, (float)g.MarkHeight);
         mark.IsVisible = false;
 
+        if (port.Cable is { } cable)
+        {
+            // Marca de cable sobre el borde superior del conector (1 px en el panel compacto).
+            var markHeight = g.ConnectorHeight >= 8 ? 2f : 1f;
+            AddCableMark(children, cable, (float)g.ConnectorLeft, (float)g.ConnectorTop, (float)g.ConnectorWidth, markHeight);
+        }
+
         var label = CreateLabel(layer, port.Number, x + g.Chrome, y + g.Chrome, g.Width - (2 * g.Chrome), g.LabelHeight);
         var visuals = new PortSpriteVisuals(root, Array.Empty<SpriteVisual>(), null, connector, mark, g.Width, g.Height);
         Register(layer, port, x, y, g.Width, g.Height, visuals, label);
+    }
+
+    /// <summary>
+    /// Marca del cable conectado al puerto (P2 · ORC-218): color real de <c>ConnectionEntity.Color</c> (o fallback por
+    /// tipo/estado, con contraste ajustado al tema por <see cref="ConnectionVisualHelper"/>), continua para latiguillos
+    /// y discontinua (segmentos con el patrón <see cref="ConnectionVisualHelper.StructuredDashArray"/>) para cableado
+    /// estructurado. Se crea al construir el frontal; el hover no la toca.
+    /// </summary>
+    private void AddCableMark(VisualCollection children, CableVisualDto cable, float x, float y, float width, float height)
+    {
+        var style = ConnectionBrushFactory.Get(cable, ConnectionBrushFactory.ThemeOf(Palette.Theme));
+        var brush = CableBrush(cable, style);
+        var opacity = (float)style.Opacity;
+        if (!style.IsDashed)
+        {
+            Sprite(children, brush, x, y, width, height).Opacity = opacity;
+            return;
+        }
+
+        var pattern = style.Style.DashArray;
+        var dash = (float)(pattern.Count > 0 ? pattern[0] : 4) * height;
+        var gap = (float)(pattern.Count > 1 ? pattern[1] : 2) * height;
+        for (var offset = 0f; offset < width; offset += dash + gap)
+        {
+            Sprite(children, brush, x + offset, y, Math.Min(dash, width - offset), height).Opacity = opacity;
+        }
+    }
+
+    private CompositionColorBrush CableBrush(CableVisualDto cable, ConnectionBrushStyle style)
+    {
+        if (!cableBrushes.TryGetValue(cable, out var brush))
+        {
+            brush = compositor.CreateColorBrush(style.Color);
+            cableBrushes[cable] = brush;
+        }
+
+        return brush;
     }
 
     /// <summary>
@@ -790,6 +846,19 @@ public abstract partial class ChassisBase : Canvas
         foreach (var apply in themeAppliers)
         {
             apply(palette);
+        }
+
+        if (cableBrushes.Count > 0)
+        {
+            var theme = ConnectionBrushFactory.ThemeOf(palette.Theme);
+            foreach (var (cable, brush) in cableBrushes)
+            {
+                var color = ConnectionBrushFactory.Get(cable, theme).Color;
+                if (brush.Color != color)
+                {
+                    brush.Color = color;
+                }
+            }
         }
 
         PerfProbe.End("chassis.theme", probe);

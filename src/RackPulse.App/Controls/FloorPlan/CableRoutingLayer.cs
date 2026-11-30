@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Validation;
+using RackPulse.Core.Connections;
 using Windows.Foundation;
 using Windows.System;
 
@@ -143,7 +145,8 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
         _emphasized = ids is null ? null : new HashSet<CableRunId>(ids);
         foreach (var (id, line) in _lines)
         {
-            line.Opacity = _emphasized is null || _emphasized.Contains(id) ? 1 : DimmedOpacity;
+            var baseOpacity = line.Tag is double o ? o : 1;
+            line.Opacity = (_emphasized is null || _emphasized.Contains(id) ? 1 : DimmedOpacity) * baseOpacity;
         }
     }
 
@@ -323,15 +326,18 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
         _lines.Clear();
         foreach (var run in _runs)
         {
+            var (stroke, dashes, baseOpacity) = StyleFor(run);
             var line = new Polyline
             {
-                Stroke = BrushFor(run),
+                Stroke = stroke,
+                StrokeDashArray = dashes,
                 StrokeThickness = OrthogonalCableRouter.StrokeWidth,
                 StrokeLineJoin = PenLineJoin.Miter,
                 StrokeMiterLimit = 2,
                 Points = ToPoints(run.Vertices),
-                Opacity = _emphasized is null || _emphasized.Contains(run.Id) ? 1 : DimmedOpacity,
+                Opacity = (_emphasized is null || _emphasized.Contains(run.Id) ? 1 : DimmedOpacity) * baseOpacity,
                 IsHitTestVisible = false,
+                Tag = baseOpacity,
             };
             _lines[run.Id] = line;
             _runCanvas.Children.Add(line);
@@ -464,8 +470,25 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
         return points;
     }
 
-    /// <summary>Color por token (<see cref="CableRunDto.ColorTokenKey"/>) o, si falta, por categoría. Sin hex.</summary>
-    private Brush BrushFor(CableRunDto run)
+    /// <summary>
+    /// Estilo de un tendido (P2 · ORC-218): el tendido del plano es cableado estructurado → trazo discontinuo
+    /// (salvo que su conexión diga otro tipo: latiguillo → continuo). Color: el de <c>ConnectionEntity.Color</c>
+    /// si es válido (con contraste ajustado al tema por <see cref="ConnectionVisualHelper"/>); si no, el token
+    /// del tendido (VLAN) o la categoría; sin nada de eso, el fallback por tipo/estado del helper.
+    /// </summary>
+    private (Brush Stroke, DoubleCollection? Dashes, double Opacity) StyleFor(CableRunDto run)
+    {
+        var cable = run.Cable ?? new CableVisualDto(TopologyConnectionKind.StructuredCabling, null);
+        var style = ConnectionBrushFactory.Get(cable, ConnectionBrushFactory.ThemeOf(Palette.Theme));
+        var dashes = ConnectionBrushFactory.CreateDashArray(style.Style); // una colección por forma (no se comparten)
+        Brush stroke = style.Style.ColorSource == ConnectionColorSource.Explicit || style.Style.IsFaulty
+            ? style.Brush
+            : LegacyBrushFor(run) ?? style.Brush;
+        return (stroke, dashes, style.Opacity);
+    }
+
+    /// <summary>Color por token (<see cref="CableRunDto.ColorTokenKey"/>) o, si falta, por categoría conocida; nulo si no hay pista.</summary>
+    private Brush? LegacyBrushFor(CableRunDto run)
     {
         var palette = Palette;
         var byToken = run.ColorTokenKey switch
@@ -491,7 +514,7 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
             "Cat6" => palette.LinkUp,
             "Cat5e" => palette.TextSecondary,
             "Cat7" => palette.Poe,
-            _ => palette.Accent,
+            _ => null,
         };
     }
 

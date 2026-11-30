@@ -319,6 +319,16 @@
                                 <Rectangle Width="12" Height="9" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Stroke="{ThemeResource RpAccentBrush}" StrokeThickness="2" />
                                 <TextBlock Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
                             </StackPanel>
+                            <!-- ORC-218: estilo del cable (el color es el de la conexión). -->
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Rectangle Width="12" Height="2" VerticalAlignment="Center" Fill="{ThemeResource RpTextSecondaryBrush}" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Latiguillo (continuo)" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Line X1="0" X2="12" Y1="1" Y2="1" Width="12" Height="2" VerticalAlignment="Center"
+                                      StrokeThickness="2" StrokeDashArray="2,1" Stroke="{ThemeResource RpTextSecondaryBrush}" />
+                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="Estructurado (discontinuo)" />
+                            </StackPanel>
                         </VariableSizedWrapGrid>
                     </Border>
                 </Grid>

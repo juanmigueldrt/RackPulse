@@ -1,5 +1,6 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Validation;
 
 namespace RackPulse.App.Controls.Tooltip;
 
@@ -105,6 +106,15 @@ public sealed class TraceSlotModel
     /// <summary>Conector hacia la fila siguiente.</summary>
     public TraceConnectorStyle Connector { get; internal set; }
 
+    /// <summary>
+    /// Cable real que une esta fila con la siguiente (tipo, <c>ConnectionEntity.Color</c> y estado, ORC-218), o nulo.
+    /// Con valor, el conector se pinta con su color y estilo (estructurado discontinuo, latiguillo continuo).
+    /// </summary>
+    public CableVisualDto? Cable { get; internal set; }
+
+    /// <summary>Etiqueta del cable hacia la fila siguiente («↓ Latiguillo · continuo»…), o nulo.</summary>
+    public string? CableText { get; internal set; }
+
     internal void Reset()
     {
         IsVisible = false;
@@ -116,6 +126,8 @@ public sealed class TraceSlotModel
         Note = null;
         Icon = TraceIconKind.None;
         Connector = TraceConnectorStyle.Hidden;
+        Cable = null;
+        CableText = null;
     }
 }
 
@@ -229,6 +241,7 @@ public sealed class TraceHopPresenter
             Fill(_slots[0], hops[0]);
             Fill(_slots[1], hops[1]);
             _slots[0].Connector = TraceConnectorStyle.Solid;
+            SetCable(_slots[0], hops[1].IncomingCable);
             Badge = TraceBadgeKind.Uplink;
             BadgeText = "Uplink SFP+";
             return;
@@ -275,6 +288,10 @@ public sealed class TraceHopPresenter
             }
 
             a.Connector = a.IsMissing || b.IsMissing ? TraceConnectorStyle.Dashed : TraceConnectorStyle.Solid;
+            if (a.Connector == TraceConnectorStyle.Solid)
+            {
+                SetCable(a, _placed[i + 1]?.IncomingCable);
+            }
         }
 
         switch (trace.Completeness)
@@ -299,6 +316,27 @@ public sealed class TraceHopPresenter
                 WarningText = trace.WarningMessage ?? MissingEndpointText;
                 break;
         }
+    }
+
+    /// <summary>Etiqueta del cable cableado estructurado (trazo discontinuo).</summary>
+    public const string StructuredCableText = "↓ Estructurado · discontinuo";
+
+    /// <summary>Etiqueta del latiguillo (trazo continuo).</summary>
+    public const string PatchCableText = "↓ Latiguillo · continuo";
+
+    /// <summary>Etiqueta del latiguillo de usuario (trazo continuo).</summary>
+    public const string UserDropCableText = "↓ Latiguillo usuario · continuo";
+
+    private static void SetCable(TraceSlotModel model, CableVisualDto? cable)
+    {
+        model.Cable = cable;
+        model.CableText = cable?.Kind switch
+        {
+            null => null,
+            TopologyConnectionKind.StructuredCabling => StructuredCableText,
+            TopologyConnectionKind.UserDrop => UserDropCableText,
+            _ => PatchCableText,
+        };
     }
 
     private static void Fill(TraceSlotModel model, TraceHopDto hop)

@@ -338,7 +338,9 @@ public sealed class SqliteMigrationsAndRepositoriesTests
             var a = (await sqlite.GetRackAsync(summary.Id))!;
             Assert.Equal((e.Id, e.Name, e.HeightU), (a.Id, a.Name, a.HeightU));
             Assert.Equal(e.Devices.Select(d => (d.Id, d.Name, d.Kind, d.PositionU, d.HeightU)), a.Devices.Select(d => (d.Id, d.Name, d.Kind, d.PositionU, d.HeightU)));
-            Assert.Equal(e.Devices.SelectMany(d => d.Ports), a.Devices.SelectMany(d => d.Ports));
+            // ORC-218: SQLite proyecta además el cable de cada puerto (el mock de red no lo modela): se compara el resto.
+            Assert.Equal(e.Devices.SelectMany(d => d.Ports), a.Devices.SelectMany(d => d.Ports).Select(p => p with { Cable = null }));
+            Assert.Contains(a.Devices.SelectMany(d => d.Ports), p => p.Cable is not null);
         }
 
         Assert.Null(await sqlite.GetRackAsync(new RackId(Guid.NewGuid())));

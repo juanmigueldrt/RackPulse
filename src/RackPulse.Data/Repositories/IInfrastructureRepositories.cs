@@ -28,6 +28,16 @@ public sealed record PortDetail(PortEntity Port, Guid RackId, string RackName, s
 /// <param name="EndpointName">Nombre del equipo final, o nulo.</param>
 public sealed record OutletLink(Guid OutletId, Guid? PanelPortId, string? PanelName, int? PanelPortNumber, Guid? EndpointId, string? EndpointName);
 
+/// <summary>Extremo de conexión en un puerto de un rack, con lo necesario para pintar el cable (ORC-218).</summary>
+/// <param name="PortId">Puerto.</param>
+/// <param name="DeviceId">Equipo del puerto.</param>
+/// <param name="PortNumber">Número del puerto.</param>
+/// <param name="Face">Cara del puerto.</param>
+/// <param name="Kind">Tipo de conexión.</param>
+/// <param name="Color">Color guardado, o nulo.</param>
+/// <param name="Status">Estado de la conexión.</param>
+public sealed record PortCableLink(Guid PortId, Guid DeviceId, int PortNumber, RackFace Face, ConnectionKind Kind, string? Color, ConnectionStatus Status);
+
 /// <summary>Racks (agregado raíz de la infraestructura física).</summary>
 public interface IRackRepository
 {
@@ -159,6 +169,9 @@ public interface IConnectionRepository
 
     /// <summary>Panel y equipo final de cada roseta conectada, en dos consultas con proyección.</summary>
     Task<IReadOnlyDictionary<Guid, OutletLink>> GetOutletLinksAsync(CancellationToken ct = default);
+
+    /// <summary>Extremos de conexión en puertos (de ambas caras) de los equipos de un rack, en una consulta con proyección.</summary>
+    Task<IReadOnlyList<PortCableLink>> GetRackPortCablesAsync(Guid rackId, CancellationToken ct = default);
 
     /// <summary>Inserta una conexión (los índices únicos impiden dos cables en un mismo extremo).</summary>
     Task AddAsync(ConnectionEntity connection, CancellationToken ct = default);

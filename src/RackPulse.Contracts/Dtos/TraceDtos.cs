@@ -5,11 +5,13 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="Title">Título principal del salto.</param>
 /// <param name="Subtitle">Subtítulo opcional del salto, o nulo.</param>
 /// <param name="Details">Líneas de detalle adicionales del salto.</param>
+/// <param name="IncomingCable">Cable que une el salto anterior con este (tipo, color y estado, P2 · ORC-218), o nulo.</param>
 public sealed record TraceHopDto(
     TraceHopKind Kind,
     string Title,
     string? Subtitle,
-    IReadOnlyList<string> Details);
+    IReadOnlyList<string> Details,
+    CableVisualDto? IncomingCable = null);
 
 /// <summary>Traza física completa de un puerto, lista para pintarse sin deducciones.</summary>
 /// <param name="PortId">Identificador del puerto trazado.</param>

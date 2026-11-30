@@ -202,6 +202,26 @@ public static class ConnectionVisualHelper
         return Resolve(connection.Kind, connection.Color, connection.Status, theme);
     }
 
+    /// <summary>Resuelve el estilo visual de un cable ya proyectado para la UI (rack, traza o plano).</summary>
+    /// <param name="cable">Datos visuales del cable.</param>
+    /// <param name="theme">Tema.</param>
+    /// <returns>Estilo resuelto.</returns>
+    public static ConnectionVisualStyle Resolve(RackPulse.Contracts.Dtos.CableVisualDto cable, ConnectionVisualTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(cable);
+        return Resolve(cable.Kind, cable.Color, cable.Status, theme);
+    }
+
+    /// <summary>Etiqueta corta del estilo de línea («Latiguillo · continuo» / «Estructurado · discontinuo»).</summary>
+    /// <param name="kind">Tipo de conexión.</param>
+    /// <returns>Etiqueta legible.</returns>
+    public static string KindLabel(TopologyConnectionKind kind) => kind switch
+    {
+        TopologyConnectionKind.StructuredCabling => "Estructurado",
+        TopologyConnectionKind.UserDrop => "Latiguillo usuario",
+        _ => "Latiguillo",
+    };
+
     /// <summary>Contraste WCAG de un color (compuesto sobre el fondo si es translúcido) contra el fondo del tema.</summary>
     /// <param name="color">Color válido.</param>
     /// <param name="theme">Tema.</param>

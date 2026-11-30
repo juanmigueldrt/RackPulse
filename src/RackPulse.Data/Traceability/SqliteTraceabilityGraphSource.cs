@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
@@ -84,6 +85,7 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
                 c.Status,
                 c.Category,
                 c.Label,
+                c.Color,
             })
             .ToListAsync(ct).ConfigureAwait(false);
 
@@ -177,7 +179,9 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
                 c.Status == ConnectionStatus.Faulty ? TraceEdgeState.LinkDown : TraceEdgeState.Unknown,
                 c.Category,
                 c.Label,
-                runId));
+                runId,
+                c.Color,
+                c.Status == ConnectionStatus.Faulty ? CableStatus.Faulty : CableStatus.Active));
         }
 
         return new TraceabilityGraphSnapshot(nodes, edges, SourceRevision: nodes.Count + ((long)edges.Count << 32));

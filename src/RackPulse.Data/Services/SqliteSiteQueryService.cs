@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Validation;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 using RackPulse.Data.Entities;
@@ -89,6 +91,22 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             .ToListAsync(ct).ConfigureAwait(false);
         var runs = await db.CableRuns.Where(r => r.FloorId == floorId).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
 
+        // ORC-218: el tendido se pinta con el tipo/color/estado de la conexión estructurada de su roseta.
+        var runOutlets = runs.Where(r => r.ToOutletId != null).Select(r => r.ToOutletId!.Value).Distinct().ToList();
+        var cableByOutlet = new Dictionary<Guid, CableVisualDto>();
+        if (runOutlets.Count > 0)
+        {
+            var structured = await db.Connections
+                .Where(c => c.Kind == ConnectionKind.StructuredCabling && c.ToOutletId != null && runOutlets.Contains(c.ToOutletId.Value))
+                .OrderBy(c => c.Id)
+                .Select(c => new { OutletId = c.ToOutletId!.Value, c.Color, c.Status })
+                .ToListAsync(ct).ConfigureAwait(false);
+            foreach (var c in structured)
+            {
+                cableByOutlet.TryAdd(c.OutletId, new CableVisualDto(TopologyConnectionKind.StructuredCabling, c.Color, ToCableStatus(c.Status)));
+            }
+        }
+
         var f = floor.Floor;
         return new FloorPlanDto(
             new FloorId(f.Id),
@@ -105,7 +123,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             outlets.OrderBy(o => o.Code, StringComparer.Ordinal)
                 .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName))
                 .ToArray(),
-            runs.Select(ToDto).ToArray(),
+            runs.Select(r => ToDto(r) with { Cable = r.ToOutletId is { } o ? cableByOutlet.GetValueOrDefault(o) : null }).ToArray(),
             PlanImageOf(f),
             rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null);
     }
@@ -123,6 +141,14 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     /// <summary>Habitación → DTO.</summary>
     internal static RoomDto ToDto(RoomEntity r)
         => new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline), r.ShapeKind, r.IsDefault);
+
+    /// <summary>Estado de conexión persistido → estado del contrato.</summary>
+    internal static CableStatus ToCableStatus(ConnectionStatus status) => status switch
+    {
+        ConnectionStatus.Planned => CableStatus.Planned,
+        ConnectionStatus.Faulty => CableStatus.Faulty,
+        _ => CableStatus.Active,
+    };
 
     /// <summary>Tendido → DTO.</summary>
     internal static CableRunDto ToDto(CableRunEntity r) => new(

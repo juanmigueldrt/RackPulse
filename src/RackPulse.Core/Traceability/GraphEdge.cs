@@ -13,6 +13,8 @@ namespace RackPulse.Core.Traceability;
 /// <param name="CableCategory">Tipo/categoría de cable (Cat6, Cat6A, OM4...), o nulo.</param>
 /// <param name="Label">Etiqueta física del cable, o nulo.</param>
 /// <param name="CableRunId">Tendido del plano asociado, o nulo.</param>
+/// <param name="Color">Color del cable (<c>ConnectionEntity.Color</c>, P2 · ORC-218), o nulo.</param>
+/// <param name="CableStatus">Estado persistido del cable (Activo/Planificado/Avería), para su estilo visual.</param>
 public sealed record GraphEdge(
     TraceEdgeId Id,
     TraceEdgeKind Kind,
@@ -23,7 +25,9 @@ public sealed record GraphEdge(
     TraceEdgeState State = TraceEdgeState.Unknown,
     string? CableCategory = null,
     string? Label = null,
-    CableRunId? CableRunId = null)
+    CableRunId? CableRunId = null,
+    string? Color = null,
+    RackPulse.Contracts.Commands.CableStatus CableStatus = RackPulse.Contracts.Commands.CableStatus.Active)
 {
     /// <summary>Indica si la arista toca el nodo indicado.</summary>
     /// <param name="key">Nodo.</param>

@@ -57,6 +57,24 @@ public sealed class ConnectionRepository : IConnectionRepository
         }, ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<PortCableLink>> GetRackPortCablesAsync(Guid rackId, CancellationToken ct = default)
+        => _factory.ReadAsync<IReadOnlyList<PortCableLink>>(async (db, token) =>
+        {
+            var from = await db.Connections
+                .Where(c => c.FromPortId != null && c.FromPort!.Device!.RackId == rackId)
+                .OrderBy(c => c.Id)
+                .Select(c => new PortCableLink(c.FromPortId!.Value, c.FromPort!.DeviceId, c.FromPort.Number, c.FromPort.Face, c.Kind, c.Color, c.Status))
+                .ToListAsync(token).ConfigureAwait(false);
+            var to = await db.Connections
+                .Where(c => c.ToPortId != null && c.ToPort!.Device!.RackId == rackId)
+                .OrderBy(c => c.Id)
+                .Select(c => new PortCableLink(c.ToPortId!.Value, c.ToPort!.DeviceId, c.ToPort.Number, c.ToPort.Face, c.Kind, c.Color, c.Status))
+                .ToListAsync(token).ConfigureAwait(false);
+            from.AddRange(to);
+            return from;
+        }, ct);
+
+    /// <inheritdoc />
     public Task AddAsync(ConnectionEntity connection, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
