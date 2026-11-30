@@ -59,18 +59,50 @@ internal static class InfrastructureImportAnalyzer
         var incoming = read.Package;
         if (incoming is null)
         {
-            return new InfrastructureImportAnalysis(
-                new InfrastructureImportSummaryDto
-                {
-                    SourceFormat = read.SourceFormat,
-                    SchemaVersion = read.SchemaVersion,
-                    Mode = mode,
-                    FormatErrors = errors,
-                },
-                null,
-                new InfrastructureExistingKeys());
+            return UnreadableAnalysis(read, mode, errors);
         }
 
+        CheckMode(incoming, mode, errors);
+
+        // --- Estado final proyectado (orden de secciones = orden de «Changes» y de los errores).
+        var changes = new List<InfrastructureEntityChangeDto>();
+        var state = ProjectedState.Create(current, incoming, mode == InfrastructureImportMode.ReplaceAll, errors, changes);
+
+        CheckEmptyIds(incoming, errors);
+
+        // --- Referencias rotas sobre el estado proyectado.
+        CheckHierarchyReferences(state, errors);
+        CheckInventoryReferences(state, errors);
+        CheckCablingReferences(state, errors);
+
+        // --- Restricciones únicas de SQLite (evitan que la transacción falle a mitad).
+        CheckUniqueConstraints(state, errors);
+
+        // --- Validación topológica del estado proyectado (antes de tocar SQLite).
+        var snapshot = BuildSnapshot(state.Racks.Values, state.Devices.Values, state.Ports.Values, state.Outlets.Values, state.Endpoints.Values, state.Connections.Values);
+        var validation = new TopologyValidator(snapshot).ValidateSnapshot();
+
+        TruncateErrors(errors);
+
+        var summary = BuildSummary(read, incoming, mode, changes, errors, validation);
+        return new InfrastructureImportAnalysis(summary, incoming, state.Existing);
+    }
+
+    /// <summary>Documento ilegible: solo errores de formato, sin cambios ni claves existentes.</summary>
+    private static InfrastructureImportAnalysis UnreadableAnalysis(InfrastructurePackageReadResult read, InfrastructureImportMode mode, List<string> errors)
+        => new(
+            new InfrastructureImportSummaryDto
+            {
+                SourceFormat = read.SourceFormat,
+                SchemaVersion = read.SchemaVersion,
+                Mode = mode,
+                FormatErrors = errors,
+            },
+            null,
+            new InfrastructureExistingKeys());
+
+    private static void CheckMode(InfrastructureExportPackage incoming, InfrastructureImportMode mode, List<string> errors)
+    {
         if (!Enum.IsDefined(mode))
         {
             errors.Add($"Modo de importación «{mode}» no válido.");
@@ -80,101 +112,108 @@ internal static class InfrastructureImportAnalyzer
         {
             errors.Add("«Reemplazar toda la infraestructura» solo admite un backup completo: este archivo contiene un único rack. Usa «Combinar y sobrescribir».");
         }
+    }
 
-        var replace = mode == InfrastructureImportMode.ReplaceAll;
-        var changes = new List<InfrastructureEntityChangeDto>();
+    /// <summary>Locales → plantas → habitaciones, plantillas, redes y racks.</summary>
+    private static void CheckHierarchyReferences(ProjectedState s, List<string> errors)
+    {
+        foreach (var f in s.Floors.Values) Ref(errors, s.Sites.ContainsKey(f.SiteId), $"La planta «{f.Name}» referencia un local inexistente ({f.SiteId}).");
+        foreach (var r in s.Rooms.Values) Ref(errors, s.Floors.ContainsKey(r.FloorId), $"La habitación «{r.Name}» referencia una planta inexistente ({r.FloorId}).");
+        foreach (var tp in s.TemplatePorts.Values) Ref(errors, s.Templates.ContainsKey(tp.TemplateId), $"Un puerto de plantilla referencia una plantilla inexistente ({tp.TemplateId}).");
+        foreach (var w in s.Wlans.Values) Ref(errors, s.Networks.ContainsKey(w.NetworkId), $"La WLAN «{w.Ssid}» referencia una red inexistente ({w.NetworkId}).");
+        foreach (var r in s.Racks.Values) RefOpt(errors, r.FloorId, s.Floors, $"El rack «{r.Name}» referencia una planta inexistente");
+    }
 
-        var sites = Project("Locales", current.Sites, incoming.Sites, x => x.Id, replace, errors, changes, out var exSites);
-        var floors = Project("Plantas", current.Floors, incoming.Floors, x => x.Id, replace, errors, changes, out var exFloors);
-        var rooms = Project("Habitaciones", current.Rooms, incoming.Rooms, x => x.Id, replace, errors, changes, out var exRooms);
-        var templates = Project("Plantillas de librería", current.DeviceTemplates, incoming.DeviceTemplates, x => x.Id, replace, errors, changes, out var exTemplates);
-        var templatePorts = Project("Puertos de plantilla", current.TemplatePorts, incoming.TemplatePorts, x => (x.TemplateId, x.Face, x.Number), replace, errors, changes, out var exTemplatePorts);
-        var networks = Project("Redes", current.Networks, incoming.Networks, x => x.Id, replace, errors, changes, out var exNetworks);
-        var wlans = Project("WLAN", current.Wlans, incoming.Wlans, x => x.Id, replace, errors, changes, out var exWlans);
-        var racks = Project("Racks", current.Racks, incoming.Racks, x => x.Id, replace, errors, changes, out var exRacks);
-        var devices = Project("Equipos", current.Devices, incoming.Devices, x => x.Id, replace, errors, changes, out var exDevices);
-        var ports = Project("Puertos", current.Ports, incoming.Ports, x => x.Id, replace, errors, changes, out var exPorts);
-        var outlets = Project("Rosetas", current.Outlets, incoming.Outlets, x => x.Id, replace, errors, changes, out var exOutlets);
-        var endpoints = Project("Equipos finales", current.Endpoints, incoming.Endpoints, x => x.Id, replace, errors, changes, out var exEndpoints);
-        var connections = Project("Conexiones", current.Connections, incoming.Connections, x => x.Id, replace, errors, changes, out var exConnections);
-        var cables = Project("Cables de plano", current.FloorPlanCables, incoming.FloorPlanCables, x => x.Id, replace, errors, changes, out var exCables);
-        var assignments = Project("Asignaciones de red", current.PortAssignments, incoming.PortAssignments, x => x.Id, replace, errors, changes, out var exAssignments);
-
-        CheckEmptyIds(incoming, errors);
-
-        // --- Referencias rotas sobre el estado proyectado.
-        foreach (var f in floors.Values) Ref(errors, sites.ContainsKey(f.SiteId), $"La planta «{f.Name}» referencia un local inexistente ({f.SiteId}).");
-        foreach (var r in rooms.Values) Ref(errors, floors.ContainsKey(r.FloorId), $"La habitación «{r.Name}» referencia una planta inexistente ({r.FloorId}).");
-        foreach (var tp in templatePorts.Values) Ref(errors, templates.ContainsKey(tp.TemplateId), $"Un puerto de plantilla referencia una plantilla inexistente ({tp.TemplateId}).");
-        foreach (var w in wlans.Values) Ref(errors, networks.ContainsKey(w.NetworkId), $"La WLAN «{w.Ssid}» referencia una red inexistente ({w.NetworkId}).");
-        foreach (var r in racks.Values) RefOpt(errors, r.FloorId, floors, $"El rack «{r.Name}» referencia una planta inexistente");
-        foreach (var d in devices.Values)
+    /// <summary>Equipos, puertos y rosetas.</summary>
+    private static void CheckInventoryReferences(ProjectedState s, List<string> errors)
+    {
+        foreach (var d in s.Devices.Values)
         {
-            Ref(errors, racks.ContainsKey(d.RackId), $"El equipo «{d.Name}» referencia un rack inexistente ({d.RackId}).");
-            RefOpt(errors, d.TemplateId, templates, $"El equipo «{d.Name}» referencia una plantilla inexistente");
+            Ref(errors, s.Racks.ContainsKey(d.RackId), $"El equipo «{d.Name}» referencia un rack inexistente ({d.RackId}).");
+            RefOpt(errors, d.TemplateId, s.Templates, $"El equipo «{d.Name}» referencia una plantilla inexistente");
         }
 
-        foreach (var p in ports.Values) Ref(errors, devices.ContainsKey(p.DeviceId), $"El puerto {p.Number.ToString(CultureInfo.InvariantCulture)} ({p.Id}) referencia un equipo inexistente ({p.DeviceId}).");
-        foreach (var o in outlets.Values)
+        foreach (var p in s.Ports.Values) Ref(errors, s.Devices.ContainsKey(p.DeviceId), $"El puerto {p.Number.ToString(CultureInfo.InvariantCulture)} ({p.Id}) referencia un equipo inexistente ({p.DeviceId}).");
+        foreach (var o in s.Outlets.Values)
         {
-            RefOpt(errors, o.FloorId, floors, $"La roseta «{o.Code}» referencia una planta inexistente");
-            RefOpt(errors, o.RoomId, rooms, $"La roseta «{o.Code}» referencia una habitación inexistente");
+            RefOpt(errors, o.FloorId, s.Floors, $"La roseta «{o.Code}» referencia una planta inexistente");
+            RefOpt(errors, o.RoomId, s.Rooms, $"La roseta «{o.Code}» referencia una habitación inexistente");
         }
+    }
 
-        foreach (var c in connections.Values)
+    /// <summary>Conexiones, cables de plano y asignaciones de red.</summary>
+    private static void CheckCablingReferences(ProjectedState s, List<string> errors)
+    {
+        foreach (var c in s.Connections.Values)
         {
             var who = $"La conexión {c.Id}";
-            RefOpt(errors, c.FromPortId, ports, $"{who} referencia un puerto de origen inexistente");
-            RefOpt(errors, c.ToPortId, ports, $"{who} referencia un puerto de destino inexistente");
-            RefOpt(errors, c.FromOutletId, outlets, $"{who} referencia una roseta de origen inexistente");
-            RefOpt(errors, c.ToOutletId, outlets, $"{who} referencia una roseta de destino inexistente");
-            RefOpt(errors, c.ToEndpointId, endpoints, $"{who} referencia un equipo final inexistente");
+            RefOpt(errors, c.FromPortId, s.Ports, $"{who} referencia un puerto de origen inexistente");
+            RefOpt(errors, c.ToPortId, s.Ports, $"{who} referencia un puerto de destino inexistente");
+            RefOpt(errors, c.FromOutletId, s.Outlets, $"{who} referencia una roseta de origen inexistente");
+            RefOpt(errors, c.ToOutletId, s.Outlets, $"{who} referencia una roseta de destino inexistente");
+            RefOpt(errors, c.ToEndpointId, s.Endpoints, $"{who} referencia un equipo final inexistente");
         }
 
-        foreach (var cr in cables.Values)
+        foreach (var cr in s.Cables.Values)
         {
-            Ref(errors, floors.ContainsKey(cr.FloorId), $"El cable de plano «{cr.Label}» referencia una planta inexistente ({cr.FloorId}).");
-            RefOpt(errors, cr.FromPortId, ports, $"El cable de plano «{cr.Label}» referencia un puerto inexistente");
-            RefOpt(errors, cr.ToOutletId, outlets, $"El cable de plano «{cr.Label}» referencia una roseta inexistente");
+            Ref(errors, s.Floors.ContainsKey(cr.FloorId), $"El cable de plano «{cr.Label}» referencia una planta inexistente ({cr.FloorId}).");
+            RefOpt(errors, cr.FromPortId, s.Ports, $"El cable de plano «{cr.Label}» referencia un puerto inexistente");
+            RefOpt(errors, cr.ToOutletId, s.Outlets, $"El cable de plano «{cr.Label}» referencia una roseta inexistente");
         }
 
-        foreach (var a in assignments.Values)
+        foreach (var a in s.Assignments.Values)
         {
-            Ref(errors, floors.ContainsKey(a.FloorId), $"La asignación de red «{a.Label}» referencia una planta inexistente ({a.FloorId}).");
-            Ref(errors, networks.ContainsKey(a.NetworkId), $"La asignación de red «{a.Label}» referencia una red inexistente ({a.NetworkId}).");
-            RefOpt(errors, a.PortId, ports, $"La asignación de red «{a.Label}» referencia un puerto inexistente");
-            RefOpt(errors, a.OutletId, outlets, $"La asignación de red «{a.Label}» referencia una roseta inexistente");
+            Ref(errors, s.Floors.ContainsKey(a.FloorId), $"La asignación de red «{a.Label}» referencia una planta inexistente ({a.FloorId}).");
+            Ref(errors, s.Networks.ContainsKey(a.NetworkId), $"La asignación de red «{a.Label}» referencia una red inexistente ({a.NetworkId}).");
+            RefOpt(errors, a.PortId, s.Ports, $"La asignación de red «{a.Label}» referencia un puerto inexistente");
+            RefOpt(errors, a.OutletId, s.Outlets, $"La asignación de red «{a.Label}» referencia una roseta inexistente");
         }
+    }
 
-        // --- Restricciones únicas de SQLite (evitan que la transacción falle a mitad).
-        Unique(errors, "Locales", sites.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
-        Unique(errors, "Plantas", floors.Values, x => (x.SiteId, x.Level), x => x.Id, k => $"nivel {k.Level} del local {k.SiteId}");
-        Unique(errors, "Habitaciones", rooms.Values, x => (x.FloorId, x.Name), x => x.Id, k => $"nombre «{k.Name}» en la planta {k.FloorId}");
-        Unique(errors, "Plantillas de librería", templates.Values, x => (x.Vendor, x.Model), x => x.Id, k => $"«{k.Vendor} {k.Model}»");
-        Unique(errors, "Redes", networks.Values.Where(x => x.VlanTag is not null), x => x.VlanTag!.Value, x => x.Id, k => $"VLAN {k}");
-        Unique(errors, "WLAN", wlans.Values, x => x.Ssid, x => x.Id, k => $"SSID «{k}»");
-        Unique(errors, "Racks", racks.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
-        Unique(errors, "Equipos", devices.Values, x => (x.RackId, x.Name), x => x.Id, k => $"nombre «{k.Name}» en el rack {RackName(racks, k.RackId)}");
-        Unique(errors, "Puertos", ports.Values, x => (x.DeviceId, x.Face, x.Number), x => x.Id, k => $"puerto {k.Face} {k.Number} del equipo {DeviceName(devices, k.DeviceId)}");
-        Unique(errors, "Rosetas", outlets.Values, x => x.Code, x => x.Id, k => $"código «{k}»");
-        Unique(errors, "Equipos finales", endpoints.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
-        Unique(errors, "Conexiones", connections.Values.Where(x => x.FromPortId is not null), x => x.FromPortId!.Value, x => x.Id, k => $"puerto de origen {k}");
-        Unique(errors, "Conexiones", connections.Values.Where(x => x.ToPortId is not null), x => x.ToPortId!.Value, x => x.Id, k => $"puerto de destino {k}");
-        Unique(errors, "Conexiones", connections.Values.Where(x => x.FromOutletId is not null), x => x.FromOutletId!.Value, x => x.Id, k => $"roseta de origen {k}");
-        Unique(errors, "Conexiones", connections.Values.Where(x => x.ToOutletId is not null), x => x.ToOutletId!.Value, x => x.Id, k => $"roseta de destino {k}");
-        Unique(errors, "Conexiones", connections.Values.Where(x => x.ToEndpointId is not null), x => x.ToEndpointId!.Value, x => x.Id, k => $"equipo final {k}");
+    private static void CheckUniqueConstraints(ProjectedState s, List<string> errors)
+    {
+        Unique(errors, "Locales", s.Sites.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
+        Unique(errors, "Plantas", s.Floors.Values, x => (x.SiteId, x.Level), x => x.Id, k => $"nivel {k.Level} del local {k.SiteId}");
+        Unique(errors, "Habitaciones", s.Rooms.Values, x => (x.FloorId, x.Name), x => x.Id, k => $"nombre «{k.Name}» en la planta {k.FloorId}");
+        Unique(errors, "Plantillas de librería", s.Templates.Values, x => (x.Vendor, x.Model), x => x.Id, k => $"«{k.Vendor} {k.Model}»");
+        Unique(errors, "Redes", s.Networks.Values.Where(x => x.VlanTag is not null), x => x.VlanTag!.Value, x => x.Id, k => $"VLAN {k}");
+        Unique(errors, "WLAN", s.Wlans.Values, x => x.Ssid, x => x.Id, k => $"SSID «{k}»");
+        Unique(errors, "Racks", s.Racks.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
+        Unique(errors, "Equipos", s.Devices.Values, x => (x.RackId, x.Name), x => x.Id, k => $"nombre «{k.Name}» en el rack {RackName(s.Racks, k.RackId)}");
+        Unique(errors, "Puertos", s.Ports.Values, x => (x.DeviceId, x.Face, x.Number), x => x.Id, k => $"puerto {k.Face} {k.Number} del equipo {DeviceName(s.Devices, k.DeviceId)}");
+        Unique(errors, "Rosetas", s.Outlets.Values, x => x.Code, x => x.Id, k => $"código «{k}»");
+        Unique(errors, "Equipos finales", s.Endpoints.Values, x => x.Name, x => x.Id, k => $"nombre «{k}»");
+        CheckUniqueConnectionEnds(s.Connections.Values, errors);
+    }
 
-        // --- Validación topológica del estado proyectado (antes de tocar SQLite).
-        var snapshot = BuildSnapshot(racks.Values, devices.Values, ports.Values, outlets.Values, endpoints.Values, connections.Values);
-        var validation = new TopologyValidator(snapshot).ValidateSnapshot();
+    /// <summary>Cada extremo (puerto, roseta o equipo final) admite una sola conexión por sentido.</summary>
+    private static void CheckUniqueConnectionEnds(IEnumerable<ConnectionExportDto> connections, List<string> errors)
+    {
+        Unique(errors, "Conexiones", connections.Where(x => x.FromPortId is not null), x => x.FromPortId!.Value, x => x.Id, k => $"puerto de origen {k}");
+        Unique(errors, "Conexiones", connections.Where(x => x.ToPortId is not null), x => x.ToPortId!.Value, x => x.Id, k => $"puerto de destino {k}");
+        Unique(errors, "Conexiones", connections.Where(x => x.FromOutletId is not null), x => x.FromOutletId!.Value, x => x.Id, k => $"roseta de origen {k}");
+        Unique(errors, "Conexiones", connections.Where(x => x.ToOutletId is not null), x => x.ToOutletId!.Value, x => x.Id, k => $"roseta de destino {k}");
+        Unique(errors, "Conexiones", connections.Where(x => x.ToEndpointId is not null), x => x.ToEndpointId!.Value, x => x.Id, k => $"equipo final {k}");
+    }
 
-        if (errors.Count > MaxFormatErrors)
-        {
-            var extra = errors.Count - MaxFormatErrors;
-            errors.RemoveRange(MaxFormatErrors, extra);
-            errors.Add(string.Create(CultureInfo.InvariantCulture, $"… y {extra} error(es) más."));
-        }
+    /// <summary>Limita la lista a <see cref="MaxFormatErrors"/> entradas más una línea con el número omitido.</summary>
+    private static void TruncateErrors(List<string> errors)
+    {
+        if (errors.Count <= MaxFormatErrors) return;
 
+        var extra = errors.Count - MaxFormatErrors;
+        errors.RemoveRange(MaxFormatErrors, extra);
+        errors.Add(string.Create(CultureInfo.InvariantCulture, $"… y {extra} error(es) más."));
+    }
+
+    private static InfrastructureImportSummaryDto BuildSummary(
+        InfrastructurePackageReadResult read,
+        InfrastructureExportPackage incoming,
+        InfrastructureImportMode mode,
+        List<InfrastructureEntityChangeDto> changes,
+        List<string> errors,
+        TopologyValidationResult validation)
+    {
         InfrastructureEntityChangeDto Row(string label) => changes.First(c => c.Entity == label);
         var rackRow = Row("Racks");
         var deviceRow = Row("Equipos");
@@ -183,7 +222,7 @@ internal static class InfrastructureImportAnalyzer
         var endpointRow = Row("Equipos finales");
         var connectionRow = Row("Conexiones");
 
-        var summary = new InfrastructureImportSummaryDto
+        return new InfrastructureImportSummaryDto
         {
             SourceFormat = read.SourceFormat,
             SchemaVersion = read.SchemaVersion,
@@ -208,15 +247,67 @@ internal static class InfrastructureImportAnalyzer
             FormatErrors = errors,
             Validation = validation,
         };
+    }
 
-        var existing = new InfrastructureExistingKeys
+    /// <summary>
+    /// Estado final proyectado por sección (BD + paquete, o solo paquete en «Reemplazar») y claves ya existentes en BD.
+    /// </summary>
+    private sealed class ProjectedState
+    {
+        public required Dictionary<Guid, SiteExportDto> Sites { get; init; }
+        public required Dictionary<Guid, FloorExportDto> Floors { get; init; }
+        public required Dictionary<Guid, RoomExportDto> Rooms { get; init; }
+        public required Dictionary<Guid, DeviceTemplateExportDto> Templates { get; init; }
+        public required Dictionary<(Guid TemplateId, RackFace Face, int Number), TemplatePortExportDto> TemplatePorts { get; init; }
+        public required Dictionary<Guid, NetworkExportDto> Networks { get; init; }
+        public required Dictionary<Guid, WlanExportDto> Wlans { get; init; }
+        public required Dictionary<Guid, RackExportDto> Racks { get; init; }
+        public required Dictionary<Guid, DeviceExportDto> Devices { get; init; }
+        public required Dictionary<Guid, PortExportDto> Ports { get; init; }
+        public required Dictionary<Guid, OutletExportDto> Outlets { get; init; }
+        public required Dictionary<Guid, EndpointExportDto> Endpoints { get; init; }
+        public required Dictionary<Guid, ConnectionExportDto> Connections { get; init; }
+        public required Dictionary<Guid, CableRunExportDto> Cables { get; init; }
+        public required Dictionary<Guid, PortAssignmentExportDto> Assignments { get; init; }
+        public required InfrastructureExistingKeys Existing { get; init; }
+
+        /// <summary>Proyecta todas las secciones en el orden canónico (añade una fila de cambios por sección).</summary>
+        public static ProjectedState Create(
+            InfrastructureExportPackage current,
+            InfrastructureExportPackage incoming,
+            bool replace,
+            List<string> errors,
+            List<InfrastructureEntityChangeDto> changes)
         {
-            Sites = exSites, Floors = exFloors, Rooms = exRooms, DeviceTemplates = exTemplates, TemplatePorts = exTemplatePorts,
-            Networks = exNetworks, Wlans = exWlans, Racks = exRacks, Devices = exDevices, Ports = exPorts, Outlets = exOutlets,
-            Endpoints = exEndpoints, Connections = exConnections, FloorPlanCables = exCables, PortAssignments = exAssignments,
-        };
+            var sites = Project("Locales", current.Sites, incoming.Sites, x => x.Id, replace, errors, changes, out var exSites);
+            var floors = Project("Plantas", current.Floors, incoming.Floors, x => x.Id, replace, errors, changes, out var exFloors);
+            var rooms = Project("Habitaciones", current.Rooms, incoming.Rooms, x => x.Id, replace, errors, changes, out var exRooms);
+            var templates = Project("Plantillas de librería", current.DeviceTemplates, incoming.DeviceTemplates, x => x.Id, replace, errors, changes, out var exTemplates);
+            var templatePorts = Project("Puertos de plantilla", current.TemplatePorts, incoming.TemplatePorts, x => (x.TemplateId, x.Face, x.Number), replace, errors, changes, out var exTemplatePorts);
+            var networks = Project("Redes", current.Networks, incoming.Networks, x => x.Id, replace, errors, changes, out var exNetworks);
+            var wlans = Project("WLAN", current.Wlans, incoming.Wlans, x => x.Id, replace, errors, changes, out var exWlans);
+            var racks = Project("Racks", current.Racks, incoming.Racks, x => x.Id, replace, errors, changes, out var exRacks);
+            var devices = Project("Equipos", current.Devices, incoming.Devices, x => x.Id, replace, errors, changes, out var exDevices);
+            var ports = Project("Puertos", current.Ports, incoming.Ports, x => x.Id, replace, errors, changes, out var exPorts);
+            var outlets = Project("Rosetas", current.Outlets, incoming.Outlets, x => x.Id, replace, errors, changes, out var exOutlets);
+            var endpoints = Project("Equipos finales", current.Endpoints, incoming.Endpoints, x => x.Id, replace, errors, changes, out var exEndpoints);
+            var connections = Project("Conexiones", current.Connections, incoming.Connections, x => x.Id, replace, errors, changes, out var exConnections);
+            var cables = Project("Cables de plano", current.FloorPlanCables, incoming.FloorPlanCables, x => x.Id, replace, errors, changes, out var exCables);
+            var assignments = Project("Asignaciones de red", current.PortAssignments, incoming.PortAssignments, x => x.Id, replace, errors, changes, out var exAssignments);
 
-        return new InfrastructureImportAnalysis(summary, incoming, existing);
+            return new ProjectedState
+            {
+                Sites = sites, Floors = floors, Rooms = rooms, Templates = templates, TemplatePorts = templatePorts,
+                Networks = networks, Wlans = wlans, Racks = racks, Devices = devices, Ports = ports, Outlets = outlets,
+                Endpoints = endpoints, Connections = connections, Cables = cables, Assignments = assignments,
+                Existing = new InfrastructureExistingKeys
+                {
+                    Sites = exSites, Floors = exFloors, Rooms = exRooms, DeviceTemplates = exTemplates, TemplatePorts = exTemplatePorts,
+                    Networks = exNetworks, Wlans = exWlans, Racks = exRacks, Devices = exDevices, Ports = exPorts, Outlets = exOutlets,
+                    Endpoints = exEndpoints, Connections = exConnections, FloorPlanCables = exCables, PortAssignments = exAssignments,
+                },
+            };
+        }
     }
 
     /// <summary>Construye el snapshot de validación con el mismo criterio que <c>SqliteTopologyValidationSource</c>.</summary>

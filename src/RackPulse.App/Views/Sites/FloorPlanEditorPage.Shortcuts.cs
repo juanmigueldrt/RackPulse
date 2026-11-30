@@ -1,8 +1,10 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
+using RackPulse.Contracts;
 using RackPulse.Core.Canvas;
 using Windows.System;
 
@@ -20,79 +22,59 @@ public sealed partial class FloorPlanEditorPage
     /// <param name="shortcut">Atajo.</param>
     /// <param name="isRepeat">Autorrepetición de la tecla.</param>
     /// <returns>Verdadero si el atajo se consumió.</returns>
-    internal bool HandleShortcut(EditorShortcut shortcut, bool isRepeat)
+    internal bool HandleShortcut(EditorShortcut shortcut, bool isRepeat) => shortcut switch
     {
-        switch (shortcut)
+        EditorShortcut.SelectTool => RunShortcut(isRepeat || IsPointerGestureInProgress, () =>
         {
-            case EditorShortcut.SelectTool:
-                if (!isRepeat && !IsPointerGestureInProgress)
-                {
-                    SetHandMode(false);
-                    ApplyTool(FloorPlanEditorTool.Select);
-                }
+            SetHandMode(false);
+            ApplyTool(FloorPlanEditorTool.Select);
+        }),
+        EditorShortcut.HandTool => RunShortcut(isRepeat, ActivateHandTool),
+        EditorShortcut.Undo => HandleUndoShortcut(isRepeat),
+        EditorShortcut.Redo => RunShortcut(isRepeat || IsStrokeActive, () => _ = RedoAsync()),
 
-                return true;
+        // ORC-237: Ctrl+D duplica, Ctrl+C copia y Ctrl+V pega salas (nunca la DEFAULT; con EditRacks).
+        EditorShortcut.Duplicate when CanUseRoomClipboardShortcuts => RunShortcut(isRepeat, () => _ = DuplicateSelectedRoomsAsync()),
+        EditorShortcut.Copy when CanUseRoomClipboardShortcuts => RunShortcut(isRepeat, CopySelectedRooms),
+        EditorShortcut.Paste when CanUseRoomClipboardShortcuts => RunShortcut(isRepeat, () => _ = PasteRoomsAsync()),
+        _ => false,
+    };
 
-            case EditorShortcut.HandTool:
-                if (!isRepeat)
-                {
-                    ActivateHandTool();
-                }
+    /// <summary>Los atajos de portapapeles de salas no actúan con una herramienta de salas ni durante la calibración.</summary>
+    private bool CanUseRoomClipboardShortcuts => !RoomToolActive && !_calibration.IsActive;
 
-                return true;
-
-            case EditorShortcut.Undo:
-                if (_cables.Tool.IsRouting)
-                {
-                    _cables.Tool.UndoLastVertex(); // no tocar el historial global en mitad de un trazo
-                }
-                else if (_roomDrawing.IsDrawingInProgress)
-                {
-                    _roomDrawing.UndoLastVertex();
-                }
-                else if (!isRepeat)
-                {
-                    _ = UndoAsync();
-                }
-
-                return true;
-
-            case EditorShortcut.Redo:
-                if (!isRepeat && !IsStrokeActive)
-                {
-                    _ = RedoAsync();
-                }
-
-                return true;
-
-            // ORC-237: Ctrl+D duplica, Ctrl+C copia y Ctrl+V pega salas (nunca la DEFAULT; con EditRacks).
-            case EditorShortcut.Duplicate when !RoomToolActive && !_calibration.IsActive:
-                if (!isRepeat)
-                {
-                    _ = DuplicateSelectedRoomsAsync();
-                }
-
-                return true;
-
-            case EditorShortcut.Copy when !RoomToolActive && !_calibration.IsActive:
-                if (!isRepeat)
-                {
-                    CopySelectedRooms();
-                }
-
-                return true;
-
-            case EditorShortcut.Paste when !RoomToolActive && !_calibration.IsActive:
-                if (!isRepeat)
-                {
-                    _ = PasteRoomsAsync();
-                }
-
-                return true;
-
-            default:
-                return false;
+    /// <summary>Ejecuta <paramref name="action"/> salvo que <paramref name="skip"/>; el atajo se consume en ambos casos.</summary>
+    private static bool RunShortcut(bool skip, Action action)
+    {
+        if (!skip)
+        {
+            action();
         }
+
+        return true;
+    }
+
+    /// <summary>Ctrl+Z: en mitad de un trazo (cable o polígono) quita su último vértice; si no, deshace en el historial.</summary>
+    private bool HandleUndoShortcut(bool isRepeat)
+    {
+        if (_cables.Tool.IsRouting)
+        {
+            _cables.Tool.UndoLastVertex(); // no tocar el historial global en mitad de un trazo
+            return true;
+        }
+
+        if (_roomDrawing.IsDrawingInProgress)
+        {
+            _roomDrawing.UndoLastVertex();
+            return true;
+        }
+
+        if (!isRepeat)
+        {
+            _ = UndoAsync();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -235,10 +217,9 @@ public sealed partial class FloorPlanEditorPage
 
     private async Task<PlanHistoryResult> StepHistoryAsync(bool undo)
     {
-        var nothing = new PlanHistoryResult(PlanHistoryOutcome.Nothing, string.Empty);
         if (_roomBusy || !_canEditPlan || ViewModel.Plan is not { } plan || IsStrokeActive)
         {
-            return nothing;
+            return new PlanHistoryResult(PlanHistoryOutcome.Nothing, string.Empty);
         }
 
         _roomBusy = true;
@@ -247,33 +228,7 @@ public sealed partial class FloorPlanEditorPage
             _roomRotation.ClearPreview();
             _roomResize.ClearPreview();
             var result = undo ? await ViewModel.UndoAsync() : await ViewModel.RedoAsync();
-            switch (result.Outcome)
-            {
-                case PlanHistoryOutcome.Applied:
-                    await ReloadKeepingViewAsync(plan.FloorId);
-                    UpdateRotatePanel();
-                    ShowStructure(
-                        InfoBarSeverity.Success,
-                        undo ? UiText.Get("FloorPlanEditor_UndoDoneTitle", "Deshecho") : UiText.Get("FloorPlanEditor_RedoDoneTitle", "Rehecho"),
-                        result.Description);
-                    break;
-
-                case PlanHistoryOutcome.Conflict:
-                    await ReloadKeepingViewAsync(plan.FloorId);
-                    ShowStructure(
-                        InfoBarSeverity.Warning,
-                        UiText.Get("FloorPlanEditor_UndoConflictTitle", "Historial descartado"),
-                        UiText.Get("FloorPlanEditor_UndoConflict", "El plano cambió fuera del historial (otra sesión o una acción no rastreada): no se puede deshacer ni rehacer."));
-                    break;
-
-                case PlanHistoryOutcome.Failed:
-                    ShowStructure(
-                        InfoBarSeverity.Error,
-                        undo ? UiText.Get("FloorPlanEditor_UndoFailedTitle", "No se pudo deshacer") : UiText.Get("FloorPlanEditor_RedoFailedTitle", "No se pudo rehacer"),
-                        result.Message ?? result.Description);
-                    break;
-            }
-
+            await ShowHistoryOutcomeAsync(undo, result, plan.FloorId);
             return result;
         }
         catch (Exception ex)
@@ -289,4 +244,149 @@ public sealed partial class FloorPlanEditorPage
             PlanFocusHost.Focus(FocusState.Programmatic);
         }
     }
+
+    /// <summary>Recarga (si procede) e informa del resultado de Deshacer / Rehacer.</summary>
+    private async Task ShowHistoryOutcomeAsync(bool undo, PlanHistoryResult result, FloorId floorId)
+    {
+        switch (result.Outcome)
+        {
+            case PlanHistoryOutcome.Applied:
+                await ReloadKeepingViewAsync(floorId);
+                UpdateRotatePanel();
+                ShowStructure(
+                    InfoBarSeverity.Success,
+                    undo ? UiText.Get("FloorPlanEditor_UndoDoneTitle", "Deshecho") : UiText.Get("FloorPlanEditor_RedoDoneTitle", "Rehecho"),
+                    result.Description);
+                return;
+
+            case PlanHistoryOutcome.Conflict:
+                await ReloadKeepingViewAsync(floorId);
+                ShowStructure(
+                    InfoBarSeverity.Warning,
+                    UiText.Get("FloorPlanEditor_UndoConflictTitle", "Historial descartado"),
+                    UiText.Get("FloorPlanEditor_UndoConflict", "El plano cambió fuera del historial (otra sesión o una acción no rastreada): no se puede deshacer ni rehacer."));
+                return;
+
+            case PlanHistoryOutcome.Failed:
+                ShowStructure(
+                    InfoBarSeverity.Error,
+                    undo ? UiText.Get("FloorPlanEditor_UndoFailedTitle", "No se pudo deshacer") : UiText.Get("FloorPlanEditor_RedoFailedTitle", "No se pudo rehacer"),
+                    result.Message ?? result.Description);
+                return;
+        }
+    }
+
+    // ===================== Teclado del lienzo (movido desde FloorPlanEditorPage.xaml.cs) =====================
+
+    /// <summary>Teclas del trazado (Espacio, Retroceso, Esc, Supr, R) enrutadas a las capas del lienzo.
+    /// ORC-230B: si ninguna capa consume Espacio, mantenerlo activa el pan temporal del lienzo infinito.</summary>
+    private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        // ORC-238: nada de atajos mientras se escribe en un campo o hay un diálogo / menú / flyout abierto.
+        if (EditorKeyboardGuard.ShouldSuppress(XamlRoot))
+        {
+            return;
+        }
+
+        // ORC-237: Alt desactiva temporalmente el ajuste; durante un arrastre/dibujo/redimensionado no debe activar las
+        // teclas de acceso del menú de WinUI.
+        if (e.Key is VirtualKey.Menu or VirtualKey.LeftMenu or VirtualKey.RightMenu)
+        {
+            if (IsPointerGestureActive)
+            {
+                _snapIndicator.Hide();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        // Orden: atajos del mapa → autorrepetición de Espacio (no volver a invertir el tramo vivo) → Esc de selección
+        // → teclas del trazado enrutadas a las capas.
+        if (TryHandleMappedShortcut(e.Key, e.KeyStatus.WasKeyDown)
+            || (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
+            || (e.Key == VirtualKey.Escape && TryHandleSelectionEscape())
+            || TryRouteCanvasKey(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == VirtualKey.Space && !e.Handled && ResolveShortcut(e.Key) == EditorShortcut.HandTool)
+        {
+            // ORC-238: ninguna capa consumió Espacio → Mano (paneo temporal si se arrastra; Mano fija si es un toque).
+            BeginSpacePan(e.KeyStatus.WasKeyDown);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Atajo resuelto por el mapa puro del Core con el estado actual de Ctrl / Mayús / Alt.</summary>
+    private static EditorShortcut ResolveShortcut(VirtualKey key) =>
+        EditorShortcutMap.Resolve((int)key, IsCtrlDown(), IsShiftDown(), IsAltDown());
+
+    /// <summary>ORC-238: atajos de herramienta e historial (Ctrl+Z/Y/D/C/V, A); Espacio (Mano) se resuelve aparte.</summary>
+    private bool TryHandleMappedShortcut(VirtualKey key, bool isRepeat)
+    {
+        var shortcut = ResolveShortcut(key);
+        return shortcut is not EditorShortcut.None and not EditorShortcut.HandTool && HandleShortcut(shortcut, isRepeat);
+    }
+
+    /// <summary>ORC-234: Esc cancela primero la vista previa del giro / redimensionado y, en modo selección, vacía la selección.</summary>
+    private bool TryHandleSelectionEscape() =>
+        _roomRotation.HandleEscape()
+        || _roomResize.HandleEscape()
+        || (_roomSelection.IsSelectionActive && _roomSelection.HandleEscape());
+
+    /// <summary>Enruta las teclas del trazado a las capas del lienzo; verdadero si se consumió.</summary>
+    private bool TryRouteCanvasKey(VirtualKey key)
+    {
+        switch (key)
+        {
+            case VirtualKey.Space:
+            case VirtualKey.Back:
+            case VirtualKey.Escape:
+            case VirtualKey.Delete:
+            case VirtualKey.R:
+                if (PlanCanvas.RouteKeyDown(key))
+                {
+                    return true;
+                }
+
+                if (key == VirtualKey.Escape && _roomEdit.IsActive)
+                {
+                    // Esc sin selección: sale del modo «Editar salas».
+                    StopRoomTools();
+                    return true;
+                }
+
+                return false;
+
+            case VirtualKey.Enter when _roomDrawing.IsActive:
+                // P1 · ORC-212: Enter cierra el polígono en curso.
+                PlanCanvas.RouteKeyDown(key);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void RootGrid_PreviewKeyUp(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
+        {
+            EndSpacePan(fromKeyUp: true);
+            e.Handled = true;
+        }
+    }
+
+    private void PlanFocusHost_PointerPressed(object sender, PointerRoutedEventArgs e) =>
+        PlanFocusHost.Focus(FocusState.Pointer);
+
+    /// <summary>Hay un gesto de puntero en curso (dibujo, arrastre de vértice/sala o redimensionado).</summary>
+    private bool IsPointerGestureActive => _roomDrawing.IsActive || _roomEdit.IsDragging || _roomResize.IsDragging;
+
+    private static bool IsCtrlDown() =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 }

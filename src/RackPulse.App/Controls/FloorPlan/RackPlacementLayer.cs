@@ -553,82 +553,94 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
                 continue;
             }
 
-            var polygon = new Polygon
-            {
-                Stroke = palette.TextSecondary,
-                StrokeThickness = 3,
-                StrokeLineJoin = PenLineJoin.Miter,
-                Fill = palette.Canvas,
-                Opacity = RoomOpacity,
-                IsHitTestVisible = false,
-            };
-            _roomVisuals.Add((room.Id, polygon, RoomOpacity));
-            foreach (var p in room.Outline)
-            {
-                polygon.Points.Add(new Point(p.X, p.Y));
-            }
-
-            Children.Add(polygon);
-
-            var minX = room.Outline.Min(p => p.X);
-            var minY = room.Outline.Min(p => p.Y);
-            var name = new TextBlock
-            {
-                Text = room.Name.ToUpperInvariant(),
-                FontFamily = palette.UiFont,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = palette.TextSecondary,
-                IsHitTestVisible = false,
-            };
-            SetLeft(name, minX + 8);
-            SetTop(name, minY + 6);
-            Children.Add(name);
-            _roomVisuals.Add((room.Id, name, 1.0));
+            DrawRoom(room, palette);
         }
 
         ApplyDimming();
 
         foreach (var outlet in _plan.Outlets)
         {
-            var highlighted = outlet.OutletId == _highlightedOutletId;
-            const double size = 20;
-            var box = new Rectangle
-            {
-                Width = size,
-                Height = size,
-                RadiusX = size / 2,
-                RadiusY = size / 2,
-                Fill = palette.Elevated,
-                Stroke = highlighted ? palette.Accent : palette.TextSecondary,
-                StrokeThickness = highlighted ? 2 : 1,
-                IsHitTestVisible = false,
-            };
-            SetLeft(box, outlet.Position.X - (size / 2));
-            SetTop(box, outlet.Position.Y - (size / 2));
-            Children.Add(box);
-
-            var icon = PlanIcons.Create("RpIconWallOutlet", 12, highlighted ? palette.Accent : palette.TextPrimary);
-            if (icon is not null)
-            {
-                SetLeft(icon, outlet.Position.X - 6);
-                SetTop(icon, outlet.Position.Y - 6);
-                Children.Add(icon);
-            }
-
-            var code = new TextBlock
-            {
-                Text = outlet.Code,
-                FontFamily = palette.MonoFont,
-                FontSize = 9,
-                Foreground = highlighted ? palette.Accent : palette.TextPrimary,
-                IsHitTestVisible = false,
-            };
-            code.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            SetLeft(code, outlet.Position.X - (code.DesiredSize.Width / 2));
-            SetTop(code, outlet.Position.Y + (size / 2) + 2);
-            Children.Add(code);
+            DrawOutlet(outlet, palette);
         }
+    }
+
+    /// <summary>Contorno y nombre (en mayúsculas, esquina superior izquierda) de una sala.</summary>
+    private void DrawRoom(RoomDto room, PortBrushPalette palette)
+    {
+        var polygon = new Polygon
+        {
+            Stroke = palette.TextSecondary,
+            StrokeThickness = 3,
+            StrokeLineJoin = PenLineJoin.Miter,
+            Fill = palette.Canvas,
+            Opacity = RoomOpacity,
+            IsHitTestVisible = false,
+        };
+        _roomVisuals.Add((room.Id, polygon, RoomOpacity));
+        foreach (var p in room.Outline)
+        {
+            polygon.Points.Add(new Point(p.X, p.Y));
+        }
+
+        Children.Add(polygon);
+
+        var minX = room.Outline.Min(p => p.X);
+        var minY = room.Outline.Min(p => p.Y);
+        var name = new TextBlock
+        {
+            Text = room.Name.ToUpperInvariant(),
+            FontFamily = palette.UiFont,
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = palette.TextSecondary,
+            IsHitTestVisible = false,
+        };
+        SetLeft(name, minX + 8);
+        SetTop(name, minY + 6);
+        Children.Add(name);
+        _roomVisuals.Add((room.Id, name, 1.0));
+    }
+
+    /// <summary>Roseta: disco, icono y código (resaltada si es la del cable seleccionado).</summary>
+    private void DrawOutlet(OutletPlacementDto outlet, PortBrushPalette palette)
+    {
+        var highlighted = outlet.OutletId == _highlightedOutletId;
+        const double size = 20;
+        var box = new Rectangle
+        {
+            Width = size,
+            Height = size,
+            RadiusX = size / 2,
+            RadiusY = size / 2,
+            Fill = palette.Elevated,
+            Stroke = highlighted ? palette.Accent : palette.TextSecondary,
+            StrokeThickness = highlighted ? 2 : 1,
+            IsHitTestVisible = false,
+        };
+        SetLeft(box, outlet.Position.X - (size / 2));
+        SetTop(box, outlet.Position.Y - (size / 2));
+        Children.Add(box);
+
+        var icon = PlanIcons.Create("RpIconWallOutlet", 12, highlighted ? palette.Accent : palette.TextPrimary);
+        if (icon is not null)
+        {
+            SetLeft(icon, outlet.Position.X - 6);
+            SetTop(icon, outlet.Position.Y - 6);
+            Children.Add(icon);
+        }
+
+        var code = new TextBlock
+        {
+            Text = outlet.Code,
+            FontFamily = palette.MonoFont,
+            FontSize = 9,
+            Foreground = highlighted ? palette.Accent : palette.TextPrimary,
+            IsHitTestVisible = false,
+        };
+        code.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        SetLeft(code, outlet.Position.X - (code.DesiredSize.Width / 2));
+        SetTop(code, outlet.Position.Y + (size / 2) + 2);
+        Children.Add(code);
     }
 }
 

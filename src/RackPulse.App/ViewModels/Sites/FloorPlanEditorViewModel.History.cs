@@ -133,29 +133,8 @@ public sealed partial class FloorPlanEditorViewModel
         }
 
         var floorId = plan.FloorId;
-        FloorPlanSnapshotDto? before = null;
-        try
-        {
-            var captured = await commands.CaptureFloorPlanSnapshotAsync(floorId).ConfigureAwait(true);
-            before = captured.Succeeded ? captured.Value : null;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"FloorPlanEditorViewModel.ExecuteTrackedAsync (antes): {ex.Message}");
-        }
-
-        _historyBusy = true;
-        bool ok;
-        try
-        {
-            ok = await operation().ConfigureAwait(true);
-        }
-        finally
-        {
-            _historyBusy = false;
-        }
-
-        if (!ok)
+        var before = await TryCaptureBeforeAsync(commands, floorId).ConfigureAwait(true);
+        if (!await RunHistoryBusyAsync(operation).ConfigureAwait(true))
         {
             return false;
         }
@@ -167,29 +146,68 @@ public sealed partial class FloorPlanEditorViewModel
             return true;
         }
 
+        await RecordIfChangedAsync(commands, floorId, descriptionKey, descriptionArg, before).ConfigureAwait(true);
+        return true;
+    }
+
+    /// <summary>Estado «antes» de una operación rastreada, o nulo si no se pudo capturar.</summary>
+    private static async Task<FloorPlanSnapshotDto?> TryCaptureBeforeAsync(ISiteCommandService commands, FloorId floorId)
+    {
         try
         {
             var captured = await commands.CaptureFloorPlanSnapshotAsync(floorId).ConfigureAwait(true);
-            if (captured.Succeeded && captured.Value is { } after)
-            {
-                if (!string.Equals(FloorPlanSnapshotHasher.Compute(before), FloorPlanSnapshotHasher.Compute(after), StringComparison.Ordinal))
-                {
-                    _historyFloorId = floorId;
-                    History.Push(new PlanUndoEntry<FloorPlanSnapshotDto>(descriptionKey, descriptionArg() ?? string.Empty, before, after));
-                }
-            }
-            else
+            return captured.Succeeded ? captured.Value : null;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.ExecuteTrackedAsync (antes): {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Ejecuta <paramref name="operation"/> con <see cref="IsHistoryBusy"/> activo (sin anidar historial).</summary>
+    private async Task<bool> RunHistoryBusyAsync(Func<Task<bool>> operation)
+    {
+        _historyBusy = true;
+        try
+        {
+            return await operation().ConfigureAwait(true);
+        }
+        finally
+        {
+            _historyBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Captura el estado «después» y apila la entrada si el plano cambió (huella distinta); si no se puede capturar, vacía
+    /// el historial (quedaría obsoleto).
+    /// </summary>
+    private async Task RecordIfChangedAsync(
+        ISiteCommandService commands, FloorId floorId, string descriptionKey, Func<string> descriptionArg, FloorPlanSnapshotDto before)
+    {
+        try
+        {
+            var captured = await commands.CaptureFloorPlanSnapshotAsync(floorId).ConfigureAwait(true);
+            if (!captured.Succeeded || captured.Value is not { } after)
             {
                 History.Clear();
+                return;
             }
+
+            if (string.Equals(FloorPlanSnapshotHasher.Compute(before), FloorPlanSnapshotHasher.Compute(after), StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _historyFloorId = floorId;
+            History.Push(new PlanUndoEntry<FloorPlanSnapshotDto>(descriptionKey, descriptionArg() ?? string.Empty, before, after));
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"FloorPlanEditorViewModel.ExecuteTrackedAsync (después): {ex.Message}");
             History.Clear();
         }
-
-        return true;
     }
 
     /// <summary>Deshace la última operación rastreada (restaura su estado «antes»).</summary>
@@ -226,27 +244,7 @@ public sealed partial class FloorPlanEditorViewModel
         try
         {
             var result = await commands.RestoreFloorPlanSnapshotAsync(plan.FloorId, target, expected, activity).ConfigureAwait(true);
-            if (result.Succeeded)
-            {
-                if (undo)
-                {
-                    History.Undo();
-                }
-                else
-                {
-                    History.Redo();
-                }
-
-                return new PlanHistoryResult(PlanHistoryOutcome.Applied, description);
-            }
-
-            if (result.ErrorCode is "PlanUndoConflict")
-            {
-                History.Clear();
-                return new PlanHistoryResult(PlanHistoryOutcome.Conflict, description, result.ErrorMessage);
-            }
-
-            return new PlanHistoryResult(PlanHistoryOutcome.Failed, description, result.ErrorMessage ?? CommandResultText(result));
+            return ApplyRestoreResult(undo, result, description);
         }
         catch (Exception ex)
         {
@@ -257,6 +255,35 @@ public sealed partial class FloorPlanEditorViewModel
         {
             _historyBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Traduce el resultado de la restauración: éxito → mueve el cursor del historial; conflicto de huella → vacía el
+    /// historial; cualquier otro error → lo conserva.
+    /// </summary>
+    private PlanHistoryResult ApplyRestoreResult(bool undo, CommandResult result, string description)
+    {
+        if (result.Succeeded)
+        {
+            if (undo)
+            {
+                History.Undo();
+            }
+            else
+            {
+                History.Redo();
+            }
+
+            return new PlanHistoryResult(PlanHistoryOutcome.Applied, description);
+        }
+
+        if (result.ErrorCode is "PlanUndoConflict")
+        {
+            History.Clear();
+            return new PlanHistoryResult(PlanHistoryOutcome.Conflict, description, result.ErrorMessage);
+        }
+
+        return new PlanHistoryResult(PlanHistoryOutcome.Failed, description, result.ErrorMessage ?? CommandResultText(result));
     }
 
     /// <summary>Vacía el historial (cambio de planta, local u organización, o mutación no rastreada).</summary>

@@ -58,138 +58,41 @@ internal sealed partial class PdfReportDataLoader
     {
         _language = request.Culture;
         var id = request.ResourceId;
-        SiteEntity? site = null;
-        List<FloorEntity> floors;
-        List<RoomEntity> rooms;
-        List<RackEntity> racks;
-        string resourceName;
 
-        switch (request.ScopeKind)
-        {
-            case PdfReportScopeKind.Site:
-            {
-                site = await db.Sites.ForOrganization(_scope).FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
-                if (site is null) return Missing("el local", id);
-                floors = await db.Floors.Where(f => f.SiteId == id).ToListAsync(ct).ConfigureAwait(false);
-                var floorIds = floors.Select(f => f.Id).ToList();
-                rooms = await db.Rooms.Where(r => floorIds.Contains(r.FloorId)).ToListAsync(ct).ConfigureAwait(false);
-                racks = await db.Racks.Where(r => r.FloorId != null && floorIds.Contains(r.FloorId.Value)).ToListAsync(ct).ConfigureAwait(false);
-                resourceName = site.Name;
-                break;
-            }
-
-            case PdfReportScopeKind.Floor:
-            {
-                var floor = await db.Floors.ForOrganization(_scope).FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
-                if (floor is null) return Missing("la planta", id);
-                site = await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
-                floors = new List<FloorEntity> { floor };
-                rooms = await db.Rooms.Where(r => r.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
-                racks = await db.Racks.Where(r => r.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
-                resourceName = floor.Name;
-                break;
-            }
-
-            case PdfReportScopeKind.Room:
-            {
-                var room = await db.Rooms.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
-                if (room is null) return Missing("la sala", id);
-                var floor = await db.Floors.FirstOrDefaultAsync(f => f.Id == room.FloorId, ct).ConfigureAwait(false);
-                site = floor is null ? null : await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
-                floors = floor is null ? new List<FloorEntity>() : new List<FloorEntity> { floor };
-                rooms = new List<RoomEntity> { room };
-                racks = await db.Racks.Where(r => r.RoomId == id).ToListAsync(ct).ConfigureAwait(false);
-                resourceName = room.Name;
-                break;
-            }
-
-            case PdfReportScopeKind.Rack:
-            {
-                var rack = await db.Racks.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
-                if (rack is null) return Missing("el rack", id);
-                var floor = rack.FloorId is { } fid ? await db.Floors.FirstOrDefaultAsync(f => f.Id == fid, ct).ConfigureAwait(false) : null;
-                var room = rack.RoomId is { } rid ? await db.Rooms.FirstOrDefaultAsync(r => r.Id == rid, ct).ConfigureAwait(false) : null;
-                site = floor is null ? null : await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
-                floors = floor is null ? new List<FloorEntity>() : new List<FloorEntity> { floor };
-                rooms = room is null ? new List<RoomEntity>() : new List<RoomEntity> { room };
-                racks = new List<RackEntity> { rack };
-                resourceName = rack.Name;
-                break;
-            }
-
-            default:
-                return new LoadResult(null, $"Alcance de informe no soportado: {request.ScopeKind}.");
-        }
+        var (scope, error) = await LoadScopeAsync(db, request.ScopeKind, id, ct).ConfigureAwait(false);
+        if (scope is null) return new LoadResult(null, error);
 
         ct.ThrowIfCancellationRequested();
 
-        // Orden de presentación estable: plantas por nivel, salas por planta/orden, racks por planta/sala/nombre.
-        floors = floors.OrderBy(f => f.Level).ThenBy(f => f.Name, StringComparer.CurrentCulture).ToList();
-        var floorOrder = floors.Select((f, i) => (f.Id, i)).ToDictionary(x => x.Id, x => x.i);
-        var floorById = floors.ToDictionary(f => f.Id);
-        rooms = rooms
-            .OrderBy(r => floorOrder.GetValueOrDefault(r.FloorId, int.MaxValue))
-            .ThenBy(r => r.IsDefault)
-            .ThenBy(r => r.SortOrder)
-            .ThenBy(r => r.Name, StringComparer.CurrentCulture)
-            .ToList();
-        var roomOrder = rooms.Select((r, i) => (r.Id, i)).ToDictionary(x => x.Id, x => x.i);
-        var roomById = rooms.ToDictionary(r => r.Id);
-        racks = racks
-            .OrderBy(r => r.FloorId is { } f ? floorOrder.GetValueOrDefault(f, int.MaxValue) : int.MaxValue)
-            .ThenBy(r => r.RoomId is { } rm ? roomOrder.GetValueOrDefault(rm, int.MaxValue) : int.MaxValue)
-            .ThenBy(r => r.Name, StringComparer.CurrentCulture)
-            .ToList();
-
-        var rackIds = racks.Select(r => r.Id).ToList();
-        var devices = await db.Devices
-            .Where(d => rackIds.Contains(d.RackId))
-            .Include(d => d.Ports)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        var devicesByRack = devices.ToLookup(d => d.RackId);
-        var reportRacks = racks.Select(r => new ReportRack(
-                r.Id,
-                Clean(r.Name),
-                Clean(r.Location),
-                Math.Max(1, r.HeightU),
-                r.FloorId,
-                r.RoomId,
-                RackPath(site, r, floorById, roomById),
-                devicesByRack[r.Id]
-                    .OrderByDescending(d => d.PositionU + Math.Max(1, d.HeightU) - 1)
-                    .ThenBy(d => d.Name, StringComparer.CurrentCulture)
-                    .Select(ToReportDevice)
-                    .ToList()))
-            .ToList();
+        var ordered = OrderHierarchy(scope.Floors, scope.Rooms, scope.Racks);
+        var devices = await LoadDevicesWithPortsAsync(db, ordered.Racks, ct).ConfigureAwait(false);
+        var reportRacks = BuildReportRacks(scope.Site, ordered, devices);
 
         ct.ThrowIfCancellationRequested();
 
         var scopePorts = devices.SelectMany(d => d.Ports).ToList();
         var traces = request.IncludePhysicalTraces
-            ? await LoadTracesAsync(db, racks, devices, scopePorts, ct).ConfigureAwait(false)
+            ? await LoadTracesAsync(db, ordered.Racks, devices, scopePorts, ct).ConfigureAwait(false)
             : (IReadOnlyList<ReportTrace>)Array.Empty<ReportTrace>();
 
         IReadOnlyList<ReportVlan> vlans = Array.Empty<ReportVlan>();
         IReadOnlyList<ReportWlan> wlans = Array.Empty<ReportWlan>();
         if (request.IncludeVlanWlanSummary)
         {
-            (vlans, wlans) = await LoadNetworksAsync(db, request.ScopeKind, id, floors, devices, scopePorts, ct).ConfigureAwait(false);
+            (vlans, wlans) = await LoadNetworksAsync(db, request.ScopeKind, id, ordered.Floors, devices, scopePorts, ct).ConfigureAwait(false);
         }
 
         var model = new PdfReportModel
         {
             Scope = request.ScopeKind,
             ResourceId = id,
-            ResourceName = Clean(resourceName),
-            HierarchyPath = ScopePath(request.ScopeKind, site, floors, rooms, racks),
+            ResourceName = Clean(scope.ResourceName),
+            HierarchyPath = ScopePath(request.ScopeKind, scope.Site, ordered.Floors, ordered.Rooms, ordered.Racks),
             GeneratedBy = Clean(generatedBy),
             GeneratedAtUtc = generatedAtUtc,
-            Site = site is null ? null : new ReportSite(site.Id, Clean(site.Name), Clean(site.Address), Clean(site.City), Clean(site.Status),
-                SiteCategoryCatalog.Normalize(site.Category)),
-            Floors = floors.Select(f => new ReportFloor(f.Id, f.SiteId, Clean(f.Name), f.Level)).ToList(),
-            Rooms = rooms.Select(r => new ReportRoom(r.Id, r.FloorId, Clean(r.Name), Clean(r.Category), r.IsDefault)).ToList(),
+            Site = ToReportSite(scope.Site),
+            Floors = ordered.Floors.Select(f => new ReportFloor(f.Id, f.SiteId, Clean(f.Name), f.Level)).ToList(),
+            Rooms = ordered.Rooms.Select(r => new ReportRoom(r.Id, r.FloorId, Clean(r.Name), Clean(r.Category), r.IsDefault)).ToList(),
             Racks = reportRacks,
             Traces = traces,
             Vlans = vlans,
@@ -202,8 +105,179 @@ internal sealed partial class PdfReportDataLoader
 
     // ───────────────────────────── Jerarquía ─────────────────────────────
 
-    private static LoadResult Missing(string what, Guid id)
-        => new(null, $"No se puede generar el informe: {what} solicitado no existe en la base de datos ({id}).");
+    /// <summary>Recursos contenidos en el alcance (sin ordenar) y nombre del recurso principal.</summary>
+    private sealed record ScopeHierarchy(
+        SiteEntity? Site,
+        List<FloorEntity> Floors,
+        List<RoomEntity> Rooms,
+        List<RackEntity> Racks,
+        string ResourceName);
+
+    /// <summary>Jerarquía en orden de presentación con índices por id.</summary>
+    /// <param name="Floors">Plantas por nivel y nombre.</param>
+    /// <param name="Rooms">Salas por planta, «por defecto» al final, orden y nombre.</param>
+    /// <param name="Racks">Racks por planta, sala y nombre.</param>
+    /// <param name="FloorById">Plantas por id.</param>
+    /// <param name="RoomById">Salas por id.</param>
+    internal sealed record OrderedHierarchy(
+        List<FloorEntity> Floors,
+        List<RoomEntity> Rooms,
+        List<RackEntity> Racks,
+        Dictionary<Guid, FloorEntity> FloorById,
+        Dictionary<Guid, RoomEntity> RoomById);
+
+    /// <summary>
+    /// Carga el recurso del alcance (filtrado por organización) y lo que contiene. Un recurso inexistente o de otra
+    /// organización devuelve el mensaje de error de negocio.
+    /// </summary>
+    private async Task<(ScopeHierarchy? Scope, string? Error)> LoadScopeAsync(
+        RackPulseDbContext db,
+        PdfReportScopeKind kind,
+        Guid id,
+        CancellationToken ct)
+    {
+        switch (kind)
+        {
+            case PdfReportScopeKind.Site:
+                return OrMissing(await LoadSiteScopeAsync(db, id, ct).ConfigureAwait(false), "el local", id);
+            case PdfReportScopeKind.Floor:
+                return OrMissing(await LoadFloorScopeAsync(db, id, ct).ConfigureAwait(false), "la planta", id);
+            case PdfReportScopeKind.Room:
+                return OrMissing(await LoadRoomScopeAsync(db, id, ct).ConfigureAwait(false), "la sala", id);
+            case PdfReportScopeKind.Rack:
+                return OrMissing(await LoadRackScopeAsync(db, id, ct).ConfigureAwait(false), "el rack", id);
+            default:
+                return (null, $"Alcance de informe no soportado: {kind}.");
+        }
+    }
+
+    private static (ScopeHierarchy? Scope, string? Error) OrMissing(ScopeHierarchy? scope, string what, Guid id)
+        => scope is null ? (null, MissingMessage(what, id)) : (scope, null);
+
+    private async Task<ScopeHierarchy?> LoadSiteScopeAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var site = await db.Sites.ForOrganization(_scope).FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
+        if (site is null) return null;
+        var floors = await db.Floors.Where(f => f.SiteId == id).ToListAsync(ct).ConfigureAwait(false);
+        var floorIds = floors.Select(f => f.Id).ToList();
+        var rooms = await db.Rooms.Where(r => floorIds.Contains(r.FloorId)).ToListAsync(ct).ConfigureAwait(false);
+        var racks = await db.Racks.Where(r => r.FloorId != null && floorIds.Contains(r.FloorId.Value)).ToListAsync(ct).ConfigureAwait(false);
+        return new ScopeHierarchy(site, floors, rooms, racks, site.Name);
+    }
+
+    private async Task<ScopeHierarchy?> LoadFloorScopeAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var floor = await db.Floors.ForOrganization(_scope).FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
+        if (floor is null) return null;
+        var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
+        var rooms = await db.Rooms.Where(r => r.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
+        var racks = await db.Racks.Where(r => r.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
+        return new ScopeHierarchy(site, new List<FloorEntity> { floor }, rooms, racks, floor.Name);
+    }
+
+    private async Task<ScopeHierarchy?> LoadRoomScopeAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var room = await db.Rooms.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
+        if (room is null) return null;
+        var floor = await db.Floors.FirstOrDefaultAsync(f => f.Id == room.FloorId, ct).ConfigureAwait(false);
+        var site = await LoadSiteOfFloorAsync(db, floor, ct).ConfigureAwait(false);
+        var racks = await db.Racks.Where(r => r.RoomId == id).ToListAsync(ct).ConfigureAwait(false);
+        return new ScopeHierarchy(site, ListOf(floor), new List<RoomEntity> { room }, racks, room.Name);
+    }
+
+    private async Task<ScopeHierarchy?> LoadRackScopeAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var rack = await db.Racks.ForOrganization(_scope).FirstOrDefaultAsync(r => r.Id == id, ct).ConfigureAwait(false);
+        if (rack is null) return null;
+        var floor = rack.FloorId is { } fid ? await db.Floors.FirstOrDefaultAsync(f => f.Id == fid, ct).ConfigureAwait(false) : null;
+        var room = rack.RoomId is { } rid ? await db.Rooms.FirstOrDefaultAsync(r => r.Id == rid, ct).ConfigureAwait(false) : null;
+        var site = await LoadSiteOfFloorAsync(db, floor, ct).ConfigureAwait(false);
+        return new ScopeHierarchy(site, ListOf(floor), ListOf(room), new List<RackEntity> { rack }, rack.Name);
+    }
+
+    private static async Task<SiteEntity?> LoadSiteOfFloorAsync(RackPulseDbContext db, FloorEntity? floor, CancellationToken ct)
+        => floor is null ? null : await db.Sites.FirstOrDefaultAsync(s => s.Id == floor.SiteId, ct).ConfigureAwait(false);
+
+    private static List<T> ListOf<T>(T? item)
+        where T : class
+        => item is null ? new List<T>() : new List<T> { item };
+
+    private static string MissingMessage(string what, Guid id)
+        => $"No se puede generar el informe: {what} solicitado no existe en la base de datos ({id}).";
+
+    /// <summary>
+    /// Orden de presentación estable: plantas por nivel, salas por planta/orden, racks por planta/sala/nombre.
+    /// Lo que no pertenece a una planta o sala del alcance va al final.
+    /// </summary>
+    /// <param name="floors">Plantas del alcance.</param>
+    /// <param name="rooms">Salas del alcance.</param>
+    /// <param name="racks">Racks del alcance.</param>
+    /// <returns>Jerarquía ordenada e indexada.</returns>
+    internal static OrderedHierarchy OrderHierarchy(
+        IEnumerable<FloorEntity> floors,
+        IEnumerable<RoomEntity> rooms,
+        IEnumerable<RackEntity> racks)
+    {
+        var orderedFloors = floors.OrderBy(f => f.Level).ThenBy(f => f.Name, StringComparer.CurrentCulture).ToList();
+        var floorOrder = orderedFloors.Select((f, i) => (f.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var floorById = orderedFloors.ToDictionary(f => f.Id);
+        var orderedRooms = rooms
+            .OrderBy(r => floorOrder.GetValueOrDefault(r.FloorId, int.MaxValue))
+            .ThenBy(r => r.IsDefault)
+            .ThenBy(r => r.SortOrder)
+            .ThenBy(r => r.Name, StringComparer.CurrentCulture)
+            .ToList();
+        var roomOrder = orderedRooms.Select((r, i) => (r.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var roomById = orderedRooms.ToDictionary(r => r.Id);
+        var orderedRacks = racks
+            .OrderBy(r => r.FloorId is { } f ? floorOrder.GetValueOrDefault(f, int.MaxValue) : int.MaxValue)
+            .ThenBy(r => r.RoomId is { } rm ? roomOrder.GetValueOrDefault(rm, int.MaxValue) : int.MaxValue)
+            .ThenBy(r => r.Name, StringComparer.CurrentCulture)
+            .ToList();
+        return new OrderedHierarchy(orderedFloors, orderedRooms, orderedRacks, floorById, roomById);
+    }
+
+    private static Task<List<DeviceEntity>> LoadDevicesWithPortsAsync(RackPulseDbContext db, List<RackEntity> racks, CancellationToken ct)
+    {
+        var rackIds = racks.Select(r => r.Id).ToList();
+        return db.Devices
+            .Where(d => rackIds.Contains(d.RackId))
+            .Include(d => d.Ports)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Agrupa los equipos por rack (en el orden de <paramref name="hierarchy"/>) y los ordena de arriba abajo
+    /// (U superior descendente, luego nombre).
+    /// </summary>
+    /// <param name="site">Local del alcance, o nulo.</param>
+    /// <param name="hierarchy">Jerarquía ordenada.</param>
+    /// <param name="devices">Equipos de los racks del alcance, con sus puertos.</param>
+    /// <returns>Racks del informe.</returns>
+    internal static List<ReportRack> BuildReportRacks(SiteEntity? site, OrderedHierarchy hierarchy, IEnumerable<DeviceEntity> devices)
+    {
+        var devicesByRack = devices.ToLookup(d => d.RackId);
+        return hierarchy.Racks.Select(r => new ReportRack(
+                r.Id,
+                Clean(r.Name),
+                Clean(r.Location),
+                Math.Max(1, r.HeightU),
+                r.FloorId,
+                r.RoomId,
+                RackPath(site, r, hierarchy.FloorById, hierarchy.RoomById),
+                devicesByRack[r.Id]
+                    .OrderByDescending(d => d.PositionU + Math.Max(1, d.HeightU) - 1)
+                    .ThenBy(d => d.Name, StringComparer.CurrentCulture)
+                    .Select(ToReportDevice)
+                    .ToList()))
+            .ToList();
+    }
+
+    private static ReportSite? ToReportSite(SiteEntity? site)
+        => site is null
+            ? null
+            : new ReportSite(site.Id, Clean(site.Name), Clean(site.Address), Clean(site.City), Clean(site.Status),
+                SiteCategoryCatalog.Normalize(site.Category));
 
     private static ReportDevice ToReportDevice(DeviceEntity d)
     {
@@ -267,6 +341,29 @@ internal sealed partial class PdfReportDataLoader
     {
         if (scopePorts.Count == 0) return Array.Empty<ReportTrace>();
 
+        var context = await LoadTraceContextAsync(db, scopePorts, ct).ConfigureAwait(false);
+        var graphTraces = await LoadGraphTracesAsync(racks, ct).ConfigureAwait(false);
+        Func<EndpointKind, string> kindLabel = EndpointKindLabel;
+
+        var rows = new List<TraceRow>();
+        foreach (var device in scopeDevices)
+        {
+            foreach (var port in device.Ports.OrderBy(p => p.Face).ThenBy(p => p.Number))
+            {
+                if (TryBuildTraceRow(context, graphTraces, device, port, kindLabel) is { } row) rows.Add(row);
+            }
+        }
+
+        return SortTraceRows(rows);
+    }
+
+    /// <summary>
+    /// Carga los catálogos que necesita la deducción de trazas: nombres de rack, equipos, conexiones (indexadas),
+    /// rosetas, equipos finales, y los puertos del alcance más todos los puertos de los equipos al otro lado de un
+    /// latiguillo (para resolver el puerto trasero N del patch panel aunque esté en otro rack).
+    /// </summary>
+    private static async Task<TraceContext> LoadTraceContextAsync(RackPulseDbContext db, List<PortEntity> scopePorts, CancellationToken ct)
+    {
         var rackNames = await db.Racks.Select(r => new { r.Id, r.Name }).ToDictionaryAsync(r => r.Id, r => r.Name, ct).ConfigureAwait(false);
         var deviceInfo = await db.Devices
             .Select(d => new DeviceLite(d.Id, d.Name, d.Kind, d.RackId, d.PositionU))
@@ -276,17 +373,9 @@ internal sealed partial class PdfReportDataLoader
         var outlets = await db.Outlets.ToDictionaryAsync(o => o.Id, ct).ConfigureAwait(false);
         var endpoints = await db.Endpoints.ToDictionaryAsync(e => e.Id, ct).ConfigureAwait(false);
 
-        // Puertos del alcance + todos los puertos de los equipos al otro lado de un latiguillo (para resolver el
-        // puerto trasero N del patch panel aunque esté en otro rack).
         var portsById = scopePorts.ToDictionary(p => p.Id);
         var scopePortIds = portsById.Keys.ToHashSet();
-        var peerIds = connections
-            .Where(c => c.Kind == ConnectionKind.PatchCable)
-            .SelectMany(c => new[] { c.FromPortId, c.ToPortId })
-            .Where(p => p is { } v && !portsById.ContainsKey(v))
-            .Select(p => p!.Value)
-            .Distinct()
-            .ToList();
+        var peerIds = FindPeerPortIds(connections, portsById);
         if (peerIds.Count > 0)
         {
             var peerDeviceIds = await db.Ports.Where(p => peerIds.Contains(p.Id)).Select(p => p.DeviceId).Distinct().ToListAsync(ct).ConfigureAwait(false);
@@ -294,167 +383,210 @@ internal sealed partial class PdfReportDataLoader
             foreach (var p in extra) portsById.TryAdd(p.Id, p);
         }
 
-        var portsByDevice = portsById.Values.ToLookup(p => p.DeviceId);
-        var patchByPort = new Dictionary<Guid, ConnectionEntity>();
-        var structuredByPort = new Dictionary<Guid, ConnectionEntity>();
-        var dropByOutlet = new Dictionary<Guid, ConnectionEntity>();
+        return new TraceContext(
+            rackNames,
+            deviceInfo,
+            outlets,
+            endpoints,
+            portsById,
+            scopePortIds,
+            portsById.Values.ToLookup(p => p.DeviceId),
+            IndexConnections(connections));
+    }
+
+    /// <summary>Puertos en el otro extremo de un latiguillo que no están en <paramref name="portsById"/>.</summary>
+    /// <param name="connections">Conexiones.</param>
+    /// <param name="portsById">Puertos ya conocidos.</param>
+    /// <returns>Ids distintos, en orden de aparición.</returns>
+    internal static List<Guid> FindPeerPortIds(IEnumerable<ConnectionEntity> connections, IReadOnlyDictionary<Guid, PortEntity> portsById)
+        => connections
+            .Where(c => c.Kind == ConnectionKind.PatchCable)
+            .SelectMany(c => new[] { c.FromPortId, c.ToPortId })
+            .Where(p => p is { } v && !portsById.ContainsKey(v))
+            .Select(p => p!.Value)
+            .Distinct()
+            .ToList();
+
+    /// <summary>
+    /// Indexa las conexiones: latiguillo por puerto (ambos extremos), cableado estructurado por puerto de origen y
+    /// conexión de usuario por roseta. Ante duplicados gana la primera.
+    /// </summary>
+    /// <param name="connections">Conexiones.</param>
+    /// <returns>Índice.</returns>
+    internal static CableIndex IndexConnections(IEnumerable<ConnectionEntity> connections)
+    {
+        var index = new CableIndex();
         foreach (var c in connections)
         {
             switch (c.Kind)
             {
                 case ConnectionKind.PatchCable:
-                    if (c.FromPortId is { } a) patchByPort.TryAdd(a, c);
-                    if (c.ToPortId is { } b) patchByPort.TryAdd(b, c);
+                    if (c.FromPortId is { } a) index.PatchByPort.TryAdd(a, c);
+                    if (c.ToPortId is { } b) index.PatchByPort.TryAdd(b, c);
                     break;
                 case ConnectionKind.StructuredCabling:
-                    if (c.FromPortId is { } s) structuredByPort.TryAdd(s, c);
+                    if (c.FromPortId is { } s) index.StructuredByPort.TryAdd(s, c);
                     break;
                 case ConnectionKind.UserDrop:
-                    if (c.FromOutletId is { } o) dropByOutlet.TryAdd(o, c);
+                    if (c.FromOutletId is { } o) index.DropByOutlet.TryAdd(o, c);
                     break;
             }
         }
 
-        // Trazas del motor en memoria (mismas que ve la UI), por rack.
-        var graphTraces = new Dictionary<Guid, PortTraceDto>();
-        if (_graph is not null)
-        {
-            foreach (var rack in racks)
-            {
-                ct.ThrowIfCancellationRequested();
-                try
-                {
-                    var map = await _graph.GetPortTracesForRackAsync(new RackId(rack.Id), ct).ConfigureAwait(false);
-                    foreach (var (portId, trace) in map) graphTraces[portId.Value] = trace;
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch
-                {
-                    // El informe sigue con las trazas deducidas de las conexiones.
-                }
-            }
-        }
-
-        var rows = new List<(ReportTrace Row, string Rack, int U, int Number)>();
-        foreach (var device in scopeDevices)
-        {
-            var isPanel = device.Kind == DeviceKind.PatchPanel;
-            foreach (var port in device.Ports.OrderBy(p => p.Face).ThenBy(p => p.Number))
-            {
-                var chain = new Chain();
-                if (isPanel)
-                {
-                    // Paneles: solo los puertos con cableado estructurado. Si su frontal lleva latiguillo a un equipo
-                    // del propio alcance, la traza ya sale desde ese equipo activo y no se duplica.
-                    if (!structuredByPort.ContainsKey(port.Id)) continue;
-                    var front = FrontOf(port, portsByDevice);
-                    if (front is not null && patchByPort.TryGetValue(front.Id, out var frontPatch))
-                    {
-                        var activeId = frontPatch.FromPortId == front.Id ? frontPatch.ToPortId : frontPatch.FromPortId;
-                        if (activeId is { } aid && scopePortIds.Contains(aid)) continue;
-                        chain.Add(frontPatch);
-                        if (activeId is { } extId && portsById.TryGetValue(extId, out var extPort) && deviceInfo.TryGetValue(extPort.DeviceId, out var extDev))
-                        {
-                            chain.Route.Add($"Latiguillo desde {Clean(extDev.Name)} · Puerto {extPort.Number}");
-                        }
-                    }
-
-                    FollowStructured(port, structuredByPort, dropByOutlet, outlets, endpoints, chain);
-                }
-                else if (patchByPort.TryGetValue(port.Id, out var patch))
-                {
-                    chain.Add(patch);
-                    var peerId = patch.FromPortId == port.Id ? patch.ToPortId : patch.FromPortId;
-                    if (peerId is { } pid && portsById.TryGetValue(pid, out var peer) && deviceInfo.TryGetValue(peer.DeviceId, out var peerDev))
-                    {
-                        var peerLabel = $"{Clean(peerDev.Name)} · Puerto {peer.Number} ({Clean(rackNames.GetValueOrDefault(peerDev.RackId, "?"))})";
-                        if (peerDev.Kind == DeviceKind.PatchPanel)
-                        {
-                            chain.Route.Add(peerLabel);
-                            var back = BackOf(peer, portsByDevice) ?? peer;
-                            if (!FollowStructured(back, structuredByPort, dropByOutlet, outlets, endpoints, chain)
-                                && !(back.Id != peer.Id && FollowStructured(peer, structuredByPort, dropByOutlet, outlets, endpoints, chain)))
-                            {
-                                chain.Destination = "Patch panel sin cableado estructurado";
-                            }
-                        }
-                        else
-                        {
-                            chain.Destination = peerLabel;
-                        }
-                    }
-                    else
-                    {
-                        chain.Destination = "Extremo no documentado";
-                    }
-                }
-                else if (!(graphTraces.TryGetValue(port.Id, out var only) && only.Hops.Count >= 2))
-                {
-                    continue;
-                }
-
-                var graph = isPanel ? null : graphTraces.GetValueOrDefault(port.Id);
-                string route;
-                string destination;
-                if (graph is not null && graph.Hops.Count >= 2)
-                {
-                    route = graph.Hops.Count > 2
-                        ? string.Join(" » ", graph.Hops.Skip(1).Take(graph.Hops.Count - 2).Select(HopText))
-                        : "Directo";
-                    destination = HopText(graph.Hops[^1]);
-                }
-                else
-                {
-                    route = chain.Route.Count == 0 ? "Directo" : string.Join(" » ", chain.Route);
-                    destination = chain.Destination ?? "—";
-                }
-
-                var categories = chain.Connections.Select(c => c.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim()).Distinct().ToList();
-                var lengths = chain.Connections.Where(c => c.LengthM is > 0).Select(c => c.LengthM!.Value).ToList();
-                var medium = categories.Count > 0 ? string.Join(" / ", categories) : (port.Medium == PortMedium.SfpPlus ? "SFP+" : "RJ45");
-                var faceLabel = port.Face == RackFace.Back ? " (T)" : string.Empty;
-                var portLabel = string.IsNullOrWhiteSpace(port.Label) ? $"Puerto {port.Number}{faceLabel}" : $"Puerto {port.Number}{faceLabel} · {Clean(port.Label)}";
-
-                rows.Add((
-                    new ReportTrace(
-                        Clean(rackNames.GetValueOrDefault(device.RackId, "?")),
-                        Clean(device.Name),
-                        portLabel,
-                        route,
-                        destination,
-                        medium,
-                        lengths.Count > 0 ? lengths.Sum() : null,
-                        string.IsNullOrWhiteSpace(port.VlanLabel) ? "—" : Clean(port.VlanLabel),
-                        port.State,
-                        graph?.Completeness,
-                        chain.Connections.Any(c => c.Status == ConnectionStatus.Faulty)),
-                    rackNames.GetValueOrDefault(device.RackId, string.Empty),
-                    device.PositionU,
-                    port.Number));
-            }
-        }
-
-        return rows
-            .OrderBy(r => r.Rack, StringComparer.CurrentCulture)
-            .ThenByDescending(r => r.U)
-            .ThenBy(r => r.Row.OriginDevice, StringComparer.CurrentCulture)
-            .ThenBy(r => r.Number)
-            .Select(r => r.Row)
-            .ToList();
+        return index;
     }
 
-    private bool FollowStructured(
-        PortEntity panelPort,
-        Dictionary<Guid, ConnectionEntity> structuredByPort,
-        Dictionary<Guid, ConnectionEntity> dropByOutlet,
-        Dictionary<Guid, OutletEntity> outlets,
-        Dictionary<Guid, EndpointEntity> endpoints,
-        Chain chain)
+    /// <summary>Trazas del motor en memoria (mismas que ve la UI), por rack. Un fallo del motor no aborta el informe.</summary>
+    private async Task<Dictionary<Guid, PortTraceDto>> LoadGraphTracesAsync(List<RackEntity> racks, CancellationToken ct)
     {
-        if (!structuredByPort.TryGetValue(panelPort.Id, out var sc)) return false;
+        var graphTraces = new Dictionary<Guid, PortTraceDto>();
+        if (_graph is null) return graphTraces;
+
+        foreach (var rack in racks)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var map = await _graph.GetPortTracesForRackAsync(new RackId(rack.Id), ct).ConfigureAwait(false);
+                foreach (var (portId, trace) in map) graphTraces[portId.Value] = trace;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                // El informe sigue con las trazas deducidas de las conexiones.
+            }
+        }
+
+        return graphTraces;
+    }
+
+    /// <summary>Fila de traza de un puerto, o nulo si el puerto no aporta traza al informe.</summary>
+    private TraceRow? TryBuildTraceRow(
+        TraceContext context,
+        Dictionary<Guid, PortTraceDto> graphTraces,
+        DeviceEntity device,
+        PortEntity port,
+        Func<EndpointKind, string> kindLabel)
+    {
+        var isPanel = device.Kind == DeviceKind.PatchPanel;
+        Chain chain;
+        if (isPanel)
+        {
+            if (BuildPanelChain(port, context, kindLabel) is not { } panelChain) return null;
+            chain = panelChain;
+        }
+        else if (context.Cables.PatchByPort.TryGetValue(port.Id, out var patch))
+        {
+            chain = BuildPatchedChain(port, patch, context, kindLabel);
+        }
+        else if (graphTraces.TryGetValue(port.Id, out var only) && only.Hops.Count >= 2)
+        {
+            chain = new Chain();
+        }
+        else
+        {
+            return null;
+        }
+
+        var graph = isPanel ? null : graphTraces.GetValueOrDefault(port.Id);
+        var (route, destination) = DescribeRoute(graph, chain);
+        return new TraceRow(
+            BuildReportTrace(context.RackNames, device, port, route, destination, chain, graph),
+            context.RackNames.GetValueOrDefault(device.RackId, string.Empty),
+            device.PositionU,
+            port.Number);
+    }
+
+    /// <summary>
+    /// Paneles: solo los puertos con cableado estructurado. Si su frontal lleva latiguillo a un equipo del propio
+    /// alcance, la traza ya sale desde ese equipo activo y no se duplica (devuelve nulo).
+    /// </summary>
+    /// <param name="port">Puerto del panel.</param>
+    /// <param name="context">Catálogos de la deducción.</param>
+    /// <param name="kindLabel">Etiqueta localizada del tipo de equipo final.</param>
+    /// <returns>Cadena deducida, o nulo si el puerto no genera fila.</returns>
+    internal static Chain? BuildPanelChain(PortEntity port, TraceContext context, Func<EndpointKind, string> kindLabel)
+    {
+        var cables = context.Cables;
+        if (!cables.StructuredByPort.ContainsKey(port.Id)) return null;
+
+        var chain = new Chain();
+        var front = FrontOf(port, context.PortsByDevice);
+        if (front is not null && cables.PatchByPort.TryGetValue(front.Id, out var frontPatch))
+        {
+            var activeId = frontPatch.FromPortId == front.Id ? frontPatch.ToPortId : frontPatch.FromPortId;
+            if (activeId is { } aid && context.ScopePortIds.Contains(aid)) return null;
+            chain.Add(frontPatch);
+            if (activeId is { } extId && context.PortsById.TryGetValue(extId, out var extPort) && context.DeviceInfo.TryGetValue(extPort.DeviceId, out var extDev))
+            {
+                chain.Route.Add($"Latiguillo desde {Clean(extDev.Name)} · Puerto {extPort.Number}");
+            }
+        }
+
+        FollowStructured(port, cables, context.Outlets, context.Endpoints, chain, kindLabel);
+        return chain;
+    }
+
+    /// <summary>
+    /// Puerto activo con latiguillo: el otro extremo es un equipo (destino) o un panel (se sigue su cableado
+    /// estructurado desde la regleta trasera o, en su defecto, desde el propio puerto).
+    /// </summary>
+    /// <param name="port">Puerto activo.</param>
+    /// <param name="patch">Su latiguillo.</param>
+    /// <param name="context">Catálogos de la deducción.</param>
+    /// <param name="kindLabel">Etiqueta localizada del tipo de equipo final.</param>
+    /// <returns>Cadena deducida.</returns>
+    internal static Chain BuildPatchedChain(PortEntity port, ConnectionEntity patch, TraceContext context, Func<EndpointKind, string> kindLabel)
+    {
+        var chain = new Chain();
+        chain.Add(patch);
+        var peerId = patch.FromPortId == port.Id ? patch.ToPortId : patch.FromPortId;
+        if (peerId is not { } pid || !context.PortsById.TryGetValue(pid, out var peer) || !context.DeviceInfo.TryGetValue(peer.DeviceId, out var peerDev))
+        {
+            chain.Destination = "Extremo no documentado";
+            return chain;
+        }
+
+        var peerLabel = $"{Clean(peerDev.Name)} · Puerto {peer.Number} ({Clean(context.RackNames.GetValueOrDefault(peerDev.RackId, "?"))})";
+        if (peerDev.Kind != DeviceKind.PatchPanel)
+        {
+            chain.Destination = peerLabel;
+            return chain;
+        }
+
+        chain.Route.Add(peerLabel);
+        var back = BackOf(peer, context.PortsByDevice) ?? peer;
+        if (!FollowStructured(back, context.Cables, context.Outlets, context.Endpoints, chain, kindLabel)
+            && !(back.Id != peer.Id && FollowStructured(peer, context.Cables, context.Outlets, context.Endpoints, chain, kindLabel)))
+        {
+            chain.Destination = "Patch panel sin cableado estructurado";
+        }
+
+        return chain;
+    }
+
+    /// <summary>
+    /// Sigue el cableado estructurado de un puerto de panel hasta la roseta y, si la hay, su equipo final.
+    /// </summary>
+    /// <param name="panelPort">Puerto (regleta) del panel.</param>
+    /// <param name="cables">Conexiones indexadas.</param>
+    /// <param name="outlets">Rosetas por id.</param>
+    /// <param name="endpoints">Equipos finales por id.</param>
+    /// <param name="chain">Cadena a completar (conexiones, ruta y destino).</param>
+    /// <param name="kindLabel">Etiqueta localizada del tipo de equipo final.</param>
+    /// <returns><c>true</c> si el puerto tiene cableado estructurado.</returns>
+    internal static bool FollowStructured(
+        PortEntity panelPort,
+        CableIndex cables,
+        IReadOnlyDictionary<Guid, OutletEntity> outlets,
+        IReadOnlyDictionary<Guid, EndpointEntity> endpoints,
+        Chain chain,
+        Func<EndpointKind, string> kindLabel)
+    {
+        if (!cables.StructuredByPort.TryGetValue(panelPort.Id, out var sc)) return false;
         chain.Add(sc);
         if (sc.ToOutletId is not { } outletId || !outlets.TryGetValue(outletId, out var outlet))
         {
@@ -463,11 +595,11 @@ internal sealed partial class PdfReportDataLoader
         }
 
         var outletLabel = string.IsNullOrWhiteSpace(outlet.Location) ? $"Roseta {Clean(outlet.Code)}" : $"Roseta {Clean(outlet.Code)} ({Clean(outlet.Location)})";
-        if (dropByOutlet.TryGetValue(outlet.Id, out var drop) && drop.ToEndpointId is { } eid && endpoints.TryGetValue(eid, out var endpoint))
+        if (cables.DropByOutlet.TryGetValue(outlet.Id, out var drop) && drop.ToEndpointId is { } eid && endpoints.TryGetValue(eid, out var endpoint))
         {
             chain.Add(drop);
             chain.Route.Add(outletLabel);
-            chain.Destination = $"{Clean(endpoint.Name)} ({EndpointKindLabel(endpoint.Kind)})";
+            chain.Destination = $"{Clean(endpoint.Name)} ({kindLabel(endpoint.Kind)})";
         }
         else
         {
@@ -476,6 +608,70 @@ internal sealed partial class PdfReportDataLoader
 
         return true;
     }
+
+    /// <summary>Ruta y destino: los del motor si trae al menos dos saltos; si no, los deducidos de las conexiones.</summary>
+    private (string Route, string Destination) DescribeRoute(PortTraceDto? graph, Chain chain)
+    {
+        if (graph is not null && graph.Hops.Count >= 2)
+        {
+            var route = graph.Hops.Count > 2
+                ? string.Join(" » ", graph.Hops.Skip(1).Take(graph.Hops.Count - 2).Select(HopText))
+                : "Directo";
+            return (route, HopText(graph.Hops[^1]));
+        }
+
+        return (chain.Route.Count == 0 ? "Directo" : string.Join(" » ", chain.Route), chain.Destination ?? "—");
+    }
+
+    /// <summary>Fila del informe: medio (categorías del cable o tipo de puerto), longitud total, VLAN y avería.</summary>
+    /// <param name="rackNames">Nombres de rack por id.</param>
+    /// <param name="device">Equipo de origen.</param>
+    /// <param name="port">Puerto de origen.</param>
+    /// <param name="route">Ruta ya resuelta.</param>
+    /// <param name="destination">Destino ya resuelto.</param>
+    /// <param name="chain">Cadena deducida.</param>
+    /// <param name="graph">Traza del motor, o nulo.</param>
+    /// <returns>Fila.</returns>
+    internal static ReportTrace BuildReportTrace(
+        IReadOnlyDictionary<Guid, string> rackNames,
+        DeviceEntity device,
+        PortEntity port,
+        string route,
+        string destination,
+        Chain chain,
+        PortTraceDto? graph)
+    {
+        var categories = chain.Connections.Select(c => c.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim()).Distinct().ToList();
+        var lengths = chain.Connections.Where(c => c.LengthM is > 0).Select(c => c.LengthM!.Value).ToList();
+        var medium = categories.Count > 0 ? string.Join(" / ", categories) : (port.Medium == PortMedium.SfpPlus ? "SFP+" : "RJ45");
+        var faceLabel = port.Face == RackFace.Back ? " (T)" : string.Empty;
+        var portLabel = string.IsNullOrWhiteSpace(port.Label) ? $"Puerto {port.Number}{faceLabel}" : $"Puerto {port.Number}{faceLabel} · {Clean(port.Label)}";
+
+        return new ReportTrace(
+            Clean(rackNames.GetValueOrDefault(device.RackId, "?")),
+            Clean(device.Name),
+            portLabel,
+            route,
+            destination,
+            medium,
+            lengths.Count > 0 ? lengths.Sum() : null,
+            string.IsNullOrWhiteSpace(port.VlanLabel) ? "—" : Clean(port.VlanLabel),
+            port.State,
+            graph?.Completeness,
+            chain.Connections.Any(c => c.Status == ConnectionStatus.Faulty));
+    }
+
+    /// <summary>Orden de las trazas: rack (cultura actual), U descendente, equipo y número de puerto.</summary>
+    /// <param name="rows">Filas con su clave de orden.</param>
+    /// <returns>Trazas ordenadas.</returns>
+    internal static List<ReportTrace> SortTraceRows(IEnumerable<TraceRow> rows)
+        => rows
+            .OrderBy(r => r.Rack, StringComparer.CurrentCulture)
+            .ThenByDescending(r => r.U)
+            .ThenBy(r => r.Row.OriginDevice, StringComparer.CurrentCulture)
+            .ThenBy(r => r.Number)
+            .Select(r => r.Row)
+            .ToList();
 
     private static PortEntity? BackOf(PortEntity panelPort, ILookup<Guid, PortEntity> portsByDevice)
         => panelPort.Face == RackFace.Back
@@ -501,7 +697,8 @@ internal sealed partial class PdfReportDataLoader
     private string EndpointKindLabel(EndpointKind kind)
         => ReportTextProvider.Default.Get(EndpointKindCatalog.Get(kind).PdfTextKey, _language);
 
-    private sealed class Chain
+    /// <summary>Cadena física deducida de las conexiones: cables recorridos, ruta intermedia y destino.</summary>
+    internal sealed class Chain
     {
         public List<ConnectionEntity> Connections { get; } = new();
 
@@ -512,7 +709,49 @@ internal sealed partial class PdfReportDataLoader
         public void Add(ConnectionEntity c) => Connections.Add(c);
     }
 
-    private sealed record DeviceLite(Guid Id, string Name, DeviceKind Kind, Guid RackId, int PositionU);
+    /// <summary>Conexiones indexadas para la deducción de trazas.</summary>
+    internal sealed class CableIndex
+    {
+        public Dictionary<Guid, ConnectionEntity> PatchByPort { get; } = new();
+
+        public Dictionary<Guid, ConnectionEntity> StructuredByPort { get; } = new();
+
+        public Dictionary<Guid, ConnectionEntity> DropByOutlet { get; } = new();
+    }
+
+    /// <summary>Catálogos en memoria que necesita la deducción de trazas.</summary>
+    /// <param name="RackNames">Nombres de rack por id.</param>
+    /// <param name="DeviceInfo">Equipos (datos mínimos) por id.</param>
+    /// <param name="Outlets">Rosetas por id.</param>
+    /// <param name="Endpoints">Equipos finales por id.</param>
+    /// <param name="PortsById">Puertos del alcance y de los equipos al otro lado de un latiguillo.</param>
+    /// <param name="ScopePortIds">Puertos del propio alcance.</param>
+    /// <param name="PortsByDevice">Puertos de <paramref name="PortsById"/> agrupados por equipo.</param>
+    /// <param name="Cables">Conexiones indexadas.</param>
+    internal sealed record TraceContext(
+        Dictionary<Guid, string> RackNames,
+        Dictionary<Guid, DeviceLite> DeviceInfo,
+        Dictionary<Guid, OutletEntity> Outlets,
+        Dictionary<Guid, EndpointEntity> Endpoints,
+        Dictionary<Guid, PortEntity> PortsById,
+        HashSet<Guid> ScopePortIds,
+        ILookup<Guid, PortEntity> PortsByDevice,
+        CableIndex Cables);
+
+    /// <summary>Fila de traza con su clave de orden.</summary>
+    /// <param name="Row">Fila.</param>
+    /// <param name="Rack">Nombre del rack (sin limpiar) para ordenar.</param>
+    /// <param name="U">Posición U del equipo.</param>
+    /// <param name="Number">Número de puerto.</param>
+    internal readonly record struct TraceRow(ReportTrace Row, string Rack, int U, int Number);
+
+    /// <summary>Datos mínimos de un equipo.</summary>
+    /// <param name="Id">Id.</param>
+    /// <param name="Name">Nombre.</param>
+    /// <param name="Kind">Tipo.</param>
+    /// <param name="RackId">Rack.</param>
+    /// <param name="PositionU">U inferior.</param>
+    internal sealed record DeviceLite(Guid Id, string Name, DeviceKind Kind, Guid RackId, int PositionU);
 
     // ───────────────────────────── VLAN / WLAN ─────────────────────────────
 
@@ -529,6 +768,25 @@ internal sealed partial class PdfReportDataLoader
         if (networks.Count == 0) return (Array.Empty<ReportVlan>(), Array.Empty<ReportWlan>());
         var wlans = await db.Wlans.ToListAsync(ct).ConfigureAwait(false);
 
+        var assignments = await LoadScopedAssignmentsAsync(db, scope, resourceId, floors, scopePorts, ct).ConfigureAwait(false);
+        var usage = ComputeNetworkUsage(networks, devices, scopePorts, assignments);
+        var vlans = BuildVlans(networks, usage);
+        var reportWlans = BuildWlans(wlans, networks, vlans, assignments);
+        return (vlans, reportWlans);
+    }
+
+    /// <summary>
+    /// Asignaciones de las plantas del alcance; en un rack, solo las de sus puertos; en una sala, las de sus puertos
+    /// o sus rosetas.
+    /// </summary>
+    private static async Task<List<PortAssignmentEntity>> LoadScopedAssignmentsAsync(
+        RackPulseDbContext db,
+        PdfReportScopeKind scope,
+        Guid resourceId,
+        List<FloorEntity> floors,
+        List<PortEntity> scopePorts,
+        CancellationToken ct)
+    {
         var floorIds = floors.Select(f => f.Id).ToList();
         var assignments = floorIds.Count == 0
             ? new List<PortAssignmentEntity>()
@@ -537,54 +795,89 @@ internal sealed partial class PdfReportDataLoader
         var scopePortIds = scopePorts.Select(p => p.Id).ToHashSet();
         if (scope == PdfReportScopeKind.Rack)
         {
-            assignments = assignments.Where(a => a.PortId is { } p && scopePortIds.Contains(p)).ToList();
+            return assignments.Where(a => a.PortId is { } p && scopePortIds.Contains(p)).ToList();
         }
-        else if (scope == PdfReportScopeKind.Room)
+
+        if (scope == PdfReportScopeKind.Room)
         {
             var roomOutletIds = (await db.Outlets.Where(o => o.RoomId == resourceId).Select(o => o.Id).ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
-            assignments = assignments
+            return assignments
                 .Where(a => (a.PortId is { } p && scopePortIds.Contains(p)) || (a.OutletId is { } o && roomOutletIds.Contains(o)))
                 .ToList();
         }
 
-        var byTag = networks.Where(n => n.VlanTag is not null).GroupBy(n => n.VlanTag!.Value).ToDictionary(g => g.Key, g => g.First());
-        var byName = networks.GroupBy(n => n.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var deviceOfPort = devices.SelectMany(d => d.Ports.Select(p => (p.Id, d.Id))).ToDictionary(x => x.Item1, x => x.Item2);
+        return assignments;
+    }
 
-        var ports = new Dictionary<Guid, HashSet<Guid>>();
-        var devs = new Dictionary<Guid, HashSet<Guid>>();
-        var assigned = new Dictionary<Guid, int>();
+    /// <summary>Uso de cada red en el alcance: puertos y equipos que la llevan y número de asignaciones.</summary>
+    internal sealed class NetworkUsage
+    {
+        public Dictionary<Guid, HashSet<Guid>> Ports { get; } = new();
 
-        void Touch(Guid netId, Guid? portId)
+        public Dictionary<Guid, HashSet<Guid>> Devices { get; } = new();
+
+        public Dictionary<Guid, int> Assigned { get; } = new();
+
+        /// <summary>Registra la red (aunque no haya puerto) y, si lo hay, el puerto y su equipo.</summary>
+        internal void Touch(Guid netId, Guid? portId, IReadOnlyDictionary<Guid, Guid> deviceOfPort)
         {
-            if (!ports.ContainsKey(netId))
+            if (!Ports.ContainsKey(netId))
             {
-                ports[netId] = new HashSet<Guid>();
-                devs[netId] = new HashSet<Guid>();
+                Ports[netId] = new HashSet<Guid>();
+                Devices[netId] = new HashSet<Guid>();
             }
 
             if (portId is { } p)
             {
-                ports[netId].Add(p);
-                if (deviceOfPort.TryGetValue(p, out var d)) devs[netId].Add(d);
+                Ports[netId].Add(p);
+                if (deviceOfPort.TryGetValue(p, out var d)) Devices[netId].Add(d);
             }
         }
+    }
 
+    /// <summary>
+    /// Asocia redes al alcance: por la etiqueta VLAN de cada puerto (número de VLAN o nombre de red) y por las
+    /// asignaciones explícitas.
+    /// </summary>
+    /// <param name="networks">Redes.</param>
+    /// <param name="devices">Equipos del alcance con sus puertos.</param>
+    /// <param name="scopePorts">Puertos del alcance.</param>
+    /// <param name="assignments">Asignaciones ya filtradas por alcance.</param>
+    /// <returns>Uso por red.</returns>
+    internal static NetworkUsage ComputeNetworkUsage(
+        IReadOnlyCollection<NetworkEntity> networks,
+        IEnumerable<DeviceEntity> devices,
+        IEnumerable<PortEntity> scopePorts,
+        IEnumerable<PortAssignmentEntity> assignments)
+    {
+        var byTag = networks.Where(n => n.VlanTag is not null).GroupBy(n => n.VlanTag!.Value).ToDictionary(g => g.Key, g => g.First());
+        var byName = networks.GroupBy(n => n.Name.Trim(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var deviceOfPort = devices.SelectMany(d => d.Ports.Select(p => (p.Id, d.Id))).ToDictionary(x => x.Item1, x => x.Item2);
+
+        var usage = new NetworkUsage();
         foreach (var port in scopePorts)
         {
             if (string.IsNullOrWhiteSpace(port.VlanLabel)) continue;
             var net = ResolveNetwork(port.VlanLabel, byTag, byName);
-            if (net is not null) Touch(net.Id, port.Id);
+            if (net is not null) usage.Touch(net.Id, port.Id, deviceOfPort);
         }
 
         foreach (var a in assignments)
         {
-            Touch(a.NetworkId, a.PortId);
-            assigned[a.NetworkId] = assigned.GetValueOrDefault(a.NetworkId) + 1;
+            usage.Touch(a.NetworkId, a.PortId, deviceOfPort);
+            usage.Assigned[a.NetworkId] = usage.Assigned.GetValueOrDefault(a.NetworkId) + 1;
         }
 
-        var vlans = networks
-            .Where(n => ports.ContainsKey(n.Id))
+        return usage;
+    }
+
+    /// <summary>VLAN asociadas al alcance, por número de VLAN y orden.</summary>
+    /// <param name="networks">Redes.</param>
+    /// <param name="usage">Uso por red.</param>
+    /// <returns>Filas de VLAN.</returns>
+    internal static List<ReportVlan> BuildVlans(IEnumerable<NetworkEntity> networks, NetworkUsage usage)
+        => networks
+            .Where(n => usage.Ports.ContainsKey(n.Id))
             .OrderBy(n => n.VlanTag ?? 0)
             .ThenBy(n => n.SortOrder)
             .Select(n => new ReportVlan(
@@ -595,15 +888,27 @@ internal sealed partial class PdfReportDataLoader
                 Clean(n.Cidr),
                 NullIfBlank(n.Gateway),
                 NullIfBlank(n.Description),
-                ports[n.Id].Count,
-                devs[n.Id].Count,
-                assigned.GetValueOrDefault(n.Id)))
+                usage.Ports[n.Id].Count,
+                usage.Devices[n.Id].Count,
+                usage.Assigned.GetValueOrDefault(n.Id)))
             .ToList();
 
+    /// <summary>WLAN de las VLAN asociadas, por orden y SSID, con su número de asignaciones inalámbricas.</summary>
+    /// <param name="wlans">WLAN.</param>
+    /// <param name="networks">Redes.</param>
+    /// <param name="vlans">VLAN asociadas.</param>
+    /// <param name="assignments">Asignaciones ya filtradas por alcance.</param>
+    /// <returns>Filas de WLAN.</returns>
+    internal static List<ReportWlan> BuildWlans(
+        IEnumerable<WlanEntity> wlans,
+        IEnumerable<NetworkEntity> networks,
+        IEnumerable<ReportVlan> vlans,
+        IEnumerable<PortAssignmentEntity> assignments)
+    {
         var associated = vlans.Select(v => v.Id).ToHashSet();
         var netById = networks.ToDictionary(n => n.Id);
         var wireless = assignments.Where(a => a.IsWireless).GroupBy(a => a.NetworkId).ToDictionary(g => g.Key, g => g.Count());
-        var reportWlans = wlans
+        return wlans
             .Where(w => associated.Contains(w.NetworkId))
             .OrderBy(w => w.SortOrder)
             .ThenBy(w => w.Ssid, StringComparer.CurrentCulture)
@@ -617,8 +922,6 @@ internal sealed partial class PdfReportDataLoader
                 w.Hidden,
                 wireless.GetValueOrDefault(w.NetworkId)))
             .ToList();
-
-        return (vlans, reportWlans);
     }
 
     private static NetworkEntity? ResolveNetwork(string label, Dictionary<int, NetworkEntity> byTag, Dictionary<string, NetworkEntity> byName)

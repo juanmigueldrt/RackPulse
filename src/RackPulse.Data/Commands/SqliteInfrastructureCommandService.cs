@@ -213,29 +213,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 return denied;
 
             // 1) Datos de partida: rack, plantilla y nombre.
-            var plan = await _factory.ReadAsync<DevicePlan?>(async (db, token) =>
-            {
-                var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == command.RackId.Value, token).ConfigureAwait(false);
-                if (rack is null) return null;
-                DeviceTemplateEntity? template = null;
-                List<TemplatePortEntity> templatePorts = new();
-                if (command.TemplateId is { } tid)
-                {
-                    template = await db.DeviceTemplates.FirstOrDefaultAsync(t => t.Id == tid.Value, token).ConfigureAwait(false);
-                    if (template is null) return new DevicePlan(rack, null, templatePorts, string.Empty, TemplateMissing: true);
-                    templatePorts = await db.TemplatePorts.Where(p => p.TemplateId == tid.Value).ToListAsync(token).ConfigureAwait(false);
-                }
-                var name = CommandGuard.Clean(command.Name);
-                if (name is null)
-                {
-                    // P3 · ORC-224: nombre automático según el esquema configurable (por defecto «SW-CPD-01»).
-                    var kind = template?.Kind ?? command.Kind;
-                    var names = await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(token).ConfigureAwait(false);
-                    name = await AutoDeviceNaming.NextDeviceNameAsync(_naming, rack.Id, rack.Name, kind, names, token).ConfigureAwait(false);
-                }
-                return new DevicePlan(rack, template, templatePorts, name, TemplateMissing: false);
-            }, ct).ConfigureAwait(false);
-
+            var plan = await LoadDevicePlanAsync(command, ct).ConfigureAwait(false);
             if (plan is null) return CommandResult<RackDeviceDto>.NotFound("El rack no existe.", command.RackId.Value);
             if (plan.TemplateMissing) return CommandResult<RackDeviceDto>.NotFound("La plantilla indicada no existe.", command.TemplateId?.Value);
 
@@ -249,60 +227,112 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
 
             // 3) Puertos generados.
             var deviceId = Guid.NewGuid();
-            List<PortEntity> ports;
-            string model;
-            if (plan.Template is { } t)
-            {
-                ports = DevicePortFactory.FromTemplate(deviceId, t.Kind, plan.TemplatePorts);
-                model = CommandGuard.Clean(command.Model) ?? $"{t.Vendor} {t.Model}";
-            }
-            else
-            {
-                var profile = DevicePortFactory.Resolve(kindEff, height, command.PortProfile);
-                var (rj, sfp) = DevicePortFactory.DefaultCounts(profile);
-                rj = command.Rj45Count ?? rj;
-                sfp = command.SfpCount ?? sfp;
-                ports = DevicePortFactory.FromProfile(deviceId, profile, rj, sfp, command.PoE);
-                model = CommandGuard.Clean(command.Model) ?? DevicePortFactory.DefaultModel(profile, rj, sfp, command.PoE);
-            }
+            var (ports, model) = BuildDevicePorts(command, plan, deviceId, kindEff, height);
 
             // 4) Persistencia atómica: equipo + puertos + actividad.
-            var dto = await _factory.WriteAsync(async (db, token) =>
-            {
-                var device = new DeviceEntity
-                {
-                    Id = deviceId,
-                    RackId = plan.Rack.Id,
-                    Name = plan.Name,
-                    Kind = kindEff,
-                    Model = model,
-                    PositionU = command.PositionU,
-                    HeightU = height,
-                    TemplateId = plan.Template?.Id,
-                    PoeBudgetWatts = command.PoeBudgetWatts,
-                    Notes = CommandGuard.Clean(command.Notes),
-                    // P3 · ORC-228: nulo o vacío = sin responsable propio (hereda de la planta del rack).
-                    ResponsiblePerson = ResponsiblePersonResolver.Normalize(command.ResponsiblePerson),
-                    Ports = ports,
-                };
-                // P1 · ORC-211: el fabricante se persiste (antes solo se concatenaba en el modelo).
-                DeviceInventory.Apply(device, command.Inventory ?? new DeviceInventoryDto(plan.Template?.Vendor ?? string.Empty));
-                db.Devices.Add(device);
-                var front = ports.Count(p => p.Face == RackFace.Front);
-                var back = ports.Count - front;
-                await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
-                    SqliteWorkspaceCommandService.WithResponsibleNote(
-                        $"Montado {model} ({height}U) en U{command.PositionU} como {device.Name} · {front} puertos frontales, {back} traseros",
-                        null, device.ResponsiblePerson, inheritsFromFloor: true),
-                    plan.Rack.Name, validation, token).ConfigureAwait(false);
-                await db.SaveChangesAsync(token).ConfigureAwait(false);
-                return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
-            }, ct).ConfigureAwait(false);
+            var dto = await PersistNewDeviceAsync(command, plan, deviceId, kindEff, height, ports, model, validation, ct).ConfigureAwait(false);
 
             _graph.Invalidate();
             return CommandResult<RackDeviceDto>.Ok(dto, validation);
         });
     }
+
+    /// <summary>
+    /// Rack, plantilla (con sus puertos) y nombre efectivo del equipo nuevo; nulo si el rack no existe y
+    /// <see cref="DevicePlan.TemplateMissing"/> si la plantilla indicada no existe.
+    /// </summary>
+    private Task<DevicePlan?> LoadDevicePlanAsync(CreateDeviceCommand command, CancellationToken ct)
+        => _factory.ReadAsync<DevicePlan?>(async (db, token) =>
+        {
+            var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == command.RackId.Value, token).ConfigureAwait(false);
+            if (rack is null) return null;
+            DeviceTemplateEntity? template = null;
+            List<TemplatePortEntity> templatePorts = new();
+            if (command.TemplateId is { } tid)
+            {
+                template = await db.DeviceTemplates.FirstOrDefaultAsync(t => t.Id == tid.Value, token).ConfigureAwait(false);
+                if (template is null) return new DevicePlan(rack, null, templatePorts, string.Empty, TemplateMissing: true);
+                templatePorts = await db.TemplatePorts.Where(p => p.TemplateId == tid.Value).ToListAsync(token).ConfigureAwait(false);
+            }
+
+            var name = CommandGuard.Clean(command.Name)
+                ?? await NextAutoDeviceNameAsync(db, rack, template?.Kind ?? command.Kind, token).ConfigureAwait(false);
+            return new DevicePlan(rack, template, templatePorts, name, TemplateMissing: false);
+        }, ct);
+
+    /// <summary>P3 · ORC-224: nombre automático según el esquema configurable (por defecto «SW-CPD-01»).</summary>
+    private async Task<string> NextAutoDeviceNameAsync(RackPulseDbContext db, RackEntity rack, DeviceKind kind, CancellationToken ct)
+    {
+        var names = await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(ct).ConfigureAwait(false);
+        return await AutoDeviceNaming.NextDeviceNameAsync(_naming, rack.Id, rack.Name, kind, names, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Puertos y modelo del equipo: los de la plantilla o los del perfil (con recuentos RJ45/SFP opcionales).</summary>
+    private static (List<PortEntity> Ports, string Model) BuildDevicePorts(
+        CreateDeviceCommand command,
+        DevicePlan plan,
+        Guid deviceId,
+        DeviceKind kind,
+        int height)
+    {
+        if (plan.Template is { } t)
+        {
+            return (
+                DevicePortFactory.FromTemplate(deviceId, t.Kind, plan.TemplatePorts),
+                CommandGuard.Clean(command.Model) ?? $"{t.Vendor} {t.Model}");
+        }
+
+        var profile = DevicePortFactory.Resolve(kind, height, command.PortProfile);
+        var (rj, sfp) = DevicePortFactory.DefaultCounts(profile);
+        rj = command.Rj45Count ?? rj;
+        sfp = command.SfpCount ?? sfp;
+        return (
+            DevicePortFactory.FromProfile(deviceId, profile, rj, sfp, command.PoE),
+            CommandGuard.Clean(command.Model) ?? DevicePortFactory.DefaultModel(profile, rj, sfp, command.PoE));
+    }
+
+    /// <summary>Inserta el equipo con sus puertos y registra la actividad en una sola escritura.</summary>
+    private Task<RackDeviceDto> PersistNewDeviceAsync(
+        CreateDeviceCommand command,
+        DevicePlan plan,
+        Guid deviceId,
+        DeviceKind kind,
+        int height,
+        List<PortEntity> ports,
+        string model,
+        TopologyValidationResult validation,
+        CancellationToken ct)
+        => _factory.WriteAsync(async (db, token) =>
+        {
+            var device = new DeviceEntity
+            {
+                Id = deviceId,
+                RackId = plan.Rack.Id,
+                Name = plan.Name,
+                Kind = kind,
+                Model = model,
+                PositionU = command.PositionU,
+                HeightU = height,
+                TemplateId = plan.Template?.Id,
+                PoeBudgetWatts = command.PoeBudgetWatts,
+                Notes = CommandGuard.Clean(command.Notes),
+                // P3 · ORC-228: nulo o vacío = sin responsable propio (hereda de la planta del rack).
+                ResponsiblePerson = ResponsiblePersonResolver.Normalize(command.ResponsiblePerson),
+                Ports = ports,
+            };
+            // P1 · ORC-211: el fabricante se persiste (antes solo se concatenaba en el modelo).
+            DeviceInventory.Apply(device, command.Inventory ?? new DeviceInventoryDto(plan.Template?.Vendor ?? string.Empty));
+            db.Devices.Add(device);
+            var front = ports.Count(p => p.Face == RackFace.Front);
+            var back = ports.Count - front;
+            await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
+                SqliteWorkspaceCommandService.WithResponsibleNote(
+                    $"Montado {model} ({height}U) en U{command.PositionU} como {device.Name} · {front} puertos frontales, {back} traseros",
+                    null, device.ResponsiblePerson, inheritsFromFloor: true),
+                plan.Rack.Name, validation, token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
+        }, ct);
 
     /// <inheritdoc />
     public Task<CommandResult<RackDeviceDto>> UpdateDeviceAsync(UpdateDeviceCommand command, CancellationToken ct = default)

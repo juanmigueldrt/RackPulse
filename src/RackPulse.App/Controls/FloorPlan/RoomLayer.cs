@@ -167,11 +167,8 @@ public sealed partial class RoomLayer : FloorPlanLayer
         }
     }
 
-    /// <summary>Copia el color del token con opacidad propia (no altera el pincel compartido del tema).</summary>
-    private static Brush Translucent(Brush brush, double opacity) =>
-        brush is SolidColorBrush solid
-            ? new SolidColorBrush(solid.Color) { Opacity = opacity }
-            : brush;
+    /// <summary>Copia el color del token con opacidad propia (OPT-A1: delega en <see cref="RoomDrawingLayer.Translucent"/>).</summary>
+    private static Brush Translucent(Brush brush, double opacity) => RoomDrawingLayer.Translucent(brush, opacity);
 
     private static Rect BoundsOf(IReadOnlyList<PlanPoint> outline)
     {

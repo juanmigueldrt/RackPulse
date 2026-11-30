@@ -336,90 +336,20 @@ public sealed partial class DeviceEditDialog : ContentDialog
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         CommandFeedback.Clear(ErrorBar);
-        var name = NameBox.Text.Trim();
-        var startU = ToInt(StartUBox);
-        var heightU = ToInt(HeightUBox);
-        if (name.Length == 0 || startU is null || heightU is null || startU < 1 || heightU < 1)
+        if (!TryReadForm(out var form))
         {
             args.Cancel = true;
             CommandFeedback.ShowError(ErrorBar, "El nombre, la U inicial y la altura son obligatorios.");
             return;
         }
 
-        // ORC-211: el fabricante va en Inventory.Manufacturer; el modelo se guarda tal cual, sin concatenarlo.
-        var model = ModelBox.Text.Trim();
-        var inventory = ReadInventory();
-        var targetRack = (RackCombo.SelectedItem as ComboBoxItem)?.Tag is RackId r ? r : _currentRackId;
-        var poeBudget = PoeToggle.IsOn ? ToInt(PoeBudgetBox) : null;
-        var notes = NullIfEmpty(NotesBox.Text);
-        // P3 · ORC-228: vacío = sin responsable propio (hereda de la planta del rack).
-        var responsible = ResponsibleBox.Text?.Trim() ?? string.Empty;
-
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try
         {
-            CommandResult<RackDeviceDto> result;
-            if (_existing is null)
-            {
-                var template = (TemplateCombo.SelectedItem as ComboBoxItem)?.Tag as DeviceTemplateDto;
-                var profile = (ProfileCombo.SelectedItem as ComboBoxItem)?.Tag is DevicePortProfile p ? p : DevicePortProfile.Auto;
-                var custom = template is null && IsCustomProfile;
-                if (template is not null && inventory.Manufacturer.Length == 0)
-                {
-                    // Sin fabricante escrito: se hereda el de la plantilla de la librería.
-                    inventory = inventory with { Manufacturer = template.Vendor };
-                }
-
-                result = await _commands.CreateDeviceAsync(new CreateDeviceCommand(
-                    targetRack,
-                    SelectedKind,
-                    startU.Value,
-                    heightU.Value,
-                    name,
-                    NullIfEmpty(model),
-                    template?.Id,
-                    custom ? DevicePortProfile.Auto : profile,
-                    custom ? ToInt(Rj45Box) ?? 0 : null,
-                    custom ? ToInt(SfpBox) ?? 0 : null,
-                    PoeToggle.IsOn,
-                    poeBudget,
-                    notes,
-                    inventory,
-                    NullIfEmpty(responsible))).ConfigureAwait(true);
-            }
-            else
-            {
-                var onlyMoved = string.Equals(name, _existing.Name, StringComparison.Ordinal)
-                    && string.Equals(model, _existing.Model, StringComparison.Ordinal)
-                    && inventory == (_existing.Inventory ?? DeviceInventoryDto.Empty)
-                    && heightU == _existing.HeightU
-                    && poeBudget is null
-                    && notes is null
-                    && string.Equals(NullIfEmpty(responsible), NullIfEmpty(_existing.ResponsiblePerson), StringComparison.Ordinal);
-                var moved = startU != _existing.PositionU || targetRack != _currentRackId;
-                if (onlyMoved && moved)
-                {
-                    result = await _commands.MoveDeviceAsync(
-                        _existing.Id,
-                        startU.Value,
-                        targetRack != _currentRackId ? targetRack : null).ConfigureAwait(true);
-                }
-                else
-                {
-                    result = await _commands.UpdateDeviceAsync(new UpdateDeviceCommand(
-                        _existing.Id,
-                        name,
-                        model,
-                        startU.Value,
-                        heightU.Value,
-                        targetRack != _currentRackId ? targetRack : null,
-                        poeBudget,
-                        notes,
-                        inventory,
-                        responsible)).ConfigureAwait(true);
-                }
-            }
+            var result = _existing is null
+                ? await CreateAsync(form).ConfigureAwait(true)
+                : await UpdateOrMoveAsync(_existing, form).ConfigureAwait(true);
 
             if (result.Failed)
             {
@@ -435,5 +365,111 @@ public sealed partial class DeviceEditDialog : ContentDialog
             IsPrimaryButtonEnabled = true;
             deferral.Complete();
         }
+    }
+
+    /// <summary>Valores del formulario ya normalizados (validados los obligatorios).</summary>
+    private sealed record DeviceForm(
+        string Name,
+        int StartU,
+        int HeightU,
+        string Model,
+        DeviceInventoryDto Inventory,
+        RackId TargetRack,
+        int? PoeBudget,
+        string? Notes,
+        string Responsible);
+
+    /// <summary>Lee y normaliza el formulario; <c>false</c> si falta el nombre o la U inicial/altura no son válidas.</summary>
+    private bool TryReadForm(out DeviceForm form)
+    {
+        form = null!;
+        var name = NameBox.Text.Trim();
+        var startU = ToInt(StartUBox);
+        var heightU = ToInt(HeightUBox);
+        if (name.Length == 0 || startU is null || heightU is null || startU < 1 || heightU < 1)
+        {
+            return false;
+        }
+
+        form = new DeviceForm(
+            name,
+            startU.Value,
+            heightU.Value,
+            // ORC-211: el fabricante va en Inventory.Manufacturer; el modelo se guarda tal cual, sin concatenarlo.
+            ModelBox.Text.Trim(),
+            ReadInventory(),
+            (RackCombo.SelectedItem as ComboBoxItem)?.Tag is RackId r ? r : _currentRackId,
+            PoeToggle.IsOn ? ToInt(PoeBudgetBox) : null,
+            NullIfEmpty(NotesBox.Text),
+            // P3 · ORC-228: vacío = sin responsable propio (hereda de la planta del rack).
+            ResponsibleBox.Text?.Trim() ?? string.Empty);
+        return true;
+    }
+
+    /// <summary>Alta: plantilla de librería o perfil de puertos (automático o personalizado).</summary>
+    private Task<CommandResult<RackDeviceDto>> CreateAsync(DeviceForm form)
+    {
+        var template = (TemplateCombo.SelectedItem as ComboBoxItem)?.Tag as DeviceTemplateDto;
+        var profile = (ProfileCombo.SelectedItem as ComboBoxItem)?.Tag is DevicePortProfile p ? p : DevicePortProfile.Auto;
+        var custom = template is null && IsCustomProfile;
+        var inventory = form.Inventory;
+        if (template is not null && inventory.Manufacturer.Length == 0)
+        {
+            // Sin fabricante escrito: se hereda el de la plantilla de la librería.
+            inventory = inventory with { Manufacturer = template.Vendor };
+        }
+
+        return _commands.CreateDeviceAsync(new CreateDeviceCommand(
+            form.TargetRack,
+            SelectedKind,
+            form.StartU,
+            form.HeightU,
+            form.Name,
+            NullIfEmpty(form.Model),
+            template?.Id,
+            custom ? DevicePortProfile.Auto : profile,
+            custom ? ToInt(Rj45Box) ?? 0 : null,
+            custom ? ToInt(SfpBox) ?? 0 : null,
+            PoeToggle.IsOn,
+            form.PoeBudget,
+            form.Notes,
+            inventory,
+            NullIfEmpty(form.Responsible)));
+    }
+
+    /// <summary>Edición: si solo cambia la posición o el rack, <c>MoveDeviceAsync</c>; si no, <c>UpdateDeviceAsync</c>.</summary>
+    private Task<CommandResult<RackDeviceDto>> UpdateOrMoveAsync(RackDeviceDto existing, DeviceForm form)
+    {
+        var rackChange = form.TargetRack != _currentRackId ? form.TargetRack : (RackId?)null;
+        if (IsOnlyMove(existing, form))
+        {
+            return _commands.MoveDeviceAsync(existing.Id, form.StartU, rackChange);
+        }
+
+        return _commands.UpdateDeviceAsync(new UpdateDeviceCommand(
+            existing.Id,
+            form.Name,
+            form.Model,
+            form.StartU,
+            form.HeightU,
+            rackChange,
+            form.PoeBudget,
+            form.Notes,
+            form.Inventory,
+            form.Responsible));
+    }
+
+    /// <summary>Nada salvo la posición U o el rack ha cambiado, y alguno de los dos sí.</summary>
+    private bool IsOnlyMove(RackDeviceDto existing, DeviceForm form)
+    {
+        var unchangedOtherwise = string.Equals(form.Name, existing.Name, StringComparison.Ordinal)
+            && string.Equals(form.Model, existing.Model, StringComparison.Ordinal)
+            && form.Inventory == (existing.Inventory ?? DeviceInventoryDto.Empty)
+            && form.HeightU == existing.HeightU
+            && form.PoeBudget is null
+            && form.Notes is null
+            && string.Equals(NullIfEmpty(form.Responsible), NullIfEmpty(existing.ResponsiblePerson), StringComparison.Ordinal);
+        var moved = form.StartU != existing.PositionU || form.TargetRack != _currentRackId;
+        return unchangedOtherwise && moved;
     }
 }

@@ -442,32 +442,9 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         }
 
         var palette = Palette;
-        var z = _zoom;
         var overlap = IsPreviewActive && PreviewOverlaps.Count > 0;
         var stroke = overlap ? palette.LinkDown : palette.Accent;
-
-        IReadOnlyList<PlanPoint> outline;
-        if (IsPreviewActive && PreviewOutline.Count >= 3)
-        {
-            outline = PreviewOutline;
-            var points = new PointCollection();
-            foreach (var v in outline)
-            {
-                points.Add(new Point(v.X, v.Y));
-            }
-
-            _preview.Points = points;
-            _preview.Stroke = stroke;
-            _preview.StrokeThickness = 2 / z;
-            _preview.Fill = RoomDrawingLayer.Translucent(stroke, 0.16);
-            _preview.Visibility = Visibility.Visible;
-        }
-        else if (TargetRoom is { } room)
-        {
-            outline = room.Outline;
-            _preview.Visibility = Visibility.Collapsed;
-        }
-        else
+        if (ResolveRenderOutline(stroke) is not { } outline)
         {
             _preview.Visibility = Visibility.Collapsed;
             _hud.Visibility = Visibility.Collapsed;
@@ -475,6 +452,45 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         }
 
         var frame = RoomResizeMath.ComputeFrame(outline);
+        DrawResizeHandles(frame, palette, stroke);
+        UpdateResizeHud(frame, stroke);
+    }
+
+    /// <summary>
+    /// Contorno sobre el que se dibujan las asas: la vista previa (que se pinta) durante el arrastre, o el de la sala
+    /// objetivo; nulo si no hay ninguno.
+    /// </summary>
+    private IReadOnlyList<PlanPoint>? ResolveRenderOutline(Brush stroke)
+    {
+        if (IsPreviewActive && PreviewOutline.Count >= 3)
+        {
+            var points = new PointCollection();
+            foreach (var v in PreviewOutline)
+            {
+                points.Add(new Point(v.X, v.Y));
+            }
+
+            _preview.Points = points;
+            _preview.Stroke = stroke;
+            _preview.StrokeThickness = 2 / _zoom;
+            _preview.Fill = RoomDrawingLayer.Translucent(stroke, 0.16);
+            _preview.Visibility = Visibility.Visible;
+            return PreviewOutline;
+        }
+
+        if (TargetRoom is { } room)
+        {
+            _preview.Visibility = Visibility.Collapsed;
+            return room.Outline;
+        }
+
+        return null;
+    }
+
+    /// <summary>Las 8 asas, giradas con el marco de la sala y de tamaño constante en pantalla.</summary>
+    private void DrawResizeHandles(RoomFrame frame, PortBrushPalette palette, Brush stroke)
+    {
+        var z = _zoom;
         var size = HandleSizePx / z;
         var angle = frame.AngleRad * 180 / Math.PI;
         foreach (var h in AllHandles)
@@ -496,20 +512,24 @@ public sealed partial class RoomResizeLayer : FloorPlanLayer
         }
 
         VisibleHandleCount = AllHandles.Length;
+    }
 
-        if (IsPreviewActive)
-        {
-            _hud.BorderBrush = stroke;
-            _hudScale.ScaleX = 1 / z;
-            _hudScale.ScaleY = 1 / z;
-            var anchor = _cursor ?? RoomResizeMath.HandlePosition(frame, _handle);
-            SetLeft(_hud, anchor.X + (16 / z));
-            SetTop(_hud, anchor.Y + (16 / z));
-            _hud.Visibility = Visibility.Visible;
-        }
-        else
+    /// <summary>HUD de medidas junto al cursor (o al asa arrastrada) solo durante la vista previa.</summary>
+    private void UpdateResizeHud(RoomFrame frame, Brush stroke)
+    {
+        if (!IsPreviewActive)
         {
             _hud.Visibility = Visibility.Collapsed;
+            return;
         }
+
+        var z = _zoom;
+        _hud.BorderBrush = stroke;
+        _hudScale.ScaleX = 1 / z;
+        _hudScale.ScaleY = 1 / z;
+        var anchor = _cursor ?? RoomResizeMath.HandlePosition(frame, _handle);
+        SetLeft(_hud, anchor.X + (16 / z));
+        SetTop(_hud, anchor.Y + (16 / z));
+        _hud.Visibility = Visibility.Visible;
     }
 }

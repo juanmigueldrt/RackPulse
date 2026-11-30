@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RackPulse.Core.Collections;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -38,7 +39,10 @@ public sealed class OutletRowItem
         || TextMatch.Contains(Outlet.EndpointName, query);
 }
 
-/// <summary>Utilidades de búsqueda y sincronización compartidas por las vistas de tabla.</summary>
+/// <summary>
+/// Utilidades de búsqueda de texto compartidas por las vistas de tabla.
+/// La sincronización incremental de colecciones vive en <see cref="ObservableCollectionSync"/>.
+/// </summary>
 internal static class TextMatch
 {
     private const CompareOptions Options = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
@@ -46,34 +50,6 @@ internal static class TextMatch
     public static bool Contains(string? source, string query) =>
         source is not null
         && CultureInfo.CurrentCulture.CompareInfo.IndexOf(source, query, Options) >= 0;
-
-    /// <summary>
-    /// Ajusta <paramref name="target"/> para que contenga exactamente <paramref name="desired"/> en orden,
-    /// eliminando e insertando solo lo necesario (sin Clear, para evitar parpadeo).
-    /// Requiere que ambos sean subsecuencias ordenadas de la misma lista origen.
-    /// </summary>
-    public static void Sync<T>(ObservableCollection<T> target, IReadOnlyList<T> desired)
-        where T : class
-    {
-        var keep = new HashSet<T>(desired);
-        for (var i = target.Count - 1; i >= 0; i--)
-        {
-            if (!keep.Contains(target[i]))
-            {
-                target.RemoveAt(i);
-            }
-        }
-
-        for (var i = 0; i < desired.Count; i++)
-        {
-            if (i < target.Count && ReferenceEquals(target[i], desired[i]))
-            {
-                continue;
-            }
-
-            target.Insert(i, desired[i]);
-        }
-    }
 }
 
 /// <summary>Listado de rosetas de pared con filtro de texto local (solo lectura).</summary>
@@ -180,7 +156,7 @@ public sealed partial class OutletsViewModel : ObservableObject
             ? _all
             : _all.Where(o => o.Matches(query)).ToList();
 
-        TextMatch.Sync(Outlets, desired);
+        ObservableCollectionSync.Sync(Outlets, desired);
         RaiseCountsChanged();
     }
 

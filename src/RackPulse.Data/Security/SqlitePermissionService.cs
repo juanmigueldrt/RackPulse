@@ -105,81 +105,116 @@ public sealed class SqlitePermissionService : IPermissionService
         // Baja de nivel en nivel hasta el local; cada paso añade el recurso actual y calcula su padre.
         while (id is { } current)
         {
-            Guid? next = null;
-            var nextKind = kind;
-            switch (kind)
+            if (kind == ResourceScopeKind.Organization)
             {
-                case ResourceScopeKind.Organization:
-                    chain.Add(ResourceScopeTarget.Organization);
-                    return chain;
-                case ResourceScopeKind.Port:
-                    next = await db.Ports.AsNoTracking().Where(p => p.Id == current).Select(p => (Guid?)p.DeviceId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (next is null) return chain;
-                    nextKind = ResourceScopeKind.Device;
-                    break;
-                case ResourceScopeKind.Device:
-                    next = await db.Devices.AsNoTracking().Where(d => d.Id == current).Select(d => (Guid?)d.RackId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (next is null) return chain;
-                    nextKind = ResourceScopeKind.Rack;
-                    break;
-                case ResourceScopeKind.Rack:
-                {
-                    var rack = await db.Racks.AsNoTracking().Where(r => r.Id == current)
-                        .Select(r => new { r.FloorId, r.RoomId, r.PlanX, r.PlanY }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (rack is null) return chain;
-                    chain.Add(new ResourceScopeTarget(kind, current));
-                    var room = rack.RoomId;
-                    if (room is null && rack.FloorId is { } f && rack.PlanX is { } x && rack.PlanY is { } y)
-                    {
-                        var rooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == f).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
-                        room = RoomAssignment.RoomFor(rooms, x, y)?.Id;
-                    }
-                    if (room is not null) { kind = ResourceScopeKind.Room; id = room; }
-                    else if (rack.FloorId is not null) { kind = ResourceScopeKind.Floor; id = rack.FloorId; }
-                    else id = null;
-                    continue;
-                }
-                case ResourceScopeKind.Endpoint:
-                    next = await db.Connections.AsNoTracking()
-                        .Where(c => c.Kind == ConnectionKind.UserDrop && c.ToEndpointId == current && c.FromOutletId != null)
-                        .Select(c => c.FromOutletId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (!await db.Endpoints.AsNoTracking().AnyAsync(e => e.Id == current, ct).ConfigureAwait(false)) return chain;
-                    chain.Add(new ResourceScopeTarget(kind, current));
-                    kind = ResourceScopeKind.Outlet;
-                    id = next;
-                    continue;
-                case ResourceScopeKind.Outlet:
-                {
-                    var outlet = await db.Outlets.AsNoTracking().Where(o => o.Id == current)
-                        .Select(o => new { o.FloorId, o.RoomId }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (outlet is null) return chain;
-                    chain.Add(new ResourceScopeTarget(kind, current));
-                    if (outlet.RoomId is not null) { kind = ResourceScopeKind.Room; id = outlet.RoomId; }
-                    else if (outlet.FloorId is not null) { kind = ResourceScopeKind.Floor; id = outlet.FloorId; }
-                    else id = null;
-                    continue;
-                }
-                case ResourceScopeKind.Room:
-                    next = await db.Rooms.AsNoTracking().Where(r => r.Id == current).Select(r => (Guid?)r.FloorId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (next is null) return chain;
-                    nextKind = ResourceScopeKind.Floor;
-                    break;
-                case ResourceScopeKind.Floor:
-                    next = await db.Floors.AsNoTracking().Where(f => f.Id == current).Select(f => (Guid?)f.SiteId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-                    if (next is null) return chain;
-                    nextKind = ResourceScopeKind.Site;
-                    break;
-                case ResourceScopeKind.Site:
-                    if (!await db.Sites.AsNoTracking().AnyAsync(s => s.Id == current, ct).ConfigureAwait(false)) return chain;
-                    chain.Add(new ResourceScopeTarget(kind, current));
-                    chain.Add(ResourceScopeTarget.Organization);
-                    return chain;
+                chain.Add(ResourceScopeTarget.Organization);
+                return chain;
             }
+
+            // Recurso inexistente: la cadena se queda como está (sin organización).
+            if (await ResolveParentAsync(db, kind, current, ct).ConfigureAwait(false) is not { } parent) return chain;
+
             chain.Add(new ResourceScopeTarget(kind, current));
-            kind = nextKind;
-            id = next;
+            if (kind == ResourceScopeKind.Site)
+            {
+                chain.Add(ResourceScopeTarget.Organization);
+                return chain;
+            }
+
+            (kind, id) = parent;
         }
+
         if (chain.Count > 0) chain.Add(ResourceScopeTarget.Organization);
         return chain;
+    }
+
+    /// <summary>
+    /// Padre de un recurso en la jerarquía de ámbitos, o nulo si el recurso no existe. Un padre con id nulo termina la
+    /// cadena (se añade la organización).
+    /// </summary>
+    private static Task<(ResourceScopeKind Kind, Guid? Id)?> ResolveParentAsync(RackPulseDbContext db, ResourceScopeKind kind, Guid id, CancellationToken ct)
+        => kind switch
+        {
+            ResourceScopeKind.Port => ParentOfPortAsync(db, id, ct),
+            ResourceScopeKind.Device => ParentOfDeviceAsync(db, id, ct),
+            ResourceScopeKind.Rack => ParentOfRackAsync(db, id, ct),
+            ResourceScopeKind.Endpoint => ParentOfEndpointAsync(db, id, ct),
+            ResourceScopeKind.Outlet => ParentOfOutletAsync(db, id, ct),
+            ResourceScopeKind.Room => ParentOfRoomAsync(db, id, ct),
+            ResourceScopeKind.Floor => ParentOfFloorAsync(db, id, ct),
+            ResourceScopeKind.Site => SiteExistsAsync(db, id, ct),
+            _ => Task.FromResult<(ResourceScopeKind Kind, Guid? Id)?>((kind, null)),
+        };
+
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfPortAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var device = await db.Ports.AsNoTracking().Where(p => p.Id == id).Select(p => (Guid?)p.DeviceId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return device is null ? null : (ResourceScopeKind.Device, device);
+    }
+
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfDeviceAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var rack = await db.Devices.AsNoTracking().Where(d => d.Id == id).Select(d => (Guid?)d.RackId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return rack is null ? null : (ResourceScopeKind.Rack, rack);
+    }
+
+    /// <summary>Habitación del rack (la suya o, si falta, la deducida por geometría) o, en su defecto, su planta.</summary>
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfRackAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var rack = await db.Racks.AsNoTracking().Where(r => r.Id == id)
+            .Select(r => new { r.FloorId, r.RoomId, r.PlanX, r.PlanY }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (rack is null) return null;
+
+        var room = rack.RoomId;
+        if (room is null && rack.FloorId is { } f && rack.PlanX is { } x && rack.PlanY is { } y)
+        {
+            var rooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == f).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
+            room = RoomAssignment.RoomFor(rooms, x, y)?.Id;
+        }
+
+        return RoomOrFloor(ResourceScopeKind.Rack, room, rack.FloorId);
+    }
+
+    /// <summary>Roseta de la conexión de usuario del equipo final (puede no tener: la cadena termina).</summary>
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfEndpointAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var outlet = await db.Connections.AsNoTracking()
+            .Where(c => c.Kind == ConnectionKind.UserDrop && c.ToEndpointId == id && c.FromOutletId != null)
+            .Select(c => c.FromOutletId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (!await db.Endpoints.AsNoTracking().AnyAsync(e => e.Id == id, ct).ConfigureAwait(false)) return null;
+        return (ResourceScopeKind.Outlet, outlet);
+    }
+
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfOutletAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var outlet = await db.Outlets.AsNoTracking().Where(o => o.Id == id)
+            .Select(o => new { o.FloorId, o.RoomId }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return outlet is null ? null : RoomOrFloor(ResourceScopeKind.Outlet, outlet.RoomId, outlet.FloorId);
+    }
+
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfRoomAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var floor = await db.Rooms.AsNoTracking().Where(r => r.Id == id).Select(r => (Guid?)r.FloorId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return floor is null ? null : (ResourceScopeKind.Floor, floor);
+    }
+
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> ParentOfFloorAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+    {
+        var site = await db.Floors.AsNoTracking().Where(f => f.Id == id).Select(f => (Guid?)f.SiteId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        return site is null ? null : (ResourceScopeKind.Site, site);
+    }
+
+    /// <summary>El local es la raíz: su «padre» es la organización (la añade quien recorre).</summary>
+    private static async Task<(ResourceScopeKind Kind, Guid? Id)?> SiteExistsAsync(RackPulseDbContext db, Guid id, CancellationToken ct)
+        => await db.Sites.AsNoTracking().AnyAsync(s => s.Id == id, ct).ConfigureAwait(false)
+            ? (ResourceScopeKind.Organization, null)
+            : null;
+
+    /// <summary>Habitación si la hay; si no, planta; si tampoco, fin de cadena (conserva el tipo actual con id nulo).</summary>
+    private static (ResourceScopeKind Kind, Guid? Id) RoomOrFloor(ResourceScopeKind current, Guid? roomId, Guid? floorId)
+    {
+        if (roomId is not null) return (ResourceScopeKind.Room, roomId);
+        if (floorId is not null) return (ResourceScopeKind.Floor, floorId);
+        return (current, null);
     }
 }

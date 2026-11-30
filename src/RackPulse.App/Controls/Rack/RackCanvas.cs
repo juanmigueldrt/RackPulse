@@ -460,15 +460,7 @@ public sealed partial class RackCanvas : Canvas
 
     private void Rebuild()
     {
-        EndActiveHover();
-        ClearAllPortHighlights();
-        DetachChassis();
-        Children.Clear();
-        if (pinMarkerPendingChassis is not null)
-        {
-            pinMarkerPendingChassis.Loaded -= OnPinnedChassisLoaded;
-            pinMarkerPendingChassis = null;
-        }
+        ResetForRebuild();
 
         var rack = Rack;
         if (rack is null)
@@ -487,9 +479,48 @@ public sealed partial class RackCanvas : Canvas
         Width = RackFrame.GetTotalWidth();
         Height = RackFrame.GetTotalHeight(heightU);
 
-        var occupied = new HashSet<int>();
-        var placed = new List<RackDeviceDto>(rack.Devices.Count);
-        foreach (var device in rack.Devices)
+        var placed = SelectPlaceableDevices(rack.Devices, heightU, out var occupied);
+        AddFrame(heightU, occupied);
+        foreach (var device in placed)
+        {
+            AddChassis(rack, device, chassisPalette);
+        }
+
+        AddOverlays();
+
+        // ORC-206: el puerto fijado sobrevive a la reconstrucción si sigue en el rack (refresco en vivo).
+        SetPinnedPort(pinnedPort);
+
+        PerfProbe.End("rack.load.build", buildStart);
+        TryCompletePendingLoadProbe();
+    }
+
+    /// <summary>Cierra el hover activo, limpia resaltados, chasis e hijos y la espera pendiente del marcador fijado.</summary>
+    private void ResetForRebuild()
+    {
+        EndActiveHover();
+        ClearAllPortHighlights();
+        DetachChassis();
+        Children.Clear();
+        if (pinMarkerPendingChassis is not null)
+        {
+            pinMarkerPendingChassis.Loaded -= OnPinnedChassisLoaded;
+            pinMarkerPendingChassis = null;
+        }
+    }
+
+    /// <summary>
+    /// Filtra los equipos que caben en el rack y no se solapan (el primero en llegar gana),
+    /// devolviendo también las U ocupadas.
+    /// </summary>
+    private static List<RackDeviceDto> SelectPlaceableDevices(
+        IReadOnlyList<RackDeviceDto> devices,
+        int heightU,
+        out HashSet<int> occupied)
+    {
+        occupied = new HashSet<int>();
+        var placed = new List<RackDeviceDto>(devices.Count);
+        foreach (var device in devices)
         {
             var bottom = device.PositionU;
             var top = device.PositionU + device.HeightU - 1;
@@ -499,17 +530,7 @@ public sealed partial class RackCanvas : Canvas
                 continue;
             }
 
-            var overlaps = false;
-            for (var u = bottom; u <= top; u++)
-            {
-                if (occupied.Contains(u))
-                {
-                    overlaps = true;
-                    break;
-                }
-            }
-
-            if (overlaps)
+            if (OverlapsAny(occupied, bottom, top))
             {
                 Debug.WriteLine($"RackCanvas: '{device.Name}' se solapa con otro equipo en U{bottom}–U{top}; se omite.");
                 continue;
@@ -523,41 +544,58 @@ public sealed partial class RackCanvas : Canvas
             placed.Add(device);
         }
 
+        return placed;
+    }
+
+    private static bool OverlapsAny(HashSet<int> occupied, int bottom, int top)
+    {
+        for (var u = bottom; u <= top; u++)
+        {
+            if (occupied.Contains(u))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void AddFrame(int heightU, HashSet<int> occupied)
+    {
         frame.Build(heightU, occupied);
         SetLeft(frame, 0);
         SetTop(frame, 0);
         Children.Add(frame);
+    }
 
-        foreach (var device in placed)
+    /// <summary>Crea el chasis de un equipo, lo posiciona, engancha el hover y lo registra en los índices.</summary>
+    private void AddChassis(RackDetailDto rack, RackDeviceDto device, PortBrushPalette chassisPalette)
+    {
+        var chassis = ChassisFactory.Create(device, chassisPalette);
+        var top = GetDeviceTop(rack, device);
+        var height = ChassisBase.GetHeightForUnits(device.HeightU);
+        SetLeft(chassis, RackFrame.RulerWidth);
+        SetTop(chassis, top);
+
+        chassis.PortHoverStarted += OnChassisPortHoverStarted;
+        chassis.PortHoverEnded += OnChassisPortHoverEnded;
+        Children.Add(chassis);
+
+        var slot = new ChassisSlot(device, chassis, top, top + height);
+        slots.Add(slot);
+        deviceIndex[device.Id] = slot;
+        foreach (var port in device.Ports)
         {
-            var chassis = ChassisFactory.Create(device, chassisPalette);
-            var top = GetDeviceTop(rack, device);
-            var height = ChassisBase.GetHeightForUnits(device.HeightU);
-            SetLeft(chassis, RackFrame.RulerWidth);
-            SetTop(chassis, top);
-
-            chassis.PortHoverStarted += OnChassisPortHoverStarted;
-            chassis.PortHoverEnded += OnChassisPortHoverEnded;
-            Children.Add(chassis);
-
-            var slot = new ChassisSlot(device, chassis, top, top + height);
-            slots.Add(slot);
-            deviceIndex[device.Id] = slot;
-            foreach (var port in device.Ports)
-            {
-                portIndex[port.Id] = chassis;
-            }
+            portIndex[port.Id] = chassis;
         }
+    }
 
+    /// <summary>Añade el borde de selección y el marcador de puerto fijado por encima de los chasis.</summary>
+    private void AddOverlays()
+    {
         Children.Add(selectionBorder);
         Children.Add(pinMarker);
         UpdateSelectionBorder();
-
-        // ORC-206: el puerto fijado sobrevive a la reconstrucción si sigue en el rack (refresco en vivo).
-        SetPinnedPort(pinnedPort);
-
-        PerfProbe.End("rack.load.build", buildStart);
-        TryCompletePendingLoadProbe();
     }
 
     private void DetachChassis()
@@ -722,19 +760,6 @@ public sealed partial class RackCanvas : Canvas
         DeviceInvoked?.Invoke(this, slot.Device.Id);
         RackContextRequested?.Invoke(this, new RackContextRequestedEventArgs(slot.Device.Id, portId, position));
         e.Handled = true;
-    }
-
-    private ChassisSlot? FindSlot(ChassisBase chassis)
-    {
-        foreach (var slot in slots)
-        {
-            if (ReferenceEquals(slot.Chassis, chassis))
-            {
-                return slot;
-            }
-        }
-
-        return null;
     }
 
     private ChassisSlot? FindSlotAt(double y)

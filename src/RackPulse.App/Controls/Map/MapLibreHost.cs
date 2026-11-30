@@ -278,75 +278,129 @@ public sealed partial class MapLibreHost : Grid
                 return;
             }
 
-            switch (typeProp.GetString())
-            {
-                case "mapReady":
-                    var mode = root.TryGetProperty("mode", out var m) ? m.GetString() ?? "maplibre" : "maplibre";
-                    IsOfflineFallback = mode == "fallback";
-                    MapReady?.Invoke(this, mode);
-                    break;
-
-                case "siteHover":
-                    if (TryReadSiteId(root, out var hoverId))
-                    {
-                        var selected = root.TryGetProperty("selected", out var sel) && sel.ValueKind == JsonValueKind.True;
-                        SiteHovered?.Invoke(this, new SiteHoverEventArgs(hoverId, ReadRect(root), selected));
-                    }
-
-                    break;
-
-                case "siteLeave":
-                    if (TryReadSiteId(root, out var leaveId))
-                    {
-                        LastHoverEndReason = root.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String
-                            ? reason.GetString() ?? "pointer"
-                            : "pointer";
-                        SiteHoverEnded?.Invoke(this, leaveId);
-                    }
-
-                    break;
-
-                case "pinMoved":
-                    if (TryReadSiteId(root, out var pinId)
-                        && root.TryGetProperty("lat", out var latProp) && latProp.ValueKind == JsonValueKind.Number
-                        && root.TryGetProperty("lon", out var lonProp) && lonProp.ValueKind == JsonValueKind.Number)
-                    {
-                        var lat = latProp.GetDouble();
-                        var lon = lonProp.GetDouble();
-                        if (_pinAdjustSite == pinId && double.IsFinite(lat) && double.IsFinite(lon)
-                            && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
-                        {
-                            var final = root.TryGetProperty("final", out var fin) && fin.ValueKind == JsonValueKind.True;
-                            PinMoved?.Invoke(this, new PinMovedEventArgs(pinId, new GeoPoint(lat, lon), final));
-                        }
-                    }
-
-                    break;
-
-                case "pinAdjustCancelled":
-                    if (_pinAdjustSite is not null)
-                    {
-                        _pinAdjustSite = null;
-                        PinAdjustCancelled?.Invoke(this, EventArgs.Empty);
-                    }
-
-                    break;
-
-                case "siteClick":
-                    if (TryReadSiteId(root, out var clickId))
-                    {
-                        SiteClicked?.Invoke(this, clickId);
-                        SiteHovered?.Invoke(this, new SiteHoverEventArgs(clickId, ReadRect(root), true));
-                    }
-
-                    break;
-            }
+            DispatchWebMessage(typeProp.GetString(), root);
         }
         catch (JsonException)
         {
             // Mensaje mal formado: se ignora.
         }
     }
+
+    /// <summary>Despacha un mensaje del mapa JS a su manejador según su <c>type</c>; los tipos desconocidos se ignoran.</summary>
+    private void DispatchWebMessage(string? type, JsonElement root)
+    {
+        switch (type)
+        {
+            case "mapReady":
+                HandleMapReady(root);
+                break;
+            case "siteHover":
+                HandleSiteHover(root);
+                break;
+            case "siteLeave":
+                HandleSiteLeave(root);
+                break;
+            case "pinMoved":
+                HandlePinMoved(root);
+                break;
+            case "pinAdjustCancelled":
+                HandlePinAdjustCancelled();
+                break;
+            case "siteClick":
+                HandleSiteClick(root);
+                break;
+        }
+    }
+
+    private void HandleMapReady(JsonElement root)
+    {
+        var mode = root.TryGetProperty("mode", out var m) ? m.GetString() ?? "maplibre" : "maplibre";
+        IsOfflineFallback = mode == "fallback";
+        MapReady?.Invoke(this, mode);
+    }
+
+    private void HandleSiteHover(JsonElement root)
+    {
+        if (!TryReadSiteId(root, out var hoverId))
+        {
+            return;
+        }
+
+        var selected = ReadTrue(root, "selected");
+        SiteHovered?.Invoke(this, new SiteHoverEventArgs(hoverId, ReadRect(root), selected));
+    }
+
+    private void HandleSiteLeave(JsonElement root)
+    {
+        if (!TryReadSiteId(root, out var leaveId))
+        {
+            return;
+        }
+
+        LastHoverEndReason = root.TryGetProperty("reason", out var reason) && reason.ValueKind == JsonValueKind.String
+            ? reason.GetString() ?? "pointer"
+            : "pointer";
+        SiteHoverEnded?.Invoke(this, leaveId);
+    }
+
+    private void HandlePinMoved(JsonElement root)
+    {
+        if (!TryReadSiteId(root, out var pinId)
+            || !TryReadNumber(root, "lat", out var lat)
+            || !TryReadNumber(root, "lon", out var lon))
+        {
+            return;
+        }
+
+        if (_pinAdjustSite != pinId || !IsValidCoordinate(lat, lon))
+        {
+            return;
+        }
+
+        var final = ReadTrue(root, "final");
+        PinMoved?.Invoke(this, new PinMovedEventArgs(pinId, new GeoPoint(lat, lon), final));
+    }
+
+    private void HandlePinAdjustCancelled()
+    {
+        if (_pinAdjustSite is null)
+        {
+            return;
+        }
+
+        _pinAdjustSite = null;
+        PinAdjustCancelled?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void HandleSiteClick(JsonElement root)
+    {
+        if (!TryReadSiteId(root, out var clickId))
+        {
+            return;
+        }
+
+        SiteClicked?.Invoke(this, clickId);
+        SiteHovered?.Invoke(this, new SiteHoverEventArgs(clickId, ReadRect(root), true));
+    }
+
+    private static bool ReadTrue(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.True;
+
+    private static bool TryReadNumber(JsonElement root, string name, out double value)
+    {
+        if (root.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
+        {
+            value = prop.GetDouble();
+            return true;
+        }
+
+        value = 0;
+        return false;
+    }
+
+    private static bool IsValidCoordinate(double lat, double lon) =>
+        double.IsFinite(lat) && double.IsFinite(lon)
+        && lat is >= -90 and <= 90 && lon is >= -180 and <= 180;
 
     private void SendInit()
     {

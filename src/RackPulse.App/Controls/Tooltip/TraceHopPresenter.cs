@@ -195,6 +195,34 @@ public sealed class TraceHopPresenter
     /// <param name="trace">Traza del puerto, o nulo.</param>
     public void Present(PortTraceDto? trace)
     {
+        ResetModel();
+        if (trace is null || trace.Hops.Count == 0)
+        {
+            return;
+        }
+
+        HasTrace = true;
+        var hops = trace.Hops;
+        HeaderTitle = SelectHeaderHop(trace).Title;
+
+        if (trace.Completeness == TraceCompleteness.Free)
+        {
+            PresentFree(hops[0]);
+            return;
+        }
+
+        if (IsUplink(hops))
+        {
+            PresentUplink(hops[0], hops[1]);
+            return;
+        }
+
+        PresentChain(trace);
+    }
+
+    /// <summary>Deja las 4 filas, la cabecera, la insignia y el aviso en su estado vacío.</summary>
+    private void ResetModel()
+    {
         for (var i = 0; i < SlotCount; i++)
         {
             _slots[i].Reset();
@@ -207,47 +235,53 @@ public sealed class TraceHopPresenter
         BadgeText = string.Empty;
         WarningText = null;
         ShowFreeNote = false;
+    }
 
-        if (trace is null || trace.Hops.Count == 0)
-        {
-            return;
-        }
-
-        HasTrace = true;
+    /// <summary>
+    /// Salto que da título a la cabecera: el puerto consultado. Si se consulta desde el panel (simetría),
+    /// la traza informa del equipo activo emparejado y el puerto es el salto de panel.
+    /// </summary>
+    private static TraceHopDto SelectHeaderHop(PortTraceDto trace)
+    {
         var hops = trace.Hops;
+        return trace.PatchedDevicePortId is not null && hops.Count > 1 && hops[1].Kind == TraceHopKind.PatchPanel
+            ? hops[1]
+            : hops[0];
+    }
 
-        // Cabecera: el puerto consultado. Si se consulta desde el panel (simetría),
-        // la traza informa del equipo activo emparejado y el puerto es el salto de panel.
-        var header = hops[0];
-        if (trace.PatchedDevicePortId is not null && hops.Count > 1 && hops[1].Kind == TraceHopKind.PatchPanel)
-        {
-            header = hops[1];
-        }
-        HeaderTitle = header.Title;
+    private static bool IsUplink(IReadOnlyList<TraceHopDto> hops) =>
+        hops.Count == 2 && hops[0].Kind == TraceHopKind.RackDevice && hops[1].Kind == TraceHopKind.RackDevice;
 
-        var isUplink = hops.Count == 2 && hops[0].Kind == TraceHopKind.RackDevice && hops[1].Kind == TraceHopKind.RackDevice;
+    private void PresentFree(TraceHopDto origin)
+    {
+        Fill(_slots[0], origin);
+        Badge = TraceBadgeKind.Free;
+        BadgeText = "Puerto libre";
+        ShowFreeNote = true;
+    }
 
-        if (trace.Completeness == TraceCompleteness.Free)
-        {
-            Fill(_slots[0], hops[0]);
-            Badge = TraceBadgeKind.Free;
-            BadgeText = "Puerto libre";
-            ShowFreeNote = true;
-            return;
-        }
+    private void PresentUplink(TraceHopDto origin, TraceHopDto partner)
+    {
+        Fill(_slots[0], origin);
+        Fill(_slots[1], partner);
+        _slots[0].Connector = TraceConnectorStyle.Solid;
+        SetCable(_slots[0], partner.IncomingCable);
+        Badge = TraceBadgeKind.Uplink;
+        BadgeText = "Uplink SFP+";
+    }
 
-        if (isUplink)
-        {
-            Fill(_slots[0], hops[0]);
-            Fill(_slots[1], hops[1]);
-            _slots[0].Connector = TraceConnectorStyle.Solid;
-            SetCable(_slots[0], hops[1].IncomingCable);
-            Badge = TraceBadgeKind.Uplink;
-            BadgeText = "Uplink SFP+";
-            return;
-        }
+    /// <summary>Cadena normal: cada salto ocupa la fila de su tipo; los ausentes se marcan si la cadena está incompleta.</summary>
+    private void PresentChain(PortTraceDto trace)
+    {
+        PlaceHopsBySlot(trace.Hops);
+        var last = FillSlots(trace.Completeness == TraceCompleteness.Complete);
+        ApplyConnectors(last);
+        ApplyBadge(trace);
+    }
 
-        // Cadena normal: cada salto ocupa la fila de su tipo.
+    /// <summary>Coloca cada salto en la fila de su tipo (el primero de cada tipo gana).</summary>
+    private void PlaceHopsBySlot(IReadOnlyList<TraceHopDto> hops)
+    {
         for (var i = 0; i < hops.Count; i++)
         {
             var slot = (int)hops[i].Kind;
@@ -256,8 +290,12 @@ public sealed class TraceHopPresenter
                 _placed[slot] = hops[i];
             }
         }
+    }
 
-        var complete = trace.Completeness == TraceCompleteness.Complete;
+    /// <summary>Rellena las filas presentes y, si la cadena no es completa, los marcadores de ausencia.</summary>
+    /// <returns>Índice de la última fila visible, o -1.</returns>
+    private int FillSlots(bool complete)
+    {
         var last = -1;
         for (var i = 0; i < SlotCount; i++)
         {
@@ -277,7 +315,12 @@ public sealed class TraceHopPresenter
             }
         }
 
-        // Conectores: continuo si ambos extremos existen; discontinuo si alguno falta.
+        return last;
+    }
+
+    /// <summary>Conectores: continuo si ambos extremos existen; discontinuo si alguno falta.</summary>
+    private void ApplyConnectors(int last)
+    {
         for (var i = 0; i < last; i++)
         {
             var a = _slots[i];
@@ -293,7 +336,11 @@ public sealed class TraceHopPresenter
                 SetCable(a, _placed[i + 1]?.IncomingCable);
             }
         }
+    }
 
+    /// <summary>Insignia y aviso según la completitud de la cadena.</summary>
+    private void ApplyBadge(PortTraceDto trace)
+    {
         switch (trace.Completeness)
         {
             case TraceCompleteness.Complete:
@@ -301,21 +348,22 @@ public sealed class TraceHopPresenter
                 BadgeText = "Completa";
                 break;
             case TraceCompleteness.MissingPatchCord:
-                Badge = TraceBadgeKind.Incomplete;
-                BadgeText = "Sin latiguillo";
-                WarningText = trace.WarningMessage ?? MissingRackDeviceText;
+                SetIncomplete("Sin latiguillo", trace.WarningMessage ?? MissingRackDeviceText);
                 break;
             case TraceCompleteness.NoWallOutlet:
-                Badge = TraceBadgeKind.Incomplete;
-                BadgeText = "Sin roseta";
-                WarningText = trace.WarningMessage ?? MissingWallOutletText;
+                SetIncomplete("Sin roseta", trace.WarningMessage ?? MissingWallOutletText);
                 break;
             case TraceCompleteness.NoEndpoint:
-                Badge = TraceBadgeKind.Incomplete;
-                BadgeText = "Sin equipo";
-                WarningText = trace.WarningMessage ?? MissingEndpointText;
+                SetIncomplete("Sin equipo", trace.WarningMessage ?? MissingEndpointText);
                 break;
         }
+    }
+
+    private void SetIncomplete(string badgeText, string warningText)
+    {
+        Badge = TraceBadgeKind.Incomplete;
+        BadgeText = badgeText;
+        WarningText = warningText;
     }
 
     /// <summary>Etiqueta del cable cableado estructurado (trazo discontinuo).</summary>

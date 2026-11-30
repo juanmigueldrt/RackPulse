@@ -472,16 +472,52 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         var selectedIds = _selection.Selected;
         var preview = RoomRotationPlanner.Preview(plan, selectedIds, deg, pivot);
         var palette = Palette;
-        var z = _zoom;
         var ids = selectedIds.ToHashSet();
 
         _ghosts.Children.Clear();
         _guides.Children.Clear();
 
         // 1) Salas fantasma.
+        var (outlines, labels) = DrawGhostRooms(preview, ids, palette);
+
+        // 3) Cables recalculados (solo los que cambian), racks y rosetas que giran con el grupo.
+        DrawGhostCables(plan, preview, palette);
+        var selectedOutlines = _selection.SelectedRooms.Select(r => new RotationOutline(r.Id.Value, r.Outline)).ToArray();
+        var unselectedOutlines = plan.Rooms
+            .Where(r => RoomSelectionModel.IsSelectable(r) && !ids.Contains(r.Id))
+            .Select(r => new RotationOutline(r.Id.Value, r.Outline))
+            .ToArray();
+        DrawGhostRacks(plan, preview, selectedOutlines, unselectedOutlines, palette);
+        DrawGhostOutlets(plan, preview, selectedOutlines, unselectedOutlines, palette);
+
+        // 2) Nombres en el nuevo centroide (encima de racks y cables).
+        DrawLabels(labels, pivot, palette);
+
+        // 4) Pivote, asa girada y radio punteado hasta el asa (o el cursor al arrastrar).
+        var rotatedHandle = DrawPivotAndRadius(pivot, deg, cursor, palette);
+
+        // 5) HUD de grados, tamaño constante en pantalla.
+        UpdateHud(deg, cursor, rotatedHandle);
+
+        _cursor = cursor;
+        PreviewOutlines = outlines;
+        var changed = !IsPreviewActive || Math.Abs(PreviewAngle - deg) > 1e-9;
+        IsPreviewActive = true;
+        PreviewAngle = deg;
+        if (changed)
+        {
+            PreviewChanged?.Invoke(this, new RoomRotationPreviewChangedEventArgs(true, deg, selectedIds.ToArray()));
+        }
+    }
+
+    /// <summary>Salas fantasma (contorno girado); devuelve sus contornos y la posición de sus nombres (centroide).</summary>
+    private (List<IReadOnlyList<PlanPoint>> Outlines, List<(string Name, PlanPoint At)> Labels) DrawGhostRooms(
+        FloorPlanDto preview, HashSet<RoomId> ids, PortBrushPalette palette)
+    {
+        var z = _zoom;
         var outlines = new List<IReadOnlyList<PlanPoint>>();
-        var ghostFill = RoomDrawingLayer.Translucent(palette.Accent, 0.22);
         var labels = new List<(string Name, PlanPoint At)>();
+        var ghostFill = RoomDrawingLayer.Translucent(palette.Accent, 0.22);
         foreach (var room in preview.Rooms)
         {
             if (!ids.Contains(room.Id) || !RoomSelectionModel.IsSelectable(room))
@@ -507,7 +543,13 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             labels.Add((room.Name, RoomRotationMath.Centroid(room.Outline)));
         }
 
-        // 3) Cables recalculados (solo los que cambian), racks y rosetas que giran con el grupo.
+        return (outlines, labels);
+    }
+
+    /// <summary>Cables recalculados por el giro (solo los que cambian), punteados.</summary>
+    private void DrawGhostCables(FloorPlanDto plan, FloorPlanDto preview, PortBrushPalette palette)
+    {
+        var z = _zoom;
         var cableBrush = palette.LinkUp;
         for (var i = 0; i < preview.CableRuns.Count && i < plan.CableRuns.Count; i++)
         {
@@ -532,13 +574,13 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
 
             _ghosts.Children.Add(line);
         }
+    }
 
-        var selectedOutlines = _selection.SelectedRooms.Select(r => new RotationOutline(r.Id.Value, r.Outline)).ToArray();
-        var unselectedOutlines = plan.Rooms
-            .Where(r => RoomSelectionModel.IsSelectable(r) && !ids.Contains(r.Id))
-            .Select(r => new RotationOutline(r.Id.Value, r.Outline))
-            .ToArray();
-
+    /// <summary>Racks que giran con el grupo (misma regla de pertenencia que el backend).</summary>
+    private void DrawGhostRacks(
+        FloorPlanDto plan, FloorPlanDto preview, RotationOutline[] selectedOutlines, RotationOutline[] unselectedOutlines, PortBrushPalette palette)
+    {
+        var z = _zoom;
         for (var i = 0; i < preview.Racks.Count && i < plan.Racks.Count; i++)
         {
             var original = plan.Racks[i];
@@ -566,7 +608,13 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             SetTop(body, rack.Position.Y - (d / 2));
             _ghosts.Children.Add(body);
         }
+    }
 
+    /// <summary>Rosetas que giran con el grupo (misma regla de pertenencia que el backend).</summary>
+    private void DrawGhostOutlets(
+        FloorPlanDto plan, FloorPlanDto preview, RotationOutline[] selectedOutlines, RotationOutline[] unselectedOutlines, PortBrushPalette palette)
+    {
+        var z = _zoom;
         for (var i = 0; i < preview.Outlets.Count && i < plan.Outlets.Count; i++)
         {
             var original = plan.Outlets[i];
@@ -590,9 +638,15 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             SetTop(dot, outlet.Position.Y - r);
             _ghosts.Children.Add(dot);
         }
+    }
 
-        // 2) Nombres en el nuevo centroide (encima de racks y cables), sobre una pastilla semiopaca para que se lean
-        //    aunque caigan sobre rosetas o cables.
+    /// <summary>
+    /// Nombres en el nuevo centroide (encima de racks y cables), sobre una pastilla semiopaca para que se lean aunque
+    /// caigan sobre rosetas o cables.
+    /// </summary>
+    private void DrawLabels(List<(string Name, PlanPoint At)> labels, PlanPoint pivot, PortBrushPalette palette)
+    {
+        var z = _zoom;
         foreach (var (name, at) in labels)
         {
             var label = new Border
@@ -630,8 +684,12 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
             SetTop(label, labelTop);
             _ghosts.Children.Add(label);
         }
+    }
 
-        // 4) Pivote, asa girada y radio punteado hasta el asa (o el cursor al arrastrar).
+    /// <summary>Pivote, asa girada y radio punteado hasta el asa (o el cursor al arrastrar); devuelve el centro del asa girada.</summary>
+    private PlanPoint DrawPivotAndRadius(PlanPoint pivot, double deg, PlanPoint? cursor, PortBrushPalette palette)
+    {
+        var z = _zoom;
         var handle = HandleCenter();
         var stemFrom = FrontEdgeMid;
         var rotatedHandle = RoomRotationMath.RotatePoint(handle, pivot, deg);
@@ -681,8 +739,13 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
         SetLeft(pivotDot, pivot.X - pr);
         SetTop(pivotDot, pivot.Y - pr);
         _guides.Children.Add(pivotDot);
+        return rotatedHandle;
+    }
 
-        // 5) HUD de grados, tamaño constante en pantalla.
+    /// <summary>HUD de grados, tamaño constante en pantalla, junto al cursor o encima del asa girada.</summary>
+    private void UpdateHud(double deg, PlanPoint? cursor, PlanPoint rotatedHandle)
+    {
+        var z = _zoom;
         _hudAngle.Text = FormatAngle(deg);
         _hudHint.Text = UiText.Get("FloorPlanEditor_RotateSnapHint", "Shift: 15°");
         _hudHint.Visibility = _snapping ? Visibility.Visible : Visibility.Collapsed;
@@ -704,16 +767,6 @@ public sealed partial class RoomRotationLayer : FloorPlanLayer
 
         _hud.Visibility = Visibility.Visible;
         _handle.Visibility = Visibility.Collapsed;
-
-        _cursor = cursor;
-        PreviewOutlines = outlines;
-        var changed = !IsPreviewActive || Math.Abs(PreviewAngle - deg) > 1e-9;
-        IsPreviewActive = true;
-        PreviewAngle = deg;
-        if (changed)
-        {
-            PreviewChanged?.Invoke(this, new RoomRotationPreviewChangedEventArgs(true, deg, selectedIds.ToArray()));
-        }
     }
 
     private static string FormatAngle(double deg)

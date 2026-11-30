@@ -165,21 +165,10 @@ public sealed partial class RackDetailPage : Page
             ViewModel.StartListening(queue);
         }
 
-        // RackId suelto (botones existentes) o RackNavigationRequest (Ctrl+K, ORC-201).
-        RackId rackId;
-        RackNavigationRequest? focusRequest = null;
-        switch (e.Parameter)
+        if (!TryReadNavigationParameter(e.Parameter, out var rackId, out var focusRequest))
         {
-            case RackId id:
-                rackId = id;
-                break;
-            case RackNavigationRequest request:
-                rackId = request.RackId;
-                focusRequest = request;
-                break;
-            default:
-                System.Diagnostics.Debug.WriteLine($"RackDetailPage: parámetro de navegación inesperado '{e.Parameter}'.");
-                return;
+            System.Diagnostics.Debug.WriteLine($"RackDetailPage: parámetro de navegación inesperado '{e.Parameter}'.");
+            return;
         }
 
         _loadCts?.Cancel();
@@ -192,17 +181,43 @@ public sealed partial class RackDetailPage : Page
             return;
         }
 
+        ShowLoadedRack(rack, loadProbe);
+
+        if (focusRequest is not null)
+        {
+            BeginFocus(focusRequest);
+        }
+    }
+
+    /// <summary>RackId suelto (botones existentes) o <see cref="RackNavigationRequest"/> (Ctrl+K, ORC-201).</summary>
+    private static bool TryReadNavigationParameter(object? parameter, out RackId rackId, out RackNavigationRequest? focusRequest)
+    {
+        switch (parameter)
+        {
+            case RackId id:
+                rackId = id;
+                focusRequest = null;
+                return true;
+            case RackNavigationRequest request:
+                rackId = request.RackId;
+                focusRequest = request;
+                return true;
+            default:
+                rackId = default;
+                focusRequest = null;
+                return false;
+        }
+    }
+
+    /// <summary>Pinta el rack cargado en el lienzo, cierra la sonda <c>rack.load</c>, ajusta a alto y aplica permisos.</summary>
+    private void ShowLoadedRack(RackDetailDto rack, long loadProbe)
+    {
         RackCanvasControl.Load(rack, ViewModel.Traces ?? new Dictionary<PortId, PortTraceDto>());
         RackCanvasControl.SelectedDeviceId = ViewModel.SelectedDeviceId;
         RackCanvasControl.CompleteLoadProbe(loadProbe);
 
         FitToHeight(animate: false);
         _ = ApplyPermissionsAsync();
-
-        if (focusRequest is not null)
-        {
-            BeginFocus(focusRequest);
-        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -639,48 +654,78 @@ public sealed partial class RackDetailPage : Page
             return;
         }
 
-        // Esperar al primer «Ajustar a alto» y a que no haya desplazamiento en curso (≥ 2 ticks tras la carga).
-        if (_focusTicks < 2 || _fitPending || _viewChangeInFlight
-            || RackScrollViewer.ViewportWidth <= 0 || RackScrollViewer.ViewportHeight <= 0)
+        if (!IsReadyToScrollToFocus())
         {
             return;
         }
 
-        Windows.Foundation.Rect target;
-        var zoom = RackScrollViewer.ZoomFactor;
-        PortId? portToPin = null;
-        var targetIsPort = false;
-        if (request.HighlightPortId is PortId portId)
+        switch (ResolveFocusTarget(request, out var target, out var portToPin))
         {
-            if (RackCanvasControl.TryGetPortBoundsInCanvas(portId, out target))
-            {
-                targetIsPort = true;
-
-                // ORC-206: el puerto buscado siempre queda fijado con su traza expuesta en la columna lateral.
-                portToPin = portId;
-            }
-            else if (ViewModel.FindDeviceForPort(portId) is not null)
-            {
-                return; // El chasis aún no ha construido sus celdas: siguiente tick.
-            }
-            else if (_focusDeviceId is not DeviceId fallback || !RackCanvasControl.TryGetDeviceBoundsInCanvas(fallback, out target))
-            {
-                // El puerto no se pinta en este rack (p. ej. cara trasera) y no hay equipo que centrar.
+            case FocusTargetOutcome.RetryNextTick:
+                return;
+            case FocusTargetOutcome.Cancel:
                 CancelFocus();
                 return;
-            }
-        }
-        else if (_focusDeviceId is not DeviceId deviceId || !RackCanvasControl.TryGetDeviceBoundsInCanvas(deviceId, out target))
-        {
-            CancelFocus();
-            return;
         }
 
         // Puerto o equipo legibles: al menos al 100 % (el «Ajustar» de un 42U deja los puertos a ~25 %).
-        zoom = Math.Max(zoom, FocusPortZoom);
+        var zoom = Math.Max(RackScrollViewer.ZoomFactor, FocusPortZoom);
+        var (h, v) = ComputeFocusOffsets(target, targetIsPort: portToPin is not null, zoom);
+        ApplyFocusView(h, v, zoom, portToPin);
+    }
 
-        // Vertical: centrado. Horizontal: se queda a la izquierda (nombres de equipo visibles) salvo que un
-        // puerto no quepa; entonces se centra en él. Un equipo siempre se muestra desde su borde izquierdo.
+    private enum FocusTargetOutcome { Found, RetryNextTick, Cancel }
+
+    /// <summary>Esperar al primer «Ajustar a alto» y a que no haya desplazamiento en curso (≥ 2 ticks tras la carga).</summary>
+    private bool IsReadyToScrollToFocus() =>
+        _focusTicks >= 2 && !_fitPending && !_viewChangeInFlight
+        && RackScrollViewer.ViewportWidth > 0 && RackScrollViewer.ViewportHeight > 0;
+
+    /// <summary>
+    /// Rectángulo (en coordenadas del lienzo) que hay que centrar: el puerto buscado o, si no se pinta, su equipo.
+    /// <paramref name="portToPin"/> solo tiene valor cuando el objetivo es el propio puerto (ORC-206: queda fijado).
+    /// </summary>
+    private FocusTargetOutcome ResolveFocusTarget(RackNavigationRequest request, out Windows.Foundation.Rect target, out PortId? portToPin)
+    {
+        portToPin = null;
+        if (request.HighlightPortId is not PortId portId)
+        {
+            return TryGetFocusDeviceBounds(out target) ? FocusTargetOutcome.Found : FocusTargetOutcome.Cancel;
+        }
+
+        if (RackCanvasControl.TryGetPortBoundsInCanvas(portId, out target))
+        {
+            // ORC-206: el puerto buscado siempre queda fijado con su traza expuesta en la columna lateral.
+            portToPin = portId;
+            return FocusTargetOutcome.Found;
+        }
+
+        if (ViewModel.FindDeviceForPort(portId) is not null)
+        {
+            return FocusTargetOutcome.RetryNextTick; // El chasis aún no ha construido sus celdas: siguiente tick.
+        }
+
+        // El puerto no se pinta en este rack (p. ej. cara trasera): se centra su equipo, si lo hay.
+        return TryGetFocusDeviceBounds(out target) ? FocusTargetOutcome.Found : FocusTargetOutcome.Cancel;
+    }
+
+    private bool TryGetFocusDeviceBounds(out Windows.Foundation.Rect bounds)
+    {
+        if (_focusDeviceId is DeviceId deviceId)
+        {
+            return RackCanvasControl.TryGetDeviceBoundsInCanvas(deviceId, out bounds);
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Vertical: centrado. Horizontal: se queda a la izquierda (nombres de equipo visibles) salvo que un
+    /// puerto no quepa; entonces se centra en él. Un equipo siempre se muestra desde su borde izquierdo.
+    /// </summary>
+    private (double Horizontal, double Vertical) ComputeFocusOffsets(Windows.Foundation.Rect target, bool targetIsPort, float zoom)
+    {
         var margin = RackCanvasControl.Margin;
         var centerY = (target.Y + (target.Height / 2) + margin.Top) * zoom;
         var v = Math.Max(0, centerY - (RackScrollViewer.ViewportHeight / 2));
@@ -688,7 +733,12 @@ public sealed partial class RackDetailPage : Page
         var h = !targetIsPort || right <= RackScrollViewer.ViewportWidth
             ? 0
             : Math.Max(0, ((target.X + (target.Width / 2) + margin.Left) * zoom) - (RackScrollViewer.ViewportWidth / 2));
+        return (h, v);
+    }
 
+    /// <summary>Pasa a esperar la vista y desplaza/ajusta el zoom; si no hace falta (o no se puede), fija ya el puerto.</summary>
+    private void ApplyFocusView(double h, double v, float zoom, PortId? portToPin)
+    {
         _focusPortToOpen = portToPin;
         _focusRequest = null;
         _focusStage = FocusStage.WaitingView;

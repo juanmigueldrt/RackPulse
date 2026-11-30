@@ -243,22 +243,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async void GlobalSearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        if (args.ChosenSuggestion is GlobalSearchResultSuggestion chosen)
-        {
-            NavigateTo(chosen.Result);
-            return;
-        }
-
-        if (args.ChosenSuggestion is GlobalSearchActionSuggestion chosenAction)
-        {
-            await ExecuteActionAsync(chosenAction.Action);
-            return;
-        }
-
         if (args.ChosenSuggestion is not null)
         {
-            // Encabezado de grupo o mensaje: no navega; se reabre la lista tras el cierre automático del control.
-            DispatcherQueue.TryEnqueue(() => sender.IsSuggestionListOpen = true);
+            await SubmitChosenSuggestionAsync(sender, args.ChosenSuggestion);
             return;
         }
 
@@ -268,56 +255,97 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        IReadOnlyList<GlobalSearchSuggestion>? rows = _rowsQuery == text ? sender.ItemsSource as IReadOnlyList<GlobalSearchSuggestion> : null;
+        var rows = await GetSubmittedRowsAsync(sender, text);
         if (rows is null)
         {
-            // Enter antes de que venza el debounce: se consulta ya.
-            var cts = RestartSearch();
-            try
-            {
-                rows = await RunSearchAsync(text, cts.Token).ConfigureAwait(true);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-
-            if (cts.IsCancellationRequested || sender.Text != text)
-            {
-                return;
-            }
-        }
-
-        var firstAction = rows.OfType<GlobalSearchActionSuggestion>().FirstOrDefault();
-        if (CommandPaletteQuery.Parse(text).ActionsOnly)
-        {
-            if (firstAction is not null)
-            {
-                await ExecuteActionAsync(firstAction.Action);
-            }
-            else
-            {
-                ShowRows(rows, text);
-            }
-
             return;
         }
 
+        if (CommandPaletteQuery.Parse(text).ActionsOnly)
+        {
+            await SubmitActionsOnlyAsync(rows, text);
+            return;
+        }
+
+        await SubmitBestRowAsync(rows, text);
+    }
+
+    /// <summary>Fila elegida explícitamente: navega al resultado, ejecuta la acción o reabre la lista (encabezados/mensajes).</summary>
+    private async Task SubmitChosenSuggestionAsync(AutoSuggestBox sender, object chosen)
+    {
+        switch (chosen)
+        {
+            case GlobalSearchResultSuggestion result:
+                NavigateTo(result.Result);
+                break;
+            case GlobalSearchActionSuggestion action:
+                await ExecuteActionAsync(action.Action);
+                break;
+            default:
+                // Encabezado de grupo o mensaje: no navega; se reabre la lista tras el cierre automático del control.
+                DispatcherQueue.TryEnqueue(() => sender.IsSuggestionListOpen = true);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Filas para <paramref name="text"/>: las ya mostradas si corresponden a esa consulta o, si Enter llega antes de que
+    /// venza el debounce, una consulta inmediata. Devuelve <c>null</c> si la consulta se cancela o el texto cambió.
+    /// </summary>
+    private async Task<IReadOnlyList<GlobalSearchSuggestion>?> GetSubmittedRowsAsync(AutoSuggestBox sender, string text)
+    {
+        if (_rowsQuery == text && sender.ItemsSource is IReadOnlyList<GlobalSearchSuggestion> shown)
+        {
+            return shown;
+        }
+
+        var cts = RestartSearch();
+        IReadOnlyList<GlobalSearchSuggestion> rows;
+        try
+        {
+            rows = await RunSearchAsync(text, cts.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+
+        return cts.IsCancellationRequested || sender.Text != text ? null : rows;
+    }
+
+    /// <summary>Modo «&gt;»: ejecuta la primera acción o, si no hay ninguna, muestra las filas.</summary>
+    private async Task SubmitActionsOnlyAsync(IReadOnlyList<GlobalSearchSuggestion> rows, string text)
+    {
+        var firstAction = rows.OfType<GlobalSearchActionSuggestion>().FirstOrDefault();
+        if (firstAction is not null)
+        {
+            await ExecuteActionAsync(firstAction.Action);
+            return;
+        }
+
+        ShowRows(rows, text);
+    }
+
+    /// <summary>Navega al resultado más relevante; si no hay entidades, ejecuta la primera acción; si tampoco, muestra las filas.</summary>
+    private async Task SubmitBestRowAsync(IReadOnlyList<GlobalSearchSuggestion> rows, string text)
+    {
         var best = rows.OfType<GlobalSearchResultSuggestion>()
             .OrderByDescending(r => r.Result.MatchScore)
             .FirstOrDefault();
         if (best is not null)
         {
             NavigateTo(best.Result);
+            return;
         }
-        else if (firstAction is not null)
+
+        var firstAction = rows.OfType<GlobalSearchActionSuggestion>().FirstOrDefault();
+        if (firstAction is not null)
         {
             await ExecuteActionAsync(firstAction.Action);
+            return;
         }
-        else
-        {
-            ShowRows(rows, text);
-        }
+
+        ShowRows(rows, text);
     }
 
     /// <summary>

@@ -399,6 +399,12 @@ public sealed class CableRunTool
 
     // ===================================================================== Interno
 
+    /// <summary>
+    /// Redondea al píxel entero (1 px). OPT-A1: NO se fusiona con <c>GridSnap.Snap</c> a propósito: el trazado UTP necesita
+    /// vértices en px enteros para garantizar la separación exacta de 1 px entre cables (carriles de
+    /// <c>OrthogonalCableRouter.LanePitch</c>) con independencia del paso de rejilla y del zoom; ajustar a la rejilla
+    /// movería los codos y rompería esa regla.
+    /// </summary>
     private static PlanPoint Snap(PlanPoint p) => new(Math.Round(p.X), Math.Round(p.Y));
 
     private IReadOnlyList<CableRunDto> Existing() => ExistingRuns?.Invoke() ?? Array.Empty<CableRunDto>();

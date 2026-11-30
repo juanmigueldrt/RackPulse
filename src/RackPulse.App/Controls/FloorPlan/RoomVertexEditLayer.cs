@@ -518,7 +518,18 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         _overlaps = _plan is null ? Array.Empty<RoomDto>() : RoomGeometryHelper.FindOverlaps(_working, _plan.Rooms.Where(r => r.Id != _room.Id));
         var overlap = _overlaps.Count > 0;
         var stroke = overlap ? palette.LinkDown : palette.Accent;
+        DrawWorkingOutline(stroke, overlap);
+        if (IsEditable)
+        {
+            DrawMidpointHandles(palette, stroke);
+            DrawVertexHandles(palette, stroke);
+        }
 
+        UpdateBadge(_room, stroke, overlap);
+    }
+
+    private void DrawWorkingOutline(Brush stroke, bool overlap)
+    {
         var points = new PointCollection();
         foreach (var v in _working)
         {
@@ -529,53 +540,61 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         _outline.Stroke = stroke;
         _outline.Fill = RoomDrawingLayer.Translucent(stroke, overlap ? 0.2 : 0.12);
         _outline.Visibility = Visibility.Visible;
+    }
 
-        if (IsEditable)
+    /// <summary>Puntos «+» en el centro de cada arista (insertar vértice).</summary>
+    private void DrawMidpointHandles(PortBrushPalette palette, Brush stroke)
+    {
+        foreach (var mid in RoomGeometryHelper.EdgeMidpoints(_working))
         {
-            foreach (var mid in RoomGeometryHelper.EdgeMidpoints(_working))
+            var dot = new Grid { Width = MidpointRadius * 2, Height = MidpointRadius * 2, Opacity = 0.55, IsHitTestVisible = false };
+            dot.Children.Add(new Ellipse { Fill = palette.Elevated, Stroke = stroke, StrokeThickness = 1 });
+            dot.Children.Add(new TextBlock
             {
-                var dot = new Grid { Width = MidpointRadius * 2, Height = MidpointRadius * 2, Opacity = 0.55, IsHitTestVisible = false };
-                dot.Children.Add(new Ellipse { Fill = palette.Elevated, Stroke = stroke, StrokeThickness = 1 });
-                dot.Children.Add(new TextBlock
-                {
-                    Text = "+",
-                    FontSize = 10,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = stroke,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, -2, 0, 0),
-                });
-                SetLeft(dot, mid.X - MidpointRadius);
-                SetTop(dot, mid.Y - MidpointRadius);
-                _handles.Children.Add(dot);
-            }
-
-            for (var i = 0; i < _working.Count; i++)
-            {
-                var v = _working[i];
-                var selected = i == _selectedVertex;
-                var handle = new Rectangle
-                {
-                    Width = HandleSize,
-                    Height = HandleSize,
-                    Fill = selected ? stroke : palette.Surface,
-                    Stroke = stroke,
-                    StrokeThickness = 2,
-                    IsHitTestVisible = false,
-                };
-                SetLeft(handle, v.X - (HandleSize / 2));
-                SetTop(handle, v.Y - (HandleSize / 2));
-                _handles.Children.Add(handle);
-            }
+                Text = "+",
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = stroke,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, -2, 0, 0),
+            });
+            SetLeft(dot, mid.X - MidpointRadius);
+            SetTop(dot, mid.Y - MidpointRadius);
+            _handles.Children.Add(dot);
         }
+    }
 
-        // Área y aviso de solape.
+    /// <summary>Asas cuadradas de los vértices (la seleccionada, rellena).</summary>
+    private void DrawVertexHandles(PortBrushPalette palette, Brush stroke)
+    {
+        for (var i = 0; i < _working.Count; i++)
+        {
+            var v = _working[i];
+            var selected = i == _selectedVertex;
+            var handle = new Rectangle
+            {
+                Width = HandleSize,
+                Height = HandleSize,
+                Fill = selected ? stroke : palette.Surface,
+                Stroke = stroke,
+                StrokeThickness = 2,
+                IsHitTestVisible = false,
+            };
+            SetLeft(handle, v.X - (HandleSize / 2));
+            SetTop(handle, v.Y - (HandleSize / 2));
+            _handles.Children.Add(handle);
+        }
+    }
+
+    /// <summary>Área y aviso de solape, sobre el contorno.</summary>
+    private void UpdateBadge(RoomDto room, Brush stroke, bool overlap)
+    {
         var pxPerM = _plan?.PxPerMeter ?? 0;
         var area = RoomGeometryHelper.Area(_working);
         var text = pxPerM > 0
-            ? string.Create(CultureInfo.CurrentCulture, $"{_room.Name} · {area / (pxPerM * pxPerM):0.#} m²")
-            : string.Create(CultureInfo.CurrentCulture, $"{_room.Name} · {area:0} px²");
+            ? string.Create(CultureInfo.CurrentCulture, $"{room.Name} · {area / (pxPerM * pxPerM):0.#} m²")
+            : string.Create(CultureInfo.CurrentCulture, $"{room.Name} · {area:0} px²");
         if (overlap)
         {
             text += _overlaps.Count == 1 ? $" · ⚠ solapa con «{_overlaps[0].Name}»" : $" · ⚠ solapa con {_overlaps.Count} salas";

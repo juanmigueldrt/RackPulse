@@ -96,11 +96,11 @@ public sealed partial class ScaleCalibrationLayer : FloorPlanLayer
     /// <summary>El usuario canceló (Esc / clic derecho).</summary>
     public event EventHandler? Canceled;
 
-    /// <summary>Distancia euclídea entre dos puntos del plano.</summary>
+    /// <summary>Distancia euclídea entre dos puntos del plano (OPT-A1: delega en <c>RoomGeometryHelper.Distance</c>).</summary>
     /// <param name="a">A.</param>
     /// <param name="b">B.</param>
     /// <returns>Distancia (px).</returns>
-    public static double Distance(PlanPoint a, PlanPoint b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Y - a.Y) * (b.Y - a.Y)));
+    public static double Distance(PlanPoint a, PlanPoint b) => RackPulse.Core.Geometry.RoomGeometryHelper.Distance(a, b);
 
     /// <summary>Activa la herramienta (espera el punto A).</summary>
     public void Start()

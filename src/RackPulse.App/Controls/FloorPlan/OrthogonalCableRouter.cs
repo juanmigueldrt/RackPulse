@@ -102,16 +102,13 @@ public sealed class OrthogonalCableRouter
     // ===================================================================== API pura
 
     /// <summary>Orden por eje dominante: <c>|dx| ≥ |dy|</c> → <see cref="CableBendOrder.HorizontalFirst"/>.</summary>
-    public static CableBendOrder DominantOrder(PlanPoint a, PlanPoint b) =>
-        Math.Abs(b.X - a.X) >= Math.Abs(b.Y - a.Y) ? CableBendOrder.HorizontalFirst : CableBendOrder.VerticalFirst;
+    public static CableBendOrder DominantOrder(PlanPoint a, PlanPoint b) => RackPulse.Core.Geometry.OrthogonalRouteMath.DominantOrder(a, b);
 
     /// <summary>Invierte H→V ↔ V→H.</summary>
-    public static CableBendOrder Invert(CableBendOrder order) =>
-        order == CableBendOrder.HorizontalFirst ? CableBendOrder.VerticalFirst : CableBendOrder.HorizontalFirst;
+    public static CableBendOrder Invert(CableBendOrder order) => RackPulse.Core.Geometry.OrthogonalRouteMath.Invert(order);
 
     /// <summary>Codo de la L entre A y B: <c>(B.X, A.Y)</c> si H→V, <c>(A.X, B.Y)</c> si V→H.</summary>
-    public static PlanPoint Elbow(PlanPoint a, PlanPoint b, CableBendOrder order) =>
-        order == CableBendOrder.HorizontalFirst ? new PlanPoint(b.X, a.Y) : new PlanPoint(a.X, b.Y);
+    public static PlanPoint Elbow(PlanPoint a, PlanPoint b, CableBendOrder order) => RackPulse.Core.Geometry.OrthogonalRouteMath.Elbow(a, b, order);
 
     /// <summary>Firma de ADR-002 §11.4: vértices ortogonales para una secuencia de clics.</summary>
     public IReadOnlyList<PlanPoint> Route(IReadOnlyList<PlanPoint> clicks, IReadOnlyList<CableRunDto> existing) =>
@@ -134,17 +131,9 @@ public sealed class OrthogonalCableRouter
         ArgumentNullException.ThrowIfNull(existing);
 
         var others = CollectSegments(existing, ignoreRunId);
-
         if (clicks.Count < 2)
         {
-            return new CableRoute(
-                clicks.ToArray(),
-                CableBendOrder.HorizontalFirst,
-                Array.Empty<CableBendOrder>(),
-                Array.Empty<bool>(),
-                Array.Empty<bool>(),
-                0,
-                0);
+            return UnroutedRoute(clicks);
         }
 
         var legCount = clicks.Count - 1;
@@ -157,31 +146,9 @@ public sealed class OrthogonalCableRouter
         {
             var a = clicks[i];
             var b = clicks[i + 1];
-            var auto = DominantOrder(a, b);
             manual[i] = manualFlips is not null && i < manualFlips.Count && manualFlips[i];
-
-            CableBendOrder chosen;
-            if (manual[i])
-            {
-                chosen = Invert(auto);
-            }
-            else if (IsLegClear(a, b, auto, others))
-            {
-                chosen = auto;
-            }
-            else if (IsLegClear(a, b, Invert(auto), others))
-            {
-                chosen = Invert(auto);
-                autoFlipped[i] = true;
-            }
-            else
-            {
-                // Ninguna L está limpia: se mantiene el eje dominante y el reparto de carriles hace el resto.
-                chosen = auto;
-            }
-
-            orders[i] = chosen;
-            raw.Add(Elbow(a, b, chosen));
+            (orders[i], autoFlipped[i]) = ChooseLegOrder(a, b, manual[i], others);
+            raw.Add(Elbow(a, b, orders[i]));
             raw.Add(b);
         }
 
@@ -199,35 +166,28 @@ public sealed class OrthogonalCableRouter
             CountViolations(vertices, others));
     }
 
-    /// <summary>Verdadero si todos los tramos son estrictamente horizontales o verticales.</summary>
-    public static bool IsOrthogonal(IReadOnlyList<PlanPoint> vertices)
-    {
-        ArgumentNullException.ThrowIfNull(vertices);
-        for (var i = 1; i < vertices.Count; i++)
-        {
-            var a = vertices[i - 1];
-            var b = vertices[i];
-            if (Math.Abs(a.X - b.X) > Epsilon && Math.Abs(a.Y - b.Y) > Epsilon)
-            {
-                return false;
-            }
-        }
+    /// <summary>Ruta sin tramos (menos de dos clics): los clics tal cual, sin codos ni violaciones.</summary>
+    private static CableRoute UnroutedRoute(IReadOnlyList<PlanPoint> clicks) => new(
+        clicks.ToArray(),
+        CableBendOrder.HorizontalFirst,
+        Array.Empty<CableBendOrder>(),
+        Array.Empty<bool>(),
+        Array.Empty<bool>(),
+        0,
+        0);
 
-        return true;
-    }
+    /// <summary>
+    /// Orden de un tramo A→B (regla pura en <c>OrthogonalRouteMath.ChooseLegOrder</c>): inversión manual, eje dominante si
+    /// su L está libre, L invertida si está libre, o eje dominante.
+    /// </summary>
+    private (CableBendOrder Order, bool AutoFlipped) ChooseLegOrder(PlanPoint a, PlanPoint b, bool manualFlip, List<Segment> others) =>
+        RackPulse.Core.Geometry.OrthogonalRouteMath.ChooseLegOrder(DominantOrder(a, b), manualFlip, order => IsLegClear(a, b, order, others));
+
+    /// <summary>Verdadero si todos los tramos son estrictamente horizontales o verticales.</summary>
+    public static bool IsOrthogonal(IReadOnlyList<PlanPoint> vertices) => RackPulse.Core.Geometry.OrthogonalRouteMath.IsOrthogonal(vertices);
 
     /// <summary>Longitud de una polilínea ortogonal en píxeles.</summary>
-    public static double MeasureLength(IReadOnlyList<PlanPoint> vertices)
-    {
-        ArgumentNullException.ThrowIfNull(vertices);
-        var length = 0.0;
-        for (var i = 1; i < vertices.Count; i++)
-        {
-            length += Math.Abs(vertices[i].X - vertices[i - 1].X) + Math.Abs(vertices[i].Y - vertices[i - 1].Y);
-        }
-
-        return length;
-    }
+    public static double MeasureLength(IReadOnlyList<PlanPoint> vertices) => RackPulse.Core.Geometry.OrthogonalRouteMath.MeasureLength(vertices);
 
     /// <summary>
     /// Misma comprobación que <c>check_utp.py</c>: pares de segmentos paralelos de la ruta frente a los cables existentes
@@ -573,23 +533,12 @@ public sealed class OrthogonalCableRouter
         return IsCorridor(room.Name) || IsCorridor(room.Category);
     }
 
-    /// <summary>Punto en polígono (par-impar).</summary>
-    private static bool ContainsPoint(IReadOnlyList<PlanPoint> polygon, PlanPoint p)
-    {
-        var inside = false;
-        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
-        {
-            var pi = polygon[i];
-            var pj = polygon[j];
-            if ((pi.Y > p.Y) != (pj.Y > p.Y)
-                && p.X < ((pj.X - pi.X) * (p.Y - pi.Y) / (pj.Y - pi.Y)) + pi.X)
-            {
-                inside = !inside;
-            }
-        }
-
-        return inside;
-    }
+    /// <summary>
+    /// Punto en polígono (par-impar, sin tratamiento de borde). OPT-A1: NO se delega en
+    /// <c>RoomGeometryHelper.PointInPolygon</c> porque esa cuenta el borde como dentro y exige ≥ 3 vértices: cambiaría la
+    /// sala detectada para codos/rosetas sobre un muro. Se conserva la semántica exacta en <c>OrthogonalRouteMath</c>.
+    /// </summary>
+    private static bool ContainsPoint(IReadOnlyList<PlanPoint> polygon, PlanPoint p) => RackPulse.Core.Geometry.OrthogonalRouteMath.ContainsPointEvenOdd(polygon, p);
 
     private static double DistanceToOutline(IReadOnlyList<PlanPoint> polygon, PlanPoint p)
     {

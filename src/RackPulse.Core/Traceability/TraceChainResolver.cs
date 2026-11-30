@@ -30,50 +30,14 @@ internal static class TraceChainResolver
         var cycleClosures = new List<(TraceNodeKey From, TraceNodeKey To, GraphEdge Edge)>();
 
         // 1. Elegir las (como mucho) dos aristas iniciales: una por cara.
-        var incident = index.GetIncidentEdges(key);
-        GraphEdge? first = null;
-        GraphEdge? second = null;
-
-        if (IsTwoSided(start))
-        {
-            first = FirstOnFace(incident, key, TraceFace.Front);
-            second = FirstOnFace(incident, key, TraceFace.Back);
-            if (CountOnFace(incident, key, TraceFace.Front) > 1 || CountOnFace(incident, key, TraceFace.Back) > 1)
-            {
-                diagnostics |= TraceDiagnostics.Branching;
-            }
-        }
-        else if (incident.Count > 0)
-        {
-            first = incident[0];
-            if (incident.Count > 1)
-            {
-                diagnostics |= start.Kind == TraceNodeKind.Endpoint
-                    ? TraceDiagnostics.MultipleEndpointAttachments
-                    : TraceDiagnostics.Branching;
-            }
-        }
+        var (first, second) = SelectInitialEdges(index, start, key, ref diagnostics);
 
         // 2. Recorrer cada sentido.
         var sideA = Walk(index, start, first, visited, dangling, cycleClosures, ref diagnostics);
         var sideB = Walk(index, start, second, visited, dangling, cycleClosures, ref diagnostics);
 
         // 3. Unir: reverse(B) + start + A.
-        var nodes = new List<GraphNode>(sideA.Count + sideB.Count + 1);
-        var edges = new List<GraphEdge>(sideA.Count + sideB.Count);
-        for (var i = sideB.Count - 1; i >= 0; i--)
-        {
-            nodes.Add(sideB[i].Node);
-            edges.Add(sideB[i].Edge);
-        }
-        nodes.Add(start);
-        foreach (var step in sideA)
-        {
-            edges.Add(step.Edge);
-            nodes.Add(step.Node);
-        }
-        // Invariante: edges[i] une nodes[i] y nodes[i + 1]. Tras el bucle de B, edges[i] = sideB[k].Edge une
-        // sideB[k].Node con su predecesor hacia el inicio, que es el siguiente nodo añadido.
+        var (nodes, edges) = JoinSides(start, sideA, sideB);
 
         // 4. Orientación canónica: equipo activo → panel(es) → roseta → equipo final.
         if (ShouldReverse(nodes, key))
@@ -85,51 +49,14 @@ internal static class TraceChainResolver
         var queriedIndex = nodes.FindIndex(n => n.Key == key);
 
         // 5. Ciclos: nodos entre el nodo revisitado y el que lo revisitó, en el orden lineal de la cadena.
-        var cycleNodes = new List<TraceNodeKey>();
-        var cycleEdges = new List<GraphEdge>();
-        if (cycleClosures.Count > 0)
-        {
-            diagnostics |= TraceDiagnostics.Cycle;
-            var position = new Dictionary<TraceNodeKey, int>(nodes.Count);
-            for (var i = 0; i < nodes.Count; i++) position[nodes[i].Key] = i;
-            var seen = new HashSet<TraceNodeKey>();
-            foreach (var (from, to, edge) in cycleClosures)
-            {
-                cycleEdges.Add(edge);
-                var a = position[from];
-                var b = position[to];
-                var lo = Math.Min(a, b);
-                var hi = Math.Max(a, b);
-                for (var i = lo; i <= hi; i++)
-                {
-                    if (seen.Add(nodes[i].Key)) cycleNodes.Add(nodes[i].Key);
-                }
-            }
-        }
-
+        var (cycleNodes, cycleEdges) = CollectCycle(nodes, cycleClosures);
+        if (cycleClosures.Count > 0) diagnostics |= TraceDiagnostics.Cycle;
         if (dangling.Count > 0) diagnostics |= TraceDiagnostics.DanglingEdge;
 
         var completeness = ComputeCompleteness(nodes);
 
         // 6. Estado físico.
-        foreach (var e in edges)
-        {
-            if (e.State == TraceEdgeState.LinkDown) diagnostics |= TraceDiagnostics.LinkDown;
-        }
-        // Un puerto activo «Down» solo es una incidencia propia si la cadena está estructuralmente completa.
-        // En una cadena incompleta (sin roseta, sin equipo final...) el puerto está caído precisamente porque
-        // falta el otro extremo: es la consecuencia de lo que ya dice el aviso estructural, no un fallo añadido.
-        // (El seed de la Fase 2 persiste esos puertos como Down, igual que los derivaba el mock; contarlos aquí
-        // convertía «Roseta sin equipo conectado» en «Roseta sin equipo conectado · Enlace caído».)
-        var portDownCounts = completeness == TraceCompleteness.Complete;
-        foreach (var n in nodes)
-        {
-            if (n is PortGraphNode p)
-            {
-                if (p.State == PortLinkState.Disabled) diagnostics |= TraceDiagnostics.PortDisabled;
-                else if (portDownCounts && p.State == PortLinkState.Down && !p.IsPatchPanel) diagnostics |= TraceDiagnostics.LinkDown;
-            }
-        }
+        diagnostics |= ComputePhysicalDiagnostics(nodes, edges, completeness);
 
         var status = ComputeStatus(completeness, diagnostics);
 
@@ -145,6 +72,132 @@ internal static class TraceChainResolver
             cycleNodes,
             cycleEdges,
             dangling);
+    }
+
+    /// <summary>
+    /// Aristas iniciales del recorrido: en un nodo de dos caras, la primera de cada cara; en uno de una cara,
+    /// la primera incidente (la segunda queda nula). Marca bifurcaciones o múltiples conexiones del equipo final.
+    /// </summary>
+    private static (GraphEdge? First, GraphEdge? Second) SelectInitialEdges(
+        GraphIndex index,
+        GraphNode start,
+        TraceNodeKey key,
+        ref TraceDiagnostics diagnostics)
+    {
+        var incident = index.GetIncidentEdges(key);
+        if (IsTwoSided(start))
+        {
+            if (CountOnFace(incident, key, TraceFace.Front) > 1 || CountOnFace(incident, key, TraceFace.Back) > 1)
+            {
+                diagnostics |= TraceDiagnostics.Branching;
+            }
+
+            return (FirstOnFace(incident, key, TraceFace.Front), FirstOnFace(incident, key, TraceFace.Back));
+        }
+
+        if (incident.Count == 0)
+        {
+            return (null, null);
+        }
+
+        if (incident.Count > 1)
+        {
+            diagnostics |= MultipleAttachmentDiagnostic(start);
+        }
+
+        return (incident[0], null);
+    }
+
+    /// <summary>Diagnóstico de un nodo de una cara con más de un cable.</summary>
+    private static TraceDiagnostics MultipleAttachmentDiagnostic(GraphNode node) =>
+        node.Kind == TraceNodeKind.Endpoint
+            ? TraceDiagnostics.MultipleEndpointAttachments
+            : TraceDiagnostics.Branching;
+
+    /// <summary>
+    /// Une ambos sentidos como reverse(B) + start + A.
+    /// Invariante: edges[i] une nodes[i] y nodes[i + 1]. Tras el bucle de B, edges[i] = sideB[k].Edge une
+    /// sideB[k].Node con su predecesor hacia el inicio, que es el siguiente nodo añadido.
+    /// </summary>
+    private static (List<GraphNode> Nodes, List<GraphEdge> Edges) JoinSides(GraphNode start, List<Step> sideA, List<Step> sideB)
+    {
+        var nodes = new List<GraphNode>(sideA.Count + sideB.Count + 1);
+        var edges = new List<GraphEdge>(sideA.Count + sideB.Count);
+        for (var i = sideB.Count - 1; i >= 0; i--)
+        {
+            nodes.Add(sideB[i].Node);
+            edges.Add(sideB[i].Edge);
+        }
+
+        nodes.Add(start);
+        foreach (var step in sideA)
+        {
+            edges.Add(step.Edge);
+            nodes.Add(step.Node);
+        }
+
+        return (nodes, edges);
+    }
+
+    /// <summary>Nodos (sin repetir, en orden lineal) y aristas de cierre de los ciclos detectados.</summary>
+    private static (List<TraceNodeKey> Nodes, List<GraphEdge> Edges) CollectCycle(
+        List<GraphNode> nodes,
+        List<(TraceNodeKey From, TraceNodeKey To, GraphEdge Edge)> cycleClosures)
+    {
+        var cycleNodes = new List<TraceNodeKey>();
+        var cycleEdges = new List<GraphEdge>();
+        if (cycleClosures.Count == 0)
+        {
+            return (cycleNodes, cycleEdges);
+        }
+
+        var position = new Dictionary<TraceNodeKey, int>(nodes.Count);
+        for (var i = 0; i < nodes.Count; i++) position[nodes[i].Key] = i;
+        var seen = new HashSet<TraceNodeKey>();
+        foreach (var (from, to, edge) in cycleClosures)
+        {
+            cycleEdges.Add(edge);
+            var a = position[from];
+            var b = position[to];
+            var lo = Math.Min(a, b);
+            var hi = Math.Max(a, b);
+            for (var i = lo; i <= hi; i++)
+            {
+                if (seen.Add(nodes[i].Key)) cycleNodes.Add(nodes[i].Key);
+            }
+        }
+
+        return (cycleNodes, cycleEdges);
+    }
+
+    /// <summary>
+    /// Diagnósticos del estado físico: cables caídos y puertos deshabilitados/caídos.
+    /// Un puerto activo «Down» solo es una incidencia propia si la cadena está estructuralmente completa.
+    /// En una cadena incompleta (sin roseta, sin equipo final...) el puerto está caído precisamente porque
+    /// falta el otro extremo: es la consecuencia de lo que ya dice el aviso estructural, no un fallo añadido.
+    /// (El seed de la Fase 2 persiste esos puertos como Down, igual que los derivaba el mock; contarlos aquí
+    /// convertía «Roseta sin equipo conectado» en «Roseta sin equipo conectado · Enlace caído».)
+    /// </summary>
+    private static TraceDiagnostics ComputePhysicalDiagnostics(
+        List<GraphNode> nodes,
+        List<GraphEdge> edges,
+        TraceCompleteness completeness)
+    {
+        var diagnostics = TraceDiagnostics.None;
+        foreach (var e in edges)
+        {
+            if (e.State == TraceEdgeState.LinkDown) diagnostics |= TraceDiagnostics.LinkDown;
+        }
+
+        var portDownCounts = completeness == TraceCompleteness.Complete;
+        foreach (var n in nodes)
+        {
+            if (n is not PortGraphNode p) continue;
+            if (p.State == PortLinkState.Disabled) diagnostics |= TraceDiagnostics.PortDisabled;
+            else if (portDownCounts && p.State == PortLinkState.Down && !p.IsPatchPanel) diagnostics |= TraceDiagnostics.LinkDown;
+        }
+
+        return diagnostics;
     }
 
     /// <summary>Recorre un sentido de la cadena a partir de la arista inicial.</summary>
@@ -188,12 +241,7 @@ internal static class TraceChainResolver
             if (!IsTwoSided(next))
             {
                 // Extremo de la cadena. Cualquier otro cable en un puerto de una cara es físicamente imposible.
-                if (incident.Count > 1)
-                {
-                    diagnostics |= next.Kind == TraceNodeKind.Endpoint
-                        ? TraceDiagnostics.MultipleEndpointAttachments
-                        : TraceDiagnostics.Branching;
-                }
+                if (incident.Count > 1) diagnostics |= MultipleAttachmentDiagnostic(next);
                 break;
             }
 

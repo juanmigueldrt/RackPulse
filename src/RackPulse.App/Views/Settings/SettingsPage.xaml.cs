@@ -165,36 +165,10 @@ public sealed partial class SettingsPage : Page
         }
 
         var suggestedName = "rackpulse-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        string? path = null;
-        try
+        var path = await ResolveBackupExportPathAsync(suggestedName);
+        if (path is null)
         {
-            var picker = new FileSavePicker
-            {
-                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-                SuggestedFileName = suggestedName,
-            };
-            picker.FileTypeChoices.Add("JSON", new List<string> { ".json" });
-            InitializePicker(picker);
-
-            var file = await picker.PickSaveFileAsync();
-            if (file is null)
-            {
-                return; // Cancelado por el usuario.
-            }
-
-            path = file.Path;
-        }
-        catch (Exception ex)
-        {
-            // Sin selector disponible: exportación directa a Documentos.
-            System.Diagnostics.Debug.WriteLine($"SettingsPage: FileSavePicker no disponible: {ex.Message}");
-            var folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            if (string.IsNullOrEmpty(folder))
-            {
-                folder = AppContext.BaseDirectory;
-            }
-
-            path = Path.Combine(folder, suggestedName + ".json");
+            return; // Cancelado por el usuario.
         }
 
         try
@@ -208,6 +182,39 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    /// <summary>
+    /// Ruta destino de la copia completa: la elegida en el selector, o <c>null</c> si se cancela. Sin selector
+    /// disponible, exportación directa a Documentos (o a la carpeta de la app).
+    /// </summary>
+    private static async Task<string?> ResolveBackupExportPathAsync(string suggestedName)
+    {
+        try
+        {
+            var picker = new FileSavePicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = suggestedName,
+            };
+            picker.FileTypeChoices.Add("JSON", new List<string> { ".json" });
+            InitializePicker(picker);
+
+            var file = await picker.PickSaveFileAsync();
+            return file?.Path;
+        }
+        catch (Exception ex)
+        {
+            // Sin selector disponible: exportación directa a Documentos.
+            System.Diagnostics.Debug.WriteLine($"SettingsPage: FileSavePicker no disponible: {ex.Message}");
+            var folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrEmpty(folder))
+            {
+                folder = AppContext.BaseDirectory;
+            }
+
+            return Path.Combine(folder, suggestedName + ".json");
+        }
+    }
+
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         // P1 · ORC-210: su IsEnabled lo gobierna el ViewModel; el permiso se comprueba al pulsar.
@@ -216,32 +223,8 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        string path;
-        try
-        {
-            var picker = new FileOpenPicker
-            {
-                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
-                ViewMode = PickerViewMode.List,
-            };
-            picker.FileTypeFilter.Add(".json");
-            InitializePicker(picker);
-
-            var file = await picker.PickSingleFileAsync();
-            if (file is null)
-            {
-                return;
-            }
-
-            path = file.Path;
-        }
-        catch (Exception ex)
-        {
-            ViewModel.SetExchangeMessage($"No se pudo abrir el selector de archivos: {ex.Message}", isError: true);
-            return;
-        }
-
-        if (!await ConfirmImportAsync(Path.GetFileName(path)))
+        var path = await PickBackupImportPathAsync();
+        if (path is null || !await ConfirmImportAsync(Path.GetFileName(path)))
         {
             return;
         }
@@ -254,6 +237,29 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex)
         {
             ViewModel.SetExchangeMessage($"No se pudo leer el archivo: {ex.Message}", isError: true);
+        }
+    }
+
+    /// <summary>Ruta del archivo de copia elegido, o <c>null</c> si se cancela o falla el selector (ya notificado).</summary>
+    private async Task<string?> PickBackupImportPathAsync()
+    {
+        try
+        {
+            var picker = new FileOpenPicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                ViewMode = PickerViewMode.List,
+            };
+            picker.FileTypeFilter.Add(".json");
+            InitializePicker(picker);
+
+            var file = await picker.PickSingleFileAsync();
+            return file?.Path;
+        }
+        catch (Exception ex)
+        {
+            ViewModel.SetExchangeMessage($"No se pudo abrir el selector de archivos: {ex.Message}", isError: true);
+            return null;
         }
     }
 
@@ -322,70 +328,101 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        Windows.Storage.StorageFile? file;
+        // Fase 1: seleccionar archivo.
+        var file = await PickInfrastructureFileAsync();
+        if (file is null)
+        {
+            return; // Cancelado o error ya notificado.
+        }
+
+        // Fase 2: leer y analizar (vista previa).
+        var preview = await ReadInfrastructurePreviewAsync(file);
+        if (preview is null)
+        {
+            return;
+        }
+
+        var (json, summary) = preview.Value;
+
+        // Fase 3: confirmar en el diálogo de vista previa (permite cambiar el modo).
+        var (dialog, result) = await ShowInfrastructurePreviewAsync(file, json, summary);
+        if (result != ContentDialogResult.Primary)
+        {
+            ReportInfrastructureImportNotApplied(dialog.Summary.CanImport);
+            return;
+        }
+
+        // Fase 4: aplicar.
+        await ViewModel.ApplyInfrastructureImportAsync(json, dialog.SelectedMode, DisplayPath(file));
+    }
+
+    private async Task<Windows.Storage.StorageFile?> PickInfrastructureFileAsync()
+    {
         try
         {
-            file = await _jsonPicker.PickOpenFileAsync();
+            return await _jsonPicker.PickOpenFileAsync();
         }
         catch (Exception ex)
         {
             ViewModel.SetExchangeMessage($"No se pudo abrir el selector de archivos: {ex.Message}", isError: true);
-            return;
+            return null;
         }
+    }
 
-        if (file is null)
-        {
-            return; // Cancelado.
-        }
-
-        string json;
-        InfrastructureImportSummaryDto summary;
+    /// <summary>Lee el JSON y calcula la vista previa (modo fusionar y sobrescribir); <c>null</c> si falla (ya notificado).</summary>
+    private async Task<(string Json, InfrastructureImportSummaryDto Summary)?> ReadInfrastructurePreviewAsync(Windows.Storage.StorageFile file)
+    {
         ViewModel.IsBusy = true;
         try
         {
-            json = await NativeJsonFilePickerService.ReadTextAsync(file);
-            summary = await ViewModel.PreviewInfrastructureImportAsync(json, InfrastructureImportMode.MergeAndOverwrite);
+            var json = await NativeJsonFilePickerService.ReadTextAsync(file);
+            var summary = await ViewModel.PreviewInfrastructureImportAsync(json, InfrastructureImportMode.MergeAndOverwrite);
+            return (json, summary);
         }
         catch (Exception ex)
         {
             ViewModel.SetExchangeMessage($"No se pudo leer «{file.Name}»: {ex.Message}", isError: true);
-            return;
+            return null;
         }
         finally
         {
             ViewModel.IsBusy = false;
         }
+    }
 
+    private async Task<(JsonImportPreviewDialog Dialog, ContentDialogResult Result)> ShowInfrastructurePreviewAsync(
+        Windows.Storage.StorageFile file,
+        string json,
+        InfrastructureImportSummaryDto summary)
+    {
         _dialogOpen = true;
-        JsonImportPreviewDialog dialog;
-        ContentDialogResult result;
         try
         {
-            dialog = new JsonImportPreviewDialog(
-                string.IsNullOrEmpty(file.Path) ? file.Name : file.Path,
+            var dialog = new JsonImportPreviewDialog(
+                DisplayPath(file),
                 summary,
                 mode => ViewModel.PreviewInfrastructureImportAsync(json, mode))
             {
                 XamlRoot = XamlRoot,
                 RequestedTheme = ActualTheme,
             };
-            result = await dialog.ShowAsync();
+            var result = await dialog.ShowAsync();
+            return (dialog, result);
         }
         finally
         {
             _dialogOpen = false;
         }
-
-        if (result != ContentDialogResult.Primary)
-        {
-            ViewModel.SetExchangeMessage(dialog.Summary.CanImport
-                ? "Importación cancelada: no se ha modificado nada."
-                : "Importación no aplicada: el archivo tiene errores bloqueantes.", isError: !dialog.Summary.CanImport);
-            return;
-        }
-
-        await ViewModel.ApplyInfrastructureImportAsync(json, dialog.SelectedMode, file.Path.Length > 0 ? file.Path : file.Name);
     }
+
+    private void ReportInfrastructureImportNotApplied(bool canImport) =>
+        ViewModel.SetExchangeMessage(canImport
+            ? "Importación cancelada: no se ha modificado nada."
+            : "Importación no aplicada: el archivo tiene errores bloqueantes.", isError: !canImport);
+
+    /// <summary>Ruta completa del archivo, o su nombre si el selector no expone ruta.</summary>
+    private static string DisplayPath(Windows.Storage.StorageFile file) =>
+        string.IsNullOrEmpty(file.Path) ? file.Name : file.Path;
 
     private async Task<Windows.Storage.StorageFile?> PickSaveAsync(string suggestedFileName)
     {

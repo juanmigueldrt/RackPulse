@@ -44,7 +44,23 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
         // Transacción de lectura: todas las consultas ven la misma versión de la base (contrato de la fuente).
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct).ConfigureAwait(false);
 
-        var ports = await db.Ports
+        var ports = await LoadPortRowsAsync(db, ct).ConfigureAwait(false);
+        var outlets = await LoadOutletRowsAsync(db, ct).ConfigureAwait(false);
+        var endpoints = await LoadEndpointRowsAsync(db, ct).ConfigureAwait(false);
+        var connections = await LoadConnectionRowsAsync(db, ct).ConfigureAwait(false);
+        var cableRuns = await LoadCableRunRowsAsync(db, ct).ConfigureAwait(false);
+
+        await tx.CommitAsync(ct).ConfigureAwait(false);
+
+        var nodes = BuildNodes(ports, outlets, endpoints, out var portAlias);
+        var edges = BuildEdges(connections, cableRuns, portAlias);
+        return new TraceabilityGraphSnapshot(nodes, edges, SourceRevision: nodes.Count + ((long)edges.Count << 32));
+    }
+
+    // ------------------------------------------------------------ consultas planas (proyección, sin N+1)
+
+    private static Task<List<PortRow>> LoadPortRowsAsync(RackPulseDbContext db, CancellationToken ct) =>
+        db.Ports
             .Select(p => new PortRow(
                 p.Id,
                 p.DeviceId,
@@ -61,20 +77,23 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
                 p.Device.PositionU,
                 p.Device.RackId,
                 p.Device.Rack!.Name))
-            .ToListAsync(ct).ConfigureAwait(false);
+            .ToListAsync(ct);
 
-        var outlets = await db.Outlets
-            .Select(o => new { o.Id, o.Code, o.Location, o.RoomId })
-            .ToListAsync(ct).ConfigureAwait(false);
+    private static Task<List<OutletRow>> LoadOutletRowsAsync(RackPulseDbContext db, CancellationToken ct) =>
+        db.Outlets
+            .Select(o => new OutletRow(o.Id, o.Code, o.Location, o.RoomId))
+            .ToListAsync(ct);
 
-        var endpoints = await db.Endpoints
-            .Select(e => new { e.Id, e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo })
-            .ToListAsync(ct).ConfigureAwait(false);
+    private static Task<List<EndpointRow>> LoadEndpointRowsAsync(RackPulseDbContext db, CancellationToken ct) =>
+        db.Endpoints
+            .Select(e => new EndpointRow(e.Id, e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo))
+            .ToListAsync(ct);
 
-        var connections = await db.Connections
+    /// <summary>Conexiones físicas (las <see cref="ConnectionStatus.Planned"/> no existen físicamente).</summary>
+    private static Task<List<ConnectionRow>> LoadConnectionRowsAsync(RackPulseDbContext db, CancellationToken ct) =>
+        db.Connections
             .Where(c => c.Status != ConnectionStatus.Planned)
-            .Select(c => new
-            {
+            .Select(c => new ConnectionRow(
                 c.Id,
                 c.Kind,
                 c.FromPortId,
@@ -85,55 +104,35 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
                 c.Status,
                 c.Category,
                 c.Label,
-                c.Color,
-            })
-            .ToListAsync(ct).ConfigureAwait(false);
+                c.Color))
+            .ToListAsync(ct);
 
-        var cableRuns = await db.CableRuns
+    private static Task<List<CableRunRow>> LoadCableRunRowsAsync(RackPulseDbContext db, CancellationToken ct) =>
+        db.CableRuns
             .Where(r => r.ToOutletId != null)
-            .Select(r => new { r.Id, r.FromPortId, ToOutletId = r.ToOutletId!.Value })
-            .ToListAsync(ct).ConfigureAwait(false);
+            .Select(r => new CableRunRow(r.Id, r.FromPortId, r.ToOutletId!.Value))
+            .ToListAsync(ct);
 
-        await tx.CommitAsync(ct).ConfigureAwait(false);
+    // ------------------------------------------------------------ construcción pura del grafo
 
-        // ------------------------------------------------------------ nodos
+    /// <summary>
+    /// Nodos del grafo en orden determinista: puertos (rack, U descendente, cara, número), rosetas (código) y equipos
+    /// finales (nombre). La regleta trasera de un panel con puerto frontal no genera nodo: se alias al frontal.
+    /// </summary>
+    /// <param name="ports">Filas de puertos.</param>
+    /// <param name="outlets">Filas de rosetas.</param>
+    /// <param name="endpoints">Filas de equipos finales.</param>
+    /// <param name="portAlias">Puerto físico → (nodo del grafo, cara por la que entra un cable conectado a ese puerto).</param>
+    /// <returns>Lista de nodos.</returns>
+    internal static List<GraphNode> BuildNodes(
+        IReadOnlyCollection<PortRow> ports,
+        IReadOnlyCollection<OutletRow> outlets,
+        IReadOnlyCollection<EndpointRow> endpoints,
+        out Dictionary<Guid, (Guid NodeId, TraceFace Face)> portAlias)
+    {
         var nodes = new List<GraphNode>(ports.Count + outlets.Count + endpoints.Count);
-
-        // Puerto físico → (nodo del grafo, cara por la que entra un cable conectado a ese puerto).
-        var portAlias = new Dictionary<Guid, (Guid NodeId, TraceFace Face)>(ports.Count);
-        var panelFront = new Dictionary<(Guid DeviceId, int Number), Guid>();
-        foreach (var p in ports)
-        {
-            if (p.DeviceKind == DeviceKind.PatchPanel && p.Face == RackFace.Front) panelFront[(p.DeviceId, p.Number)] = p.Id;
-        }
-
-        foreach (var p in ports.OrderBy(p => p.RackName, StringComparer.Ordinal).ThenByDescending(p => p.PositionU).ThenBy(p => p.Face).ThenBy(p => p.Number))
-        {
-            var face = p.Face == RackFace.Back ? TraceFace.Back : TraceFace.Front;
-            if (p.DeviceKind == DeviceKind.PatchPanel && p.Face == RackFace.Back
-                && panelFront.TryGetValue((p.DeviceId, p.Number), out var frontId))
-            {
-                portAlias[p.Id] = (frontId, TraceFace.Back); // regleta trasera = mismo nodo que el frontal
-                continue;
-            }
-
-            portAlias[p.Id] = (p.Id, face);
-            nodes.Add(new PortGraphNode(
-                new PortId(p.Id),
-                new RackId(p.RackId),
-                p.RackName,
-                new DeviceId(p.DeviceId),
-                p.DeviceName,
-                p.DeviceKind,
-                p.PositionU,
-                p.Number,
-                p.Medium,
-                p.State,
-                p.SpeedLabel,
-                p.VlanLabel,
-                p.PoE,
-                p.Label));
-        }
+        portAlias = new Dictionary<Guid, (Guid NodeId, TraceFace Face)>(ports.Count);
+        AddPortNodes(ports, nodes, portAlias);
 
         foreach (var o in outlets.OrderBy(o => o.Code, StringComparer.Ordinal))
         {
@@ -145,30 +144,73 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
             nodes.Add(new EndpointGraphNode(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo));
         }
 
-        // ------------------------------------------------------------ aristas
+        return nodes;
+    }
+
+    private static void AddPortNodes(
+        IReadOnlyCollection<PortRow> ports,
+        List<GraphNode> nodes,
+        Dictionary<Guid, (Guid NodeId, TraceFace Face)> portAlias)
+    {
+        var panelFront = new Dictionary<(Guid DeviceId, int Number), Guid>();
+        foreach (var p in ports)
+        {
+            if (p.DeviceKind == DeviceKind.PatchPanel && p.Face == RackFace.Front) panelFront[(p.DeviceId, p.Number)] = p.Id;
+        }
+
+        foreach (var p in ports.OrderBy(p => p.RackName, StringComparer.Ordinal).ThenByDescending(p => p.PositionU).ThenBy(p => p.Face).ThenBy(p => p.Number))
+        {
+            if (p.DeviceKind == DeviceKind.PatchPanel && p.Face == RackFace.Back
+                && panelFront.TryGetValue((p.DeviceId, p.Number), out var frontId))
+            {
+                portAlias[p.Id] = (frontId, TraceFace.Back); // regleta trasera = mismo nodo que el frontal
+                continue;
+            }
+
+            portAlias[p.Id] = (p.Id, p.Face == RackFace.Back ? TraceFace.Back : TraceFace.Front);
+            nodes.Add(ToPortNode(p));
+        }
+    }
+
+    private static PortGraphNode ToPortNode(PortRow p) => new(
+        new PortId(p.Id),
+        new RackId(p.RackId),
+        p.RackName,
+        new DeviceId(p.DeviceId),
+        p.DeviceName,
+        p.DeviceKind,
+        p.PositionU,
+        p.Number,
+        p.Medium,
+        p.State,
+        p.SpeedLabel,
+        p.VlanLabel,
+        p.PoE,
+        p.Label);
+
+    /// <summary>
+    /// Aristas del grafo en orden de id de conexión. Las conexiones sin extremo resoluble se descartan; el cableado
+    /// estructurado se enlaza con el tendido (<see cref="CableRunId"/>) de su roseta, si existe.
+    /// </summary>
+    /// <param name="connections">Filas de conexiones físicas.</param>
+    /// <param name="cableRuns">Filas de tendidos con roseta destino.</param>
+    /// <param name="portAlias">Alias de puertos devuelto por <see cref="BuildNodes"/>.</param>
+    /// <returns>Lista de aristas.</returns>
+    internal static List<GraphEdge> BuildEdges(
+        IReadOnlyCollection<ConnectionRow> connections,
+        IReadOnlyCollection<CableRunRow> cableRuns,
+        IReadOnlyDictionary<Guid, (Guid NodeId, TraceFace Face)> portAlias)
+    {
         var runByOutlet = new Dictionary<Guid, Guid>();
         foreach (var run in cableRuns) runByOutlet.TryAdd(run.ToOutletId, run.Id);
 
         var edges = new List<GraphEdge>(connections.Count);
         foreach (var c in connections.OrderBy(c => c.Id))
         {
-            var kind = c.Kind switch
-            {
-                ConnectionKind.StructuredCabling => TraceEdgeKind.StructuredCabling,
-                ConnectionKind.UserDrop => TraceEdgeKind.UserDrop,
-                _ => TraceEdgeKind.PatchCable,
-            };
-
             if (!TryEnd(c.FromPortId, c.FromOutletId, null, portAlias, out var a, out var faceA)) continue;
             if (!TryEnd(c.ToPortId, c.ToOutletId, c.ToEndpointId, portAlias, out var b, out var faceB)) continue;
 
-            CableRunId? runId = null;
-            var outletEnd = c.ToOutletId ?? c.FromOutletId;
-            if (kind == TraceEdgeKind.StructuredCabling && outletEnd is { } outletId && runByOutlet.TryGetValue(outletId, out var run))
-            {
-                runId = new CableRunId(run);
-            }
-
+            var kind = ToEdgeKind(c.Kind);
             edges.Add(new GraphEdge(
                 new TraceEdgeId(c.Id),
                 kind,
@@ -179,12 +221,27 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
                 c.Status == ConnectionStatus.Faulty ? TraceEdgeState.LinkDown : TraceEdgeState.Unknown,
                 c.Category,
                 c.Label,
-                runId,
+                ResolveRun(kind, c, runByOutlet),
                 c.Color,
                 c.Status == ConnectionStatus.Faulty ? CableStatus.Faulty : CableStatus.Active));
         }
 
-        return new TraceabilityGraphSnapshot(nodes, edges, SourceRevision: nodes.Count + ((long)edges.Count << 32));
+        return edges;
+    }
+
+    private static TraceEdgeKind ToEdgeKind(ConnectionKind kind) => kind switch
+    {
+        ConnectionKind.StructuredCabling => TraceEdgeKind.StructuredCabling,
+        ConnectionKind.UserDrop => TraceEdgeKind.UserDrop,
+        _ => TraceEdgeKind.PatchCable,
+    };
+
+    private static CableRunId? ResolveRun(TraceEdgeKind kind, ConnectionRow c, IReadOnlyDictionary<Guid, Guid> runByOutlet)
+    {
+        var outletEnd = c.ToOutletId ?? c.FromOutletId;
+        return kind == TraceEdgeKind.StructuredCabling && outletEnd is { } outletId && runByOutlet.TryGetValue(outletId, out var run)
+            ? new CableRunId(run)
+            : null;
     }
 
     /// <summary>
@@ -228,7 +285,8 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
         return false;
     }
 
-    private sealed record PortRow(
+    /// <summary>Fila plana de puerto con su equipo y rack.</summary>
+    internal sealed record PortRow(
         Guid Id,
         Guid DeviceId,
         RackFace Face,
@@ -244,4 +302,27 @@ public sealed class SqliteTraceabilityGraphSource : ITraceabilityGraphSource
         int PositionU,
         Guid RackId,
         string RackName);
+
+    /// <summary>Fila plana de roseta.</summary>
+    internal sealed record OutletRow(Guid Id, string Code, string Location, Guid? RoomId);
+
+    /// <summary>Fila plana de equipo final.</summary>
+    internal sealed record EndpointRow(Guid Id, string Name, EndpointKind Kind, string? Ip, string? Mac, string? AssignedTo);
+
+    /// <summary>Fila plana de conexión física.</summary>
+    internal sealed record ConnectionRow(
+        Guid Id,
+        ConnectionKind Kind,
+        Guid? FromPortId,
+        Guid? ToPortId,
+        Guid? FromOutletId,
+        Guid? ToOutletId,
+        Guid? ToEndpointId,
+        ConnectionStatus Status,
+        string? Category,
+        string? Label,
+        string? Color);
+
+    /// <summary>Fila plana de tendido con roseta destino.</summary>
+    internal sealed record CableRunRow(Guid Id, Guid? FromPortId, Guid ToOutletId);
 }

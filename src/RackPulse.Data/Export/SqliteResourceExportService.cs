@@ -183,108 +183,124 @@ public sealed class SqliteResourceExportService : IResourceExportService
     /// <summary>Fila tipada con su id (para <see cref="ResourceExportRequest.VisibleIds"/>) y su clave de búsqueda.</summary>
     private sealed record Candidate<T>(Guid Id, T Row, string Search);
 
-    private async Task<ExportTable> BuildTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
+    private Task<ExportTable> BuildTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
+        => request.Filter.Tab switch
+        {
+            ResourceTab.Sites => BuildSitesTableAsync(request, t, scope, ct),
+            ResourceTab.Floors => BuildFloorsTableAsync(request, t, ct),
+            ResourceTab.Rooms => BuildRoomsTableAsync(request, t, ct),
+            ResourceTab.Devices => BuildDevicesTableAsync(request, t, scope, ct),
+            ResourceTab.Ports => BuildPortsTableAsync(request, t, scope, ct),
+            _ => BuildConnectionsTableAsync(request, t, scope, ct),
+        };
+
+    /// <summary>Locales (con su categoría en la búsqueda).</summary>
+    private async Task<ExportTable> BuildSitesTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
     {
         var filter = request.Filter;
-        switch (filter.Tab)
+        if (_sites is null) throw new InvalidOperationException(t.SitesUnavailable);
+        var sites = (await _sites.GetSitesAsync(ct).ConfigureAwait(false))
+            .Where(s => s.OrganizationId is null || scope.Owns(s.OrganizationId))
+            .Where(s => filter.SiteId is not { } sid || s.Id == sid)
+            .OrderBy(s => s.Name, StringComparer.Create(t.Culture, true))
+            // ORC-236: la búsqueda también encuentra el local por su categoría (es/en, clave).
+            .Select(s => new Candidate<SiteDto>(s.Id.Value, s, Join(s.Name, s.Address, s.City, s.Status,
+                s.Category, t.SiteCategory(s.Category), ResourceExportTexts.Spanish.SiteCategory(s.Category))));
+        var rows = Select(sites, request, t.Culture).Select(s => Row(
+            s.Name, s.Address, s.City, Int(s.FloorCount), Int(s.RackCount), Int(s.OutletCount), s.Status, Responsible(s.ResponsiblePerson),
+            t.SiteCategory(s.Category)));
+        return new ExportTable(t.SiteHeaders, new float[] { 1.4f, 2f, 1f, 0.6f, 0.6f, 0.6f, 1f, 1.1f, 1f }, rows.ToList());
+    }
+
+    /// <summary>Plantas.</summary>
+    private async Task<ExportTable> BuildFloorsTableAsync(ResourceExportRequest request, ResourceExportTexts t, CancellationToken ct)
+    {
+        var filter = request.Filter;
+        var floors = (await _resources.GetFloorRowsAsync(ct).ConfigureAwait(false))
+            .Where(f => filter.SiteId is not { } sid || f.SiteId == sid)
+            .Where(f => filter.FloorId is not { } fid || f.Id == fid)
+            .OrderBy(f => f.SiteName, StringComparer.Create(t.Culture, true)).ThenBy(f => f.Level)
+            .Select(f => new Candidate<FloorRowDto>(f.Id.Value, f, Join(f.SiteName, f.Name, f.Level.ToString(CultureInfo.InvariantCulture))));
+        var rows = Select(floors, request, t.Culture).Select(f => Row(
+            f.SiteName, f.Name, Int(f.Level), Area(f.AreaM2, t), Int(f.RoomCount), Int(f.RackCount), Responsible(f.ResponsiblePerson)));
+        return new ExportTable(t.FloorHeaders, new float[] { 1.3f, 1.5f, 0.5f, 0.8f, 0.8f, 0.5f, 1.1f }, rows.ToList());
+    }
+
+    /// <summary>Habitaciones (filtro por local vía planta).</summary>
+    private async Task<ExportTable> BuildRoomsTableAsync(ResourceExportRequest request, ResourceExportTexts t, CancellationToken ct)
+    {
+        var filter = request.Filter;
+        var siteOfFloor = filter.SiteId is null ? null : await SiteOfFloorAsync(ct).ConfigureAwait(false);
+        var comparer = StringComparer.Create(t.Culture, true);
+        var rooms = (await _resources.GetRoomRowsAsync(ct).ConfigureAwait(false))
+            .Where(r => filter.SiteId is not { } sid || (siteOfFloor!.TryGetValue(r.FloorId.Value, out var s) && s == sid.Value))
+            .Where(r => filter.FloorId is not { } fid || r.FloorId == fid)
+            .Where(r => filter.RoomId is not { } rid || r.Id == rid)
+            .OrderBy(r => r.SiteName, comparer).ThenBy(r => r.FloorName, comparer).ThenBy(r => r.Name, comparer)
+            .Select(r => new Candidate<RoomRowDto>(r.Id.Value, r, Join(r.SiteName, r.FloorName, r.Name, r.Category)));
+        var rows = Select(rooms, request, t.Culture).Select(r => Row(
+            r.SiteName, r.FloorName, r.Name, r.Category, Int(r.OutletCount), Int(r.RackCount),
+            Responsible(r.EffectiveResponsiblePerson ?? r.ResponsiblePerson),
+            ResponsibleSource(r.ResponsiblePerson, r.EffectiveResponsiblePerson, t)));
+        return new ExportTable(t.RoomHeaders, new float[] { 1.2f, 1.2f, 1.4f, 1f, 0.6f, 0.5f, 1.1f, 0.9f }, rows.ToList());
+    }
+
+    /// <summary>Equipos de rack (filtro por racks del alcance).</summary>
+    private async Task<ExportTable> BuildDevicesTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
+    {
+        var filter = request.Filter;
+        var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
+        var devices = (await _resources.GetDeviceRowsAsync(ct).ConfigureAwait(false))
+            .Where(d => rackFilter is null || rackFilter.Contains(d.RackId.Value))
+            .Select(d => new Candidate<DeviceRowDto>(d.Id.Value, d, DeviceSearch(d, t)));
+        var rows = Select(devices, request, t.Culture).Select(d => Row(
+            d.Code, d.Name, t.Kind(d.Kind), d.Manufacturer, d.Model, d.SerialNumber, d.SiteName, d.FloorName, d.RoomName, d.RackName,
+            Position(d), Int(d.HeightU), Int(d.UsedPorts), Int(d.PortCount), Date(d.PurchaseDate), Date(d.CommissionDate),
+            Responsible(d.EffectiveResponsiblePerson ?? d.ResponsiblePerson),
+            ResponsibleSource(d.ResponsiblePerson, d.EffectiveResponsiblePerson, t)));
+        return new ExportTable(
+            t.DeviceHeaders,
+            new float[] { 0.7f, 1.3f, 0.8f, 0.9f, 1.1f, 1.1f, 1f, 1f, 1f, 0.9f, 0.7f, 0.5f, 0.6f, 0.6f, 0.9f, 0.9f, 1.1f, 0.9f },
+            rows.ToList());
+    }
+
+    /// <summary>Puertos (filtro por racks del alcance vía equipo).</summary>
+    private async Task<ExportTable> BuildPortsTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
+    {
+        var filter = request.Filter;
+        var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
+        var rackOfDevice = rackFilter is null ? null : await RackOfDeviceAsync(ct).ConfigureAwait(false);
+        var ports = (await _resources.GetPortRowsAsync(ct).ConfigureAwait(false))
+            .Where(p => rackFilter is null || (rackOfDevice!.TryGetValue(p.DeviceId.Value, out var rack) && rackFilter.Contains(rack)))
+            .Select(p => new Candidate<PortRowDto>(p.Id.Value, p, PortSearch(p, t)));
+        var rows = Select(ports, request, t.Culture).Select(p => Row(
+            p.DeviceName, p.RackName, PortText(p.Number), t.Medium(p.Medium), t.PortState(p.State), p.SpeedLabel, p.VlanLabel,
+            p.PoE ? "PoE" : null, p.ConnectedTo));
+        return new ExportTable(t.PortHeaders, new float[] { 1.2f, 1f, 0.5f, 0.5f, 0.8f, 0.7f, 0.7f, 0.4f, 1.6f }, rows.ToList());
+    }
+
+    /// <summary>Conexiones (filtro por racks del alcance vía puerto de origen).</summary>
+    private async Task<ExportTable> BuildConnectionsTableAsync(ResourceExportRequest request, ResourceExportTexts t, OrganizationScope scope, CancellationToken ct)
+    {
+        var filter = request.Filter;
+        var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, Guid>? rackOfPort = null;
+        if (rackFilter is not null)
         {
-            case ResourceTab.Sites:
-            {
-                if (_sites is null) throw new InvalidOperationException(t.SitesUnavailable);
-                var sites = (await _sites.GetSitesAsync(ct).ConfigureAwait(false))
-                    .Where(s => s.OrganizationId is null || scope.Owns(s.OrganizationId))
-                    .Where(s => filter.SiteId is not { } sid || s.Id == sid)
-                    .OrderBy(s => s.Name, StringComparer.Create(t.Culture, true))
-                    // ORC-236: la búsqueda también encuentra el local por su categoría (es/en, clave).
-                    .Select(s => new Candidate<SiteDto>(s.Id.Value, s, Join(s.Name, s.Address, s.City, s.Status,
-                        s.Category, t.SiteCategory(s.Category), ResourceExportTexts.Spanish.SiteCategory(s.Category))));
-                var rows = Select(sites, request, t.Culture).Select(s => Row(
-                    s.Name, s.Address, s.City, Int(s.FloorCount), Int(s.RackCount), Int(s.OutletCount), s.Status, Responsible(s.ResponsiblePerson),
-                    t.SiteCategory(s.Category)));
-                return new ExportTable(t.SiteHeaders, new float[] { 1.4f, 2f, 1f, 0.6f, 0.6f, 0.6f, 1f, 1.1f, 1f }, rows.ToList());
-            }
-
-            case ResourceTab.Floors:
-            {
-                var floors = (await _resources.GetFloorRowsAsync(ct).ConfigureAwait(false))
-                    .Where(f => filter.SiteId is not { } sid || f.SiteId == sid)
-                    .Where(f => filter.FloorId is not { } fid || f.Id == fid)
-                    .OrderBy(f => f.SiteName, StringComparer.Create(t.Culture, true)).ThenBy(f => f.Level)
-                    .Select(f => new Candidate<FloorRowDto>(f.Id.Value, f, Join(f.SiteName, f.Name, f.Level.ToString(CultureInfo.InvariantCulture))));
-                var rows = Select(floors, request, t.Culture).Select(f => Row(
-                    f.SiteName, f.Name, Int(f.Level), Area(f.AreaM2, t), Int(f.RoomCount), Int(f.RackCount), Responsible(f.ResponsiblePerson)));
-                return new ExportTable(t.FloorHeaders, new float[] { 1.3f, 1.5f, 0.5f, 0.8f, 0.8f, 0.5f, 1.1f }, rows.ToList());
-            }
-
-            case ResourceTab.Rooms:
-            {
-                var siteOfFloor = filter.SiteId is null ? null : await SiteOfFloorAsync(ct).ConfigureAwait(false);
-                var comparer = StringComparer.Create(t.Culture, true);
-                var rooms = (await _resources.GetRoomRowsAsync(ct).ConfigureAwait(false))
-                    .Where(r => filter.SiteId is not { } sid || (siteOfFloor!.TryGetValue(r.FloorId.Value, out var s) && s == sid.Value))
-                    .Where(r => filter.FloorId is not { } fid || r.FloorId == fid)
-                    .Where(r => filter.RoomId is not { } rid || r.Id == rid)
-                    .OrderBy(r => r.SiteName, comparer).ThenBy(r => r.FloorName, comparer).ThenBy(r => r.Name, comparer)
-                    .Select(r => new Candidate<RoomRowDto>(r.Id.Value, r, Join(r.SiteName, r.FloorName, r.Name, r.Category)));
-                var rows = Select(rooms, request, t.Culture).Select(r => Row(
-                    r.SiteName, r.FloorName, r.Name, r.Category, Int(r.OutletCount), Int(r.RackCount),
-                    Responsible(r.EffectiveResponsiblePerson ?? r.ResponsiblePerson),
-                    ResponsibleSource(r.ResponsiblePerson, r.EffectiveResponsiblePerson, t)));
-                return new ExportTable(t.RoomHeaders, new float[] { 1.2f, 1.2f, 1.4f, 1f, 0.6f, 0.5f, 1.1f, 0.9f }, rows.ToList());
-            }
-
-            case ResourceTab.Devices:
-            {
-                var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
-                var devices = (await _resources.GetDeviceRowsAsync(ct).ConfigureAwait(false))
-                    .Where(d => rackFilter is null || rackFilter.Contains(d.RackId.Value))
-                    .Select(d => new Candidate<DeviceRowDto>(d.Id.Value, d, DeviceSearch(d, t)));
-                var rows = Select(devices, request, t.Culture).Select(d => Row(
-                    d.Code, d.Name, t.Kind(d.Kind), d.Manufacturer, d.Model, d.SerialNumber, d.SiteName, d.FloorName, d.RoomName, d.RackName,
-                    Position(d), Int(d.HeightU), Int(d.UsedPorts), Int(d.PortCount), Date(d.PurchaseDate), Date(d.CommissionDate),
-                    Responsible(d.EffectiveResponsiblePerson ?? d.ResponsiblePerson),
-                    ResponsibleSource(d.ResponsiblePerson, d.EffectiveResponsiblePerson, t)));
-                return new ExportTable(
-                    t.DeviceHeaders,
-                    new float[] { 0.7f, 1.3f, 0.8f, 0.9f, 1.1f, 1.1f, 1f, 1f, 1f, 0.9f, 0.7f, 0.5f, 0.6f, 0.6f, 0.9f, 0.9f, 1.1f, 0.9f },
-                    rows.ToList());
-            }
-
-            case ResourceTab.Ports:
-            {
-                var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
-                var rackOfDevice = rackFilter is null ? null : await RackOfDeviceAsync(ct).ConfigureAwait(false);
-                var ports = (await _resources.GetPortRowsAsync(ct).ConfigureAwait(false))
-                    .Where(p => rackFilter is null || (rackOfDevice!.TryGetValue(p.DeviceId.Value, out var rack) && rackFilter.Contains(rack)))
-                    .Select(p => new Candidate<PortRowDto>(p.Id.Value, p, PortSearch(p, t)));
-                var rows = Select(ports, request, t.Culture).Select(p => Row(
-                    p.DeviceName, p.RackName, PortText(p.Number), t.Medium(p.Medium), t.PortState(p.State), p.SpeedLabel, p.VlanLabel,
-                    p.PoE ? "PoE" : null, p.ConnectedTo));
-                return new ExportTable(t.PortHeaders, new float[] { 1.2f, 1f, 0.5f, 0.5f, 0.8f, 0.7f, 0.7f, 0.4f, 1.6f }, rows.ToList());
-            }
-
-            default:
-            {
-                var rackFilter = await RackFilterAsync(filter, scope, ct).ConfigureAwait(false);
-                IReadOnlyDictionary<Guid, Guid>? rackOfPort = null;
-                if (rackFilter is not null)
-                {
-                    var rackOfDevice = await RackOfDeviceAsync(ct).ConfigureAwait(false);
-                    var portRows = await _resources.GetPortRowsAsync(ct).ConfigureAwait(false);
-                    rackOfPort = portRows
-                        .Where(p => rackOfDevice.ContainsKey(p.DeviceId.Value))
-                        .GroupBy(p => p.Id.Value)
-                        .ToDictionary(g => g.Key, g => rackOfDevice[g.First().DeviceId.Value]);
-                }
-
-                var connections = (await _resources.GetConnectionRowsAsync(ct).ConfigureAwait(false))
-                    .Where(c => rackFilter is null || (rackOfPort!.TryGetValue(c.OriginPortId.Value, out var rack) && rackFilter.Contains(rack)))
-                    .Select(c => new Candidate<ConnectionRowDto>(c.OriginPortId.Value, c, Join(c.Origin, c.PatchPanel, c.Outlet, c.Destination, c.StatusLabel, c.Vlan, c.Speed)));
-                var rows = Select(connections, request, t.Culture).Select(c => Row(
-                    c.Origin, ConnectionMedium(c, t), c.PatchPanel, c.Outlet, c.Destination, c.StatusLabel, c.Vlan, c.Speed));
-                return new ExportTable(t.ConnectionHeaders, new float[] { 1.3f, 1.1f, 1f, 1f, 1.3f, 0.9f, 0.6f, 0.6f }, rows.ToList());
-            }
+            var rackOfDevice = await RackOfDeviceAsync(ct).ConfigureAwait(false);
+            var portRows = await _resources.GetPortRowsAsync(ct).ConfigureAwait(false);
+            rackOfPort = portRows
+                .Where(p => rackOfDevice.ContainsKey(p.DeviceId.Value))
+                .GroupBy(p => p.Id.Value)
+                .ToDictionary(g => g.Key, g => rackOfDevice[g.First().DeviceId.Value]);
         }
+
+        var connections = (await _resources.GetConnectionRowsAsync(ct).ConfigureAwait(false))
+            .Where(c => rackFilter is null || (rackOfPort!.TryGetValue(c.OriginPortId.Value, out var rack) && rackFilter.Contains(rack)))
+            .Select(c => new Candidate<ConnectionRowDto>(c.OriginPortId.Value, c, Join(c.Origin, c.PatchPanel, c.Outlet, c.Destination, c.StatusLabel, c.Vlan, c.Speed)));
+        var rows = Select(connections, request, t.Culture).Select(c => Row(
+            c.Origin, ConnectionMedium(c, t), c.PatchPanel, c.Outlet, c.Destination, c.StatusLabel, c.Vlan, c.Speed));
+        return new ExportTable(t.ConnectionHeaders, new float[] { 1.3f, 1.1f, 1f, 1f, 1.3f, 0.9f, 0.6f, 0.6f }, rows.ToList());
     }
 
     /// <summary>
@@ -438,8 +454,7 @@ public sealed class SqliteResourceExportService : IResourceExportService
 
     private static Document ComposePdf(PdfModel m)
     {
-        var t = m.Texts;
-        var title = t.TabTitle(m.Filter.Tab);
+        var title = m.Texts.TabTitle(m.Filter.Tab);
         var wide = m.Headers.Count > 10;
         return Document.Create(doc => doc.Page(page =>
         {
@@ -449,97 +464,119 @@ public sealed class SqliteResourceExportService : IResourceExportService
             page.PageColor(PdfReportTheme.White);
             page.DefaultTextStyle(s => s.FontSize(8.5f).FontColor(PdfReportTheme.Ink));
 
-            page.Header().PaddingBottom(10).Column(col =>
-            {
-                col.Item().Row(row =>
-                {
-                    row.AutoItem().AlignMiddle().Width(16).Height(16).Background(PdfReportTheme.Accent).CornerRadius(4)
-                        .AlignCenter().AlignMiddle().Text("RP").FontSize(7).Bold().FontColor(PdfReportTheme.White);
-                    row.ConstantItem(6);
-                    row.RelativeItem().AlignMiddle().Text(text =>
-                    {
-                        text.Span("RackPulse").FontSize(9).Bold().FontColor(PdfReportTheme.Ink);
-                        text.Span("  ·  " + t.ReportTitle + " · " + title).FontSize(8.5f).FontColor(PdfReportTheme.Muted);
-                    });
-                    if (!string.IsNullOrWhiteSpace(m.OrganizationName))
-                    {
-                        row.AutoItem().AlignMiddle().Text(m.OrganizationName).FontSize(8).SemiBold().FontColor(PdfReportTheme.Accent).ClampLines(1);
-                    }
-                });
-                col.Item().PaddingTop(5).LineHorizontal(0.75f).LineColor(PdfReportTheme.Line);
-                col.Item().PaddingTop(6).Text(title).FontSize(15).Bold().FontColor(PdfReportTheme.Ink);
-                col.Item().PaddingTop(2).Text(FilterSummary(m)).FontSize(8).FontColor(PdfReportTheme.Muted);
-            });
-
-            page.Content().Column(col =>
-            {
-                if (m.Truncated)
-                {
-                    col.Item().PaddingBottom(6).Element(c => PdfReportTheme.Badge(
-                        c,
-                        string.Format(t.Culture, t.TruncatedNotice, m.Rows.Count),
-                        PdfReportTheme.Warn,
-                        PdfReportTheme.WarnSoft));
-                }
-
-                if (m.Rows.Count == 0)
-                {
-                    col.Item().PaddingTop(12).Text(t.EmptyNotice).FontSize(9).FontColor(PdfReportTheme.Muted);
-                    return;
-                }
-
-                col.Item().Table(table =>
-                {
-                    table.ColumnsDefinition(cd =>
-                    {
-                        foreach (var w in m.Weights)
-                        {
-                            cd.RelativeColumn(w);
-                        }
-                    });
-
-                    table.Header(h =>
-                    {
-                        foreach (var header in m.Headers)
-                        {
-                            h.Cell().Element(PdfReportTheme.HeaderCell).Text(header);
-                        }
-                    });
-
-                    foreach (var row in m.Rows)
-                    {
-                        for (var i = 0; i < m.Headers.Count; i++)
-                        {
-                            var value = i < row.Count ? row[i] : null;
-                            table.Cell().Element(PdfReportTheme.BodyCell).Text(string.IsNullOrWhiteSpace(value) ? "—" : value);
-                        }
-                    }
-                });
-            });
-
-            page.Footer().PaddingTop(6).Column(col =>
-            {
-                col.Item().LineHorizontal(0.5f).LineColor(PdfReportTheme.Line);
-                col.Item().PaddingTop(4).Row(row =>
-                {
-                    row.RelativeItem().Text(string.Format(
-                            t.Culture,
-                            t.GeneratedFooter,
-                            m.GeneratedAt.ToString("g", t.Culture),
-                            m.GeneratedBy,
-                            m.Rows.Count))
-                        .FontSize(7).FontColor(PdfReportTheme.Muted).ClampLines(1);
-                    row.AutoItem().Text(text =>
-                    {
-                        text.DefaultTextStyle(s => s.FontSize(7.5f).FontColor(PdfReportTheme.Muted));
-                        text.Span(t.PageWord + " ");
-                        text.CurrentPageNumber().SemiBold().FontColor(PdfReportTheme.Ink);
-                        text.Span(" " + t.OfWord + " ");
-                        text.TotalPages().SemiBold().FontColor(PdfReportTheme.Ink);
-                    });
-                });
-            });
+            page.Header().Element(c => ComposeHeader(c, m, title));
+            page.Content().Element(c => ComposeContent(c, m));
+            page.Footer().Element(c => ComposeFooter(c, m));
         }));
+    }
+
+    /// <summary>Cabecera: marca, título del informe, organización, título de la pestaña y resumen del filtro.</summary>
+    private static void ComposeHeader(IContainer container, PdfModel m, string title)
+    {
+        var t = m.Texts;
+        container.PaddingBottom(10).Column(col =>
+        {
+            col.Item().Row(row =>
+            {
+                row.AutoItem().AlignMiddle().Width(16).Height(16).Background(PdfReportTheme.Accent).CornerRadius(4)
+                    .AlignCenter().AlignMiddle().Text("RP").FontSize(7).Bold().FontColor(PdfReportTheme.White);
+                row.ConstantItem(6);
+                row.RelativeItem().AlignMiddle().Text(text =>
+                {
+                    text.Span("RackPulse").FontSize(9).Bold().FontColor(PdfReportTheme.Ink);
+                    text.Span("  ·  " + t.ReportTitle + " · " + title).FontSize(8.5f).FontColor(PdfReportTheme.Muted);
+                });
+                if (!string.IsNullOrWhiteSpace(m.OrganizationName))
+                {
+                    row.AutoItem().AlignMiddle().Text(m.OrganizationName).FontSize(8).SemiBold().FontColor(PdfReportTheme.Accent).ClampLines(1);
+                }
+            });
+            col.Item().PaddingTop(5).LineHorizontal(0.75f).LineColor(PdfReportTheme.Line);
+            col.Item().PaddingTop(6).Text(title).FontSize(15).Bold().FontColor(PdfReportTheme.Ink);
+            col.Item().PaddingTop(2).Text(FilterSummary(m)).FontSize(8).FontColor(PdfReportTheme.Muted);
+        });
+    }
+
+    /// <summary>Contenido: aviso de truncado, aviso de tabla vacía o la tabla.</summary>
+    private static void ComposeContent(IContainer container, PdfModel m)
+    {
+        var t = m.Texts;
+        container.Column(col =>
+        {
+            if (m.Truncated)
+            {
+                col.Item().PaddingBottom(6).Element(c => PdfReportTheme.Badge(
+                    c,
+                    string.Format(t.Culture, t.TruncatedNotice, m.Rows.Count),
+                    PdfReportTheme.Warn,
+                    PdfReportTheme.WarnSoft));
+            }
+
+            if (m.Rows.Count == 0)
+            {
+                col.Item().PaddingTop(12).Text(t.EmptyNotice).FontSize(9).FontColor(PdfReportTheme.Muted);
+                return;
+            }
+
+            col.Item().Table(table => ComposeTable(table, m));
+        });
+    }
+
+    /// <summary>Tabla con columnas de ancho relativo, cabecera repetida y «—» en las celdas vacías.</summary>
+    private static void ComposeTable(TableDescriptor table, PdfModel m)
+    {
+        table.ColumnsDefinition(cd =>
+        {
+            foreach (var w in m.Weights)
+            {
+                cd.RelativeColumn(w);
+            }
+        });
+
+        table.Header(h =>
+        {
+            foreach (var header in m.Headers)
+            {
+                h.Cell().Element(PdfReportTheme.HeaderCell).Text(header);
+            }
+        });
+
+        foreach (var row in m.Rows)
+        {
+            for (var i = 0; i < m.Headers.Count; i++)
+            {
+                var value = i < row.Count ? row[i] : null;
+                table.Cell().Element(PdfReportTheme.BodyCell).Text(string.IsNullOrWhiteSpace(value) ? "—" : value);
+            }
+        }
+    }
+
+    /// <summary>Pie: fecha, autor y filas, y numeración de páginas.</summary>
+    private static void ComposeFooter(IContainer container, PdfModel m)
+    {
+        var t = m.Texts;
+        container.PaddingTop(6).Column(col =>
+        {
+            col.Item().LineHorizontal(0.5f).LineColor(PdfReportTheme.Line);
+            col.Item().PaddingTop(4).Row(row =>
+            {
+                row.RelativeItem().Text(string.Format(
+                        t.Culture,
+                        t.GeneratedFooter,
+                        m.GeneratedAt.ToString("g", t.Culture),
+                        m.GeneratedBy,
+                        m.Rows.Count))
+                    .FontSize(7).FontColor(PdfReportTheme.Muted).ClampLines(1);
+                row.AutoItem().Text(text =>
+                {
+                    text.DefaultTextStyle(s => s.FontSize(7.5f).FontColor(PdfReportTheme.Muted));
+                    text.Span(t.PageWord + " ");
+                    text.CurrentPageNumber().SemiBold().FontColor(PdfReportTheme.Ink);
+                    text.Span(" " + t.OfWord + " ");
+                    text.TotalPages().SemiBold().FontColor(PdfReportTheme.Ink);
+                });
+            });
+        });
     }
 
     private static string FilterSummary(PdfModel m)

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using RackPulse.App.Services;
+using RackPulse.Core.Collections;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
@@ -226,7 +227,7 @@ public sealed partial class EndpointsViewModel : ObservableObject
             ? _all
             : _all.Where(e => (kind is null || e.Kind == kind) && (query.Length == 0 || e.Matches(query))).ToList();
 
-        TextMatch.Sync(Endpoints, desired);
+        ObservableCollectionSync.Sync(Endpoints, desired);
         RaiseCountsChanged();
     }
 

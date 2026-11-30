@@ -387,15 +387,24 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
             _pivot.Visibility = Visibility.Collapsed;
             HasBoundingBoxVisual = false;
             HighlightedRoomCount = 0;
-            if (_marqueeDragging)
-            {
-                RenderMarquee();
-            }
-
-            return;
+        }
+        else
+        {
+            var palette = Palette;
+            DrawHighlights(palette);
+            DrawGroupBounds(palette);
+            DrawPivot(palette);
         }
 
-        var palette = Palette;
+        if (_marqueeDragging)
+        {
+            RenderMarquee();
+        }
+    }
+
+    /// <summary>Resaltado translúcido de cada sala seleccionada.</summary>
+    private void DrawHighlights(PortBrushPalette palette)
+    {
         var fill = RoomDrawingLayer.Translucent(palette.Accent, 0.16);
         foreach (var room in Selection.SelectedRooms)
         {
@@ -416,8 +425,11 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
         }
 
         HighlightedRoomCount = Selection.SelectedRooms.Count;
+    }
 
-        // Caja envolvente del grupo.
+    /// <summary>Caja envolvente del grupo.</summary>
+    private void DrawGroupBounds(PortBrushPalette palette)
+    {
         var b = Selection.Bounds;
         _bounds.Width = Math.Max(0, b.Width);
         _bounds.Height = Math.Max(0, b.Height);
@@ -429,8 +441,11 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
         SetTop(_bounds, b.Y);
         _bounds.Visibility = Visibility.Visible;
         HasBoundingBoxVisual = true;
+    }
 
-        // Pivote: círculo + cruz, con halo de superficie para leerse sobre cualquier fondo.
+    /// <summary>Pivote: círculo + cruz, con halo de superficie para leerse sobre cualquier fondo.</summary>
+    private void DrawPivot(PortBrushPalette palette)
+    {
         var pivot = Selection.Pivot;
         var radius = 5 / _zoom;
         var cross = 9 / _zoom;
@@ -453,11 +468,6 @@ public sealed partial class RoomSelectionLayer : FloorPlanLayer
         SetTop(dot, pivot.Y - (radius / 2));
         _pivot.Children.Add(dot);
         _pivot.Visibility = Visibility.Visible;
-
-        if (_marqueeDragging)
-        {
-            RenderMarquee();
-        }
     }
 
     private void AddCross(PlanPoint c, double half, Brush stroke, double thickness)
