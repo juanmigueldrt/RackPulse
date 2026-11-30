@@ -19,13 +19,12 @@
     </ContentDialog.Resources>
 
     <!-- Modal crear / editar LAN-VLAN (D16 / L16). -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="540" Spacing="16">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
                 FontSize="12"
-                Margin="0,-8,0,0"
                 Text="Define una red cableada sin etiquetar (LAN) o etiquetada 802.1Q (VLAN)." />
 
             <!-- Nombre -->

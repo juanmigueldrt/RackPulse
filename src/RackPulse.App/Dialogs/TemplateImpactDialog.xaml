@@ -76,7 +76,8 @@
         <!-- Lista de equipos afectados (scroll con altura máxima: soporta cientos de filas) -->
         <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
             <StackPanel Spacing="6">
-                <Grid ColumnSpacing="12">
+                <!-- Margen derecho = canal de scrollbar de la lista, para alinear columnas. -->
+                <Grid ColumnSpacing="12" Margin="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="200" />
@@ -90,6 +91,7 @@
                 <ListView
                     x:Name="DevicesList"
                     MaxHeight="300"
+                    Padding="0,0,16,0"
                     SelectionMode="None"
                     IsItemClickEnabled="False"
                     AutomationProperties.Name="Equipos afectados por el cambio de plantilla"

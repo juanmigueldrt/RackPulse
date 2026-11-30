@@ -17,7 +17,6 @@
     <StackPanel Width="460" Spacing="12">
         <TextBlock
             x:Name="SiteNameText"
-            Margin="0,-8,0,0"
             FontSize="12"
             Style="{StaticResource RpCaptionTextStyle}"
             TextTrimming="CharacterEllipsis"

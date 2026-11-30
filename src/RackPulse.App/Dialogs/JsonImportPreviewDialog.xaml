@@ -30,13 +30,12 @@
     </ContentDialog.Resources>
 
     <!-- ORC-202: resumen previo de la importación JSON (alcance, versión, modo, crear/sobrescribir/eliminar, errores y avisos). -->
-    <ScrollViewer Width="680" MaxHeight="620" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+    <ScrollViewer Width="680" MaxHeight="620" Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Spacing="16">
             <TextBlock
                 x:Name="FileText"
                 Style="{StaticResource RpMonoTextStyle}"
                 Foreground="{ThemeResource RpTextSecondaryBrush}"
-                Margin="0,-8,0,0"
                 TextWrapping="Wrap"
                 IsTextSelectionEnabled="True" />
 

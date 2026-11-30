@@ -23,11 +23,11 @@
         </Style>
     </ContentDialog.Resources>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="460" Spacing="16">
             <TextBlock
                 x:Name="DescriptionText"
-                Margin="0,-8,0,0"
+                Margin="0,0,0,4"
                 FontSize="12"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="Crea una sala rectangular en el plano. Podrás ajustar su contorno después en «Editar plano»."

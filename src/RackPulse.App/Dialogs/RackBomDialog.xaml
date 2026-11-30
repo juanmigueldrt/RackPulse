@@ -43,9 +43,9 @@
     </ContentDialog.Resources>
 
     <!-- ORC-214: BOM del rack (KPIs, materiales agrupados, cableado por medio y categoría) + exportación CSV. -->
-    <ScrollViewer Width="780" MaxHeight="640" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+    <ScrollViewer Width="780" MaxHeight="640" Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Spacing="16">
-            <StackPanel Spacing="2" Margin="0,-8,0,0">
+            <StackPanel Spacing="2">
                 <TextBlock x:Name="RackNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" IsTextSelectionEnabled="True" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE707;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />

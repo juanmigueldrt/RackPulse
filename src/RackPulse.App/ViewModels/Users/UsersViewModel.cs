@@ -237,7 +237,7 @@ public sealed partial class UsersViewModel : ObservableObject
     public async Task InviteAsync(UserDto user)
     {
         var created = await _directory.InviteAsync(user).ConfigureAwait(true);
-        StatusMessage = $"Invitación enviada a {created.Email} (simulada, en memoria).";
+        StatusMessage = $"Usuario {created.Email} añadido.";
         await LoadAsync().ConfigureAwait(true);
     }
 

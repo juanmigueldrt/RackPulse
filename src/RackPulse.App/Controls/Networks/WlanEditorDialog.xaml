@@ -23,7 +23,6 @@
             x:Name="SubtitleText"
             Style="{StaticResource RpCaptionTextStyle}"
             FontSize="12"
-            Margin="0,-8,0,0"
             Text="Emite un SSID desde los puntos de acceso y lo vincula a una red cableada." />
 
         <StackPanel Spacing="6">

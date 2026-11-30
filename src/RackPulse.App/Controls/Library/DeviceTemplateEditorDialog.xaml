@@ -42,9 +42,10 @@
         </Style>
     </ContentDialog.Resources>
 
-    <!-- Modal crear / editar plantilla (D23 / L23). -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Width="1080" ColumnSpacing="24">
+    <!-- Modal crear / editar plantilla (D23 / L23). El ancho de EditorRoot se ajusta a la ventana
+         en el code-behind (FitToWindow) para no recortar controles en pantallas de 1280 × 800 o menores. -->
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <Grid x:Name="EditorRoot" Width="1080" ColumnSpacing="24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="1" />
@@ -55,7 +56,7 @@
             <StackPanel Spacing="12">
                 <TextBlock
                     Style="{StaticResource RpCaptionTextStyle}"
-                    Margin="0,-8,0,4"
+                    Margin="0,0,0,4"
                     TextWrapping="Wrap"
                     Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
 

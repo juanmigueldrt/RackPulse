@@ -289,7 +289,7 @@ public sealed partial class UsersPage : Page
             }
 
             created = result.Value!;
-            ViewModel.StatusMessage = $"Invitación enviada a {created.Email} (simulada, en memoria).";
+            ViewModel.StatusMessage = $"Usuario {created.Email} añadido.";
         }
         else
         {

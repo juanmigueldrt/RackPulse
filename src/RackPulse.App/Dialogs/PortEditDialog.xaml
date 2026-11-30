@@ -24,7 +24,6 @@
             x:Name="SubtitleText"
             Style="{StaticResource RpMonoTextStyle}"
             Foreground="{ThemeResource RpTextSecondaryBrush}"
-            Margin="0,-8,0,0"
             TextWrapping="WrapWholeWords" />
 
         <StackPanel Spacing="6">

@@ -69,6 +69,10 @@ public sealed partial class AddUserDialog : ContentDialog
 
         InitializeScope(existing);
         PasswordTitle.Text = existing is null ? "Contraseña inicial (opcional)" : "Cambiar contraseña (opcional)";
+        NewPasswordBox.PlaceholderText = existing is null ? "Opcional" : "Vacío = no cambiar";
+        PasswordHelpText.Text = existing is null
+            ? "Mínimo 4 caracteres. Si la dejas vacía, el usuario no tendrá contraseña local hasta que se la asignes."
+            : "Mínimo 4 caracteres. Déjala vacía para conservar la contraseña actual.";
 
         UpdateCustomizedHint();
         Opened += (_, _) => NameBox.Focus(FocusState.Programmatic);

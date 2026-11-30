@@ -19,13 +19,12 @@
         </Style>
     </ContentDialog.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="440" Spacing="16">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
                 FontSize="12"
-                Margin="0,-8,0,0"
                 TextWrapping="WrapWholeWords"
                 Text="Documenta un bastidor nuevo: código, altura y ubicación física." />
 

@@ -78,7 +78,7 @@
         </DataTemplate>
     </ContentDialog.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="640" Spacing="14">
 
             <!-- Origen y conexiones actuales -->

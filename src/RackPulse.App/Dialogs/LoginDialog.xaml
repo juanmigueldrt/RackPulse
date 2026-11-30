@@ -53,7 +53,7 @@
     </ContentDialog.Resources>
 
     <!-- P1 · ORC-210: sesión local, inicio de sesión y selector rápido de cuentas demo. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="540" Spacing="16">
 
             <!-- Sesión actual -->

@@ -217,6 +217,15 @@
         <Setter Property="Padding" Value="{StaticResource RpPaddingM}" />
     </Style>
 
+    <!-- ===== Diálogos ===== -->
+    <!-- ORC-230A: ScrollViewer de contenido de los ContentDialog de formulario. El canal derecho de
+         16 px evita que la scrollbar overlay de WinUI pise TextBox, ComboBox, chevrons ni otros controles. -->
+    <Style x:Key="RpDialogScrollViewerStyle" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Padding" Value="0,0,16,0" />
+    </Style>
+
     <!-- ===== Botones ===== -->
     <!-- WinUI no admite Style.Resources: los estados del botón primario salen de los
          recursos AccentButton* sobrescritos en los ThemeDictionaries. -->

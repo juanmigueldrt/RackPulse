@@ -41,6 +41,64 @@ public sealed partial class DeviceTemplateEditorDialog : ContentDialog
         FaceCanvas.ViewModel = ViewModel;
         SyncFaceToggles();
         Opened += OnOpened;
+        Loaded += OnLoadedFitToWindow;
+        Closed += OnClosedDetachWindowFit;
+    }
+
+    /// <summary>Ancho preferido del contenido del editor (diseño D23).</summary>
+    private const double PreferredEditorWidth = 1080;
+
+    /// <summary>Ancho mínimo útil: ficha técnica (300) + separador + columna de rejilla razonable.</summary>
+    private const double MinimumEditorWidth = 640;
+
+    /// <summary>
+    /// Holgura horizontal fuera de <c>EditorRoot</c>: canal de scrollbar (16) + padding del
+    /// ContentDialog (2 × 24) + borde y margen de seguridad respecto al borde de la ventana.
+    /// </summary>
+    private const double DialogChromeWidth = 112;
+
+    private XamlRoot? _fitRoot;
+
+    private void OnLoadedFitToWindow(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is not null && !ReferenceEquals(_fitRoot, XamlRoot))
+        {
+            if (_fitRoot is not null)
+            {
+                _fitRoot.Changed -= OnXamlRootChanged;
+            }
+
+            _fitRoot = XamlRoot;
+            _fitRoot.Changed += OnXamlRootChanged;
+        }
+
+        FitToWindow();
+    }
+
+    private void OnClosedDetachWindowFit(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        if (_fitRoot is not null)
+        {
+            _fitRoot.Changed -= OnXamlRootChanged;
+            _fitRoot = null;
+        }
+    }
+
+    private void OnXamlRootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => FitToWindow();
+
+    /// <summary>
+    /// Ajusta el ancho del editor a la ventana: 1080 px si cabe; si no (p. ej. 1280 × 800 con escalado),
+    /// lo reduce para que la columna de la rejilla (*) se estreche en vez de recortar controles.
+    /// </summary>
+    private void FitToWindow()
+    {
+        if (XamlRoot is null)
+        {
+            return;
+        }
+
+        var available = XamlRoot.Size.Width - DialogChromeWidth;
+        EditorRoot.Width = Math.Max(MinimumEditorWidth, Math.Min(PreferredEditorWidth, available));
     }
 
     /// <summary>ViewModel del editor.</summary>

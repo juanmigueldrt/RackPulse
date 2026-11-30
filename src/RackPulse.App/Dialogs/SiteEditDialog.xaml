@@ -24,10 +24,9 @@
         </Style>
     </ContentDialog.Resources>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="460" Spacing="16">
             <TextBlock
-                Margin="0,-8,0,0"
                 FontSize="12"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="Da de alta un local (sede, edificio o CPD). Después podrás añadirle plantas y salas."
