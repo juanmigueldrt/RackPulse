@@ -5,25 +5,27 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Maps;
 
 namespace RackPulse.App.ViewModels.Settings;
 
 /// <summary>
-/// Configuración (D28 / L28 y D29 / L29): tema Dark/Light, mapa libre (MapLibre / OSM, sin Mapbox)
-/// e importación / exportación manual en JSON del estado en memoria (ADR-002 §10; no es una base de datos).
+/// Configuración (D28 / L28 y D29 / L29): tema Dark/Light, «Conectar otro mapa» (UX · ORC-235: OpenStreetMap Raster por
+/// defecto o una plantilla de teselas XYZ validada con <see cref="MapTileTemplateValidator"/>, persistida en SQLite) e
+/// importación / exportación manual en JSON.
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
     /// <summary>Atribución obligatoria de OpenStreetMap.</summary>
-    public const string OsmAttribution = "© OpenStreetMap contributors";
+    public const string OsmAttribution = MapTileTemplateValidator.OsmAttribution;
 
-    private const string DefaultStyleUrl = "https://demotiles.maplibre.org/style.json";
-    private const string DefaultTileTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    private const string DefaultTileTemplate = MapTileTemplateValidator.OsmTileTemplate;
 
     private readonly IThemeService _theme;
     private readonly IAppSettingsService _settings;
@@ -32,7 +34,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IRackQueryService? _rackQuery;
     private readonly ILocalizationService? _localization;
     private readonly ICurrentUserService? _session;
+    private readonly ISettingsCommandService? _settingsCommands;
     private bool _mapLoaded;
+
+    // URL de estilo vectorial heredada: ya no se edita (el mapa de Locales es raster) pero se conserva al guardar.
+    private string _storedStyleUrl = string.Empty;
     private bool _syncingLanguage;
 
     /// <summary>
@@ -53,11 +59,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAppearanceTab = true;
 
+    /// <summary>UX · ORC-235: hay un mapa personalizado guardado (si no, OpenStreetMap Raster por defecto).</summary>
     [ObservableProperty]
-    private bool _isMapLibre = true;
-
-    [ObservableProperty]
-    private string _styleUrl = DefaultStyleUrl;
+    private bool _isCustomMapActive;
 
     [ObservableProperty]
     private string _tileUrlTemplate = DefaultTileTemplate;
@@ -126,10 +130,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         IInfrastructureJsonPortService? infrastructurePort = null,
         IRackQueryService? rackQuery = null,
         ILocalizationService? localization = null,
-        ICurrentUserService? session = null)
+        ICurrentUserService? session = null,
+        ISettingsCommandService? settingsCommands = null)
     {
         _localization = localization;
         _session = session;
+        _settingsCommands = settingsCommands;
         _syncingLanguage = true;
         _selectedLanguageIndex = IndexOfLanguage(localization?.CurrentLanguage);
         _syncingLanguage = false;
@@ -280,18 +286,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ===== Mapa =====
 
-    public bool IsOsmRaster
-    {
-        get => !IsMapLibre;
-        set
-        {
-            if (value != !IsMapLibre)
-            {
-                IsMapLibre = !value;
-            }
-        }
-    }
-
     public bool HasMapMessage => MapMessage.Length > 0;
 
     public bool HasExchangeMessage => ExchangeMessage.Length > 0;
@@ -309,22 +303,27 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Resumen legible del centro y zoom, en mono (p. ej. «40.4203, -3.6880 · z13»).</summary>
     public string CenterPreview => string.Create(CultureInfo.InvariantCulture, $"{LatitudeText}, {LongitudeText} · z{Zoom:0.#}");
 
-    public string ProviderPreview => IsMapLibre ? "MapLibre GL · estilo vectorial" : "OpenStreetMap · teselas raster";
+    /// <summary>Estado del mapa guardado: «OpenStreetMap Raster (por defecto)» o «Mapa personalizado».</summary>
+    public string MapStatusText => IsCustomMapActive
+        ? Text("Settings_MapStatusCustom", "Mapa personalizado activo")
+        : Text("Settings_MapStatusOsm", "OpenStreetMap Raster (por defecto)");
 
-    public string EndpointPreview => IsMapLibre ? StyleUrl : TileUrlTemplate;
+    /// <summary>Proveedor que se verá en Locales con la plantilla escrita (vista previa en vivo).</summary>
+    public string ProviderPreview => MapTileTemplateValidator.IsDefaultOsmTemplate(TileUrlTemplate)
+        ? "OpenStreetMap Raster · OSM"
+        : Text("SitesMap_ProviderCustom", "Mapa personalizado");
+
+    public string EndpointPreview => TileUrlTemplate;
 
     partial void OnIsAppearanceTabChanged(bool value) => OnPropertyChanged(nameof(IsExchangeTab));
 
-    partial void OnIsMapLibreChanged(bool value)
+    partial void OnIsCustomMapActiveChanged(bool value) => OnPropertyChanged(nameof(MapStatusText));
+
+    partial void OnTileUrlTemplateChanged(string value)
     {
-        OnPropertyChanged(nameof(IsOsmRaster));
-        OnPropertyChanged(nameof(ProviderPreview));
         OnPropertyChanged(nameof(EndpointPreview));
+        OnPropertyChanged(nameof(ProviderPreview));
     }
-
-    partial void OnStyleUrlChanged(string value) => OnPropertyChanged(nameof(EndpointPreview));
-
-    partial void OnTileUrlTemplateChanged(string value) => OnPropertyChanged(nameof(EndpointPreview));
 
     partial void OnLatitudeTextChanged(string value) => OnPropertyChanged(nameof(CenterPreview));
 
@@ -350,13 +349,18 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         var map = await _settings.GetMapSettingsAsync().ConfigureAwait(true);
         _mapLoaded = true;
-        IsMapLibre = map.Provider != MapProvider.OsmRaster;
-        StyleUrl = string.IsNullOrWhiteSpace(map.StyleUrl) ? DefaultStyleUrl : map.StyleUrl;
+        ApplyLoadedMap(map);
+    }
+
+    private void ApplyLoadedMap(MapSettingsDto map)
+    {
+        _storedStyleUrl = map.StyleUrl ?? string.Empty;
         TileUrlTemplate = string.IsNullOrWhiteSpace(map.TileUrlTemplate) ? DefaultTileTemplate : map.TileUrlTemplate;
         Attribution = string.IsNullOrWhiteSpace(map.Attribution) ? OsmAttribution : map.Attribution;
         LatitudeText = map.DefaultCenter.Lat.ToString("0.0000", CultureInfo.InvariantCulture);
         LongitudeText = map.DefaultCenter.Lon.ToString("0.0000", CultureInfo.InvariantCulture);
         Zoom = map.DefaultZoom;
+        IsCustomMapActive = !MapTileTemplateValidator.IsDefaultOsmTemplate(TileUrlTemplate);
     }
 
     [RelayCommand]
@@ -365,66 +369,141 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ShowExchange() => IsAppearanceTab = false;
 
+    /// <summary>
+    /// Valida una plantilla de teselas con las mismas reglas que el backend y devuelve el mensaje localizado del error.
+    /// </summary>
+    /// <param name="template">Plantilla.</param>
+    /// <param name="message">Mensaje de error localizado (vacío si es válida).</param>
+    /// <returns>Verdadero si la plantilla es segura.</returns>
+    public bool TryValidateMapTemplate(string? template, out string message)
+    {
+        var check = MapTileTemplateValidator.ValidateTileTemplate(template);
+        message = check.IsValid ? string.Empty : Text(check.ErrorKey, MapTileTemplateValidator.DescribeError(check.ErrorKey));
+        return check.IsValid;
+    }
+
     [RelayCommand]
     private async Task SaveMapSettingsAsync()
     {
+        if (!TryReadCenter(out var center, out var zoom))
+        {
+            return;
+        }
+
+        // UX · ORC-235: misma validación segura que el backend (sin javascript:, data:, HTML, credenciales ni {s}).
+        if (!TryValidateMapTemplate(TileUrlTemplate, out var templateError))
+        {
+            SetMapMessage(templateError, isError: true);
+            return;
+        }
+
+        var tiles = TileUrlTemplate.Trim();
+        var attribution = MapTileTemplateValidator.ResolveAttribution(Attribution);
+        // Con las teselas de OpenStreetMap su atribución es obligatoria (ADR-002 §10).
+        if (MapTileTemplateValidator.IsDefaultOsmTemplate(tiles) && !attribution.Contains("OpenStreetMap", StringComparison.OrdinalIgnoreCase))
+        {
+            attribution = $"{OsmAttribution} · {attribution}";
+        }
+
+        var attributionCheck = MapTileTemplateValidator.ValidateAttribution(attribution);
+        if (!attributionCheck.IsValid)
+        {
+            SetMapMessage(Text(attributionCheck.ErrorKey, MapTileTemplateValidator.DescribeError(attributionCheck.ErrorKey)), isError: true);
+            return;
+        }
+
+        var dto = new MapSettingsDto(MapProvider.OsmRaster, SafeStyleUrl(), tiles, attributionCheck.Normalized, center, zoom);
+        if (await PersistMapAsync(dto).ConfigureAwait(true))
+        {
+            Attribution = dto.Attribution;
+            TileUrlTemplate = dto.TileUrlTemplate;
+            IsCustomMapActive = !MapTileTemplateValidator.IsDefaultOsmTemplate(dto.TileUrlTemplate);
+            // UX · ORC-235: la configuración se guarda en la base SQLite local (antes decía «en memoria», que era engañoso).
+            SetMapMessage(Text("Settings_MapSaved", "Mapa guardado en la base de datos local. Locales lo usará al abrirse."), isError: false);
+        }
+    }
+
+    /// <summary>
+    /// UX · ORC-235: vuelve a OpenStreetMap Raster (plantilla y atribución OSM), conserva centro y zoom y guarda al instante.
+    /// </summary>
+    [RelayCommand]
+    private async Task RestoreOsmDefaultsAsync()
+    {
+        if (!TryReadCenter(out var center, out var zoom))
+        {
+            return;
+        }
+
+        var dto = new MapSettingsDto(MapProvider.OsmRaster, SafeStyleUrl(), DefaultTileTemplate, OsmAttribution, center, zoom);
+        if (await PersistMapAsync(dto).ConfigureAwait(true))
+        {
+            TileUrlTemplate = DefaultTileTemplate;
+            Attribution = OsmAttribution;
+            IsCustomMapActive = false;
+            SetMapMessage(Text("Settings_MapRestored", "Restaurado OpenStreetMap Raster por defecto (centro y zoom conservados)."), isError: false);
+        }
+    }
+
+    private bool TryReadCenter(out GeoPoint center, out double zoom)
+    {
+        center = default;
+        zoom = Zoom;
         if (!TryParseCoordinate(LatitudeText, -90, 90, out var lat))
         {
-            SetMapMessage("Latitud no válida: usa grados decimales entre -90 y 90 (p. ej. 40.4203).", isError: true);
-            return;
+            SetMapMessage(Text("Settings_MapLatitudeInvalid", "Latitud no válida: usa grados decimales entre -90 y 90 (p. ej. 40.4203)."), isError: true);
+            return false;
         }
 
         if (!TryParseCoordinate(LongitudeText, -180, 180, out var lon))
         {
-            SetMapMessage("Longitud no válida: usa grados decimales entre -180 y 180 (p. ej. -3.6880).", isError: true);
-            return;
+            SetMapMessage(Text("Settings_MapLongitudeInvalid", "Longitud no válida: usa grados decimales entre -180 y 180 (p. ej. -3.6880)."), isError: true);
+            return false;
         }
 
         if (double.IsNaN(Zoom) || Zoom < 0 || Zoom > 22)
         {
-            SetMapMessage("El zoom inicial debe estar entre 0 y 22.", isError: true);
-            return;
+            SetMapMessage(Text("Settings_MapZoomInvalid", "El zoom inicial debe estar entre 0 y 22."), isError: true);
+            return false;
         }
 
-        var styleUrl = StyleUrl.Trim();
-        var tiles = TileUrlTemplate.Trim();
-        if (IsMapLibre && !IsHttpUrl(styleUrl))
+        center = new GeoPoint(lat, lon);
+        return true;
+    }
+
+    // La URL de estilo heredada solo se conserva si sigue siendo segura; si no, se guarda vacía (el mapa es raster).
+    private string SafeStyleUrl()
+    {
+        var style = MapTileTemplateValidator.ValidateStyleUrl(_storedStyleUrl);
+        return style.IsValid ? style.Normalized : string.Empty;
+    }
+
+    /// <summary>Persiste en SQLite (comando con permisos y Actividad); muestra el error si falla.</summary>
+    private async Task<bool> PersistMapAsync(MapSettingsDto dto)
+    {
+        try
         {
-            SetMapMessage("La URL del estilo MapLibre debe empezar por https:// o http://.", isError: true);
-            return;
-        }
+            if (_settingsCommands is not null)
+            {
+                var result = await _settingsCommands.SaveMapSettingsAsync(dto).ConfigureAwait(true);
+                if (result.Failed)
+                {
+                    SetMapMessage(result.ErrorMessage ?? Text("Settings_MapSaveFailed", "No se pudo guardar el mapa."), isError: true);
+                    return false;
+                }
+            }
+            else
+            {
+                await _settings.SaveMapSettingsAsync(dto).ConfigureAwait(true);
+            }
 
-        if (!IsMapLibre && (!IsHttpUrl(tiles) || !tiles.Contains("{z}", StringComparison.Ordinal)
-            || !tiles.Contains("{x}", StringComparison.Ordinal) || !tiles.Contains("{y}", StringComparison.Ordinal)))
+            _storedStyleUrl = dto.StyleUrl;
+            return true;
+        }
+        catch (Exception ex)
         {
-            SetMapMessage("La plantilla de teselas debe ser una URL con {z}, {x} e {y}.", isError: true);
-            return;
+            SetMapMessage($"{Text("Settings_MapSaveFailed", "No se pudo guardar el mapa.")} {ex.Message}", isError: true);
+            return false;
         }
-
-        if (styleUrl.Contains("mapbox", StringComparison.OrdinalIgnoreCase) || tiles.Contains("mapbox", StringComparison.OrdinalIgnoreCase))
-        {
-            SetMapMessage("Mapbox no está soportado: usa MapLibre u OpenStreetMap.", isError: true);
-            return;
-        }
-
-        // La atribución de OSM es obligatoria (ADR-002 §10).
-        var attribution = Attribution.Trim();
-        if (!attribution.Contains("OpenStreetMap", StringComparison.OrdinalIgnoreCase))
-        {
-            attribution = attribution.Length == 0 ? OsmAttribution : $"{OsmAttribution} · {attribution}";
-        }
-
-        Attribution = attribution;
-        var dto = new MapSettingsDto(
-            IsMapLibre ? MapProvider.MapLibreVector : MapProvider.OsmRaster,
-            styleUrl,
-            tiles,
-            attribution,
-            new GeoPoint(lat, lon),
-            Zoom);
-
-        await _settings.SaveMapSettingsAsync(dto).ConfigureAwait(true);
-        SetMapMessage("Ajustes de mapa guardados en memoria.", isError: false);
     }
 
     // ===== Importar / Exportar =====
@@ -640,6 +719,4 @@ public sealed partial class SettingsViewModel : ObservableObject
             && value >= min && value <= max;
     }
 
-    private static bool IsHttpUrl(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 }

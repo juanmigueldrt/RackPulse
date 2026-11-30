@@ -4,8 +4,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Maps;
 
 namespace RackPulse.App.ViewModels.Sites;
 
@@ -66,32 +69,57 @@ public sealed class SiteCardItem
         || NotesPreview.Contains(query, StringComparison.CurrentCultureIgnoreCase);
 }
 
+/// <summary>Resultado de guardar el ajuste del pin (la vista lo muestra en su InfoBar).</summary>
+/// <param name="IsSuccess">Verdadero si se guardó.</param>
+/// <param name="Title">Título localizado.</param>
+/// <param name="Message">Detalle.</param>
+public sealed record PinFeedbackEventArgs(bool IsSuccess, string Title, string Message);
+
 /// <summary>
-/// ViewModel de «Locales» (ORC-186 · D01/L01): lista filtrable de locales, proveedor de mapa libre
-/// (MapLibre GL vector / OSM raster) y navegación al plano de planta.
+/// ViewModel de «Locales» (ORC-186 · D01/L01): lista filtrable de locales, mapa libre y navegación al plano de planta.
+/// UX · ORC-235: el mapa es siempre OpenStreetMap Raster (o la plantilla personalizada conectada en Ajustes), sin selector
+/// de proveedores, y permite ajustar el punto (pin) de un local arrastrándolo o haciendo clic sobre el mapa.
 /// </summary>
 public sealed partial class SitesMapViewModel : ObservableObject
 {
     private readonly ISiteQueryService _sites;
     private readonly IAppSettingsService _settings;
     private readonly INavigationService _navigation;
+    private readonly ISiteCommandService? _commands;
+    private readonly ILocalizationService? _localization;
     private readonly List<SiteCardItem> _all = new();
     private CancellationTokenSource? _loadCts;
 
     private bool _isLoading;
     private string _searchText = string.Empty;
-    private int _providerIndex;
     private SiteCardItem? _selectedSite;
     private string _countText = string.Empty;
-    private string _providerBadgeText = "MapLibre GL · OSM";
+    private string _providerBadgeText = "OSM Raster · OSM";
+    private string _attributionText = MapTileTemplateValidator.OsmAttribution;
+    private bool _isCustomMap;
     private bool _isEmpty;
     private bool _isOffline;
 
-    public SitesMapViewModel(ISiteQueryService sites, IAppSettingsService settings, INavigationService navigation)
+    // UX · ORC-235: ajuste del pin.
+    private bool _isAdjustingPin;
+    private SiteId? _adjustingSiteId;
+    private string _adjustingSiteName = string.Empty;
+    private string _pinPreviewText = string.Empty;
+    private GeoPoint? _pinDraft;
+    private bool _isSavingPin;
+
+    public SitesMapViewModel(
+        ISiteQueryService sites,
+        IAppSettingsService settings,
+        INavigationService navigation,
+        ISiteCommandService? commands = null,
+        ILocalizationService? localization = null)
     {
         _sites = sites;
         _settings = settings;
         _navigation = navigation;
+        _commands = commands;
+        _localization = localization;
     }
 
     public bool IsLoading
@@ -113,30 +141,21 @@ public sealed partial class SitesMapViewModel : ObservableObject
         }
     }
 
-    /// <summary>Índice del selector rápido de proveedor (0 = MapLibre GL, 1 = OSM Raster).</summary>
-    public int ProviderIndex
-    {
-        get => _providerIndex;
-        set
-        {
-            if (value < 0)
-            {
-                return;
-            }
-
-            if (SetProperty(ref _providerIndex, value))
-            {
-                OnProviderIndexChanged(value);
-            }
-        }
-    }
-
     /// <summary>Local seleccionado en la lista o en el mapa.</summary>
     public SiteCardItem? SelectedSite
     {
         get => _selectedSite;
-        set => SetProperty(ref _selectedSite, value);
+        set
+        {
+            if (SetProperty(ref _selectedSite, value))
+            {
+                OnPropertyChanged(nameof(HasSelectedSite));
+            }
+        }
     }
+
+    /// <summary>Verdadero si hay un local seleccionado (botón «Ajustar ubicación en mapa» sobre el mapa).</summary>
+    public bool HasSelectedSite => _selectedSite is not null;
 
     public string CountText
     {
@@ -144,11 +163,25 @@ public sealed partial class SitesMapViewModel : ObservableObject
         private set => SetProperty(ref _countText, value);
     }
 
-    /// <summary>Badge del proveedor activo sobre el mapa.</summary>
+    /// <summary>Insignia informativa del mapa activo («OSM Raster · OSM» o «Mapa personalizado»).</summary>
     public string ProviderBadgeText
     {
         get => _providerBadgeText;
         private set => SetProperty(ref _providerBadgeText, value);
+    }
+
+    /// <summary>Atribución visible del mapa activo (texto plano validado).</summary>
+    public string AttributionText
+    {
+        get => _attributionText;
+        private set => SetProperty(ref _attributionText, value);
+    }
+
+    /// <summary>Verdadero si se usa una plantilla de teselas personalizada conectada desde Ajustes.</summary>
+    public bool IsCustomMap
+    {
+        get => _isCustomMap;
+        private set => SetProperty(ref _isCustomMap, value);
     }
 
     public bool IsEmpty
@@ -164,13 +197,75 @@ public sealed partial class SitesMapViewModel : ObservableObject
         set => SetProperty(ref _isOffline, value);
     }
 
+    // ---------------------------------------------------------------- UX · ORC-235: ajuste del pin
+
+    /// <summary>Verdadero mientras se ajusta el punto de un local sobre el mapa.</summary>
+    public bool IsAdjustingPin
+    {
+        get => _isAdjustingPin;
+        private set
+        {
+            if (SetProperty(ref _isAdjustingPin, value))
+            {
+                OnPropertyChanged(nameof(CanSavePin));
+            }
+        }
+    }
+
+    /// <summary>Local cuyo pin se está ajustando, o nulo.</summary>
+    public SiteId? AdjustingSiteId
+    {
+        get => _adjustingSiteId;
+        private set => SetProperty(ref _adjustingSiteId, value);
+    }
+
+    /// <summary>Nombre del local cuyo pin se ajusta.</summary>
+    public string AdjustingSiteName
+    {
+        get => _adjustingSiteName;
+        private set => SetProperty(ref _adjustingSiteName, value);
+    }
+
+    /// <summary>Latitud y longitud en vivo del pin (6 decimales, cultura actual).</summary>
+    public string PinPreviewText
+    {
+        get => _pinPreviewText;
+        private set => SetProperty(ref _pinPreviewText, value);
+    }
+
+    /// <summary>Posición propuesta del pin (nula hasta que se mueve).</summary>
+    public GeoPoint? PinDraft
+    {
+        get => _pinDraft;
+        private set
+        {
+            if (SetProperty(ref _pinDraft, value))
+            {
+                OnPropertyChanged(nameof(CanSavePin));
+            }
+        }
+    }
+
+    /// <summary>Verdadero mientras se guarda la nueva posición.</summary>
+    public bool IsSavingPin
+    {
+        get => _isSavingPin;
+        private set
+        {
+            if (SetProperty(ref _isSavingPin, value))
+            {
+                OnPropertyChanged(nameof(CanSavePin));
+            }
+        }
+    }
+
+    /// <summary>Se puede guardar: hay un ajuste activo, el pin se movió y no hay otro guardado en curso.</summary>
+    public bool CanSavePin => IsAdjustingPin && PinDraft is not null && !IsSavingPin;
+
     /// <summary>Tarjetas visibles (filtradas por <see cref="SearchText"/>).</summary>
     public ObservableCollection<SiteCardItem> Sites { get; } = new();
 
-    /// <summary>Opciones del selector rápido de proveedor (índice 0 = vector, 1 = raster).</summary>
-    public IReadOnlyList<string> ProviderOptions { get; } = new[] { "MapLibre GL", "OSM Raster" };
-
-    /// <summary>Configuración del mapa vigente (con el proveedor del selector rápido aplicado).</summary>
+    /// <summary>Configuración del mapa vigente (siempre raster; plantilla y atribución ya validadas).</summary>
     public MapSettingsDto? MapSettings { get; private set; }
 
     /// <summary>Los locales visibles cambiaron: la vista los pasa a <c>MapLibreHost.SetSites</c>.</summary>
@@ -181,6 +276,15 @@ public sealed partial class SitesMapViewModel : ObservableObject
 
     /// <summary>Petición de centrar un local en el mapa.</summary>
     public event EventHandler<SiteId>? FocusRequested;
+
+    /// <summary>Empieza el ajuste del pin: la vista llama a <c>MapLibreHost.BeginPinAdjust</c>.</summary>
+    public event EventHandler<SiteId>? PinAdjustStarted;
+
+    /// <summary>Termina el ajuste del pin; el argumento indica si el marcador vuelve a su posición original.</summary>
+    public event EventHandler<bool>? PinAdjustEnded;
+
+    /// <summary>Resultado del guardado del pin (InfoBar de la vista).</summary>
+    public event EventHandler<PinFeedbackEventArgs>? PinFeedback;
 
     /// <summary>Busca la tarjeta cargada de un local (incluidas las ocultas por el filtro), o nulo (P2 · ORC-216).</summary>
     public SiteCardItem? FindCard(SiteId id) => _all.FirstOrDefault(s => s.Id == id);
@@ -208,6 +312,7 @@ public sealed partial class SitesMapViewModel : ObservableObject
         IsLoading = true;
         try
         {
+            // UX · ORC-235: la configuración se relee siempre, así un cambio hecho en Ajustes se ve al volver al mapa.
             var sitesTask = _sites.GetSitesAsync(ct);
             var settingsTask = _settings.GetMapSettingsAsync(ct);
             await Task.WhenAll(sitesTask, settingsTask);
@@ -219,18 +324,8 @@ public sealed partial class SitesMapViewModel : ObservableObject
             _all.Clear();
             _all.AddRange(sitesTask.Result.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).Select(s => new SiteCardItem(s)));
 
-            var settings = settingsTask.Result;
-            MapSettings = settings;
-            var index = settings.Provider == MapProvider.OsmRaster ? 1 : 0;
-            if (ProviderIndex != index)
-            {
-                ProviderIndex = index; // OnProviderIndexChanged publica la configuración.
-            }
-            else
-            {
-                PublishSettings();
-            }
-
+            MapSettings = ToEffectiveSettings(settingsTask.Result);
+            PublishSettings();
             ApplyFilter();
         }
         catch (OperationCanceledException)
@@ -277,21 +372,148 @@ public sealed partial class SitesMapViewModel : ObservableObject
     public void SelectFromMap(SiteId siteId) =>
         SelectedSite = Sites.FirstOrDefault(s => s.Id == siteId) ?? SelectedSite;
 
-    private void OnProviderIndexChanged(int value)
+    // ---------------------------------------------------------------- UX · ORC-235: ajuste del pin
+
+    /// <summary>Entra en modo ajuste sobre el local (la vista comprueba antes <c>EditRacks</c>).</summary>
+    /// <param name="item">Local.</param>
+    [RelayCommand]
+    private void BeginPinAdjust(SiteCardItem? item)
     {
-        if (MapSettings is null)
+        if (item is null)
         {
             return;
         }
 
-        var provider = value == 1 ? MapProvider.OsmRaster : MapProvider.MapLibreVector;
-        if (MapSettings.Provider != provider)
+        if (IsAdjustingPin)
         {
-            // Selector rápido: solo cambia la vista actual, no la configuración guardada (Configuración · Mapa).
-            MapSettings = MapSettings with { Provider = provider };
+            if (AdjustingSiteId == item.Id)
+            {
+                return;
+            }
+
+            CancelPin();
         }
 
-        PublishSettings();
+        SelectedSite = item;
+        AdjustingSiteId = item.Id;
+        AdjustingSiteName = item.Name;
+        PinDraft = null;
+        PinPreviewText = FormatPin(item.Site.Location);
+        IsAdjustingPin = true;
+        FocusRequested?.Invoke(this, item.Id);
+        PinAdjustStarted?.Invoke(this, item.Id);
+    }
+
+    /// <summary>Aplica la posición en vivo enviada por el mapa (arrastre o clic) al borrador del pin.</summary>
+    /// <param name="siteId">Local del pin movido.</param>
+    /// <param name="location">Nueva posición.</param>
+    /// <returns>Verdadero si se aceptó.</returns>
+    public bool ApplyPinPreview(SiteId siteId, GeoPoint location)
+    {
+        if (!IsAdjustingPin || AdjustingSiteId != siteId
+            || !double.IsFinite(location.Lat) || !double.IsFinite(location.Lon)
+            || location.Lat is < -90 or > 90 || location.Lon is < -180 or > 180)
+        {
+            return false;
+        }
+
+        PinDraft = location;
+        PinPreviewText = FormatPin(location);
+        return true;
+    }
+
+    /// <summary>Guarda la nueva posición con <see cref="ISiteCommandService.UpdateSiteLocationAsync"/>.</summary>
+    [RelayCommand]
+    private async Task SavePinAsync()
+    {
+        if (!IsAdjustingPin || AdjustingSiteId is not { } siteId || IsSavingPin)
+        {
+            return;
+        }
+
+        if (PinDraft is not { } draft)
+        {
+            // Nada que guardar: se sale sin tocar la base.
+            EndAdjust(revert: true);
+            return;
+        }
+
+        if (_commands is null)
+        {
+            PinFeedback?.Invoke(this, new PinFeedbackEventArgs(false,
+                Text("MapPin_SaveFailed", "No se pudo guardar la ubicación"),
+                Text("MapPin_Unavailable", "El servicio de locales no está disponible.")));
+            return;
+        }
+
+        IsSavingPin = true;
+        try
+        {
+            var result = await _commands.UpdateSiteLocationAsync(siteId, draft).ConfigureAwait(true);
+            if (result.Failed)
+            {
+                PinFeedback?.Invoke(this, new PinFeedbackEventArgs(false,
+                    Text("MapPin_SaveFailed", "No se pudo guardar la ubicación"), result.ErrorMessage ?? string.Empty));
+                return;
+            }
+
+            var name = AdjustingSiteName;
+            EndAdjust(revert: false);
+            await LoadAsync().ConfigureAwait(true);
+            if (FindCard(siteId) is not null)
+            {
+                if (Sites.All(s => s.Id != siteId))
+                {
+                    SearchText = string.Empty;
+                }
+
+                FocusSite(Sites.FirstOrDefault(s => s.Id == siteId));
+            }
+
+            PinFeedback?.Invoke(this, new PinFeedbackEventArgs(true, Text("MapPin_Saved", "Ubicación actualizada"), $"{name}: {FormatPin(draft)}"));
+        }
+        finally
+        {
+            IsSavingPin = false;
+        }
+    }
+
+    /// <summary>Cancela el ajuste: el pin vuelve a su posición guardada y no se escribe nada.</summary>
+    [RelayCommand]
+    private void CancelPin()
+    {
+        if (IsAdjustingPin)
+        {
+            EndAdjust(revert: true);
+        }
+    }
+
+    private void EndAdjust(bool revert)
+    {
+        IsAdjustingPin = false;
+        AdjustingSiteId = null;
+        AdjustingSiteName = string.Empty;
+        PinDraft = null;
+        PinPreviewText = string.Empty;
+        PinAdjustEnded?.Invoke(this, revert);
+    }
+
+    private static string FormatPin(GeoPoint p)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        return $"{p.Lat.ToString("F6", culture)} · {p.Lon.ToString("F6", culture)}";
+    }
+
+    // ---------------------------------------------------------------- mapa activo
+
+    /// <summary>Configuración efectiva: siempre raster; plantilla validada (OSM si no es segura) y atribución en texto plano.</summary>
+    private static MapSettingsDto ToEffectiveSettings(MapSettingsDto stored)
+    {
+        var tile = MapTileTemplateValidator.ValidateTileTemplate(stored.TileUrlTemplate);
+        var template = tile.IsValid ? tile.Normalized : MapTileTemplateValidator.OsmTileTemplate;
+        var attribution = MapTileTemplateValidator.ValidateAttribution(MapTileTemplateValidator.ResolveAttribution(stored.Attribution));
+        var text = tile.IsValid && attribution.IsValid ? attribution.Normalized : MapTileTemplateValidator.OsmAttribution;
+        return stored with { Provider = MapProvider.OsmRaster, TileUrlTemplate = template, Attribution = text };
     }
 
     private void PublishSettings()
@@ -301,8 +523,16 @@ public sealed partial class SitesMapViewModel : ObservableObject
             return;
         }
 
-        ProviderBadgeText = MapSettings.Provider == MapProvider.OsmRaster ? "OSM Raster · OSM" : "MapLibre GL · OSM";
+        IsCustomMap = !MapTileTemplateValidator.IsDefaultOsmTemplate(MapSettings.TileUrlTemplate);
+        ProviderBadgeText = IsCustomMap ? Text("SitesMap_ProviderCustom", "Mapa personalizado") : "OSM Raster · OSM";
+        AttributionText = MapSettings.Attribution;
         MapSettingsChanged?.Invoke(this, MapSettings);
+    }
+
+    private string Text(string key, string fallback)
+    {
+        var text = _localization?.GetString(key);
+        return string.IsNullOrEmpty(text) || text == key ? fallback : text;
     }
 
     private void ApplyFilter()

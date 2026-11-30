@@ -20,6 +20,8 @@ public static class RackPulseDatabaseInitializer
         await P1DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
         // P3: organización por defecto, backfill de OrganizationId y reglas de nombres por defecto (idempotente).
         await P3DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
+        // UX · ORC-235: semilla demo MapLibre intacta → OpenStreetMap Raster (respeta configuraciones personalizadas).
+        await UxDataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
         return seeded;
     }
 }

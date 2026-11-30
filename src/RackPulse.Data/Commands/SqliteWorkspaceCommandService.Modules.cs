@@ -3,6 +3,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
+using RackPulse.Core.Maps;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Services;
 
@@ -377,12 +378,16 @@ public sealed partial class SqliteWorkspaceCommandService
         if (settings.DefaultZoom is < 0 or > 22) return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>("El zoom por defecto debe estar entre 0 y 22."));
         if (settings.DefaultCenter.Lat is < -90 or > 90 || settings.DefaultCenter.Lon is < -180 or > 180)
             return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>("El centro del mapa no es válido."));
+        // UX · ORC-235: misma validación segura que la vista y el servicio SQLite (plantilla XYZ, URL http/https sin
+        // credenciales ni HTML, atribución en texto plano).
+        if (MapTileTemplateValidator.Normalize(settings, out var errorKey) is not { } normalized)
+            return Task.FromResult(CommandGuard.Invalid<MapSettingsDto>(MapTileTemplateValidator.DescribeError(errorKey)));
         return CommandGuard.RunAsync(async () =>
         {
             if (await _gate.CheckAsync<MapSettingsDto>(Permission.ManageUsers, "cambiar la configuración del mapa", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
                 return denied;
-            await _settings.SaveMapSettingsAsync(settings, ct).ConfigureAwait(false);
-            return CommandResult<MapSettingsDto>.Ok(settings);
+            await _settings.SaveMapSettingsAsync(normalized, ct).ConfigureAwait(false);
+            return CommandResult<MapSettingsDto>.Ok(normalized);
         });
     }
 

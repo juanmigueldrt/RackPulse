@@ -1038,4 +1038,136 @@
   <data name="FloorPlanEditor_RotateSnapHint" xml:space="preserve">
     <value>Shift: 15°</value>
   </data>
+  <data name="SitesMap_AdjustPin.Text" xml:space="preserve">
+    <value>Adjust location on map</value>
+    <comment>ORC-235 · Menú contextual de la tarjeta de local</comment>
+  </data>
+  <data name="SitesMap_AdjustPinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Adjust the selected site location</value>
+    <comment>ORC-235 · Botón flotante del mapa</comment>
+  </data>
+  <data name="SitesMap_AdjustPinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Adjust location on map</value>
+    <comment>ORC-235 · Botón flotante del mapa (accesibilidad)</comment>
+  </data>
+  <data name="MapPin_Title.Text" xml:space="preserve">
+    <value>Adjusting location:</value>
+    <comment>ORC-235 · Barra flotante del ajuste de pin</comment>
+  </data>
+  <data name="MapPin_Hint.Text" xml:space="preserve">
+    <value>Drag the pin or click the map. Press Esc to cancel.</value>
+    <comment>ORC-235 · Barra flotante del ajuste de pin</comment>
+  </data>
+  <data name="MapPin_Save.Content" xml:space="preserve">
+    <value>Save</value>
+    <comment>ORC-235 · Barra flotante del ajuste de pin</comment>
+  </data>
+  <data name="MapPin_Cancel.Content" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ORC-235 · Barra flotante del ajuste de pin</comment>
+  </data>
+  <data name="SitesMap_ProviderCustom" xml:space="preserve">
+    <value>Custom map</value>
+    <comment>ORC-235 · Insignia del mapa activo con plantilla personalizada</comment>
+  </data>
+  <data name="MapPin_Saved" xml:space="preserve">
+    <value>Location updated</value>
+    <comment>ORC-235 · InfoBar tras guardar el pin</comment>
+  </data>
+  <data name="MapPin_SaveFailed" xml:space="preserve">
+    <value>Could not save the location</value>
+    <comment>ORC-235 · InfoBar de error al guardar el pin</comment>
+  </data>
+  <data name="MapPin_Unavailable" xml:space="preserve">
+    <value>The sites service is not available.</value>
+    <comment>ORC-235 · InfoBar de error al guardar el pin</comment>
+  </data>
+  <data name="Settings_MapSectionTitle.Text" xml:space="preserve">
+    <value>Connect another map</value>
+    <comment>ORC-235 · Título de la tarjeta de mapa</comment>
+  </data>
+  <data name="Settings_MapSectionDescription.Text" xml:space="preserve">
+    <value>Sites uses OpenStreetMap Raster by default. To use another free raster tile server, paste its XYZ template with {z}, {x} and {y}. Mapbox is not supported.</value>
+    <comment>ORC-235 · Descripción de la tarjeta de mapa</comment>
+  </data>
+  <data name="Settings_MapActiveLabel.Text" xml:space="preserve">
+    <value>Active map:</value>
+    <comment>ORC-235 · Estado del mapa guardado</comment>
+  </data>
+  <data name="Settings_MapTileTemplate.Header" xml:space="preserve">
+    <value>Tile template URL ({z}/{x}/{y})</value>
+    <comment>ORC-235 · Campo de plantilla</comment>
+  </data>
+  <data name="Settings_MapAttributionOptional.Header" xml:space="preserve">
+    <value>Attribution (optional)</value>
+    <comment>ORC-235 · Campo de atribución</comment>
+  </data>
+  <data name="Settings_RestoreOsmDefaults.Content" xml:space="preserve">
+    <value>Restore default OSM Raster</value>
+    <comment>ORC-235 · Botón junto a Guardar</comment>
+  </data>
+  <data name="Settings_MapStatusOsm" xml:space="preserve">
+    <value>OpenStreetMap Raster (default)</value>
+    <comment>ORC-235 · Estado del mapa guardado</comment>
+  </data>
+  <data name="Settings_MapStatusCustom" xml:space="preserve">
+    <value>Custom map active</value>
+    <comment>ORC-235 · Estado del mapa guardado</comment>
+  </data>
+  <data name="Settings_MapSaved" xml:space="preserve">
+    <value>Map saved to the local database. Sites will use it next time it opens.</value>
+    <comment>ORC-235 · InfoBar tras guardar (antes decía «en memoria»)</comment>
+  </data>
+  <data name="Settings_MapRestored" xml:space="preserve">
+    <value>Default OpenStreetMap Raster restored (center and zoom kept).</value>
+    <comment>ORC-235 · InfoBar tras restaurar OSM</comment>
+  </data>
+  <data name="Settings_MapSaveFailed" xml:space="preserve">
+    <value>Could not save the map.</value>
+    <comment>ORC-235 · InfoBar de error</comment>
+  </data>
+  <data name="Settings_MapLatitudeInvalid" xml:space="preserve">
+    <value>Invalid latitude: use decimal degrees between -90 and 90 (e.g. 40.4203).</value>
+    <comment>ORC-235 · Validación del centro</comment>
+  </data>
+  <data name="Settings_MapLongitudeInvalid" xml:space="preserve">
+    <value>Invalid longitude: use decimal degrees between -180 and 180 (e.g. -3.6880).</value>
+    <comment>ORC-235 · Validación del centro</comment>
+  </data>
+  <data name="Settings_MapZoomInvalid" xml:space="preserve">
+    <value>The initial zoom must be between 0 and 22.</value>
+    <comment>ORC-235 · Validación del zoom</comment>
+  </data>
+  <data name="MapTemplate_ErrorEmpty" xml:space="preserve">
+    <value>The map URL is required.</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorLength" xml:space="preserve">
+    <value>The map URL must be between 12 and 512 characters long.</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorCharacters" xml:space="preserve">
+    <value>The map URL contains spaces or forbidden characters (&lt; &gt; " ' ` \).</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorScheme" xml:space="preserve">
+    <value>The map URL must start with https:// or http://.</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorPlaceholders" xml:space="preserve">
+    <value>The template must contain {z}, {x} and {y} exactly once and no other placeholder in braces.</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorUrl" xml:space="preserve">
+    <value>The map URL is not valid (missing host or embedded user name and password).</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorMapbox" xml:space="preserve">
+    <value>Mapbox is not supported: use OpenStreetMap or another free tile server.</value>
+    <comment>ORC-235 · Validación de plantilla</comment>
+  </data>
+  <data name="MapTemplate_ErrorAttribution" xml:space="preserve">
+    <value>The attribution must be plain text of 1 to 256 characters, without &lt; or &gt;.</value>
+    <comment>ORC-235 · Validación de atribución</comment>
+  </data>
 </root>

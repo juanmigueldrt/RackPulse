@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
   Locales · Mapa libre (ORC-186 · D01/L01). Panel izquierdo con la lista filtrable de locales y panel
-  derecho con MapLibre GL / OpenStreetMap en WebView2 (MapLibreHost) y el tooltip de localización.
+  derecho con OpenStreetMap Raster en WebView2 (MapLibreHost) y el tooltip de localización.
+  UX · ORC-235: sin selector de proveedores (OSM Raster por defecto; otro mapa se conecta en Ajustes) y modo
+  «Ajustar ubicación en mapa» con barra flotante Guardar / Cancelar.
   Solo tokens {ThemeResource Rp*}: ningún color literal.
 -->
 <Page
@@ -56,6 +58,12 @@
             <MenuFlyoutItem x:Uid="SitesMap_EditNotes" Click="EditSiteNotesItem_Click" Tag="edit" Text="Editar notas…">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70F;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <!--  UX · ORC-235: mover el pin del local en el mapa (EditRacks sobre el local).  -->
+            <MenuFlyoutItem x:Uid="SitesMap_AdjustPin" Click="AdjustPinItem_Click" Tag="adjust-pin" Text="Ajustar ubicación en mapa">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE707;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <!--  P3 · ORC-223: mover a otro padre (EditRacks sobre el local; el local además ManageUsers).  -->
@@ -147,22 +155,7 @@
                 PlaceholderText="Buscar local, ciudad o dirección"
                 Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-            <!-- Selector rápido de proveedor libre. -->
-            <Grid Grid.Row="2" ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Uid="SitesMap_Map"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource RpCaptionTextStyle}"
-                    Text="Mapa" />
-                <ComboBox
-                    Grid.Column="1"
-                    HorizontalAlignment="Stretch"
-                    ItemsSource="{x:Bind ViewModel.ProviderOptions}"
-                    SelectedIndex="{x:Bind ViewModel.ProviderIndex, Mode=TwoWay}" />
-            </Grid>
+            <!--  UX · ORC-235: sin selector de proveedores; el mapa activo se indica con la insignia sobre el mapa.  -->
 
             <!-- Tarjetas compactas. -->
             <Grid Grid.Row="3">
@@ -391,9 +384,11 @@
         <Grid Grid.Column="1">
             <map:MapLibreHost x:Name="MapHost" />
 
-            <!-- Badge del proveedor activo. -->
+            <!--  Insignia informativa del mapa activo (OSM Raster · OSM o Mapa personalizado) con la atribución en el tooltip.  -->
             <Border
+                x:Name="MapProviderBadge"
                 Margin="16"
+                ToolTipService.ToolTip="{x:Bind ViewModel.AttributionText, Mode=OneWay}"
                 Padding="10,4"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Top"
@@ -408,6 +403,7 @@
                         Foreground="{ThemeResource RpAccentBrush}"
                         Glyph="&#xE909;" />
                     <TextBlock
+                        x:Name="MapProviderBadgeText"
                         FontSize="12"
                         Foreground="{ThemeResource RpTextPrimaryBrush}"
                         Text="{x:Bind ViewModel.ProviderBadgeText, Mode=OneWay}" />
@@ -448,7 +444,112 @@
                         ToolTipService.ToolTip="Centrar todos los locales">
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE81D;" />
                     </Button>
+                    <!--  UX · ORC-235: ajustar el pin del local seleccionado (EditRacks sobre el local).  -->
+                    <Button
+                        x:Name="AdjustPinButton"
+                        x:Uid="SitesMap_AdjustPinButton"
+                        AutomationProperties.Name="Ajustar ubicación en mapa"
+                        Click="AdjustPinButton_Click"
+                        IsEnabled="False"
+                        Style="{StaticResource MapFloatingButtonStyle}"
+                        ToolTipService.ToolTip="Ajustar ubicación del local seleccionado"
+                        Visibility="{x:Bind ShowAdjustPinButton(ViewModel.HasSelectedSite, ViewModel.IsAdjustingPin), Mode=OneWay}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE707;" />
+                    </Button>
                 </StackPanel>
+            </Border>
+
+            <!--  UX · ORC-235: resultado de guardar el pin (sobre el mapa, bajo la insignia).  -->
+            <InfoBar
+                x:Name="MapInfoBar"
+                MaxWidth="520"
+                Margin="16,60,16,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                IsClosable="True"
+                IsOpen="False" />
+
+            <!--  UX · ORC-235: barra flotante del modo «Ajustar ubicación en mapa».  -->
+            <Border
+                x:Name="PinAdjustBar"
+                MaxWidth="640"
+                Margin="16,0,16,40"
+                Padding="16,12"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Background="{ThemeResource RpElevatedBrush}"
+                BorderBrush="{ThemeResource RpAccentBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="{x:Bind ViewModel.IsAdjustingPin, Mode=OneWay}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Width="32"
+                        Height="32"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource RpSurfaceBrush}"
+                        CornerRadius="6">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
+                            FontSize="16"
+                            Foreground="{ThemeResource RpAccentBrush}"
+                            Glyph="&#xE707;" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock
+                                x:Uid="MapPin_Title"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Text="Ajustando ubicación:" />
+                            <TextBlock
+                                x:Name="PinAdjustSiteNameText"
+                                MaxWidth="260"
+                                FontSize="13"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource RpAccentBrush}"
+                                Text="{x:Bind ViewModel.AdjustingSiteName, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="PinPreviewTextBlock"
+                            FontFamily="{StaticResource RpMonoFontFamily}"
+                            FontSize="12"
+                            Foreground="{ThemeResource RpTextPrimaryBrush}"
+                            Text="{x:Bind ViewModel.PinPreviewText, Mode=OneWay}" />
+                        <TextBlock
+                            x:Uid="MapPin_Hint"
+                            FontSize="11"
+                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Text="Arrastra el pin o haz clic en el mapa. Esc cancela."
+                            TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button
+                            x:Name="CancelPinButton"
+                            x:Uid="MapPin_Cancel"
+                            Click="CancelPinButton_Click"
+                            Content="Cancelar"
+                            Style="{StaticResource RpSubtleButtonStyle}" />
+                        <Button
+                            x:Name="SavePinButton"
+                            x:Uid="MapPin_Save"
+                            Click="SavePinButton_Click"
+                            Content="Guardar"
+                            IsEnabled="{x:Bind ViewModel.CanSavePin, Mode=OneWay}"
+                            Style="{StaticResource RpPrimaryButtonStyle}" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Grid>

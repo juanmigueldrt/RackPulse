@@ -3,6 +3,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Maps;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Persistence;
@@ -25,12 +26,15 @@ public sealed class SqliteAppSettingsService : IAppSettingsService
         _gate = new PermissionGate(permissions, session);
     }
 
-    /// <summary>Configuración por defecto (MapLibre GL + OpenStreetMap, centrada en Madrid), igual que la Fase 1.</summary>
+    /// <summary>
+    /// Configuración por defecto (UX · ORC-235): OpenStreetMap Raster con su atribución, centrada en Madrid. La URL de
+    /// estilo vectorial se conserva solo como dato heredado; la vista de mapas usa siempre la plantilla raster.
+    /// </summary>
     public static MapSettingsDto DefaultMapSettings { get; } = new(
-        MapProvider.MapLibreVector,
+        MapProvider.OsmRaster,
         "https://demotiles.maplibre.org/style.json",
-        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "© OpenStreetMap contributors",
+        MapTileTemplateValidator.OsmTileTemplate,
+        MapTileTemplateValidator.OsmAttribution,
         new GeoPoint(40.4168, -3.7038),
         6);
 
@@ -49,15 +53,10 @@ public sealed class SqliteAppSettingsService : IAppSettingsService
     public Task SaveMapSettingsAsync(MapSettingsDto settings, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        if (settings.StyleUrl.Contains("mapbox", StringComparison.OrdinalIgnoreCase)
-            || settings.TileUrlTemplate.Contains("mapbox", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("Mapbox no está soportado: usa MapLibre GL u OpenStreetMap.", nameof(settings));
-        }
-        if (string.IsNullOrWhiteSpace(settings.Attribution))
-        {
-            throw new ArgumentException("La atribución del mapa es obligatoria.", nameof(settings));
-        }
+        // UX · ORC-235: plantilla, estilo y atribución pasan por el validador puro compartido (sin javascript:, data:,
+        // HTML, credenciales ni marcadores desconocidos); la atribución vacía cae en la de OpenStreetMap.
+        settings = MapTileTemplateValidator.Normalize(settings, out var errorKey)
+            ?? throw new ArgumentException(MapTileTemplateValidator.DescribeError(errorKey), nameof(settings));
         return _factory.WriteAsync(async (db, token) =>
         {
             await _gate.ThrowIfDeniedAsync(Permission.ManageUsers, "cambiar la configuración del mapa", token, ResourceScopeTarget.Organization).ConfigureAwait(false);

@@ -33,6 +33,17 @@ public interface ISiteCommandService
     /// <returns>Resultado.</returns>
     Task<CommandResult> DeleteSiteAsync(SiteId siteId, bool force = false, CancellationToken ct = default);
 
+    /// <summary>
+    /// Mueve el punto (pin) de un local en el mapa (UX · ORC-235). Solo cambia latitud y longitud (nombre, dirección,
+    /// notas y categoría quedan intactos). Valida coordenadas finitas dentro de [-90, 90] × [-180, 180], exige
+    /// <c>EditRacks</c> sobre el local y que pertenezca a la organización activa, y registra Actividad.
+    /// </summary>
+    /// <param name="siteId">Local.</param>
+    /// <param name="location">Nueva posición WGS84.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El local actualizado.</returns>
+    Task<CommandResult<SiteDto>> UpdateSiteLocationAsync(SiteId siteId, GeoPoint location, CancellationToken ct = default);
+
     /// <summary>Da de alta una planta.</summary>
     /// <param name="draft">Datos.</param>
     /// <param name="ct">Token de cancelación.</param>

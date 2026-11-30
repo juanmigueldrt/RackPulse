@@ -6,20 +6,26 @@
 //   { type: "setTheme", theme, palette }
 //   { type: "zoom", delta }            controles flotantes (+ / −)
 //   { type: "fitSites" }               control «centrar»
+//   { type: "beginPinAdjust", siteId }  UX · ORC-235: pin arrastrable / clic para recolocar
+//   { type: "endPinAdjust", revert }    revert = true devuelve el pin a su posición original
 // JS -> C# (window.chrome.webview.postMessage):
 //   { type: "mapReady", mode: "maplibre"|"fallback", provider }
 //   { type: "siteHover", siteId, x, y, width, height, selected }
 //   { type: "siteLeave", siteId, reason: "pointer"|"move"|"deselect" }
 //   { type: "siteClick", siteId, x, y, width, height }
+//   { type: "pinMoved", siteId, lat, lon, final }   UX · ORC-235 (final = soltar o clic)
+//   { type: "pinAdjustCancelled", siteId }           Escape durante el ajuste
 //
 // Política de teselas OSM: sin precarga (prefetchZoomDelta = 0), caché del navegador y sin descargas masivas.
 // Mapbox no está soportado: cualquier URL que lo contenga se descarta.
+// UX · ORC-235: solo teselas raster (OSM o plantilla validada); la atribución se escapa siempre (texto plano).
 (function () {
     "use strict";
 
     var OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
     var OSM_ATTRIBUTION = "© OpenStreetMap contributors";
     var LOAD_TIMEOUT_MS = 10000;
+    var PIN_THROTTLE_MS = 60;
 
     var bridge = (window.chrome && window.chrome.webview) ? window.chrome.webview : null;
 
@@ -35,7 +41,8 @@
         map: null,
         loadTimer: 0,
         markers: {},             // siteId -> { el, marker? }
-        initialized: false
+        initialized: false,
+        adjust: null             // UX · ORC-235: { siteId, original: {lat, lon}, current: {lat, lon}, lastSent }
     };
 
     // ------------------------------------------------------------------ utilidades
@@ -55,21 +62,80 @@
         return typeof url === "string" && url.toLowerCase().indexOf("mapbox") >= 0;
     }
 
-    function safeTileUrl(settings) {
-        var url = settings && settings.tileUrlTemplate;
-        if (!url || isMapbox(url) || url.indexOf("{z}") < 0) {
-            return OSM_TILES;
+    function countOf(text, token) {
+        var count = 0, index = text.indexOf(token);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(token, index + token.length);
         }
-        return url;
+        return count;
     }
 
-    function attributionText(settings) {
-        var text = settings && settings.attribution ? String(settings.attribution) : OSM_ATTRIBUTION;
-        // La atribución OSM es obligatoria aunque la configuración la omita.
-        if (text.indexOf("OpenStreetMap") < 0) {
-            text = OSM_ATTRIBUTION + " · " + text;
+    // Mismas reglas que RackPulse.Core.Maps.MapTileTemplateValidator (última barrera antes de MapLibre).
+    function isSafeTileTemplate(url) {
+        if (typeof url !== "string") {
+            return false;
         }
-        return text;
+        var t = url.trim();
+        if (t.length < 12 || t.length > 512) {
+            return false;
+        }
+        if (/[\s<>"'`\\]/.test(t) || /[\u0000-\u001f\u007f]/.test(t)) {
+            return false;
+        }
+        if (!/^https?:\/\//i.test(t) || isMapbox(t)) {
+            return false;
+        }
+        if (countOf(t, "{z}") !== 1 || countOf(t, "{x}") !== 1 || countOf(t, "{y}") !== 1) {
+            return false;
+        }
+        var stripped = t.replace("{z}", "0").replace("{x}", "0").replace("{y}", "0");
+        if (stripped.indexOf("{") >= 0 || stripped.indexOf("}") >= 0) {
+            return false;
+        }
+        try {
+            var u = new URL(stripped);
+            return (u.protocol === "https:" || u.protocol === "http:") && !!u.hostname && !u.username && !u.password;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function safeTileUrl(settings) {
+        var url = settings && settings.tileUrlTemplate;
+        return isSafeTileTemplate(url) ? url.trim() : OSM_TILES;
+    }
+
+    function isOsmTiles(settings) {
+        return safeTileUrl(settings) === OSM_TILES;
+    }
+
+    // Escapa a entidades HTML: AttributionControl y la atribución de la fuente se insertan como HTML.
+    function escapeHtml(text) {
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    // Texto plano (sin escapar) de la atribución visible.
+    function attributionText(settings) {
+        var raw = settings && settings.attribution ? String(settings.attribution).trim() : "";
+        // Plantilla insegura descartada → se usa OSM y su atribución.
+        if (!raw || !isSafeTileTemplate(settings && settings.tileUrlTemplate)) {
+            return OSM_ATTRIBUTION;
+        }
+        // Con las teselas de OpenStreetMap, su atribución es obligatoria aunque la configuración la omita.
+        if (isOsmTiles(settings) && raw.indexOf("OpenStreetMap") < 0) {
+            return OSM_ATTRIBUTION + " · " + raw;
+        }
+        return raw;
+    }
+
+    function attributionHtml(settings) {
+        return escapeHtml(attributionText(settings));
     }
 
     function boundsOf(el) {
@@ -132,12 +198,18 @@
         });
         el.addEventListener("click", function (ev) {
             ev.stopPropagation();
+            if (state.adjust) {
+                return; // en modo ajuste el clic sobre un pin no cambia la selección
+            }
             selectSite(site.id);
             var b = boundsOf(el);
             post({ type: "siteClick", siteId: site.id, x: b.x, y: b.y, width: b.width, height: b.height });
         });
-        el.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
-        el.addEventListener("mousedown", function (ev) { ev.stopPropagation(); });
+        // En modo ajuste el pin del local debe dejar pasar el puntero: MapLibre inicia el arrastre del marcador desde el
+        // mapa y el mapa offline arrastra el pin desde su contenedor.
+        var isAdjustingThis = function () { return !!state.adjust && state.adjust.siteId === site.id; };
+        el.addEventListener("pointerdown", function (ev) { if (!isAdjustingThis()) { ev.stopPropagation(); } });
+        el.addEventListener("mousedown", function (ev) { if (!isAdjustingThis()) { ev.stopPropagation(); } });
         return el;
     }
 
@@ -181,10 +253,7 @@
     // ------------------------------------------------------------------ MapLibre GL
 
     function buildStyle(settings) {
-        var provider = settings && settings.provider;
-        if (provider === "MapLibreVector" && settings.styleUrl && !isMapbox(settings.styleUrl)) {
-            return settings.styleUrl;
-        }
+        // UX · ORC-235: el mapa de locales es siempre raster (OSM o plantilla personalizada validada).
         return {
             version: 8,
             sources: {
@@ -193,7 +262,7 @@
                     tiles: [safeTileUrl(settings)],
                     tileSize: 256,
                     maxzoom: 19,
-                    attribution: OSM_ATTRIBUTION
+                    attribution: attributionHtml(settings)
                 }
             },
             layers: [
@@ -214,7 +283,7 @@
         if (!settings) {
             return "osm";
         }
-        return settings.provider === "MapLibreVector" ? "vector|" + settings.styleUrl : "raster|" + safeTileUrl(settings);
+        return "raster|" + safeTileUrl(settings) + "|" + attributionText(settings);
     }
 
     function startMapLibre() {
@@ -249,7 +318,8 @@
         state.mode = "maplibre";
         state.styleKey = styleKeyOf(settings);
         map.touchZoomRotate.disableRotation();
-        map.addControl(new window.maplibregl.AttributionControl({ compact: false, customAttribution: attributionText(settings) }), "bottom-right");
+        state.attribution = new window.maplibregl.AttributionControl({ compact: false, customAttribution: attributionHtml(settings) });
+        map.addControl(state.attribution, "bottom-right");
         map.addControl(new window.maplibregl.ScaleControl({ maxWidth: 100, unit: "metric" }), "bottom-left");
 
         state.loadTimer = window.setTimeout(function () {
@@ -271,15 +341,8 @@
             post({ type: "mapReady", mode: "maplibre", provider: settings.provider || "OsmRaster" });
         });
 
-        map.on("error", function (ev) {
-            // Estilo vectorial no disponible antes de cargar: se reintenta con teselas raster OSM.
-            if (!map.loaded() && state.settings && state.settings.provider === "MapLibreVector" && ev && ev.error && !state.__vectorRetried) {
-                state.__vectorRetried = true;
-                try {
-                    map.setStyle(buildStyle({ provider: "OsmRaster", tileUrlTemplate: OSM_TILES }));
-                    state.styleKey = "raster|" + OSM_TILES;
-                } catch (e) { /* el temporizador cubre el fallo */ }
-            }
+        map.on("error", function () {
+            // Teselas no disponibles: el temporizador de carga pasa al mapa offline si el estilo no llega a cargar.
         });
 
         map.on("movestart", function (ev) {
@@ -290,7 +353,15 @@
         map.on("moveend", announceSelected);
         // Tras un cambio de estilo (proveedor), se vuelve a aplicar la atenuación del tema.
         map.on("styledata", applyThemeToMap);
-        map.on("click", function () {
+        map.on("click", function (ev) {
+            if (state.adjust) {
+                // Modo ajuste: el clic recoloca el pin sin deseleccionar el local.
+                if (ev && ev.lngLat) {
+                    var ll = ev.lngLat.wrap();
+                    movePinTo(ll.lat, ll.lng, true);
+                }
+                return;
+            }
             if (state.selectedId) {
                 var id = state.selectedId;
                 selectSite(null);
@@ -325,6 +396,7 @@
             state.markers[site.id] = { el: el, marker: marker };
         });
         selectSite(state.selectedId);
+        reapplyAdjust();
     }
 
     function applySettings(settings) {
@@ -335,10 +407,16 @@
         var key = styleKeyOf(state.settings);
         if (key !== state.styleKey) {
             state.styleKey = key;
-            state.__vectorRetried = false;
             try {
                 state.map.setStyle(buildStyle(state.settings));
             } catch (e) { /* se conserva el estilo anterior */ }
+            try {
+                if (state.attribution) {
+                    state.map.removeControl(state.attribution);
+                }
+                state.attribution = new window.maplibregl.AttributionControl({ compact: false, customAttribution: attributionHtml(state.settings) });
+                state.map.addControl(state.attribution, "bottom-right");
+            } catch (e) { /* atribución anterior conservada */ }
         }
     }
 
@@ -507,6 +585,7 @@
             state.markers[site.id] = { el: el, marker: null };
         });
         selectSite(state.selectedId);
+        reapplyAdjust();
         positionFallbackMarkers();
     }
 
@@ -529,6 +608,12 @@
         fb.bound = true;
         var host = document.getElementById("fallback");
         host.addEventListener("pointerdown", function (ev) {
+            if (state.adjust && ev.target && ev.target.closest && ev.target.closest(".rp-marker.is-adjusting")) {
+                // UX · ORC-235: arrastre del pin en el mapa offline.
+                fb.dragging = { x: ev.clientX, y: ev.clientY, moved: false, pin: true };
+                host.setPointerCapture(ev.pointerId);
+                return;
+            }
             fb.dragging = { x: ev.clientX, y: ev.clientY, moved: false };
             host.setPointerCapture(ev.pointerId);
             host.classList.add("is-dragging");
@@ -538,6 +623,12 @@
                 return;
             }
             var dx = ev.clientX - fb.dragging.x, dy = ev.clientY - fb.dragging.y;
+            if (fb.dragging.pin) {
+                fb.dragging.moved = true;
+                var dragged = fallbackLatLon(ev);
+                movePinTo(dragged.lat, dragged.lon, false);
+                return;
+            }
             if (!fb.dragging.moved && Math.abs(dx) + Math.abs(dy) > 3 && state.selectedId) {
                 post({ type: "siteLeave", siteId: state.selectedId, reason: "move" });
             }
@@ -552,9 +643,16 @@
                 return;
             }
             var moved = fb.dragging.moved;
+            var pinDrag = !!fb.dragging.pin;
             fb.dragging = null;
             host.classList.remove("is-dragging");
             try { host.releasePointerCapture(ev.pointerId); } catch (e) { /* ignorado */ }
+            if (state.adjust && (pinDrag || !moved)) {
+                // Soltar el pin o clic sobre el mapa offline: posición final.
+                var p = fallbackLatLon(ev);
+                movePinTo(p.lat, p.lon, true);
+                return;
+            }
             if (moved) {
                 announceSelected();
             } else if (state.selectedId) {
@@ -597,10 +695,175 @@
         post({ type: "mapReady", mode: "fallback", provider: (state.settings && state.settings.provider) || "OsmRaster" });
     }
 
+    // ------------------------------------------------------------------ UX · ORC-235: ajuste del pin
+
+    function clampLat(lat) {
+        return Math.max(-85.05112878, Math.min(85.05112878, lat));
+    }
+
+    function wrapLon(lon) {
+        var w = ((lon + 180) % 360 + 360) % 360 - 180;
+        return w === -180 && lon > 0 ? 180 : w;
+    }
+
+    function fallbackLatLon(ev) {
+        var host = document.getElementById("fallback");
+        var rect = host.getBoundingClientRect();
+        var c = project(fb.center.lon, fb.center.lat, fb.zoom);
+        // La punta del pin está en su borde inferior: el puntero marca la punta.
+        var x = c.x + (ev.clientX - rect.left) - host.clientWidth / 2;
+        var y = c.y + (ev.clientY - rect.top) - host.clientHeight / 2;
+        return unproject(x, y, fb.zoom);
+    }
+
+    function onMarkerDrag() {
+        if (!state.adjust) {
+            return;
+        }
+        var m = state.markers[state.adjust.siteId];
+        if (!m || !m.marker) {
+            return;
+        }
+        var ll = m.marker.getLngLat().wrap();
+        movePinTo(ll.lat, ll.lng, false, true);
+    }
+
+    function onMarkerDragEnd() {
+        if (!state.adjust) {
+            return;
+        }
+        var m = state.markers[state.adjust.siteId];
+        if (!m || !m.marker) {
+            return;
+        }
+        var ll = m.marker.getLngLat().wrap();
+        movePinTo(ll.lat, ll.lng, true, true);
+    }
+
+    // Mueve el pin en ajuste a (lat, lon) y lo notifica a C#; «final» se envía siempre, el arrastre se limita a ~60 ms.
+    function movePinTo(lat, lon, final, fromMarker) {
+        var a = state.adjust;
+        if (!a || typeof lat !== "number" || typeof lon !== "number" || !isFinite(lat) || !isFinite(lon)) {
+            return;
+        }
+        lat = clampLat(lat);
+        lon = wrapLon(lon);
+        a.current = { lat: lat, lon: lon };
+        var site = findSite(a.siteId);
+        if (site) {
+            site.lat = lat;
+            site.lon = lon;
+        }
+        var m = state.markers[a.siteId];
+        if (m && m.marker && !fromMarker) {
+            m.marker.setLngLat([lon, lat]);
+        } else if (m && !m.marker) {
+            positionFallbackMarkers();
+        }
+        var now = Date.now();
+        if (!final && now - a.lastSent < PIN_THROTTLE_MS) {
+            return;
+        }
+        a.lastSent = now;
+        post({ type: "pinMoved", siteId: a.siteId, lat: lat, lon: lon, final: !!final });
+    }
+
+    // Aplica el estado visual y el arrastre del modo ajuste al marcador actual (tras volver a pintar marcadores).
+    function reapplyAdjust() {
+        var a = state.adjust;
+        if (!a) {
+            return;
+        }
+        var m = state.markers[a.siteId];
+        if (!m) {
+            return;
+        }
+        m.el.classList.add("is-adjusting");
+        if (m.marker) {
+            if (a.current) {
+                m.marker.setLngLat([a.current.lon, a.current.lat]);
+            }
+            m.marker.setDraggable(true);
+            m.marker.off("drag", onMarkerDrag);
+            m.marker.off("dragend", onMarkerDragEnd);
+            m.marker.on("drag", onMarkerDrag);
+            m.marker.on("dragend", onMarkerDragEnd);
+        }
+    }
+
+    function beginPinAdjust(siteId) {
+        var site = findSite(siteId);
+        if (!site) {
+            return;
+        }
+        if (state.adjust && state.adjust.siteId !== siteId) {
+            endPinAdjust(true);
+        }
+        if (!state.adjust) {
+            state.adjust = { siteId: siteId, original: { lat: site.lat, lon: site.lon }, current: null, lastSent: 0 };
+        }
+        selectSite(siteId);
+        document.body.classList.add("rp-pin-adjusting");
+        reapplyAdjust();
+    }
+
+    function endPinAdjust(revert) {
+        var a = state.adjust;
+        if (!a) {
+            return;
+        }
+        state.adjust = null;
+        document.body.classList.remove("rp-pin-adjusting");
+        var site = findSite(a.siteId);
+        if (revert && site) {
+            site.lat = a.original.lat;
+            site.lon = a.original.lon;
+        }
+        var m = state.markers[a.siteId];
+        if (m) {
+            m.el.classList.remove("is-adjusting");
+            if (m.marker) {
+                m.marker.off("drag", onMarkerDrag);
+                m.marker.off("dragend", onMarkerDragEnd);
+                m.marker.setDraggable(false);
+                if (site) {
+                    m.marker.setLngLat([site.lon, site.lat]);
+                }
+            } else {
+                positionFallbackMarkers();
+            }
+        }
+        if (state.mode === "fallback") {
+            drawFallback();
+        }
+    }
+
+    document.addEventListener("keydown", function (ev) {
+        if (state.adjust && (ev.key === "Escape" || ev.key === "Esc")) {
+            ev.preventDefault();
+            var id = state.adjust.siteId;
+            endPinAdjust(true);
+            post({ type: "pinAdjustCancelled", siteId: id });
+        }
+    });
+
     // ------------------------------------------------------------------ mensajes desde C#
 
     function onInit(msg) {
         state.sites = Array.isArray(msg.sites) ? msg.sites : [];
+        if (state.adjust) {
+            var adjusting = findSite(state.adjust.siteId);
+            if (!adjusting) {
+                state.adjust = null;
+                document.body.classList.remove("rp-pin-adjusting");
+            } else {
+                state.adjust.original = { lat: adjusting.lat, lon: adjusting.lon };
+                if (state.adjust.current) {
+                    adjusting.lat = state.adjust.current.lat;
+                    adjusting.lon = state.adjust.current.lon;
+                }
+            }
+        }
         if (msg.theme) {
             state.theme = msg.theme;
         }
@@ -649,6 +912,12 @@
                     break;
                 case "fitSites":
                     fitSites(true);
+                    break;
+                case "beginPinAdjust":
+                    beginPinAdjust(msg.siteId);
+                    break;
+                case "endPinAdjust":
+                    endPinAdjust(msg.revert === true);
                     break;
                 default:
                     break;

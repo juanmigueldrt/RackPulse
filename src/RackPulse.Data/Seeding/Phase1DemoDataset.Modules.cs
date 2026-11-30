@@ -688,7 +688,8 @@ internal sealed partial class Phase1DemoDataset
         {
             Id = AppSettingsEntity.SingletonId,
             Theme = "Dark",
-            MapProvider = MapProvider.MapLibreVector,
+            // UX · ORC-235: OpenStreetMap Raster es el mapa por defecto (la URL de estilo vectorial queda como dato heredado).
+            MapProvider = MapProvider.OsmRaster,
             MapStyleUrl = "https://demotiles.maplibre.org/style.json",
             MapTileUrlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             MapAttribution = "© OpenStreetMap contributors",

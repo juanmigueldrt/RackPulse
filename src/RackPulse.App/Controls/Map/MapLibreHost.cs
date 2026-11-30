@@ -7,6 +7,7 @@ using Microsoft.Web.WebView2.Core;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Maps;
 using Windows.Foundation;
 
 namespace RackPulse.App.Controls.Map;
@@ -17,11 +18,18 @@ namespace RackPulse.App.Controls.Map;
 /// <param name="IsSelected">Verdadero si el marcador es el local seleccionado (tooltip fijado).</param>
 public sealed record SiteHoverEventArgs(SiteId SiteId, Rect BoundsInHost, bool IsSelected);
 
+/// <summary>El pin de un local se movió en modo ajuste (UX · ORC-235).</summary>
+/// <param name="SiteId">Local.</param>
+/// <param name="Location">Nueva posición WGS84 (finita y en rango).</param>
+/// <param name="IsFinal">Verdadero al soltar el pin o tras un clic; falso durante el arrastre.</param>
+public sealed record PinMovedEventArgs(SiteId SiteId, GeoPoint Location, bool IsFinal);
+
 /// <summary>
 /// Envoltorio WinUI 3 del mapa libre de locales (ORC-186, ADR-002 §10) sobre <see cref="WebView2"/>.
 /// Carga <c>Assets/Map/maplibre-host.html</c> con un host virtual y habla con el JS exclusivamente por
 /// <see cref="CoreWebView2.PostWebMessageAsJson"/> y <see cref="CoreWebView2.WebMessageReceived"/>.
-/// Solo proveedores libres: MapLibre GL (vector) u OpenStreetMap (raster). Mapbox se rechaza.
+/// UX · ORC-235: siempre teselas raster (OpenStreetMap o la plantilla personalizada de Ajustes, validada con
+/// <see cref="MapTileTemplateValidator"/>); Mapbox y URLs inseguras se descartan. Admite el modo «ajustar pin».
 /// Si falta el runtime de WebView2 o falla la carga, muestra un aviso en XAML y nunca lanza.
 /// </summary>
 public sealed partial class MapLibreHost : Grid
@@ -40,6 +48,7 @@ public sealed partial class MapLibreHost : Grid
     private bool _initStarted;
     private bool _pageLoaded;
     private SiteId? _pendingFocus;
+    private SiteId? _pinAdjustSite;
 
     public MapLibreHost()
     {
@@ -81,6 +90,12 @@ public sealed partial class MapLibreHost : Grid
     /// <summary>Clic en el marcador de un local.</summary>
     public event EventHandler<SiteId>? SiteClicked;
 
+    /// <summary>UX · ORC-235: el pin del local en ajuste se movió (arrastre o clic sobre el mapa).</summary>
+    public event EventHandler<PinMovedEventArgs>? PinMoved;
+
+    /// <summary>UX · ORC-235: el usuario pulsó Escape en el mapa durante el ajuste (el JS ya devolvió el pin).</summary>
+    public event EventHandler? PinAdjustCancelled;
+
     /// <summary>El mapa terminó de cargar. El argumento es <c>"maplibre"</c> o <c>"fallback"</c> (offline).</summary>
     public event EventHandler<string>? MapReady;
 
@@ -119,6 +134,22 @@ public sealed partial class MapLibreHost : Grid
         }
 
         Post(new { type = "focusSite", siteId = Format(siteId) });
+    }
+
+    /// <summary>UX · ORC-235: activa el modo ajuste (pin arrastrable, clic para recolocar, cursor de precisión).</summary>
+    /// <param name="siteId">Local cuyo pin se ajusta.</param>
+    public void BeginPinAdjust(SiteId siteId)
+    {
+        _pinAdjustSite = siteId;
+        Post(new { type = "beginPinAdjust", siteId = Format(siteId) });
+    }
+
+    /// <summary>UX · ORC-235: sale del modo ajuste.</summary>
+    /// <param name="revert">Verdadero para devolver el pin a su posición original (cancelar).</param>
+    public void EndPinAdjust(bool revert)
+    {
+        _pinAdjustSite = null;
+        Post(new { type = "endPinAdjust", revert });
     }
 
     /// <summary>Sincroniza el tema Dark/Light (paleta Rp* resuelta en tiempo real, sin hex).</summary>
@@ -219,6 +250,11 @@ public sealed partial class MapLibreHost : Grid
             _pendingFocus = null;
             FocusSite(pending);
         }
+
+        if (_pinAdjustSite is { } adjusting)
+        {
+            BeginPinAdjust(adjusting);
+        }
     }
 
     // Los enlaces de atribución (openstreetmap.org/copyright) se abren en el navegador del sistema.
@@ -270,6 +306,32 @@ public sealed partial class MapLibreHost : Grid
 
                     break;
 
+                case "pinMoved":
+                    if (TryReadSiteId(root, out var pinId)
+                        && root.TryGetProperty("lat", out var latProp) && latProp.ValueKind == JsonValueKind.Number
+                        && root.TryGetProperty("lon", out var lonProp) && lonProp.ValueKind == JsonValueKind.Number)
+                    {
+                        var lat = latProp.GetDouble();
+                        var lon = lonProp.GetDouble();
+                        if (_pinAdjustSite == pinId && double.IsFinite(lat) && double.IsFinite(lon)
+                            && lat is >= -90 and <= 90 && lon is >= -180 and <= 180)
+                        {
+                            var final = root.TryGetProperty("final", out var fin) && fin.ValueKind == JsonValueKind.True;
+                            PinMoved?.Invoke(this, new PinMovedEventArgs(pinId, new GeoPoint(lat, lon), final));
+                        }
+                    }
+
+                    break;
+
+                case "pinAdjustCancelled":
+                    if (_pinAdjustSite is not null)
+                    {
+                        _pinAdjustSite = null;
+                        PinAdjustCancelled?.Invoke(this, EventArgs.Empty);
+                    }
+
+                    break;
+
                 case "siteClick":
                     if (TryReadSiteId(root, out var clickId))
                     {
@@ -303,10 +365,11 @@ public sealed partial class MapLibreHost : Grid
                 ? null
                 : new
                 {
-                    provider = settings.Provider.ToString(),
-                    styleUrl = IsMapbox(settings.StyleUrl) ? string.Empty : settings.StyleUrl,
-                    tileUrlTemplate = IsMapbox(settings.TileUrlTemplate) ? string.Empty : settings.TileUrlTemplate,
-                    attribution = settings.Attribution,
+                    // UX · ORC-235: siempre raster con plantilla y atribución validadas (el JS vuelve a validar y escapa).
+                    provider = nameof(MapProvider.OsmRaster),
+                    styleUrl = string.Empty,
+                    tileUrlTemplate = SafeTileTemplate(settings.TileUrlTemplate),
+                    attribution = SafeAttribution(settings),
                     defaultCenter = new { lat = settings.DefaultCenter.Lat, lon = settings.DefaultCenter.Lon },
                     defaultZoom = settings.DefaultZoom,
                 },
@@ -434,6 +497,20 @@ public sealed partial class MapLibreHost : Grid
 
     private static string Format(SiteId id) => id.Value.ToString("D", CultureInfo.InvariantCulture);
 
-    private static bool IsMapbox(string? url) =>
-        url is not null && url.Contains("mapbox", StringComparison.OrdinalIgnoreCase);
+    private static string SafeTileTemplate(string? template)
+    {
+        var check = MapTileTemplateValidator.ValidateTileTemplate(template);
+        return check.IsValid ? check.Normalized : MapTileTemplateValidator.OsmTileTemplate;
+    }
+
+    private static string SafeAttribution(MapSettingsDto settings)
+    {
+        if (!MapTileTemplateValidator.ValidateTileTemplate(settings.TileUrlTemplate).IsValid)
+        {
+            return MapTileTemplateValidator.OsmAttribution;
+        }
+
+        var check = MapTileTemplateValidator.ValidateAttribution(MapTileTemplateValidator.ResolveAttribution(settings.Attribution));
+        return check.IsValid ? check.Normalized : MapTileTemplateValidator.OsmAttribution;
+    }
 }

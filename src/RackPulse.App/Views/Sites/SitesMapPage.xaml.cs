@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Map;
 using RackPulse.App.Dialogs;
@@ -9,15 +10,19 @@ using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
 
 namespace RackPulse.App.Views.Sites;
 
 /// <summary>
 /// Locales · Mapa libre (ORC-186 · D01/L01). Conecta el <see cref="SitesMapViewModel"/> con el
 /// <see cref="MapLibreHost"/> (WebView2) y con el único <see cref="SiteLocationTooltipHost"/>.
+/// UX · ORC-235: modo «Ajustar ubicación en mapa» (pin arrastrable, barra Guardar/Cancelar; Escape, salir de la página o
+/// cambiar de organización lo cancelan sin escribir nada).
 /// </summary>
 public sealed partial class SitesMapPage : Page
 {
@@ -26,6 +31,7 @@ public sealed partial class SitesMapPage : Page
     private SiteCardItem? _structureTarget;
     private SiteCardItem? _actionsTarget;
     private bool _wired;
+    private IActiveOrganizationContext? _activeOrganization;
 
     public SitesMapPage()
     {
@@ -37,6 +43,11 @@ public sealed partial class SitesMapPage : Page
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         ActualThemeChanged += (_, _) => MapHost.SetTheme(ActualTheme);
+
+        // UX · ORC-235: Escape cancela el ajuste del pin cuando el foco está en la UI XAML (en el mapa lo gestiona el JS).
+        var escape = new KeyboardAccelerator { Key = VirtualKey.Escape };
+        escape.Invoked += OnEscapeInvoked;
+        KeyboardAccelerators.Add(escape);
     }
 
     public SitesMapViewModel ViewModel { get; }
@@ -58,6 +69,8 @@ public sealed partial class SitesMapPage : Page
     {
         base.OnNavigatedFrom(e);
         _tooltip?.CloseNow();
+        // UX · ORC-235: salir de la página cancela el ajuste sin guardar.
+        ViewModel.CancelPinCommand.Execute(null);
         Unwire();
     }
 
@@ -101,6 +114,19 @@ public sealed partial class SitesMapPage : Page
         MapHost.SiteHoverEnded += OnSiteHoverEnded;
         MapHost.SiteClicked += OnSiteClicked;
         MapHost.MapReady += OnMapReady;
+
+        // UX · ORC-235: ajuste del pin.
+        ViewModel.PinAdjustStarted += OnPinAdjustStarted;
+        ViewModel.PinAdjustEnded += OnPinAdjustEnded;
+        ViewModel.PinFeedback += OnPinFeedback;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        MapHost.PinMoved += OnPinMoved;
+        MapHost.PinAdjustCancelled += OnMapPinAdjustCancelled;
+        _activeOrganization = App.Services.GetService<IActiveOrganizationContext>();
+        if (_activeOrganization is not null)
+        {
+            _activeOrganization.Changed += OnActiveOrganizationChanged;
+        }
     }
 
     private void Unwire()
@@ -118,6 +144,18 @@ public sealed partial class SitesMapPage : Page
         MapHost.SiteHoverEnded -= OnSiteHoverEnded;
         MapHost.SiteClicked -= OnSiteClicked;
         MapHost.MapReady -= OnMapReady;
+
+        ViewModel.PinAdjustStarted -= OnPinAdjustStarted;
+        ViewModel.PinAdjustEnded -= OnPinAdjustEnded;
+        ViewModel.PinFeedback -= OnPinFeedback;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        MapHost.PinMoved -= OnPinMoved;
+        MapHost.PinAdjustCancelled -= OnMapPinAdjustCancelled;
+        if (_activeOrganization is not null)
+        {
+            _activeOrganization.Changed -= OnActiveOrganizationChanged;
+            _activeOrganization = null;
+        }
     }
 
     // ------------------------------------------------------------ ViewModel → mapa
@@ -141,7 +179,8 @@ public sealed partial class SitesMapPage : Page
 
     private void OnSiteHovered(object? sender, SiteHoverEventArgs e)
     {
-        if (_tooltip is null || ViewModel.FindSite(e.SiteId) is not { } site)
+        // Durante el ajuste del pin la tarjeta flotante taparía el mapa: no se muestra.
+        if (_tooltip is null || ViewModel.IsAdjustingPin || ViewModel.FindSite(e.SiteId) is not { } site)
         {
             return;
         }
@@ -234,6 +273,123 @@ public sealed partial class SitesMapPage : Page
         MapHost.FitAllSites();
     }
 
+    // ===================== UX · ORC-235: ajuste del pin del local en el mapa =====================
+
+    /// <summary>El botón flotante «Ajustar ubicación» se ve con un local seleccionado y fuera del modo ajuste.</summary>
+    public Visibility ShowAdjustPinButton(bool hasSelectedSite, bool isAdjusting)
+        => hasSelectedSite && !isAdjusting ? Visibility.Visible : Visibility.Collapsed;
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SitesMapViewModel.SelectedSite))
+        {
+            _ = RefreshAdjustPinButtonAsync();
+        }
+    }
+
+    /// <summary>Habilita «Ajustar ubicación» solo con <c>EditRacks</c> sobre el local seleccionado.</summary>
+    private async Task RefreshAdjustPinButtonAsync()
+    {
+        var target = ViewModel.SelectedSite;
+        AdjustPinButton.IsEnabled = false;
+        if (target is null)
+        {
+            return;
+        }
+
+        bool allowed;
+        try
+        {
+            allowed = await _gate.CanAsync(Permission.EditRacks, ResourceScopeTarget.Of(target.Id));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SitesMapPage: comprobación de permisos fallida: {ex.Message}");
+            allowed = false;
+        }
+
+        if (ReferenceEquals(ViewModel.SelectedSite, target))
+        {
+            AdjustPinButton.IsEnabled = allowed;
+            ToolTipService.SetToolTip(AdjustPinButton, allowed
+                ? Localized("SitesMap_AdjustPinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip", "Ajustar ubicación del local seleccionado")
+                : _gate.DeniedReason(Permission.EditRacks, "mover la ubicación de este local"));
+        }
+    }
+
+    private async void AdjustPinItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is { } item)
+        {
+            await StartPinAdjustAsync(item);
+        }
+    }
+
+    private async void AdjustPinButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedSite is { } item)
+        {
+            await StartPinAdjustAsync(item);
+        }
+    }
+
+    /// <summary>Comprueba <c>EditRacks</c> sobre el local y entra en modo ajuste.</summary>
+    /// <param name="item">Local.</param>
+    /// <returns>Verdadero si se inició el ajuste.</returns>
+    internal async Task<bool> StartPinAdjustAsync(SiteCardItem item)
+    {
+        _tooltip?.CloseNow();
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "mover la ubicación de este local"))
+        {
+            return false;
+        }
+
+        MapInfoBar.IsOpen = false;
+        ViewModel.BeginPinAdjustCommand.Execute(item);
+        SitesList.ScrollIntoView(item);
+        return ViewModel.IsAdjustingPin;
+    }
+
+    private async void SavePinButton_Click(object sender, RoutedEventArgs e)
+        => await ViewModel.SavePinCommand.ExecuteAsync(null);
+
+    private void CancelPinButton_Click(object sender, RoutedEventArgs e)
+        => ViewModel.CancelPinCommand.Execute(null);
+
+    private void OnPinAdjustStarted(object? sender, SiteId siteId) => MapHost.BeginPinAdjust(siteId);
+
+    private void OnPinAdjustEnded(object? sender, bool revert) => MapHost.EndPinAdjust(revert);
+
+    private void OnPinMoved(object? sender, PinMovedEventArgs e) => ViewModel.ApplyPinPreview(e.SiteId, e.Location);
+
+    // Escape en el mapa: el JS ya devolvió el pin a su sitio; el ViewModel sale del modo ajuste.
+    private void OnMapPinAdjustCancelled(object? sender, EventArgs e) => ViewModel.CancelPinCommand.Execute(null);
+
+    private void OnEscapeInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ViewModel.IsAdjustingPin)
+        {
+            ViewModel.CancelPinCommand.Execute(null);
+            args.Handled = true;
+        }
+    }
+
+    // Cambiar de organización con un ajuste en curso lo cancela (el evento puede llegar fuera del hilo de UI).
+    private void OnActiveOrganizationChanged(object? sender, ActiveOrganizationChangedEventArgs e)
+        => DispatcherQueue.TryEnqueue(() => ViewModel.CancelPinCommand.Execute(null));
+
+    private void OnPinFeedback(object? sender, PinFeedbackEventArgs e)
+    {
+        MapInfoBar.ActionButton = null;
+        CommandFeedback.Show(MapInfoBar, e.IsSuccess ? InfoBarSeverity.Success : InfoBarSeverity.Error, e.Title, e.Message);
+    }
+
+    private static string Localized(string key, string fallback)
+    {
+        var text = App.Services.GetService<RackPulse.Contracts.Localization.ILocalizationService>()?.GetString(key);
+        return string.IsNullOrEmpty(text) || text == key ? fallback : text;
+    }
+
     // ===================== P1 · ORC-207: alta de local, planta y sala =====================
 
     private async void NewSiteButton_Click(object sender, RoutedEventArgs e)
@@ -320,7 +476,7 @@ public sealed partial class SitesMapPage : Page
             return;
         }
 
-        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "edit-site" or "delete" or "move-site" or "move-floor" or "move-room").ToList();
+        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "edit-site" or "delete" or "move-site" or "move-floor" or "move-room" or "adjust-pin").ToList();
         foreach (var gatedItem in gated)
         {
             // Deshabilitados hasta confirmar el permiso (evita un clic antes de que llegue la respuesta).
@@ -374,6 +530,7 @@ public sealed partial class SitesMapPage : Page
                 "move-site" => "mover este local a otra organización",
                 "move-floor" => "mover plantas de este local",
                 "move-room" => "mover salas de este local",
+                "adjust-pin" => "mover la ubicación de este local",
                 _ => "editar las notas de este local",
             };
             var required = item.Tag is "move-site" && allowed ? Permission.ManageUsers : Permission.EditRacks;

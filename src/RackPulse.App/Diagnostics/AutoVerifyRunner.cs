@@ -43,7 +43,7 @@ namespace RackPulse.App.Diagnostics;
 /// <para>Rutas: capturas en <c>RACKPULSE_CAPTURE_DIR</c>; JSON y registro en su carpeta padre
 /// (o en <c>RACKPULSE_REPORT_DIR</c>). Usa solo contratos y servicios de la app, nunca el mock.</para>
 /// </remarks>
-internal sealed class AutoVerifyRunner
+internal sealed partial class AutoVerifyRunner
 {
     private static readonly int WarmOpens = int.TryParse(Environment.GetEnvironmentVariable("RACKPULSE_WARM_OPENS"), out var n) ? n : 10;
     // Tamaño lógico de la ventana: 1440×900 por defecto; RACKPULSE_WINDOW_SIZE=1280x800 comprueba la maqueta compacta (ORC-206).
@@ -499,6 +499,8 @@ internal sealed class AutoVerifyRunner
         await VisitAsync("dark-05-outlets", "Rosetas", PageKeys.Outlets, null, 1200);
         await VisitAsync("dark-06-endpoints", "Equipos finales", PageKeys.Endpoints, null, 1200);
         await VisitAsync("dark-07-sites-map", "Locales · mapa (WebView2)", PageKeys.Sites, null, 6000);
+        // UX · ORC-235: OSM Raster por defecto, «Conectar otro mapa» y ajuste del pin (sin persistir).
+        await RunOrc235ChecksAsync();
         await VisitAsync("dark-08-floor-plan", "Plano de planta", PageKeys.FloorPlan, site?.Id, 1500);
         await VisitAsync("dark-09-floor-plan-editor-utp", "Editor de plano con cables UTP en L", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500, CheckFloorPlanEditorAsync);
         await UiCheckAsync("ui-floorplan-infinite", "ORC-230B / ORC-231 · Editor de plano: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,

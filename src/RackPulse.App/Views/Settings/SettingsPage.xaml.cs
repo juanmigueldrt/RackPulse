@@ -31,7 +31,10 @@ public sealed partial class SettingsPage : Page
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         InitializeComponent();
         // P1 · ORC-210: el backend exige ManageUsers sobre la organización para guardar la configuración del mapa.
-        _gate = new PageGate(this).Add(SaveMapButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "cambiar la configuración del mapa");
+        _gate = new PageGate(this)
+            .Add(SaveMapButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "cambiar la configuración del mapa")
+            // UX · ORC-235: «Restaurar OSM Raster por defecto» guarda al instante: mismo permiso que Guardar.
+            .Add(RestoreOsmDefaultsButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "cambiar la configuración del mapa");
 
         // P3 · ORC-224: el esquema de nombres es por organización; se recarga al cambiar la organización activa.
         _activeOrganization = App.Services.GetService<IActiveOrganizationContext>();
@@ -89,6 +92,23 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"SettingsPage: error al guardar el mapa: {ex}");
+        }
+    }
+
+    private async void RestoreOsmDefaultsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await _gate.EnsureAsync(this, Permission.ManageUsers, ResourceScopeTarget.Organization, "cambiar la configuración del mapa"))
+        {
+            return;
+        }
+
+        try
+        {
+            await ViewModel.RestoreOsmDefaultsCommand.ExecuteAsync(null);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SettingsPage: error al restaurar el mapa OSM: {ex}");
         }
     }
 

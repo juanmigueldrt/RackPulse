@@ -145,30 +145,38 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Spacing="14">
+                            <!--  UX · ORC-235: «Conectar otro mapa». Locales usa OpenStreetMap Raster salvo que aquí se conecte otro.  -->
                             <StackPanel Spacing="2">
-                                <TextBlock x:Uid="Settings_OpenMapAPISites" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="API de mapa libre (Locales)" />
-                                <TextBlock x:Uid="Settings_OpenProvidersOnlyMapLibre"
+                                <TextBlock x:Uid="Settings_MapSectionTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Conectar otro mapa" />
+                                <TextBlock x:Uid="Settings_MapSectionDescription"
                                     Style="{StaticResource RpCaptionTextStyle}"
                                     FontSize="12"
                                     TextWrapping="Wrap"
-                                    Text="Solo proveedores libres: MapLibre GL (vector) u OpenStreetMap (teselas raster). Mapbox no está soportado (licencia y token propietario)." />
+                                    Text="Locales usa OpenStreetMap Raster por defecto. Para usar otro servidor de teselas raster libre, pega su plantilla XYZ con {z}, {x} e {y}. Mapbox no está soportado." />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="24">
-                                <RadioButton x:Uid="Settings_MapLibreGLVectorStyle" GroupName="MapProvider" Content="MapLibre GL · estilo vectorial" IsChecked="{x:Bind ViewModel.IsMapLibre, Mode=TwoWay}" />
-                                <RadioButton x:Uid="Settings_OpenStreetMapRasterTiles" GroupName="MapProvider" Content="OpenStreetMap · teselas raster" IsChecked="{x:Bind ViewModel.IsOsmRaster, Mode=TwoWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock x:Uid="Settings_MapActiveLabel" Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Mapa activo:" />
+                                <Grid>
+                                    <Border Background="{ThemeResource RpAccentBrush}" CornerRadius="10" Opacity="0.16" />
+                                    <TextBlock
+                                        x:Name="MapStatusText"
+                                        Margin="10,2"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource RpAccentBrush}"
+                                        Text="{x:Bind ViewModel.MapStatusText, Mode=OneWay}" />
+                                </Grid>
                             </StackPanel>
-                            <TextBox x:Uid="Settings_MapLibreStyleURLVector"
-                                Header="URL de estilo MapLibre (vectorial)"
+                            <TextBox x:Uid="Settings_MapTileTemplate"
+                                x:Name="MapTileTemplateBox"
+                                Header="URL de plantilla de teselas ({z}/{x}/{y})"
+                                PlaceholderText="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                                 Style="{StaticResource MonoTextBoxStyle}"
-                                IsEnabled="{x:Bind ViewModel.IsMapLibre, Mode=OneWay}"
-                                Text="{x:Bind ViewModel.StyleUrl, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBox x:Uid="Settings_OSMTileTemplateRaster"
-                                Header="Plantilla de teselas OSM (raster)"
-                                Style="{StaticResource MonoTextBoxStyle}"
-                                IsEnabled="{x:Bind ViewModel.IsOsmRaster, Mode=OneWay}"
                                 Text="{x:Bind ViewModel.TileUrlTemplate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBox x:Uid="Settings_AttributionRequired"
-                                Header="Atribución (obligatoria)"
+                            <TextBox x:Uid="Settings_MapAttributionOptional"
+                                x:Name="MapAttributionBox"
+                                Header="Atribución (opcional)"
+                                PlaceholderText="© OpenStreetMap contributors"
                                 Text="{x:Bind ViewModel.Attribution, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
@@ -203,6 +211,12 @@
                                         <TextBlock x:Uid="Settings_SaveMapSettings" Text="Guardar ajustes de mapa" />
                                     </StackPanel>
                                 </Button>
+                                <!--  UX · ORC-235: vuelve a OSM Raster (conserva centro y zoom) y guarda al instante; mismo permiso que Guardar.  -->
+                                <Button x:Name="RestoreOsmDefaultsButton"
+                                    x:Uid="Settings_RestoreOsmDefaults"
+                                    Click="RestoreOsmDefaultsButton_Click"
+                                    Content="Restaurar OSM Raster por defecto"
+                                    Style="{StaticResource RpSubtleButtonStyle}" />
                             </StackPanel>
                             <InfoBar
                                 IsOpen="{x:Bind ViewModel.HasMapMessage, Mode=OneWay}"
@@ -222,7 +236,9 @@
                             Padding="16">
                             <StackPanel Spacing="12">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
+                                    <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                        <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
+                                    </Viewbox>
                                     <TextBlock x:Uid="Settings_SettingsPreview" Style="{StaticResource RpSubtitleTextStyle}" VerticalAlignment="Center" Text="Vista previa de la configuración" />
                                 </StackPanel>
                                 <StackPanel Spacing="2">
