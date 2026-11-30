@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
@@ -12,12 +13,13 @@ namespace RackPulse.App.Dialogs;
 /// <summary>Origen del diálogo de cableado: un puerto de rack, una roseta o un equipo final.</summary>
 public sealed class WiringSource
 {
-    private WiringSource(TopologyNodeKind kind, Guid id, string title, string subtitle)
+    private WiringSource(TopologyNodeKind kind, Guid id, string title, string subtitle, string? locationPath)
     {
         Kind = kind;
         Id = id;
         Title = title;
         Subtitle = subtitle;
+        LocationPath = string.IsNullOrWhiteSpace(locationPath) ? null : locationPath.Trim();
     }
 
     public TopologyNodeKind Kind { get; }
@@ -28,6 +30,9 @@ public sealed class WiringSource
 
     public string Subtitle { get; }
 
+    /// <summary>Migas «Sitio › Planta › Sala» del origen (P2 · ORC-220), o nulo si no está ubicado en ningún plano.</summary>
+    public string? LocationPath { get; }
+
     /// <summary>Equipo del puerto (solo con <see cref="TopologyNodeKind.Port"/>).</summary>
     public RackDeviceDto? Device { get; private init; }
 
@@ -36,21 +41,23 @@ public sealed class WiringSource
 
     public bool IsPatchPanelPort => Device?.Kind == DeviceKind.PatchPanel;
 
-    public static WiringSource ForPort(RackDetailDto rack, RackDeviceDto device, PortDto port) =>
+    public static WiringSource ForPort(RackDetailDto rack, RackDeviceDto device, PortDto port, string? locationPath = null) =>
         new(TopologyNodeKind.Port, port.Id.Value,
             string.Create(CultureInfo.CurrentCulture, $"{device.Name} · p{port.Number}"),
-            $"{rack.Name} · {CommandFeedback.DeviceKindLabel(device.Kind)} · U{device.PositionU}")
+            $"{rack.Name} · {CommandFeedback.DeviceKindLabel(device.Kind)} · U{device.PositionU}",
+            locationPath)
         {
             Device = device,
             Port = port,
         };
 
-    public static WiringSource ForOutlet(WallOutletDto outlet) =>
-        new(TopologyNodeKind.Outlet, outlet.Id.Value, outlet.Code, outlet.Location);
+    public static WiringSource ForOutlet(WallOutletDto outlet, string? locationPath = null) =>
+        new(TopologyNodeKind.Outlet, outlet.Id.Value, outlet.Code, outlet.Location, locationPath);
 
-    public static WiringSource ForEndpoint(EndpointDeviceDto endpoint) =>
+    public static WiringSource ForEndpoint(EndpointDeviceDto endpoint, string? locationPath = null) =>
         new(TopologyNodeKind.Endpoint, endpoint.Id.Value, endpoint.Name,
-            string.Join(" · ", new[] { WiringCatalog.EndpointKindLabel(endpoint.Kind), endpoint.Ip, endpoint.AssignedTo }.Where(s => !string.IsNullOrWhiteSpace(s))));
+            string.Join(" · ", new[] { WiringCatalog.EndpointKindLabel(endpoint.Kind), endpoint.Ip, endpoint.AssignedTo }.Where(s => !string.IsNullOrWhiteSpace(s))),
+            locationPath);
 }
 
 /// <summary>
@@ -69,14 +76,17 @@ public sealed partial class PortWiringDialog : ContentDialog
     private WiringCatalog? _catalog;
     private List<WiringTarget> _targets = new();
     private TopologyConnectionKind _kind;
+    private LocationBreadcrumbIndex? _locations;
 
     /// <param name="connections">Servicio de comandos de conexión.</param>
     /// <param name="query">Lecturas de racks, rosetas y equipos finales.</param>
     /// <param name="source">Origen del cableado.</param>
     /// <param name="trace">Traza actual del puerto (solo origen puerto), para mostrar las conexiones existentes.</param>
     /// <param name="theme">Tema real de la página.</param>
-    public PortWiringDialog(IConnectionCommandService connections, IRackQueryService query, WiringSource source, PortTraceDto? trace, ElementTheme theme)
+    /// <param name="locations">Índice de migas ya cargado por el llamador (ORC-220); nulo = el diálogo lo carga.</param>
+    public PortWiringDialog(IConnectionCommandService connections, IRackQueryService query, WiringSource source, PortTraceDto? trace, ElementTheme theme, LocationBreadcrumbIndex? locations = null)
     {
+        _locations = locations;
         _connections = connections ?? throw new ArgumentNullException(nameof(connections));
         _query = query ?? throw new ArgumentNullException(nameof(query));
         _source = source ?? throw new ArgumentNullException(nameof(source));
@@ -88,6 +98,14 @@ public sealed partial class PortWiringDialog : ContentDialog
         StatusCombo.Items.Add(new ComboBoxItem { Content = "Enlace caído (LinkDown)", Tag = "down" });
         StatusCombo.Items.Add(new ComboBoxItem { Content = "Planificado", Tag = "planned" });
         StatusCombo.SelectedIndex = 0;
+
+        // ORC-220: migas «Sitio › Planta › Sala» encima del título; sin ruta, la fila no ocupa espacio.
+        if (source.LocationPath is { } locationPath)
+        {
+            SourceLocationBreadcrumbText.Text = locationPath;
+            ToolTipService.SetToolTip(SourceLocationBreadcrumbText, locationPath);
+            SourceLocationPanel.Visibility = Visibility.Visible;
+        }
 
         SourceTitleText.Text = source.Title;
         SourceSubtitleText.Text = source.Subtitle;
@@ -196,7 +214,12 @@ public sealed partial class PortWiringDialog : ContentDialog
     {
         try
         {
-            _catalog = await WiringCatalog.LoadAsync(_query).ConfigureAwait(true);
+            // ORC-220: los destinos llevan también su «Sitio › Planta › Sala» (nunca lanza; sin datos, sin migas).
+            // Reutiliza el índice del llamador si lo trae (evita recorrer sitios/plantas/planos dos veces).
+            var locations = _locations ??= await LocationBreadcrumbFormatter
+                .LoadIndexAsync(App.Services.GetService<ISiteQueryService>())
+                .ConfigureAwait(true);
+            _catalog = await WiringCatalog.LoadAsync(_query, locations: locations).ConfigureAwait(true);
             LoadingRing.IsActive = false;
             LoadingRing.Visibility = Visibility.Collapsed;
             RebuildTargets();

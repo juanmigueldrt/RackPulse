@@ -96,6 +96,29 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
+                            <!-- ORC-220: migas «Sitio › Planta › Sala» del origen; oculta si no está ubicado. -->
+                            <Grid x:Name="SourceLocationPanel" ColumnSpacing="5" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon
+                                    Glyph="&#xE707;"
+                                    FontSize="10"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock
+                                    x:Name="SourceLocationBreadcrumbText"
+                                    Grid.Column="1"
+                                    Style="{StaticResource RpCaptionTextStyle}"
+                                    FontSize="11"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap"
+                                    AutomationProperties.Name="Ubicación del origen" />
+                            </Grid>
                             <TextBlock
                                 x:Name="SourceTitleText"
                                 Style="{StaticResource RpMonoTextStyle}"

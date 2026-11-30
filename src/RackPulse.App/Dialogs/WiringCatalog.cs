@@ -59,11 +59,18 @@ public sealed class WiringTarget
 /// </summary>
 public sealed class WiringCatalog
 {
-    private WiringCatalog(IReadOnlyList<RackDetailDto> racks, IReadOnlyList<WallOutletDto> outlets, IReadOnlyList<EndpointDeviceDto> endpoints)
+    private readonly LocationBreadcrumbIndex _locations;
+
+    private WiringCatalog(
+        IReadOnlyList<RackDetailDto> racks,
+        IReadOnlyList<WallOutletDto> outlets,
+        IReadOnlyList<EndpointDeviceDto> endpoints,
+        LocationBreadcrumbIndex? locations)
     {
         Racks = racks;
         Outlets = outlets;
         Endpoints = endpoints;
+        _locations = locations ?? LocationBreadcrumbIndex.Empty;
     }
 
     public IReadOnlyList<RackDetailDto> Racks { get; }
@@ -73,7 +80,13 @@ public sealed class WiringCatalog
     public IReadOnlyList<EndpointDeviceDto> Endpoints { get; }
 
     /// <summary>Carga racks (en paralelo), rosetas y equipos finales.</summary>
-    public static async Task<WiringCatalog> LoadAsync(IRackQueryService query, CancellationToken ct = default)
+    /// <param name="query">Lecturas de racks, rosetas y equipos finales.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <param name="locations">
+    /// Índice «Sitio › Planta › Sala» ya resuelto (ORC-220): si se pasa, el subtítulo de cada destino añade su
+    /// ubicación (y el filtro también busca por ella). Sin él, los destinos quedan como antes.
+    /// </param>
+    public static async Task<WiringCatalog> LoadAsync(IRackQueryService query, CancellationToken ct = default, LocationBreadcrumbIndex? locations = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         var summariesTask = query.GetRacksAsync(ct);
@@ -84,7 +97,19 @@ public sealed class WiringCatalog
         return new WiringCatalog(
             details.Where(d => d is not null).Select(d => d!).OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToArray(),
             await outletsTask.ConfigureAwait(false),
-            await endpointsTask.ConfigureAwait(false));
+            await endpointsTask.ConfigureAwait(false),
+            locations);
+    }
+
+    /// <summary>Subtítulo del destino con su ubicación al final («… · Sitio › Planta › Sala»), si se conoce.</summary>
+    private static string WithLocation(string subtitle, string? locationPath)
+    {
+        if (string.IsNullOrWhiteSpace(locationPath))
+        {
+            return subtitle;
+        }
+
+        return string.IsNullOrWhiteSpace(subtitle) ? locationPath : $"{subtitle} · {locationPath}";
     }
 
     /// <summary>Equipo y rack que contienen un puerto, o nulo.</summary>
@@ -113,6 +138,7 @@ public sealed class WiringCatalog
         var list = new List<WiringTarget>();
         foreach (var rack in Racks)
         {
+            var rackLocation = _locations.ForRack(rack.Id);
             foreach (var device in rack.Devices.OrderByDescending(d => d.PositionU))
             {
                 var group = preferred is null || preferred(device) ? 0 : 1;
@@ -127,7 +153,7 @@ public sealed class WiringCatalog
                     list.Add(new WiringTarget(
                         TopologyNodeRef.Port(port.Id),
                         string.Create(CultureInfo.CurrentCulture, $"{device.Name} · p{port.Number}"),
-                        $"{rack.Name} · {CommandFeedback.DeviceKindLabel(device.Kind)} · U{device.PositionU}",
+                        WithLocation($"{rack.Name} · {CommandFeedback.DeviceKindLabel(device.Kind)} · U{device.PositionU}", rackLocation),
                         port.Medium == PortMedium.SfpPlus ? "SFP+" : "RJ-45",
                         occupied,
                         occupied ? StateText(port.State) : "Libre",
@@ -154,7 +180,7 @@ public sealed class WiringCatalog
                 var occupancy = forUserDrop
                     ? occupied ? $"Ocupada · {o.EndpointName}" : "Sin equipo"
                     : occupied ? string.Create(CultureInfo.CurrentCulture, $"Cableada · {o.PatchPanelName} p{o.PatchPanelPort}") : "Sin cablear";
-                return new WiringTarget(TopologyNodeRef.Outlet(o.Id), o.Code, o.Location, "Roseta", occupied, occupancy, occupied ? 1 : 0);
+                return new WiringTarget(TopologyNodeRef.Outlet(o.Id), o.Code, WithLocation(o.Location, _locations.ForOutlet(o.Id)), "Roseta", occupied, occupancy, occupied ? 1 : 0);
             })
             .OrderBy(t => t.SortGroup)
             .ToList();
@@ -168,7 +194,9 @@ public sealed class WiringCatalog
             .Select(e =>
             {
                 var occupied = !string.IsNullOrWhiteSpace(e.OutletCode);
-                var subtitle = string.Join(" · ", new[] { EndpointKindLabel(e.Kind), e.Ip, e.AssignedTo }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                var subtitle = WithLocation(
+                    string.Join(" · ", new[] { EndpointKindLabel(e.Kind), e.Ip, e.AssignedTo }.Where(s => !string.IsNullOrWhiteSpace(s))),
+                    _locations.ForEndpoint(e));
                 return new WiringTarget(TopologyNodeRef.Endpoint(e.Id), e.Name, subtitle, "Equipo", occupied, occupied ? $"En roseta {e.OutletCode}" : "Sin conectar", occupied ? 1 : 0);
             })
             .OrderBy(t => t.SortGroup)

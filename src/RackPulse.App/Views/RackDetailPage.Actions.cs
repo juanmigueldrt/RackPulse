@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,6 +10,7 @@ using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
 
 namespace RackPulse.App.Views;
@@ -188,7 +190,11 @@ public sealed partial class RackDetailPage
         }
 
         RackCanvasControl.TryGetTrace(portId, out var trace);
-        var dialog = new PortWiringDialog(_commands, _rackQuery, WiringSource.ForPort(rack, hit.Device, hit.Port), trace, ActualTheme);
+
+        // ORC-220: migas «Sitio › Planta › Sala» del rack (RackDetailDto no las trae; nulo si no está en ningún plano).
+        var locations = await LocationBreadcrumbFormatter.LoadIndexAsync(App.Services.GetService<ISiteQueryService>());
+        var source = WiringSource.ForPort(rack, hit.Device, hit.Port, locations.ForRack(rack.Id));
+        var dialog = new PortWiringDialog(_commands, _rackQuery, source, trace, ActualTheme, locations);
         if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
         {
             await ApplyCommandResultAsync(result, dialog.SuccessMessage);

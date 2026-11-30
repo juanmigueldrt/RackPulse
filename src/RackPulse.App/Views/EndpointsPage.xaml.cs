@@ -109,7 +109,10 @@ public sealed partial class EndpointsPage : Page
 
     private async Task ConnectAsync(EndpointRowItem row)
     {
-        var dialog = new PortWiringDialog(_commands, _query, WiringSource.ForEndpoint(row.Endpoint), null, ActualTheme);
+        // ORC-220: migas «Sitio › Planta › Sala» del equipo final = las de su roseta (nulo si aún no está conectado).
+        var locations = await LocationBreadcrumbFormatter.LoadIndexAsync(App.Services.GetService<ISiteQueryService>());
+        var source = WiringSource.ForEndpoint(row.Endpoint, locations.ForEndpoint(row.Endpoint));
+        var dialog = new PortWiringDialog(_commands, _query, source, null, ActualTheme, locations);
         if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
         {
             CommandFeedback.ShowResult(StatusInfoBar, result, dialog.SuccessMessage);

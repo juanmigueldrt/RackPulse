@@ -109,7 +109,10 @@ public sealed partial class OutletsPage : Page
 
     private async Task WireAsync(OutletRowItem row)
     {
-        var dialog = new PortWiringDialog(_commands, _query, WiringSource.ForOutlet(row.Outlet), null, ActualTheme);
+        // ORC-220: migas «Sitio › Planta › Sala» de la roseta (nulo si no está colocada en ningún plano).
+        var locations = await LocationBreadcrumbFormatter.LoadIndexAsync(App.Services.GetService<ISiteQueryService>());
+        var source = WiringSource.ForOutlet(row.Outlet, locations.ForOutlet(row.Outlet.Id));
+        var dialog = new PortWiringDialog(_commands, _query, source, null, ActualTheme, locations);
         if (await ShowDialogAsync(dialog) && dialog.Result is { } result)
         {
             CommandFeedback.ShowResult(StatusInfoBar, result, dialog.SuccessMessage);
