@@ -4,12 +4,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.Map;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Security;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace RackPulse.App.Views.Sites;
 
@@ -22,6 +24,7 @@ public sealed partial class SitesMapPage : Page
     private readonly PageGate _gate;
     private SiteLocationTooltipHost? _tooltip;
     private SiteCardItem? _structureTarget;
+    private SiteCardItem? _actionsTarget;
     private bool _wired;
 
     public SitesMapPage()
@@ -304,6 +307,140 @@ public sealed partial class SitesMapPage : Page
         }
 
         await _gate.RefreshAsync();
+    }
+
+    // ===================== P2 · ORC-216: acciones de la tarjeta (copiar ID / enlace, notas, eliminar) =====================
+
+    private void SiteActionsFlyout_Opening(object sender, object e)
+    {
+        _tooltip?.CloseNow();
+        _actionsTarget = (sender as FlyoutBase)?.Target is FrameworkElement { DataContext: SiteCardItem item } ? item : null;
+        if (sender is not MenuFlyout flyout)
+        {
+            return;
+        }
+
+        var gated = flyout.Items.OfType<MenuFlyoutItem>().Where(i => i.Tag is "edit" or "delete").ToList();
+        foreach (var gatedItem in gated)
+        {
+            // Deshabilitados hasta confirmar el permiso (evita un clic antes de que llegue la respuesta).
+            gatedItem.IsEnabled = false;
+        }
+
+        if (_actionsTarget is { } target)
+        {
+            _ = ApplyActionsGateAsync(gated, target);
+        }
+    }
+
+    private async Task ApplyActionsGateAsync(IReadOnlyList<MenuFlyoutItem> items, SiteCardItem target)
+    {
+        bool allowed;
+        try
+        {
+            allowed = await _gate.CanAsync(Permission.EditRacks, ResourceScopeTarget.Of(target.Id));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SitesMapPage: comprobación de permisos fallida: {ex.Message}");
+            allowed = false;
+        }
+
+        if (!ReferenceEquals(_actionsTarget, target))
+        {
+            return; // El menú ya se abrió sobre otro local.
+        }
+
+        foreach (var item in items)
+        {
+            item.IsEnabled = allowed;
+            var action = item.Tag is "delete" ? "eliminar este local" : "editar las notas de este local";
+            ToolTipService.SetToolTip(item, allowed ? null : _gate.DeniedReason(Permission.EditRacks, action));
+        }
+    }
+
+    private void CopySiteIdItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item)
+        {
+            return;
+        }
+
+        if (TryCopyToClipboard(item.IdText))
+        {
+            PdfInfoBar.ActionButton = null;
+            CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Success, "ID copiado", $"{item.Name}: {item.IdText}");
+        }
+    }
+
+    private void CopySiteLinkItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item || string.IsNullOrEmpty(item.DeepLink))
+        {
+            return;
+        }
+
+        if (TryCopyToClipboard(item.DeepLink))
+        {
+            PdfInfoBar.ActionButton = null;
+            CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Success, "Enlace copiado", $"Enlace copiado: {item.DeepLink}");
+        }
+    }
+
+    private async void EditSiteNotesItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "editar las notas de este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.EditSiteNotesAsync(this, PdfInfoBar, item.Site) is { } updated)
+        {
+            await ReloadAndFocusAsync(updated.Id);
+        }
+    }
+
+    private async void DeleteSiteItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "eliminar este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.DeleteSiteAsync(this, PdfInfoBar, item.Site))
+        {
+            _tooltip?.CloseNow();
+            if (ReferenceEquals(ViewModel.SelectedSite, item))
+            {
+                ViewModel.SelectedSite = null;
+            }
+
+            _actionsTarget = null;
+            await ViewModel.LoadCommand.ExecuteAsync(null); // SitesChanged → MapHost.SetSites: el marcador desaparece.
+            await _gate.RefreshAsync();
+        }
+    }
+
+    /// <summary>Copia texto al portapapeles de Windows; muestra el error en la InfoBar si falla.</summary>
+    private bool TryCopyToClipboard(string text)
+    {
+        try
+        {
+            var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+            package.SetText(text);
+            Clipboard.SetContent(package);
+            Clipboard.Flush(); // Conserva el contenido aunque la app se cierre.
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // El portapapeles puede estar bloqueado por otro proceso (COMException CLIPBRD_E_CANT_OPEN).
+            PdfInfoBar.ActionButton = null;
+            CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, "No se pudo copiar al portapapeles", ex.Message);
+            return false;
+        }
     }
 
     /// <summary>Botón «Abrir plano» en la InfoBar tras crear planta o sala.</summary>

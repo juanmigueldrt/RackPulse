@@ -96,6 +96,9 @@ public partial class App : Application
         // P2 · ORC-213: exportación CSV desde las páginas de listado.
         services.AddSingleton<CsvExportUiHelper>();
 
+        // P2 · ORC-216: enrutador de enlaces rackpulse://{tipo}/{guid} (arranque en frío e invocable en caliente).
+        services.AddSingleton<DeepLinkRouter>();
+
         return services.BuildServiceProvider();
     }
 
@@ -109,6 +112,13 @@ public partial class App : Application
         _window = new MainWindow();
         MainWindow = _window;
         _window.Activate();
+
+        // P2 · ORC-216: protocolo rackpulse:// (registro HKCU + enlace de arranque). Nunca bloquea ni lanza, y en
+        // AutoVerify no se toca el registro ni se navega para no alterar la verificación.
+        if (!AutoVerifyRunner.IsRequested)
+        {
+            HandleProtocolActivation(args);
+        }
 
         // M2-11 (ORC-173): verificación automática solo con RACKPULSE_PERF=1 y RACKPULSE_AUTO_VERIFY=1.
         // Sin esas variables no se engancha nada y la app arranca como siempre.
@@ -126,5 +136,46 @@ public partial class App : Application
             };
             AutoVerifyRunner.Start(_window);
         }
+    }
+
+    /// <summary>
+    /// Registra <c>rackpulse://</c> en segundo plano (idempotente) y, si la app se abrió con un enlace, navega a su
+    /// destino cuando el shell ya ha hecho su navegación inicial (el <c>Frame</c> se inicializa en <c>ShellPage</c>).
+    /// </summary>
+    private void HandleProtocolActivation(LaunchActivatedEventArgs args)
+    {
+        _ = Task.Run(() => ProtocolRegistration.EnsureRegistered());
+
+        RackPulse.Contracts.Navigation.RackPulseDeepLink? link = null;
+        try
+        {
+            link = ProtocolRegistration.ExtractDeepLinkFromCommandLine(args?.Arguments)
+                ?? ProtocolRegistration.ExtractDeepLinkFromArgs(Environment.GetCommandLineArgs());
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"App: no se pudo leer el enlace de arranque: {ex.Message}");
+        }
+
+        if (link is null || _window is null)
+        {
+            return;
+        }
+
+        var router = Services.GetRequiredService<DeepLinkRouter>();
+        _window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            try
+            {
+                if (!await router.TryNavigateAsync(link))
+                {
+                    await router.TryNavigatePendingAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"App: enlace de arranque no navegado: {ex.Message}");
+            }
+        });
     }
 }

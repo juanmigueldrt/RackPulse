@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  P2 · ORC-216: edición de las notas de un local desde su tarjeta. Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.SiteNotesDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Notas del local"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    PrimaryButtonText="Guardar notas">
+
+    <StackPanel Width="460" Spacing="12">
+        <TextBlock
+            x:Name="SiteNameText"
+            Margin="0,-8,0,0"
+            FontSize="12"
+            Style="{StaticResource RpCaptionTextStyle}"
+            TextTrimming="CharacterEllipsis"
+            TextWrapping="NoWrap" />
+
+        <TextBox
+            x:Name="NotesBox"
+            Height="180"
+            AcceptsReturn="True"
+            AutomationProperties.Name="Notas del local"
+            MaxLength="4000"
+            PlaceholderText="Accesos, horarios, contacto, ubicación del cuarto técnico…"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            TextChanged="NotesBox_TextChanged"
+            TextWrapping="Wrap" />
+
+        <TextBlock
+            x:Name="CounterText"
+            HorizontalAlignment="Right"
+            FontSize="11"
+            Style="{StaticResource RpCaptionTextStyle}" />
+
+        <InfoBar
+            x:Name="ErrorBar"
+            IsClosable="False"
+            Severity="Error" />
+    </StackPanel>
+</ContentDialog>

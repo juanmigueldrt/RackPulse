@@ -44,6 +44,12 @@ public sealed partial class ShellPage : Page
         }
 
         UpdateUserChip();
+
+        // P2 · ORC-216: si un enlace rackpulse:// llegó antes de que el Frame estuviera listo, se navega ahora.
+        if (App.Services.GetService<DeepLinkRouter>() is { PendingLink: not null } router)
+        {
+            _ = router.TryNavigatePendingAsync();
+        }
     }
 
     private void ShellPage_Unloaded(object sender, RoutedEventArgs e)

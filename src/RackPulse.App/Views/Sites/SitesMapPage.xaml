@@ -29,6 +29,35 @@
             <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
         </Style>
+
+        <!--
+          P2 · ORC-216: acciones de la tarjeta de local. Un único MenuFlyout compartido por el botón «Más acciones» y por
+          el clic derecho de la tarjeta; el local se deduce del DataContext de FlyoutBase.Target. Editar notas y
+          Eliminar se gatean con EditRacks sobre el local (Tag="edit" / "delete" → SiteActionsFlyout_Opening).
+        -->
+        <MenuFlyout x:Key="SiteCardActionsFlyout" Opening="SiteActionsFlyout_Opening" Placement="BottomEdgeAlignedRight">
+            <MenuFlyoutItem Click="CopySiteIdItem_Click" Text="Copiar ID">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE8C8;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Click="CopySiteLinkItem_Click" Text="Copiar enlace directo">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE71B;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutSeparator />
+            <MenuFlyoutItem Click="EditSiteNotesItem_Click" Tag="edit" Text="Editar notas…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE70F;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem Click="DeleteSiteItem_Click" Tag="delete" Text="Eliminar local…">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Foreground="{ThemeResource RpLinkDownBrush}" Glyph="&#xE74D;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+        </MenuFlyout>
     </Page.Resources>
 
     <Grid ColumnSpacing="0">
@@ -135,13 +164,28 @@
                                 Background="{ThemeResource RpElevatedBrush}"
                                 BorderBrush="{ThemeResource RpBorderBrush}"
                                 BorderThickness="1"
+                                ContextFlyout="{StaticResource SiteCardActionsFlyout}"
                                 CornerRadius="8">
                                 <StackPanel Spacing="10">
                                     <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
+                                        <!--  P2 · ORC-216: «Más acciones» (copiar ID / enlace, notas, eliminar).  -->
+                                        <Button
+                                            Grid.Column="2"
+                                            Width="32"
+                                            Height="32"
+                                            Padding="0"
+                                            VerticalAlignment="Top"
+                                            AutomationProperties.Name="Más acciones del local"
+                                            Flyout="{StaticResource SiteCardActionsFlyout}"
+                                            Style="{StaticResource RpSubtleButtonStyle}"
+                                            ToolTipService.ToolTip="Más acciones">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE712;" />
+                                        </Button>
                                         <Border
                                             Width="32"
                                             Height="32"
@@ -170,6 +214,26 @@
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind Address}"
                                                 TextTrimming="CharacterEllipsis" />
+                                            <!--  P2 · ORC-216: notas del local (una línea; completas en el tooltip).  -->
+                                            <StackPanel
+                                                Margin="0,2,0,0"
+                                                Orientation="Horizontal"
+                                                Spacing="6"
+                                                ToolTipService.ToolTip="{x:Bind NotesPreview}"
+                                                Visibility="{x:Bind HasNotes}">
+                                                <FontIcon
+                                                    FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                                    Glyph="&#xE70B;" />
+                                                <TextBlock
+                                                    MaxWidth="220"
+                                                    FontSize="11"
+                                                    FontStyle="Italic"
+                                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                                    Text="{x:Bind NotesPreview}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
                                         </StackPanel>
                                     </Grid>
 

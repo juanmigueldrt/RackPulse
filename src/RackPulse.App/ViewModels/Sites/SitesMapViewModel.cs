@@ -22,7 +22,25 @@ public sealed class SiteCardItem
         IsOperational = Controls.Map.SiteLocationTooltip.IsOperational(site.Status);
         CoordinatesText = Controls.Map.SiteLocationTooltip.FormatCoordinates(site.Location);
         HasFloors = site.FloorCount > 0;
+
+        // P2 · ORC-216: notas visibles en la tarjeta y enlace directo rackpulse://site/{guid}.
+        var notes = site.Notes?.Trim();
+        HasNotes = !string.IsNullOrEmpty(notes);
+        NotesPreview = HasNotes ? notes!.ReplaceLineEndings(" · ") : string.Empty;
+        DeepLink = site.Id.Value == Guid.Empty ? string.Empty : RackPulse.Core.Navigation.RackPulseUriParser.Build(RackPulse.Contracts.Navigation.DeepLinkTarget.Site, site.Id.Value);
     }
+
+    /// <summary>Indica si el local tiene notas (P2 · ORC-216).</summary>
+    public bool HasNotes { get; }
+
+    /// <summary>Notas en una sola línea para la tarjeta (vacío si no hay).</summary>
+    public string NotesPreview { get; }
+
+    /// <summary>Enlace directo <c>rackpulse://site/{guid}</c> al local.</summary>
+    public string DeepLink { get; }
+
+    /// <summary>Identificador del local en formato «D» (para «Copiar ID»).</summary>
+    public string IdText => Site.Id.Value.ToString("D");
 
     public SiteDto Site { get; }
     public SiteId Id => Site.Id;
@@ -44,7 +62,8 @@ public sealed class SiteCardItem
         || Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || City.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || Address.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-        || StatusText.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        || StatusText.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || NotesPreview.Contains(query, StringComparison.CurrentCultureIgnoreCase);
 }
 
 /// <summary>
@@ -162,6 +181,9 @@ public sealed partial class SitesMapViewModel : ObservableObject
 
     /// <summary>Petición de centrar un local en el mapa.</summary>
     public event EventHandler<SiteId>? FocusRequested;
+
+    /// <summary>Busca la tarjeta cargada de un local (incluidas las ocultas por el filtro), o nulo (P2 · ORC-216).</summary>
+    public SiteCardItem? FindCard(SiteId id) => _all.FirstOrDefault(s => s.Id == id);
 
     /// <summary>Busca un local cargado por id (tooltip).</summary>
     public SiteDto? FindSite(SiteId id) => _all.FirstOrDefault(s => s.Id == id)?.Site;
