@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.TemplateImpactDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:RackPulse.App.Dialogs"
+    Title="Plantilla en uso"
+    PrimaryButtonText="Guardar cambios igualmente"
+    CloseButtonText="Cancelar"
+    DefaultButton="Close"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    SecondaryButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+        <x:Double x:Key="ContentDialogMaxHeight">820</x:Double>
+        <Style x:Key="ChipBorderStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
+            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <!-- ORC-219: aviso de impacto al editar (o borrar) una plantilla de la librería con equipos montados. -->
+    <StackPanel Width="640" Spacing="14">
+        <!-- Aviso principal (ámbar RpPoe, mismo código que los avisos no bloqueantes de ORC-202) -->
+        <Border Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Padding="14,10">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{ThemeResource RpPoeBrush}" />
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock
+                        x:Name="HeadlineText"
+                        Style="{StaticResource RpSubtitleTextStyle}"
+                        FontSize="14"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="DetailText"
+                        Style="{StaticResource RpBodyTextStyle}"
+                        Foreground="{ThemeResource RpTextSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Resumen cuantitativo -->
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border Style="{StaticResource ChipBorderStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE7F4;" FontSize="12" Foreground="{ThemeResource RpAccentBrush}" />
+                    <TextBlock x:Name="TemplateNameText" Style="{StaticResource RpMonoTextStyle}" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource ChipBorderStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE950;" FontSize="12" Foreground="{ThemeResource RpPoeBrush}" />
+                    <TextBlock x:Name="DeviceCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource ChipBorderStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE71B;" FontSize="12" Foreground="{ThemeResource RpPoeBrush}" />
+                    <TextBlock x:Name="ConnectionCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Lista de equipos afectados (scroll con altura máxima: soporta cientos de filas) -->
+        <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
+            <StackPanel Spacing="6">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                        <ColumnDefinition Width="90" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Equipo" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Rack · posición" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" HorizontalAlignment="Right" Text="Conexiones" />
+                </Grid>
+                <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
+                <ListView
+                    x:Name="DevicesList"
+                    MaxHeight="300"
+                    SelectionMode="None"
+                    IsItemClickEnabled="False"
+                    AutomationProperties.Name="Equipos afectados por el cambio de plantilla"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="30" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:TemplateImpactRow">
+                            <Grid ColumnSpacing="12" Padding="0,3" AutomationProperties.Name="{x:Bind AutomationName}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="90" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{x:Bind DeviceName}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" TextTrimming="CharacterEllipsis" Text="{x:Bind LocationText}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource RpMonoTextStyle}" HorizontalAlignment="Right" Opacity="{x:Bind ConnectionOpacity}" Text="{x:Bind ConnectionText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </StackPanel>
+        </Border>
+
+        <TextBlock
+            x:Name="FootnoteText"
+            Style="{StaticResource RpCaptionTextStyle}"
+            FontSize="12"
+            TextWrapping="Wrap" />
+    </StackPanel>
+</ContentDialog>

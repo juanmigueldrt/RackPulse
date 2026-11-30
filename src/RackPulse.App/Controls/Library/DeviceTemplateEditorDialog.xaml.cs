@@ -10,7 +10,16 @@ namespace RackPulse.App.Controls.Library;
 /// <summary>
 /// Modal crear / editar plantilla de dispositivo (ORC-190, D23 / L23): ficha técnica, conmutador
 /// Front/Back, barra de puertos y rejilla arrastrable <see cref="DeviceFaceEditorCanvas"/>.
-/// Al pulsar «Guardar» valida y guarda con <see cref="IDeviceLibraryService.SaveTemplateAsync"/>.
+/// Al pulsar «Guardar»:
+/// <list type="bullet">
+/// <item>Plantilla nueva: valida y guarda con <see cref="IDeviceLibraryService.SaveTemplateAsync"/> (<see cref="SavedTemplate"/>).</item>
+/// <item>
+/// Plantilla existente (ORC-219): solo valida y cierra devolviendo el borrador en <see cref="PendingTemplate"/>, sin guardar.
+/// El llamador consulta <see cref="IDeviceLibraryService.GetTemplateImpactAsync"/> y, si hay impacto, abre
+/// <c>TemplateImpactDialog</c> <b>después</b> de que este diálogo haya cerrado (WinUI 3 no admite dos
+/// <see cref="ContentDialog"/> abiertos a la vez). Mientras está abierto, una <see cref="InfoBar"/> informa del uso.
+/// </item>
+/// </list>
 /// El llamador fija <see cref="ContentDialog.XamlRoot"/> antes de <c>ShowAsync()</c>.
 /// </summary>
 public sealed partial class DeviceTemplateEditorDialog : ContentDialog
@@ -18,26 +27,39 @@ public sealed partial class DeviceTemplateEditorDialog : ContentDialog
     /// <param name="libraryService">Servicio con el que se guarda.</param>
     /// <param name="existing">Plantilla a editar, o nulo para crear.</param>
     /// <param name="themeScope">Elemento cuyo tema real hereda el modal (la página).</param>
-    public DeviceTemplateEditorDialog(IDeviceLibraryService libraryService, DeviceTemplateDto? existing, FrameworkElement themeScope)
+    /// <param name="draft">Borrador sin guardar con el que reabrir el editor (ORC-219), o nulo.</param>
+    public DeviceTemplateEditorDialog(IDeviceLibraryService libraryService, DeviceTemplateDto? existing, FrameworkElement themeScope, DeviceTemplateDto? draft = null)
     {
         ArgumentNullException.ThrowIfNull(libraryService);
         ArgumentNullException.ThrowIfNull(themeScope);
 
-        ViewModel = new DeviceTemplateEditorViewModel(libraryService, existing);
+        ViewModel = new DeviceTemplateEditorViewModel(libraryService, existing, draft);
         InitializeComponent();
 
         RequestedTheme = themeScope.ActualTheme;
         Title = ViewModel.DialogTitle;
         FaceCanvas.ViewModel = ViewModel;
         SyncFaceToggles();
-        Opened += (_, _) => VendorBox.Focus(FocusState.Programmatic);
+        Opened += OnOpened;
     }
 
     /// <summary>ViewModel del editor.</summary>
     public DeviceTemplateEditorViewModel ViewModel { get; }
 
-    /// <summary>Plantilla guardada tras pulsar «Guardar», o nulo si se canceló.</summary>
+    /// <summary>Plantilla nueva guardada tras pulsar «Guardar», o nulo si se canceló o era una edición.</summary>
     public DeviceTemplateDto? SavedTemplate { get; private set; }
+
+    /// <summary>
+    /// Borrador validado y <b>no guardado</b> de una plantilla existente tras pulsar «Guardar» (ORC-219), o nulo.
+    /// El llamador decide si guardarlo tras consultar el impacto.
+    /// </summary>
+    public DeviceTemplateDto? PendingTemplate { get; private set; }
+
+    private async void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    {
+        VendorBox.Focus(FocusState.Programmatic);
+        await ViewModel.LoadImpactNoticeAsync();
+    }
 
     /// <summary>Opacidad del panel de propiedades del puerto: atenuado sin selección.</summary>
     public double SelectionOpacity(bool hasSelection) => hasSelection ? 1.0 : 0.5;
@@ -69,6 +91,20 @@ public sealed partial class DeviceTemplateEditorDialog : ContentDialog
             if (ViewModel.IsSaving)
             {
                 args.Cancel = true;
+                return;
+            }
+
+            if (!ViewModel.IsNew)
+            {
+                // ORC-219: no se guarda aquí; la página consulta el impacto cuando este diálogo ya ha cerrado.
+                var draft = ViewModel.TryBuildDraft();
+                if (draft is null)
+                {
+                    args.Cancel = true;
+                    return;
+                }
+
+                PendingTemplate = draft;
                 return;
             }
 

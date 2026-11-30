@@ -255,6 +255,44 @@ public sealed partial class DeviceLibraryViewModel : ObservableObject
         ApplyFilter();
     }
 
+    /// <summary>
+    /// Impacto de editar o borrar una plantilla (ORC-219). Devuelve nulo si la plantilla ya no existe o si la consulta
+    /// falla (en ese caso fija <see cref="ErrorMessage"/> y devuelve <c>Failed = true</c>).
+    /// </summary>
+    public async Task<(TemplateImpactSummaryDto? Impact, bool Failed)> GetImpactAsync(DeviceTemplateId templateId, CancellationToken ct = default)
+    {
+        try
+        {
+            return (await _libraryService.GetTemplateImpactAsync(templateId, ct), false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or OperationCanceledException)
+        {
+            ErrorMessage = $"No se pudo comprobar el uso de la plantilla: {ex.Message}";
+            return (null, true);
+        }
+    }
+
+    /// <summary>
+    /// Guarda una plantilla existente editada (ORC-219: tras confirmar el aviso de impacto, o directamente si no hay
+    /// equipos montados). Devuelve la plantilla guardada, o nulo si falla (fija <see cref="ErrorMessage"/>).
+    /// </summary>
+    public async Task<DeviceTemplateDto?> SaveEditedAsync(DeviceTemplateDto draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        try
+        {
+            var saved = await _libraryService.SaveTemplateAsync(draft, ct);
+            Upsert(saved);
+            ErrorMessage = null;
+            return saved;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            ErrorMessage = $"No se pudo guardar la plantilla: {ex.Message}";
+            return null;
+        }
+    }
+
     /// <summary>Duplica una plantilla con un identificador nuevo y el modelo «… (copia)».</summary>
     public async Task DuplicateAsync(DeviceTemplateRowItem row)
     {

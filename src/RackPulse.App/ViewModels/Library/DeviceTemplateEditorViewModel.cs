@@ -80,22 +80,27 @@ public sealed partial class DeviceTemplateEditorViewModel : ObservableObject
 
     /// <param name="libraryService">Servicio con el que se guarda.</param>
     /// <param name="existing">Plantilla a editar, o nulo para crear una nueva.</param>
-    public DeviceTemplateEditorViewModel(IDeviceLibraryService libraryService, DeviceTemplateDto? existing)
+    /// <param name="draft">
+    /// Borrador sin guardar con el que se reabre el editor (ORC-219: «Volver al editor» desde el aviso de impacto),
+    /// o nulo para partir de <paramref name="existing"/>.
+    /// </param>
+    public DeviceTemplateEditorViewModel(IDeviceLibraryService libraryService, DeviceTemplateDto? existing, DeviceTemplateDto? draft = null)
     {
         _libraryService = libraryService ?? throw new ArgumentNullException(nameof(libraryService));
         IsNew = existing is null;
         _id = existing?.Id ?? default;
-        _vendor = existing?.Vendor ?? string.Empty;
-        _model = existing?.Model ?? string.Empty;
-        _kindIndex = Math.Max(0, Array.IndexOf(KindValues, existing?.Kind ?? DeviceKind.Switch));
-        _heightU = Math.Clamp(existing?.HeightU ?? 1, 1, MaxHeightU);
-        _depthMm = existing?.DepthMm ?? 400;
-        _powerWatts = existing?.PowerWatts ?? 0;
-        _notes = existing?.Notes ?? string.Empty;
+        var source = draft ?? existing;
+        _vendor = source?.Vendor ?? string.Empty;
+        _model = source?.Model ?? string.Empty;
+        _kindIndex = Math.Max(0, Array.IndexOf(KindValues, source?.Kind ?? DeviceKind.Switch));
+        _heightU = Math.Clamp(source?.HeightU ?? 1, 1, MaxHeightU);
+        _depthMm = source?.DepthMm ?? 400;
+        _powerWatts = source?.PowerWatts ?? 0;
+        _notes = source?.Notes ?? string.Empty;
 
-        if (existing is not null)
+        if (source is not null)
         {
-            _ports.AddRange(existing.Ports.Select(EditableTemplatePort.From));
+            _ports.AddRange(source.Ports.Select(EditableTemplatePort.From));
         }
 
         // Si la plantilla original es más alta que el máximo del editor, se amplía la rejilla para no perder puertos.
@@ -114,6 +119,9 @@ public sealed partial class DeviceTemplateEditorViewModel : ObservableObject
 
     /// <summary>Indica si se está creando una plantilla nueva.</summary>
     public bool IsNew { get; }
+
+    /// <summary>Identificador de la plantilla editada (vacío si es nueva).</summary>
+    public DeviceTemplateId TemplateId => _id;
 
     /// <summary>Título del modal.</summary>
     public string DialogTitle => IsNew ? "Nueva plantilla" : "Editor de dispositivos";
@@ -164,6 +172,14 @@ public sealed partial class DeviceTemplateEditorViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isSaving;
+
+    /// <summary>Aviso no bloqueante de uso (ORC-219): «En uso por 3 equipos · 12 conexiones», o vacío.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImpactNotice))]
+    private string _impactNotice = string.Empty;
+
+    /// <summary>Hay aviso de uso que mostrar en el editor.</summary>
+    public bool HasImpactNotice => ImpactNotice.Length > 0;
 
     /// <summary>Tipo seleccionado.</summary>
     public DeviceKind Kind => KindValues[Math.Clamp(KindIndex, 0, KindValues.Length - 1)];
@@ -575,6 +591,41 @@ public sealed partial class DeviceTemplateEditorViewModel : ObservableObject
             .ThenBy(p => p.Number)
             .Select(p => p.ToDto())
             .ToArray());
+
+    /// <summary>
+    /// Valida el formulario y devuelve el borrador sin guardarlo (ORC-219: al editar una plantilla existente el guardado
+    /// lo decide la página tras consultar el impacto). Devuelve nulo y fija <see cref="ValidationMessage"/> si no es válido.
+    /// </summary>
+    public DeviceTemplateDto? TryBuildDraft()
+    {
+        var error = Validate();
+        ValidationMessage = error;
+        return error.Length > 0 ? null : BuildDto();
+    }
+
+    /// <summary>
+    /// Carga el aviso de uso de una plantilla existente (ORC-219). Solo informativo: si falla, no se muestra nada.
+    /// </summary>
+    public async Task LoadImpactNoticeAsync(CancellationToken ct = default)
+    {
+        if (IsNew)
+        {
+            return;
+        }
+
+        try
+        {
+            var impact = await _libraryService.GetTemplateImpactAsync(_id, ct);
+            ImpactNotice = impact is { HasImpact: true }
+                ? string.Create(CultureInfo.CurrentCulture,
+                    $"En uso por {impact.AffectedDeviceCount} {(impact.AffectedDeviceCount == 1 ? "equipo" : "equipos")} · {impact.AffectedConnectionCount} {(impact.AffectedConnectionCount == 1 ? "conexión" : "conexiones")}. Al guardar se pedirá confirmación.")
+                : string.Empty;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or OperationCanceledException)
+        {
+            ImpactNotice = string.Empty;
+        }
+    }
 
     /// <summary>Valida y guarda con <see cref="IDeviceLibraryService.SaveTemplateAsync"/>. Devuelve la plantilla guardada o nulo si falla.</summary>
     public async Task<DeviceTemplateDto?> SaveAsync(CancellationToken ct = default)

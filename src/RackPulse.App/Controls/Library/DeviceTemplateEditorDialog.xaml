@@ -135,6 +135,14 @@
                         Text="{x:Bind ViewModel.Notes, Mode=TwoWay}" />
                 </StackPanel>
 
+                <!-- ORC-219: aviso no bloqueante si la plantilla está en uso (sin abrir un segundo ContentDialog). -->
+                <InfoBar
+                    Severity="Warning"
+                    IsClosable="False"
+                    Title="Plantilla en uso"
+                    IsOpen="{x:Bind ViewModel.HasImpactNotice, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ImpactNotice, Mode=OneWay}" />
+
                 <InfoBar
                     Severity="Error"
                     IsClosable="False"
