@@ -2,6 +2,7 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Navigation;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Users;
 using RackPulse.Core.Navigation;
 
 namespace RackPulse.App.Services;
@@ -44,12 +45,67 @@ public sealed class DeepLinkRouter
     /// <summary>Último error legible (destino inexistente, enlace inválido…), o nulo.</summary>
     public string? LastError { get; private set; }
 
+    /// <summary>
+    /// P3 · ORC-225: token de un enlace <c>rackpulse://invite?token=…</c> recibido antes de que la ventana tuviera
+    /// <c>XamlRoot</c>; se abre con <see cref="TryOpenPendingInvitationAsync"/>.
+    /// </summary>
+    public string? PendingInvitationToken { get; private set; }
+
+    /// <summary>Guarda un token de invitación para abrir el diálogo de aceptación cuando la ventana esté lista.</summary>
+    /// <param name="token">Token (o enlace completo).</param>
+    public void QueueInvitation(string? token)
+    {
+        if (!string.IsNullOrWhiteSpace(token))
+        {
+            PendingInvitationToken = token;
+        }
+    }
+
+    /// <summary>
+    /// Abre <see cref="Dialogs.AcceptInvitationDialog"/> con el token pendiente sobre <paramref name="root"/> (o el
+    /// contenido de la ventana principal). Sin <c>XamlRoot</c> el token sigue pendiente. Nunca lanza.
+    /// </summary>
+    /// <param name="root">Elemento visual cargado, o nulo para usar <c>App.MainWindow.Content</c>.</param>
+    /// <returns>Verdadero si se mostró el diálogo.</returns>
+    public async Task<bool> TryOpenPendingInvitationAsync(Microsoft.UI.Xaml.FrameworkElement? root = null)
+    {
+        if (PendingInvitationToken is not { } token)
+        {
+            return false;
+        }
+
+        root ??= App.MainWindow?.Content as Microsoft.UI.Xaml.FrameworkElement;
+        if (root?.XamlRoot is null)
+        {
+            return false; // se reintenta en ShellPage.Loaded
+        }
+
+        PendingInvitationToken = null;
+        try
+        {
+            return await Dialogs.AcceptInvitationDialog.ShowForAsync(root, token) is not null;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"DeepLinkRouter: no se pudo abrir la invitación: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>Interpreta y navega un enlace en texto.</summary>
-    /// <param name="rawUri">Texto del enlace (<c>rackpulse://rack/{guid}</c>).</param>
+    /// <param name="rawUri">Texto del enlace (<c>rackpulse://rack/{guid}</c> o <c>rackpulse://invite?token=…</c>).</param>
     /// <param name="ct">Token de cancelación.</param>
-    /// <returns>Verdadero si se navegó al destino.</returns>
+    /// <returns>Verdadero si se navegó al destino (o se gestionó la invitación).</returns>
     public Task<bool> TryNavigateAsync(string? rawUri, CancellationToken ct = default)
     {
+        // P3 · ORC-225: las invitaciones no llevan GUID; abren el diálogo de aceptación en lugar de navegar.
+        if (InvitationLinks.TryParseToken(rawUri, out var inviteToken))
+        {
+            QueueInvitation(inviteToken);
+            _ = TryOpenPendingInvitationAsync();
+            return Task.FromResult(true);
+        }
+
         if (!RackPulseUriParser.TryParse(rawUri, out var link) || link is null)
         {
             LastError = "El enlace no es un enlace RackPulse válido.";

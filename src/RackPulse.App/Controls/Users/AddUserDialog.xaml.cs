@@ -3,9 +3,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.App.ViewModels.Users;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Users;
 
 namespace RackPulse.App.Controls.Users;
 
@@ -14,6 +16,9 @@ namespace RackPulse.App.Controls.Users;
 /// los permisos <see cref="Permission"/> por defecto y ajuste granular antes de guardar.
 /// No llama al servicio: el llamador lee <see cref="Result"/> y usa <c>InviteAsync</c> o
 /// <c>UpdateUserAsync</c>. El llamador fija <see cref="ContentDialog.XamlRoot"/> antes de <c>ShowAsync()</c>.
+/// P3 · ORC-225: modo invitación (constructor con <c>createInvitation</c>): email + rol (+ nombre sugerido), crea una
+/// invitación real que caduca a los 7 días y, sin cerrar el modal, muestra el enlace <c>rackpulse://invite?token=…</c>
+/// con «Copiar enlace» y «Abrir correo (mailto:)». El resultado queda en <see cref="CreatedInvitation"/>.
 /// </summary>
 public sealed partial class AddUserDialog : ContentDialog
 {
@@ -76,6 +81,145 @@ public sealed partial class AddUserDialog : ContentDialog
 
         UpdateCustomizedHint();
         Opened += (_, _) => NameBox.Focus(FocusState.Programmatic);
+    }
+
+    // =================================================================================================
+    // P3 · ORC-225: modo invitación
+    // =================================================================================================
+
+    private readonly Func<CreateInvitationRequest, Task<CommandResult<UserInvitationDto>>>? _createInvitation;
+
+    /// <summary>Crea el modal en modo «Invitar usuario» (invitación real con enlace y caducidad de 7 días).</summary>
+    /// <param name="roles">Roles con sus plantillas de permisos.</param>
+    /// <param name="themeScope">Elemento cuyo tema real hereda el modal (la página).</param>
+    /// <param name="createInvitation">Comando de alta (p. ej. <c>UsersViewModel.CreateInvitationAsync</c>).</param>
+    public AddUserDialog(
+        IReadOnlyList<RoleDto> roles,
+        FrameworkElement themeScope,
+        Func<CreateInvitationRequest, Task<CommandResult<UserInvitationDto>>> createInvitation)
+        : this(roles, null, themeScope)
+    {
+        _createInvitation = createInvitation ?? throw new ArgumentNullException(nameof(createInvitation));
+        Title = "Invitar usuario";
+        PrimaryButtonText = "Crear invitación";
+        SubtitleText.Text = "Introduce el correo y el rol. Se generará un enlace de invitación que caduca a los 7 días.";
+        NameBox.Header = "Nombre (opcional)";
+        NameBox.PlaceholderText = "El invitado podrá cambiarlo al aceptar";
+        ScopeSection.Visibility = Visibility.Collapsed;
+        PasswordSection.Visibility = Visibility.Collapsed;
+        PermissionsSection.Visibility = Visibility.Collapsed;
+        InviteInfoCard.Visibility = Visibility.Visible;
+        Opened += (_, _) => EmailBox.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Verdadero en modo invitación.</summary>
+    public bool IsInvitationMode => _createInvitation is not null;
+
+    /// <summary>Invitación creada (modo invitación), o nula si no se llegó a crear.</summary>
+    public UserInvitationDto? CreatedInvitation { get; private set; }
+
+    private async Task SubmitInvitationAsync(ContentDialogButtonClickEventArgs args)
+    {
+        // El modal no se cierra: tras crear la invitación muestra el enlace para copiarlo o enviarlo.
+        args.Cancel = true;
+        if (CreatedInvitation is not null || _createInvitation is null)
+        {
+            return;
+        }
+
+        var email = EmailBox.Text.Trim();
+        var name = NameBox.Text.Trim();
+        string? error = null;
+        if (email.Length < 3 || !email.Contains('@', StringComparison.Ordinal) || email.StartsWith('@') || email.EndsWith('@')
+            || email.Contains(' ', StringComparison.Ordinal))
+        {
+            error = "Introduce un email válido.";
+        }
+        else if (name.Length > 128)
+        {
+            error = "El nombre no puede superar 128 caracteres.";
+        }
+
+        if (error is not null)
+        {
+            ShowError(error);
+            return;
+        }
+
+        ErrorText.Visibility = Visibility.Collapsed;
+        IsPrimaryButtonEnabled = false;
+        var deferral = args.GetDeferral();
+        try
+        {
+            var request = new CreateInvitationRequest(email, SelectedRole, null, name.Length == 0 ? null : name);
+            var result = await _createInvitation(request).ConfigureAwait(true);
+            if (result.Succeeded && result.Value is { } created)
+            {
+                CreatedInvitation = created;
+                ShowInvitationResult(created);
+            }
+            else
+            {
+                ShowError(result.ErrorMessage ?? "No se pudo crear la invitación.");
+                IsPrimaryButtonEnabled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"AddUserDialog: error al crear la invitación: {ex}");
+            ShowError($"No se pudo crear la invitación: {ex.Message}");
+            IsPrimaryButtonEnabled = true;
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private void ShowInvitationResult(UserInvitationDto created)
+    {
+        FormPanel.Visibility = Visibility.Collapsed;
+        InviteResultPanel.Visibility = Visibility.Visible;
+        Title = "Invitación creada";
+        PrimaryButtonText = string.Empty; // oculta el botón principal
+        CloseButtonText = "Cerrar";
+        DefaultButton = ContentDialogButton.Close;
+        InviteResultInfoBar.Message = $"{created.Email} recibirá el rol {PermissionCatalog.RoleLabel(created.Role)}. Envíale el enlace para que cree su cuenta.";
+        InviteLinkBox.Text = created.Link;
+        InviteExpiresText.Text = $"Caduca el {created.ExpiresAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} (7 días). Si caduca, reenvíala desde «Invitaciones».";
+    }
+
+    private void OnCopyInviteLinkClick(object sender, RoutedEventArgs e)
+    {
+        if (CreatedInvitation is not { } created)
+        {
+            return;
+        }
+
+        if (InvitationLinkActions.TryCopy(created.Link, out var error))
+        {
+            CopyInviteLinkIcon.Glyph = ""; // marca de verificación
+            CopyInviteLinkText.Text = "Enlace copiado";
+            ErrorText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            ShowError(error);
+        }
+    }
+
+    private async void OnOpenMailClick(object sender, RoutedEventArgs e)
+    {
+        if (CreatedInvitation is { } created && !await InvitationLinkActions.OpenMailAsync(created).ConfigureAwait(true))
+        {
+            ShowError("No se pudo abrir el cliente de correo. Copia el enlace y envíalo manualmente.");
+        }
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorText.Visibility = Visibility.Visible;
     }
 
     /// <summary>Usuario resultante tras pulsar el botón principal, o nulo si se canceló.</summary>
@@ -147,8 +291,14 @@ public sealed partial class AddUserDialog : ContentDialog
 
     private void OnPermissionClick(object sender, RoutedEventArgs e) => UpdateCustomizedHint();
 
-    private void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
+        if (IsInvitationMode)
+        {
+            await SubmitInvitationAsync(args).ConfigureAwait(true);
+            return;
+        }
+
         var name = NameBox.Text.Trim();
         var email = EmailBox.Text.Trim();
         string? error = null;

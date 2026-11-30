@@ -188,7 +188,11 @@ public interface IUserInvitationService
     /// <returns>Invitaciones.</returns>
     Task<IReadOnlyList<UserInvitationDto>> GetInvitationsAsync(InvitationStatus? status = null, CancellationToken ct = default);
 
-    /// <summary>Crea una invitación (token nuevo, caduca a los 7 días). Si ya hay una pendiente para el correo → <see cref="CommandErrorCode.Conflict"/>.</summary>
+    /// <summary>
+    /// Crea una invitación (token nuevo, caduca a los 7 días). Si ya hay una invitación abierta (pendiente o caducada) para
+    /// el correo, se revoca y se emite una nueva; si ya existe un usuario activo con ese correo →
+    /// <see cref="CommandErrorCode.Conflict"/>.
+    /// </summary>
     /// <param name="request">Datos.</param>
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>La invitación.</returns>

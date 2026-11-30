@@ -179,6 +179,46 @@ public static class ProtocolRegistration
         return ExtractDeepLinkFromArgs(tokens);
     }
 
+    /// <summary>
+    /// P3 · ORC-225: token del primer argumento <c>rackpulse://invite?token=…</c> (no es un enlace con GUID, así que
+    /// <see cref="ExtractDeepLinkFromArgs(IEnumerable{string?}?)"/> no lo reconoce). Nunca lanza.
+    /// </summary>
+    /// <param name="args">Argumentos.</param>
+    /// <returns>El token, o nulo.</returns>
+    public static string? ExtractInvitationTokenFromArgs(IEnumerable<string?>? args)
+    {
+        if (args is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            foreach (var raw in args)
+            {
+                var candidate = raw?.Trim().Trim('"').Trim();
+                if (RackPulse.Contracts.Users.InvitationLinks.TryParseToken(candidate, out var token))
+                {
+                    return token;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"ProtocolRegistration.ExtractInvitationTokenFromArgs: {ex.Message}");
+        }
+
+        return null;
+    }
+
+    /// <summary>Variante de <see cref="ExtractInvitationTokenFromArgs"/> para <c>LaunchActivatedEventArgs.Arguments</c>.</summary>
+    /// <param name="arguments">Línea de argumentos.</param>
+    /// <returns>El token, o nulo.</returns>
+    public static string? ExtractInvitationTokenFromCommandLine(string? arguments)
+        => string.IsNullOrWhiteSpace(arguments)
+            ? null
+            : ExtractInvitationTokenFromArgs(arguments.Split(new[] { ' ', '\t', '"' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
     /// <summary>Valor de <c>shell\open\command</c>: <c>"&lt;exe&gt;" "%1"</c>.</summary>
     /// <param name="exePath">Ruta del ejecutable.</param>
     /// <returns>Comando.</returns>

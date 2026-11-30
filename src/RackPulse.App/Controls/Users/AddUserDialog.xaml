@@ -21,6 +21,7 @@
     <!-- Modal invitar / editar usuario (D27 / L27). ORC-191. -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
         <StackPanel Width="500" Spacing="16">
+            <StackPanel x:Name="FormPanel" Spacing="16">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
@@ -43,7 +44,7 @@
                 SelectionChanged="OnRoleChanged" />
 
             <!-- P1 · ORC-210: ámbito estructurado (ScopeLevel + ScopeResourceId) con permisos en cascada. -->
-            <StackPanel Spacing="8">
+            <StackPanel x:Name="ScopeSection" Spacing="8">
                 <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Ámbito (alcance)" />
                 <TextBlock
                     Style="{StaticResource RpCaptionTextStyle}"
@@ -87,7 +88,7 @@
             </StackPanel>
 
             <!-- P1 · ORC-210: contraseña local (ICurrentUserService.SetPasswordAsync). -->
-            <StackPanel Spacing="8">
+            <StackPanel x:Name="PasswordSection" Spacing="8">
                 <TextBlock x:Name="PasswordTitle" Style="{StaticResource RpSubtitleTextStyle}" Text="Contraseña" />
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
@@ -105,7 +106,7 @@
                     Text="Mínimo 4 caracteres. Déjala vacía para conservar la contraseña actual." />
             </StackPanel>
 
-            <StackPanel Spacing="8">
+            <StackPanel x:Name="PermissionsSection" Spacing="8">
                 <Grid>
                     <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Permisos granulares" />
                     <TextBlock
@@ -137,6 +138,71 @@
                         <CheckBox x:Name="ImportExportCheck" Grid.Row="3" Content="Importar / exportar JSON" Click="OnPermissionClick" />
                     </Grid>
                 </Border>
+            </StackPanel>
+
+            <!-- P3 · ORC-225: modo invitación — nota de caducidad y organización. -->
+            <Border
+                x:Name="InviteInfoCard"
+                Style="{StaticResource RpCardStyle}"
+                Background="{ThemeResource RpElevatedBrush}"
+                Padding="12"
+                Visibility="Collapsed">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE823;" FontSize="16" VerticalAlignment="Top" Foreground="{ThemeResource RpAccentBrush}" />
+                    <TextBlock
+                        x:Name="InviteInfoText"
+                        Grid.Column="1"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        FontSize="12"
+                        TextWrapping="Wrap"
+                        Text="Se generará un enlace seguro rackpulse://invite?token=… que caduca a los 7 días. El invitado elegirá su nombre y contraseña al aceptarlo; recibirá los permisos por defecto del rol." />
+                </Grid>
+            </Border>
+            </StackPanel>
+
+            <!-- P3 · ORC-225: resultado de la invitación (enlace generado + copiar / correo). -->
+            <StackPanel x:Name="InviteResultPanel" Spacing="12" Visibility="Collapsed">
+                <InfoBar
+                    x:Name="InviteResultInfoBar"
+                    IsOpen="True"
+                    IsClosable="False"
+                    Severity="Success"
+                    Title="Invitación creada" />
+                <TextBox
+                    x:Name="InviteLinkBox"
+                    Header="Enlace de invitación"
+                    IsReadOnly="True"
+                    TextWrapping="Wrap"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    AutomationProperties.Name="Enlace de invitación" />
+                <TextBlock
+                    x:Name="InviteExpiresText"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="CopyInviteLinkButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="OnCopyInviteLinkClick" AutomationProperties.Name="Copiar enlace">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon x:Name="CopyInviteLinkIcon" Glyph="&#xE8C8;" FontSize="13" />
+                            <TextBlock x:Name="CopyInviteLinkText" Text="Copiar enlace" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource RpSubtleButtonStyle}" Click="OnOpenMailClick" AutomationProperties.Name="Abrir correo">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE715;" FontSize="13" />
+                            <TextBlock Text="Abrir correo (mailto:)" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Text="Puedes volver a copiar el enlace o reenviarlo (renovando la caducidad) desde la pestaña «Invitaciones»." />
             </StackPanel>
 
             <TextBlock

@@ -164,14 +164,38 @@ public partial class App : Application
         _ = Task.Run(() => ProtocolRegistration.EnsureRegistered());
 
         RackPulse.Contracts.Navigation.RackPulseDeepLink? link = null;
+        string? inviteToken = null;
         try
         {
+            // P3 · ORC-225: rackpulse://invite?token=… abre el diálogo de aceptación (necesita XamlRoot: se abre cuando
+            // la ventana ha cargado, desde aquí o desde ShellPage.Loaded).
+            inviteToken = ProtocolRegistration.ExtractInvitationTokenFromCommandLine(args?.Arguments)
+                ?? ProtocolRegistration.ExtractInvitationTokenFromArgs(Environment.GetCommandLineArgs());
+
             link = ProtocolRegistration.ExtractDeepLinkFromCommandLine(args?.Arguments)
                 ?? ProtocolRegistration.ExtractDeepLinkFromArgs(Environment.GetCommandLineArgs());
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"App: no se pudo leer el enlace de arranque: {ex.Message}");
+        }
+
+        if (inviteToken is not null && _window is not null)
+        {
+            var inviteRouter = Services.GetRequiredService<DeepLinkRouter>();
+            inviteRouter.QueueInvitation(inviteToken);
+            _window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+            {
+                try
+                {
+                    await inviteRouter.TryOpenPendingInvitationAsync();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"App: invitación de arranque no abierta: {ex.Message}");
+                }
+            });
+            return;
         }
 
         if (link is null || _window is null)

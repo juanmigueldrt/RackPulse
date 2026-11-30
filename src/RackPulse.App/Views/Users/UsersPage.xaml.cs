@@ -11,6 +11,7 @@ using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Security;
+using RackPulse.Contracts.Users;
 
 namespace RackPulse.App.Views.Users;
 
@@ -20,6 +21,10 @@ namespace RackPulse.App.Views.Users;
 /// edita el ámbito estructurado y la contraseña de cada usuario, y deshabilita alta/edición/baja si el usuario actual no
 /// tiene <see cref="Permission.ManageUsers"/>. Las escrituras pasan por <see cref="IUserCommandService"/> (permisos en
 /// cascada, protección de propietarios y del propio usuario) cuando está registrado.
+/// P3 · ORC-225: pestañas «Usuarios» / «Invitaciones» (<see cref="InvitationsPanel"/>), «Invitar usuario»
+/// (<see cref="AddUserDialog"/> en modo invitación, enlace <c>rackpulse://invite?token=…</c> con caducidad de 7 días) y
+/// «Aceptar invitación…» (<see cref="AcceptInvitationDialog"/>). Si se navega con un enlace o token de invitación como
+/// parámetro (<c>string</c> con el enlace completo), abre directamente <see cref="AcceptInvitationDialog"/>.
 /// </summary>
 public sealed partial class UsersPage : Page
 {
@@ -48,9 +53,15 @@ public sealed partial class UsersPage : Page
         if (_permissions is not null)
         {
             _permissions.Register(AddUserButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, ManageUsersAction);
+            _permissions.Register(InviteUserButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "invitar usuarios");
             _permissions.Changed -= OnSessionChanged;
             _permissions.Changed += OnSessionChanged;
         }
+
+        InvitationsPanelControl.Attach(ViewModel);
+        var hasInvitations = ViewModel.HasInvitationService;
+        InviteUserButton.Visibility = hasInvitations ? Visibility.Visible : Visibility.Collapsed;
+        AcceptInvitationButton.Visibility = hasInvitations ? Visibility.Visible : Visibility.Collapsed;
 
         RenderSession();
         await RefreshPermissionsAsync();
@@ -62,6 +73,14 @@ public sealed partial class UsersPage : Page
         {
             System.Diagnostics.Debug.WriteLine($"UsersPage: error al cargar usuarios: {ex}");
             ShowError($"No se pudieron cargar los usuarios: {ex.Message}");
+        }
+
+        await LoadInvitationsSafeAsync();
+
+        // P3 · ORC-225: navegación con enlace/token de invitación → aceptar directamente.
+        if (e.Parameter is string link && InvitationLinks.TryParseToken(link, out var token))
+        {
+            await OpenAcceptInvitationAsync(token);
         }
     }
 
@@ -178,6 +197,7 @@ public sealed partial class UsersPage : Page
             await _permissions.RefreshAsync();
         }
 
+        ViewModel.CanManageInvitations = _canManageUsers;
         PermissionInfoBar.IsOpen = !_canManageUsers;
         if (!_canManageUsers)
         {
@@ -215,6 +235,124 @@ public sealed partial class UsersPage : Page
         {
             toggle.IsEnabled = _canManageUsers;
             ToolTipService.SetToolTip(toggle, denied ?? (toggle.Tag is UserRowItem item ? item.ToggleActiveLabel : null));
+        }
+    }
+
+    // =================================================================================================
+    // P3 · ORC-225: invitaciones (pestaña, «Invitar usuario» y «Aceptar invitación…»)
+    // =================================================================================================
+
+    private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+        => ShowTab(ReferenceEquals(sender.SelectedItem, InvitationsTab));
+
+    private async void ShowTab(bool invitations)
+    {
+        UsersTabPanel.Visibility = invitations ? Visibility.Collapsed : Visibility.Visible;
+        InvitationsPanelControl.Visibility = invitations ? Visibility.Visible : Visibility.Collapsed;
+        if (invitations)
+        {
+            // Recalcula «Caducada» al entrar en la pestaña.
+            await LoadInvitationsSafeAsync();
+        }
+    }
+
+    /// <summary>Selecciona la pestaña «Invitaciones».</summary>
+    internal void SelectInvitationsTab()
+    {
+        if (!ReferenceEquals(Tabs.SelectedItem, InvitationsTab))
+        {
+            Tabs.SelectedItem = InvitationsTab; // dispara Tabs_SelectionChanged
+        }
+    }
+
+    private async Task LoadInvitationsSafeAsync()
+    {
+        if (await ViewModel.LoadInvitationsAsync() is { } error)
+        {
+            InvitationsPanelControl.ShowFeedback(error, InfoBarSeverity.Error, "No se pudieron cargar las invitaciones");
+        }
+    }
+
+    private async void InviteUser_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_canManageUsers)
+        {
+            ShowError(PermissionUiHelper.DeniedReason(_session?.CurrentUser, Permission.ManageUsers, "invitar usuarios"));
+            return;
+        }
+
+        if (!ViewModel.HasInvitationService)
+        {
+            ShowError("Las invitaciones solo están disponibles con la base de datos local.");
+            return;
+        }
+
+        if (_dialogOpen || XamlRoot is null)
+        {
+            return;
+        }
+
+        _dialogOpen = true;
+        UserInvitationDto? created = null;
+        try
+        {
+            var dialog = new AddUserDialog(ViewModel.RoleTemplates, this, ViewModel.CreateInvitationAsync) { XamlRoot = XamlRoot };
+            await dialog.ShowAsync();
+            created = dialog.CreatedInvitation;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"UsersPage: error en el modal de invitación: {ex}");
+            ShowError($"No se pudo crear la invitación: {ex.Message}");
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (created is not null)
+        {
+            ErrorInfoBar.IsOpen = false;
+            SelectInvitationsTab();
+        }
+    }
+
+    private async void AcceptInvitation_Click(object sender, RoutedEventArgs e) => await OpenAcceptInvitationAsync(null);
+
+    /// <summary>
+    /// Abre <see cref="AcceptInvitationDialog"/> (vacío para pegar el enlace, o con <paramref name="token"/>) y, si se crea
+    /// la cuenta, recarga usuarios e invitaciones.
+    /// </summary>
+    /// <param name="token">Token o enlace <c>rackpulse://invite?token=…</c>, o nulo.</param>
+    /// <returns>Tarea de la operación.</returns>
+    internal async Task OpenAcceptInvitationAsync(string? token)
+    {
+        if (_dialogOpen || !ViewModel.HasInvitationService)
+        {
+            return;
+        }
+
+        _dialogOpen = true;
+        AcceptInvitationDialog? dialog;
+        try
+        {
+            dialog = await AcceptInvitationDialog.ShowForAsync(this, token);
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+
+        if (dialog?.Result is { } accepted)
+        {
+            ErrorInfoBar.IsOpen = false;
+            ViewModel.StatusMessage = $"{accepted.User.Name} ({accepted.User.Email}) aceptó la invitación"
+                + (accepted.CreatedNewUser ? " y su cuenta se creó." : " y su cuenta se reactivó.")
+                + (dialog.SignedIn ? " Sesión iniciada con la nueva cuenta." : string.Empty);
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+            await LoadInvitationsSafeAsync();
+            RenderSession();
+            await RefreshPermissionsAsync();
         }
     }
 

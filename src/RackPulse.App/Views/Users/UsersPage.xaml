@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:RackPulse.App.ViewModels.Users"
+    xmlns:users="using:RackPulse.App.Controls.Users"
     Background="{ThemeResource RpCanvasBrush}">
 
     <!-- Usuarios y permisos (D26 / L26). ORC-191. -->
@@ -237,6 +238,53 @@
                 IsOpen="False"
                 Title="No se pudo completar la operación" />
 
+            <!-- P3 · ORC-225: pestañas Usuarios / Invitaciones y acciones de invitación. -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+                    <SelectorBarItem x:Name="UsersTab" Text="Usuarios" IsSelected="True" />
+                    <SelectorBarItem x:Name="InvitationsTab" Text="{x:Bind ViewModel.InvitationsTabText, Mode=OneWay}" />
+                </SelectorBar>
+                <Button
+                    x:Name="AcceptInvitationButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Click="AcceptInvitation_Click"
+                    ToolTipService.ToolTip="Pegar un enlace rackpulse://invite?token=… y crear la cuenta"
+                    AutomationProperties.Name="Aceptar invitación">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8FB;" FontSize="13" />
+                        <TextBlock Text="Aceptar invitación…" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="InviteUserButton"
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
+                    Click="InviteUser_Click"
+                    ToolTipService.ToolTip="Crear una invitación por email con enlace que caduca a los 7 días"
+                    AutomationProperties.Name="Invitar usuario">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE715;" FontSize="13" />
+                        <TextBlock Text="Invitar usuario" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <InfoBar
+                IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+                Severity="Success"
+                IsClosable="False"
+                Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+
+            <!-- ===== Pestaña Usuarios ===== -->
+            <StackPanel x:Name="UsersTabPanel" Spacing="16">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="320" />
@@ -274,12 +322,6 @@
                     </StackPanel>
                 </Button>
             </Grid>
-
-            <InfoBar
-                IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
-                Severity="Success"
-                IsClosable="False"
-                Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
 
             <!-- Tabla de usuarios -->
             <Border Style="{StaticResource RpCardStyle}" Padding="0">
@@ -357,6 +399,10 @@
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Roles}" ItemTemplate="{StaticResource RoleRowTemplate}" />
                 </StackPanel>
             </Border>
+            </StackPanel>
+
+            <!-- ===== Pestaña Invitaciones (P3 · ORC-225) ===== -->
+            <users:InvitationsPanel x:Name="InvitationsPanelControl" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
 </Page>

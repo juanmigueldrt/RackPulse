@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.AcceptInvitationDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Style="{StaticResource DefaultContentDialogStyle}"
+    Title="Aceptar invitación"
+    PrimaryButtonText="Crear cuenta"
+    CloseButtonText="Cancelar"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="False"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource RpSurfaceBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
+    </ContentDialog.Resources>
+
+    <!-- P3 · ORC-225: aceptar una invitación recibida por rackpulse://invite?token=… -->
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="480" Spacing="16">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                TextWrapping="Wrap"
+                Text="Crea tu cuenta de RackPulse a partir del enlace de invitación que te han enviado." />
+
+            <!-- Enlace o token (visible si se abre a mano o si el enlace recibido no vale). -->
+            <StackPanel x:Name="TokenSection" Spacing="8" Visibility="Collapsed">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="TokenBox"
+                        Header="Enlace o código de invitación"
+                        PlaceholderText="rackpulse://invite?token=…"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        TextWrapping="Wrap"
+                        KeyDown="OnTokenBoxKeyDown"
+                        AutomationProperties.Name="Enlace o código de invitación" />
+                    <Button
+                        x:Name="CheckTokenButton"
+                        Grid.Column="1"
+                        VerticalAlignment="Bottom"
+                        Style="{StaticResource RpSubtleButtonStyle}"
+                        Click="OnCheckTokenClick"
+                        Content="Comprobar"
+                        AutomationProperties.Name="Comprobar invitación" />
+                </Grid>
+            </StackPanel>
+
+            <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+                <ProgressRing x:Name="LoadingRing" Width="18" Height="18" IsActive="False" />
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" VerticalAlignment="Center" Text="Comprobando la invitación…" />
+            </StackPanel>
+
+            <InfoBar
+                x:Name="StatusInfoBar"
+                IsOpen="False"
+                IsClosable="False"
+                Severity="Error" />
+
+            <!-- Datos de la invitación válida. -->
+            <Border
+                x:Name="DetailsCard"
+                Style="{StaticResource RpCardStyle}"
+                Background="{ThemeResource RpElevatedBrush}"
+                Padding="14,12"
+                Visibility="Collapsed">
+                <Grid ColumnSpacing="12" RowSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Email" />
+                    <TextBlock x:Name="EmailText" Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Style="{StaticResource RpCaptionTextStyle}" Text="Rol" />
+                    <TextBlock x:Name="RoleText" Grid.Row="1" Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="2" Style="{StaticResource RpCaptionTextStyle}" Text="Organización" />
+                    <TextBlock x:Name="OrganizationText" Grid.Row="2" Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="3" Style="{StaticResource RpCaptionTextStyle}" Text="Caduca" />
+                    <TextBlock x:Name="ExpiresText" Grid.Row="3" Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Style="{StaticResource RpCaptionTextStyle}" Text="Invitado por" />
+                    <TextBlock x:Name="InvitedByText" Grid.Row="4" Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+
+            <!-- Datos de la cuenta. -->
+            <StackPanel x:Name="FormSection" Spacing="12" Visibility="Collapsed">
+                <TextBox x:Name="NameBox" Header="Nombre completo *" PlaceholderText="p. ej. Laura Gómez" MaxLength="128" AutomationProperties.Name="Nombre completo" />
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <PasswordBox x:Name="NewPasswordBox" Header="Contraseña *" AutomationProperties.Name="Contraseña" />
+                    <PasswordBox x:Name="ConfirmPasswordBox" Grid.Column="1" Header="Confirmar contraseña *" AutomationProperties.Name="Confirmar contraseña" />
+                </Grid>
+                <TextBlock
+                    x:Name="PasswordHelpText"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    FontSize="12"
+                    TextWrapping="Wrap"
+                    Text="Mínimo 4 caracteres." />
+                <CheckBox x:Name="SignInCheck" IsChecked="True" Content="Iniciar sesión con la nueva cuenta al terminar" />
+            </StackPanel>
+
+            <!-- Confirmación. -->
+            <InfoBar
+                x:Name="SuccessInfoBar"
+                IsOpen="False"
+                IsClosable="False"
+                Severity="Success"
+                Title="Cuenta creada" />
+
+            <TextBlock
+                x:Name="ErrorText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="12"
+                Foreground="{ThemeResource RpLinkDownBrush}"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

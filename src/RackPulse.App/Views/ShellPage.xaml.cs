@@ -50,6 +50,14 @@ public sealed partial class ShellPage : Page
         {
             _ = router.TryNavigatePendingAsync();
         }
+
+        // P3 · ORC-225: invitación rackpulse://invite?token=… recibida en el arranque (nunca en AutoVerify: allí no se
+        // enrutan enlaces ni se abren modales).
+        if (!RackPulse.App.Diagnostics.AutoVerifyRunner.IsRequested
+            && App.Services.GetService<DeepLinkRouter>() is { PendingInvitationToken: not null } inviteRouter)
+        {
+            _ = inviteRouter.TryOpenPendingInvitationAsync(this);
+        }
     }
 
     private void ShellPage_Unloaded(object sender, RoutedEventArgs e)

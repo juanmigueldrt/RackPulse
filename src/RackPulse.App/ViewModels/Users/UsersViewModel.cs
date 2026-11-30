@@ -4,7 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Users;
 
 namespace RackPulse.App.ViewModels.Users;
 
@@ -140,6 +142,93 @@ public sealed class UserRowItem
     public string ToggleActiveGlyph => User.Active ? "" : "";
 }
 
+/// <summary>Fila de la lista de invitaciones (P3 · ORC-225).</summary>
+public sealed class InvitationRowItem
+{
+    public InvitationRowItem(UserInvitationDto invitation, DateTimeOffset nowUtc, bool canManage)
+    {
+        Invitation = invitation;
+        RoleText = PermissionCatalog.RoleLabel(invitation.Role);
+        StatusText = StatusLabel(invitation.Status);
+        ExpiresText = invitation.ExpiresAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture);
+        RemainingText = RemainingLabel(invitation, nowUtc);
+        ResentText = invitation.ResentCount switch
+        {
+            0 => "No reenviada",
+            1 => "1 vez",
+            var n => $"{n} veces",
+        };
+        LastSentText = $"Último envío: {invitation.LastSentAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.CurrentCulture)}";
+        InvitedByText = string.IsNullOrWhiteSpace(invitation.InvitedByEmail) ? "Invitado por: sistema" : $"Invitado por: {invitation.InvitedByEmail}";
+        var open = invitation.Status is InvitationStatus.Pending or InvitationStatus.Expired;
+        CanCopy = canManage && invitation.Status == InvitationStatus.Pending;
+        CanResend = canManage && open;
+        CanRevoke = canManage && open;
+        CopyTip = invitation.Status == InvitationStatus.Pending
+            ? "Copiar enlace de invitación"
+            : "Solo se puede copiar el enlace de una invitación pendiente (reenvíala si caducó)";
+        ResendTip = open
+            ? "Reenviar: renueva la caducidad a 7 días y genera un enlace nuevo"
+            : "No se puede reenviar una invitación aceptada o revocada";
+        RevokeTip = open ? "Revocar invitación: el enlace deja de funcionar" : "La invitación ya está cerrada";
+    }
+
+    public UserInvitationDto Invitation { get; }
+    public string Email => Invitation.Email;
+    public string Link => Invitation.Link;
+    public string RoleText { get; }
+    public string StatusText { get; }
+    public bool IsPending => Invitation.Status == InvitationStatus.Pending;
+    public bool IsExpired => Invitation.Status == InvitationStatus.Expired;
+    public bool IsAccepted => Invitation.Status == InvitationStatus.Accepted;
+    public bool IsRevoked => Invitation.Status == InvitationStatus.Revoked;
+    public string ExpiresText { get; }
+    public string RemainingText { get; }
+    public string ResentText { get; }
+    public string LastSentText { get; }
+    public string InvitedByText { get; }
+    public bool CanCopy { get; }
+    public bool CanResend { get; }
+    public bool CanRevoke { get; }
+    public string CopyTip { get; }
+    public string ResendTip { get; }
+    public string RevokeTip { get; }
+
+    public static string StatusLabel(InvitationStatus status) => status switch
+    {
+        InvitationStatus.Pending => "Pendiente",
+        InvitationStatus.Expired => "Caducada",
+        InvitationStatus.Accepted => "Aceptada",
+        InvitationStatus.Revoked => "Revocada",
+        _ => status.ToString(),
+    };
+
+    /// <summary>Días restantes o tiempo desde la caducidad / cierre.</summary>
+    public static string RemainingLabel(UserInvitationDto invitation, DateTimeOffset nowUtc)
+    {
+        switch (invitation.Status)
+        {
+            case InvitationStatus.Accepted:
+                return invitation.AcceptedAtUtc is { } a ? $"Aceptada el {a.ToLocalTime():dd/MM/yyyy}" : "Aceptada";
+            case InvitationStatus.Revoked:
+                return invitation.RevokedAtUtc is { } r ? $"Revocada el {r.ToLocalTime():dd/MM/yyyy}" : "Revocada";
+            case InvitationStatus.Expired:
+                var ago = (int)Math.Floor((nowUtc - invitation.ExpiresAtUtc).TotalDays);
+                return ago <= 0 ? "Caducó hoy" : ago == 1 ? "Caducó hace 1 día" : $"Caducó hace {ago} días";
+            default:
+                var left = invitation.ExpiresAtUtc - nowUtc;
+                if (left.TotalHours < 24)
+                {
+                    var hours = Math.Max(1, (int)Math.Ceiling(left.TotalHours));
+                    return hours == 1 ? "Queda menos de 1 hora" : $"Quedan {hours} horas";
+                }
+
+                var days = (int)Math.Ceiling(left.TotalDays);
+                return days == 1 ? "Queda 1 día" : $"Quedan {days} días";
+        }
+    }
+}
+
 /// <summary>Usuarios, roles y permisos granulares (D26 / L26).</summary>
 public sealed partial class UsersViewModel : ObservableObject
 {
@@ -147,9 +236,31 @@ public sealed partial class UsersViewModel : ObservableObject
     public static readonly IReadOnlyList<string> RoleFilters =
         new[] { "Todos los roles" }.Concat(PermissionCatalog.Roles.Select(PermissionCatalog.RoleLabel)).ToList();
 
+    /// <summary>Opciones del filtro de estado de invitaciones; el índice 0 es «Todas».</summary>
+    public static readonly IReadOnlyList<(InvitationStatus? Status, string Label)> InvitationFilters = new (InvitationStatus?, string)[]
+    {
+        (null, "Todas las invitaciones"),
+        (InvitationStatus.Pending, "Pendientes"),
+        (InvitationStatus.Expired, "Caducadas"),
+        (InvitationStatus.Accepted, "Aceptadas"),
+        (InvitationStatus.Revoked, "Revocadas"),
+    };
+
     private readonly IUserDirectoryService _directory;
+    private readonly IUserInvitationService? _invitations;
     private readonly List<UserDto> _all = new();
+    private readonly List<UserInvitationDto> _allInvitations = new();
     private int _loadVersion;
+    private int _invitationLoadVersion;
+
+    [ObservableProperty]
+    private bool _isLoadingInvitations;
+
+    [ObservableProperty]
+    private int _invitationFilterIndex;
+
+    [ObservableProperty]
+    private bool _canManageInvitations = true;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -163,9 +274,157 @@ public sealed partial class UsersViewModel : ObservableObject
     [ObservableProperty]
     private string _statusMessage = string.Empty;
 
-    public UsersViewModel(IUserDirectoryService directory)
+    /// <param name="directory">Directorio de usuarios.</param>
+    /// <param name="invitations">Invitaciones reales (P3 · ORC-225), o nulo si no hay servicio registrado.</param>
+    public UsersViewModel(IUserDirectoryService directory, IUserInvitationService? invitations = null)
     {
         _directory = directory;
+        _invitations = invitations;
+    }
+
+    // =================================================================================================
+    // P3 · ORC-225: invitaciones
+    // =================================================================================================
+
+    /// <summary>Invitaciones visibles (según el filtro de estado).</summary>
+    public ObservableCollection<InvitationRowItem> Invitations { get; } = new();
+
+    /// <summary>Hay servicio de invitaciones (SQLite).</summary>
+    public bool HasInvitationService => _invitations is not null;
+
+    /// <summary>Opciones del combo de filtro por estado.</summary>
+    public IReadOnlyList<string> InvitationFilterOptions { get; } = InvitationFilters.Select(f => f.Label).ToList();
+
+    /// <summary>Invitaciones pendientes (vigentes) en total.</summary>
+    public int PendingInvitationCount => _allInvitations.Count(i => i.Status == InvitationStatus.Pending);
+
+    /// <summary>Texto de la pestaña «Invitaciones» con el número de pendientes.</summary>
+    public string InvitationsTabText => PendingInvitationCount > 0 ? $"Invitaciones ({PendingInvitationCount})" : "Invitaciones";
+
+    public string InvitationsFooterText => $"{Invitations.Count} de {_allInvitations.Count} invitaciones · {PendingInvitationCount} pendientes";
+
+    public bool IsInvitationsEmpty => !IsLoadingInvitations && Invitations.Count == 0;
+
+    public string InvitationsEmptyText => _allInvitations.Count == 0
+        ? "Todavía no hay invitaciones. Usa «Invitar usuario» para enviar la primera."
+        : "No hay invitaciones con este estado.";
+
+    partial void OnInvitationFilterIndexChanged(int value) => ApplyInvitationFilter();
+
+    partial void OnCanManageInvitationsChanged(bool value) => ApplyInvitationFilter();
+
+    partial void OnIsLoadingInvitationsChanged(bool value) => OnPropertyChanged(nameof(IsInvitationsEmpty));
+
+    /// <summary>Recarga las invitaciones (no lanza: devuelve el mensaje de error, o nulo).</summary>
+    public async Task<string?> LoadInvitationsAsync()
+    {
+        if (_invitations is null)
+        {
+            return null;
+        }
+
+        var version = ++_invitationLoadVersion;
+        IsLoadingInvitations = true;
+        try
+        {
+            var list = await _invitations.GetInvitationsAsync().ConfigureAwait(true);
+            if (version != _invitationLoadVersion)
+            {
+                return null;
+            }
+
+            _allInvitations.Clear();
+            _allInvitations.AddRange(list);
+            ApplyInvitationFilter();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"UsersViewModel: error al cargar invitaciones: {ex}");
+            return $"No se pudieron cargar las invitaciones: {ex.Message}";
+        }
+        finally
+        {
+            if (version == _invitationLoadVersion)
+            {
+                IsLoadingInvitations = false;
+            }
+        }
+    }
+
+    /// <summary>Crea una invitación real (caduca a los 7 días) y recarga la lista.</summary>
+    public async Task<CommandResult<UserInvitationDto>> CreateInvitationAsync(CreateInvitationRequest request)
+    {
+        if (_invitations is null)
+        {
+            return CommandResult<UserInvitationDto>.Fail(CommandErrorCode.Unexpected, "Las invitaciones no están disponibles con los datos simulados.");
+        }
+
+        var result = await _invitations.CreateInvitationAsync(request).ConfigureAwait(true);
+        if (result.Succeeded && result.Value is { } created)
+        {
+            StatusMessage = $"Invitación enviada a {created.Email}; caduca el {created.ExpiresAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}.";
+            await LoadInvitationsAsync().ConfigureAwait(true);
+        }
+
+        return result;
+    }
+
+    /// <summary>Reenvía (renueva +7 días y rota el enlace) y recarga la lista.</summary>
+    public async Task<CommandResult<UserInvitationDto>> ResendInvitationAsync(UserInvitationId id)
+    {
+        if (_invitations is null)
+        {
+            return CommandResult<UserInvitationDto>.Fail(CommandErrorCode.Unexpected, "Las invitaciones no están disponibles.");
+        }
+
+        var result = await _invitations.ResendInvitationAsync(id).ConfigureAwait(true);
+        if (result.Succeeded)
+        {
+            await LoadInvitationsAsync().ConfigureAwait(true);
+        }
+
+        return result;
+    }
+
+    /// <summary>Revoca una invitación y recarga la lista.</summary>
+    public async Task<CommandResult> RevokeInvitationAsync(UserInvitationId id)
+    {
+        if (_invitations is null)
+        {
+            return CommandResult.Fail(CommandErrorCode.Unexpected, "Las invitaciones no están disponibles.");
+        }
+
+        var result = await _invitations.RevokeInvitationAsync(id).ConfigureAwait(true);
+        if (result.Succeeded)
+        {
+            await LoadInvitationsAsync().ConfigureAwait(true);
+        }
+
+        return result;
+    }
+
+    private void ApplyInvitationFilter()
+    {
+        var index = InvitationFilterIndex;
+        var status = index > 0 && index < InvitationFilters.Count ? InvitationFilters[index].Status : null;
+        var now = DateTimeOffset.UtcNow;
+        Invitations.Clear();
+        foreach (var invitation in _allInvitations)
+        {
+            if (status is { } s && invitation.Status != s)
+            {
+                continue;
+            }
+
+            Invitations.Add(new InvitationRowItem(invitation, now, CanManageInvitations));
+        }
+
+        OnPropertyChanged(nameof(InvitationsFooterText));
+        OnPropertyChanged(nameof(IsInvitationsEmpty));
+        OnPropertyChanged(nameof(InvitationsEmptyText));
+        OnPropertyChanged(nameof(PendingInvitationCount));
+        OnPropertyChanged(nameof(InvitationsTabText));
     }
 
     public ObservableCollection<UserRowItem> Users { get; } = new();
