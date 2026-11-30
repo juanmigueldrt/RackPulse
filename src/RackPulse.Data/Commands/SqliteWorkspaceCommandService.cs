@@ -441,6 +441,10 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == rackId.Value, token).ConfigureAwait(false);
                 if (rack is null) return CommandResult.NotFound("El rack no existe.", rackId.Value);
                 if (rack.FloorId is null) return CommandResult.Ok();
+                // P3 · ORC-229: suelto, el rack conserva la organización del sitio en el que estaba (si no, caería en la por defecto).
+                var floorOrganization = await db.Floors.Where(f => f.Id == rack.FloorId).Select(f => (Guid?)f.Site!.OrganizationId)
+                    .FirstOrDefaultAsync(token).ConfigureAwait(false);
+                rack.OrganizationId = floorOrganization ?? rack.OrganizationId;
                 rack.FloorId = null;
                 rack.RoomId = null;
                 rack.PlanX = rack.PlanY = null;

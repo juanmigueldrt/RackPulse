@@ -4,11 +4,13 @@ using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Naming;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Naming;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -34,6 +36,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     private readonly ITraceabilityGraphService _graph;
     private readonly PermissionGate _gate;
     private readonly INamingSchemeService? _naming;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -42,15 +45,18 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual (arranque de la sesión por defecto).</param>
     /// <param name="naming">Esquema de nombres configurable (P3 · ORC-224); nulo = prefijos por defecto (<see cref="NamingSchemeDefaults"/>).</param>
+    /// <param name="activeOrg">Organización activa (P3 · ORC-229): dueña de los racks creados sin planta; nulo = organización por defecto.</param>
     public SqliteInfrastructureCommandService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITopologyValidationService validation,
         ITraceabilityGraphService graph,
         IPermissionService? permissions = null,
         ICurrentUserService? session = null,
-        INamingSchemeService? naming = null)
+        INamingSchemeService? naming = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
         _naming = naming;
+        _activeOrg = activeOrg;
         _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _validation = validation ?? throw new ArgumentNullException(nameof(validation));
@@ -78,6 +84,11 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
             if (command.FloorId is not null && command.PlanPosition is null)
                 return CommandGuard.Invalid<RackSummaryDto>("Para colocar el rack en un plano hace falta su posición.");
 
+            // P3 · ORC-229: un rack sin planta pertenece a la organización activa (los colocados heredan la de su sitio).
+            Guid? looseOrganization = command.FloorId is null
+                ? (await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false)).Id
+                : null;
+
             var result = await _factory.WriteAsync(async (db, token) =>
             {
                 if (await db.Racks.AnyAsync(r => r.Name == name, token).ConfigureAwait(false))
@@ -99,6 +110,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                     PlanX = command.PlanPosition?.X,
                     PlanY = command.PlanPosition?.Y,
                     RotationDeg = command.RotationDeg,
+                    OrganizationId = looseOrganization,
                 };
                 db.Racks.Add(rack);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack,
