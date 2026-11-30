@@ -755,6 +755,7 @@ public abstract partial class ChassisBase : Canvas
 
     private void ClearFaceplate()
     {
+        CancelPortDrag();
         if (hoverCell is not null)
         {
             var previous = hoverCell;
@@ -813,7 +814,15 @@ public abstract partial class ChassisBase : Canvas
     }
 
     private void OnChassisPointerMoved(object sender, PointerRoutedEventArgs e)
-        => UpdateHover(FindCell(e.GetCurrentPoint(this).Position));
+    {
+        // ORC-221: solo con AllowPortDragWiring y un puerto pulsado hay arrastre; si no, una comparación con nulo.
+        if (dragCandidate is not null && HandlePortDragMoved(e))
+        {
+            return;
+        }
+
+        UpdateHover(FindCell(e.GetCurrentPoint(this).Position));
+    }
 
     private void OnChassisPointerLeft(object sender, PointerRoutedEventArgs e) => UpdateHover(null);
 

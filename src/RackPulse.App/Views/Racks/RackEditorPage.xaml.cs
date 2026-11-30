@@ -11,6 +11,7 @@ using RackPulse.App.ViewModels.Racks;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
+using RackPulse.Core.Connections;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
@@ -86,6 +87,11 @@ public sealed partial class RackEditorPage : Page
         FaceCanvas.DeviceSelected += FaceCanvas_DeviceSelected;
         FaceCanvas.SlotActivated += FaceCanvas_SlotActivated;
         FaceCanvas.TemplateDropped += FaceCanvas_TemplateDropped;
+        FaceCanvas.PortWireDropped += FaceCanvas_PortWireDropped;
+        FaceCanvas.PortWireCanceled += FaceCanvas_PortWireCanceled;
+
+        // ORC-221: el arrastre de cable se activa en el editor; el permiso se comprueba al soltar (aviso en la InfoBar).
+        FaceCanvas.AllowPortWiring = ViewModel.CanWirePorts;
         KeyDown += Page_KeyDown;
     }
 
@@ -101,6 +107,10 @@ public sealed partial class RackEditorPage : Page
         FaceCanvas.DeviceSelected -= FaceCanvas_DeviceSelected;
         FaceCanvas.SlotActivated -= FaceCanvas_SlotActivated;
         FaceCanvas.TemplateDropped -= FaceCanvas_TemplateDropped;
+        FaceCanvas.PortWireDropped -= FaceCanvas_PortWireDropped;
+        FaceCanvas.PortWireCanceled -= FaceCanvas_PortWireCanceled;
+        FaceCanvas.CancelPortWire();
+        FaceCanvas.AllowPortWiring = false;
         KeyDown -= Page_KeyDown;
     }
 
@@ -218,6 +228,51 @@ public sealed partial class RackEditorPage : Page
         RestorePendingTemplateHeight();
     }
 
+    // ===================== Cableado por arrastre (ORC-221) =====================
+
+    private async void FaceCanvas_PortWireDropped(object? sender, PortWireDroppedEventArgs e)
+    {
+        var result = await ViewModel.TryConnectPortsByDragAsync(e.SourcePortId, e.TargetPortId, Token);
+        if (result.Outcome == PortDragWiringOutcome.SamePort)
+        {
+            return;
+        }
+
+        var severity = result.Outcome switch
+        {
+            PortDragWiringOutcome.Created when result.HasWarnings => InfoBarSeverity.Warning,
+            PortDragWiringOutcome.Created => InfoBarSeverity.Success,
+            PortDragWiringOutcome.Unavailable => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Error,
+        };
+        var title = result.Outcome switch
+        {
+            PortDragWiringOutcome.Created => "Conexión creada",
+            PortDragWiringOutcome.Denied => "Permiso denegado",
+            PortDragWiringOutcome.Invalid => "Conexión no válida",
+            PortDragWiringOutcome.Unavailable => "No disponible",
+            _ => "No se pudo conectar",
+        };
+        ShowWiringInfo(severity, title, result.Message);
+    }
+
+    private void FaceCanvas_PortWireCanceled(object? sender, EventArgs e)
+    {
+        // Cancelar (Escape o soltar fuera de un puerto) no es un error: solo se cierra un aviso anterior de cableado.
+        if (WiringInfoBar.Severity != InfoBarSeverity.Success)
+        {
+            WiringInfoBar.IsOpen = false;
+        }
+    }
+
+    private void ShowWiringInfo(InfoBarSeverity severity, string title, string message)
+    {
+        WiringInfoBar.Severity = severity;
+        WiringInfoBar.Title = title;
+        WiringInfoBar.Message = message;
+        WiringInfoBar.IsOpen = true;
+    }
+
     private async void Page_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or NumberBox)
@@ -227,6 +282,9 @@ public sealed partial class RackEditorPage : Page
 
         switch (e.Key)
         {
+            case VirtualKey.Escape when FaceCanvas.CancelPortWire():
+                e.Handled = true;
+                break;
             case VirtualKey.Escape:
                 ViewModel.SelectDevice(null);
                 TemplateList.SelectedItem = null;

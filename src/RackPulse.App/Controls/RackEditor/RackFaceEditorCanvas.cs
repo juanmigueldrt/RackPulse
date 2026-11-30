@@ -9,6 +9,7 @@ using RackPulse.App.Controls.Chassis;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using Windows.Foundation;
 
 namespace RackPulse.App.Controls.RackEditor;
 
@@ -28,6 +29,22 @@ public sealed class USlotActivatedEventArgs : EventArgs
     public bool IsValid { get; }
 }
 
+/// <summary>Cable soltado de un puerto a otro en el editor (P2 · ORC-221).</summary>
+public sealed class PortWireDroppedEventArgs : EventArgs
+{
+    public PortWireDroppedEventArgs(PortId sourcePortId, PortId targetPortId)
+    {
+        SourcePortId = sourcePortId;
+        TargetPortId = targetPortId;
+    }
+
+    /// <summary>Puerto donde empezó el arrastre.</summary>
+    public PortId SourcePortId { get; }
+
+    /// <summary>Puerto donde se soltó (distinto del origen; puede ser de otro equipo del bastidor).</summary>
+    public PortId TargetPortId { get; }
+}
+
 /// <summary>
 /// Lienzo del editor de rack por caras (D04 Frontal / D05 Trasera). Regla de U a la izquierda, un
 /// <see cref="USlotDropTarget"/> por U, equipos montados (frontal con <see cref="ChassisFactory"/>; trasera con
@@ -37,6 +54,9 @@ public sealed class USlotActivatedEventArgs : EventArgs
 /// <remarks>
 /// Interacción sin arrastre para mover: clic en un equipo lo selecciona; clic en un hueco lo mueve allí (la U
 /// pulsada es su U más baja). Las plantillas se montan con clic en hueco o soltándolas desde la paleta.
+/// ORC-221: con <see cref="AllowPortWiring"/>, arrastrar desde un puerto del frontal dibuja una línea guía (no
+/// hit-testable) hasta el puntero, resalta origen y destino y, al soltar sobre otro puerto, lanza
+/// <see cref="PortWireDropped"/>. Pulsar fuera de un puerto no cambia nada (selección / plantillas como siempre).
 /// </remarks>
 public sealed partial class RackFaceEditorCanvas : Canvas
 {
@@ -77,6 +97,27 @@ public sealed partial class RackFaceEditorCanvas : Canvas
 
     private readonly TextBlock _previewLabel = new() { FontSize = 11, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
 
+    // ORC-221: línea guía del cable en curso y su extremo; por encima de todo y sin hit-testing.
+    private readonly Line _wireGuide = new()
+    {
+        StrokeThickness = 2,
+        StrokeDashArray = new DoubleCollection { 3, 2 },
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed,
+    };
+
+    private readonly Ellipse _wireTip = new() { Width = 10, Height = 10, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly List<ChassisBase> _chassis = new();
+    private bool _allowPortWiring;
+    private ChassisBase? _wireSourceChassis;
+    private PortId? _wireSourcePort;
+    private ChassisBase? _wireTargetChassis;
+    private PortId? _wireTargetPort;
+    private UIElement? _wireKeyRoot;
+    private long _suppressTapUntil;
+
     private PortBrushPalette? _palette;
     private RackFaceDto? _face;
     private DeviceId? _selectedDeviceId;
@@ -105,8 +146,43 @@ public sealed partial class RackFaceEditorCanvas : Canvas
     /// <summary>Se lanza al soltar una plantilla de la paleta sobre un hueco.</summary>
     public event EventHandler<(int Unit, DeviceTemplateId TemplateId)>? TemplateDropped;
 
+    /// <summary>Se lanza al soltar un cable sobre otro puerto (ORC-221).</summary>
+    public event EventHandler<PortWireDroppedEventArgs>? PortWireDropped;
+
+    /// <summary>Se lanza al cancelar un arrastre de cable (Escape o soltar fuera de un puerto válido).</summary>
+    public event EventHandler? PortWireCanceled;
+
     /// <summary>Cara mostrada, o nula.</summary>
     public RackFaceDto? Face => _face;
+
+    /// <summary>
+    /// Habilita el cableado arrastrando de puerto a puerto en los chasis del frontal (ORC-221). El permiso se comprueba
+    /// al soltar (con aviso claro si falta); sin esta propiedad los chasis no añaden ninguna interacción.
+    /// </summary>
+    public bool AllowPortWiring
+    {
+        get => _allowPortWiring;
+        set
+        {
+            if (_allowPortWiring == value)
+            {
+                return;
+            }
+
+            _allowPortWiring = value;
+            foreach (var chassis in _chassis)
+            {
+                chassis.AllowPortDragWiring = value;
+            }
+        }
+    }
+
+    /// <summary>Verdadero mientras se arrastra un cable.</summary>
+    public bool IsPortWiring => _wireSourceChassis is not null;
+
+    /// <summary>Cancela el arrastre de cable en curso. Verdadero si había uno.</summary>
+    /// <returns>Verdadero si se canceló.</returns>
+    public bool CancelPortWire() => _wireSourceChassis?.CancelPortDrag() == true;
 
     /// <summary>Equipo seleccionado, o nulo.</summary>
     public DeviceId? SelectedDeviceId
@@ -244,9 +320,21 @@ public sealed partial class RackFaceEditorCanvas : Canvas
             slot.TemplateDropped -= Slot_TemplateDropped;
         }
 
+        CancelPortWire();
+        EndWireVisuals();
+        foreach (var chassis in _chassis)
+        {
+            chassis.PortDragStarted -= Chassis_PortDragStarted;
+            chassis.PortDragMoved -= Chassis_PortDragMoved;
+            chassis.PortDropped -= Chassis_PortDropped;
+            chassis.PortDragCanceled -= Chassis_PortDragCanceled;
+            chassis.AllowPortDragWiring = false;
+        }
+
         Children.Clear();
         _slots.Clear();
         _deviceElements.Clear();
+        _chassis.Clear();
 
         if (_face is null)
         {
@@ -323,7 +411,7 @@ public sealed partial class RackFaceEditorCanvas : Canvas
 
             FrameworkElement element = back
                 ? BuildBackPanel(device, palette)
-                : ChassisFactory.Create(device);
+                : CreateChassis(device);
             element.Height = ChassisBase.GetHeightForUnits(units);
             element.Width = ChassisBase.ChassisWidth;
             SetLeft(element, DeviceLeft);
@@ -337,8 +425,24 @@ public sealed partial class RackFaceEditorCanvas : Canvas
         Children.Add(_selection);
         Children.Add(_preview);
         Children.Add(_previewLabel);
+        _wireGuide.Stroke = palette.Accent;
+        _wireTip.Fill = palette.Accent;
+        Children.Add(_wireGuide);
+        Children.Add(_wireTip);
         UpdateSelection();
         RefreshPreview();
+    }
+
+    private ChassisBase CreateChassis(RackDeviceDto device)
+    {
+        var chassis = ChassisFactory.Create(device);
+        chassis.AllowPortDragWiring = _allowPortWiring;
+        chassis.PortDragStarted += Chassis_PortDragStarted;
+        chassis.PortDragMoved += Chassis_PortDragMoved;
+        chassis.PortDropped += Chassis_PortDropped;
+        chassis.PortDragCanceled += Chassis_PortDragCanceled;
+        _chassis.Add(chassis);
+        return chassis;
     }
 
     private void AddPduStrip(string label, double left, double rackHeight, PortBrushPalette palette)
@@ -605,7 +709,7 @@ public sealed partial class RackFaceEditorCanvas : Canvas
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (PlacementHeightU < 1)
+        if (PlacementHeightU < 1 || _wireSourceChassis is not null)
         {
             return;
         }
@@ -622,6 +726,13 @@ public sealed partial class RackFaceEditorCanvas : Canvas
     {
         if (_face is null)
         {
+            return;
+        }
+
+        // Un arrastre de cable recién terminado no es un clic (ni selección ni colocación).
+        if (_wireSourceChassis is not null || Environment.TickCount64 < _suppressTapUntil)
+        {
+            e.Handled = true;
             return;
         }
 
@@ -693,5 +804,146 @@ public sealed partial class RackFaceEditorCanvas : Canvas
     {
         ClearPreview();
         TemplateDropped?.Invoke(this, e);
+    }
+
+    // ===================================================================== Cableado por arrastre (ORC-221)
+
+    private void Chassis_PortDragStarted(object? sender, PortDragEventArgs e)
+    {
+        EndWireVisuals();
+        ClearPreview();
+        _wireSourceChassis = e.Source;
+        _wireSourcePort = e.SourcePortId;
+        e.Source.SetPortHighlight(e.SourcePortId, true);
+
+        // Escape cancela aunque el foco no esté en la página (el lienzo no es enfocable).
+        if (XamlRoot?.Content is UIElement root)
+        {
+            _wireKeyRoot = root;
+            root.PreviewKeyDown += WireRoot_PreviewKeyDown;
+        }
+
+        var bounds = e.SourceBounds;
+        var start = SafeTransform(e.Source, new Point(bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2)));
+        _wireGuide.X1 = start.X;
+        _wireGuide.Y1 = start.Y;
+        MoveWireEnd(e.GetPosition(this), valid: false);
+        _wireGuide.Visibility = Visibility.Visible;
+        _wireTip.Visibility = Visibility.Visible;
+    }
+
+    private void Chassis_PortDragMoved(object? sender, PortDragEventArgs e)
+    {
+        if (_wireSourceChassis is null)
+        {
+            return;
+        }
+
+        var target = e.HasValidTarget ? e.TargetPortId : null;
+        var targetChassis = target is null ? null : e.TargetChassis;
+        if (_wireTargetPort != target || !ReferenceEquals(_wireTargetChassis, targetChassis))
+        {
+            ClearTargetHighlight();
+            _wireTargetChassis = targetChassis;
+            _wireTargetPort = target;
+            if (targetChassis is not null && target is PortId t)
+            {
+                targetChassis.SetPortHighlight(t, true);
+            }
+        }
+
+        MoveWireEnd(e.GetPosition(this), target is not null);
+    }
+
+    private void Chassis_PortDropped(object? sender, PortDragEventArgs e)
+    {
+        EndWireVisuals();
+        if (e.TargetPortId is PortId target && target != e.SourcePortId)
+        {
+            PortWireDropped?.Invoke(this, new PortWireDroppedEventArgs(e.SourcePortId, target));
+        }
+    }
+
+    private void Chassis_PortDragCanceled(object? sender, PortDragEventArgs e)
+    {
+        var hadWire = _wireSourceChassis is not null;
+        EndWireVisuals();
+        if (hadWire)
+        {
+            PortWireCanceled?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void WireRoot_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && CancelPortWire())
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void MoveWireEnd(Point end, bool valid)
+    {
+        var palette = Palette;
+        var brush = valid ? palette.LinkUp : palette.Accent;
+        _wireGuide.X2 = end.X;
+        _wireGuide.Y2 = end.Y;
+        if (!ReferenceEquals(_wireGuide.Stroke, brush))
+        {
+            _wireGuide.Stroke = brush;
+            _wireTip.Fill = brush;
+        }
+
+        SetLeft(_wireTip, end.X - (_wireTip.Width / 2));
+        SetTop(_wireTip, end.Y - (_wireTip.Height / 2));
+    }
+
+    private void ClearTargetHighlight()
+    {
+        if (_wireTargetChassis is not null && _wireTargetPort is PortId target
+            && !(ReferenceEquals(_wireTargetChassis, _wireSourceChassis) && _wireSourcePort == target))
+        {
+            _wireTargetChassis.SetPortHighlight(target, false);
+        }
+
+        _wireTargetChassis = null;
+        _wireTargetPort = null;
+    }
+
+    private void EndWireVisuals()
+    {
+        var hadWire = _wireSourceChassis is not null;
+        ClearTargetHighlight();
+        if (_wireSourceChassis is not null && _wireSourcePort is PortId source)
+        {
+            _wireSourceChassis.SetPortHighlight(source, false);
+        }
+
+        if (_wireKeyRoot is not null)
+        {
+            _wireKeyRoot.PreviewKeyDown -= WireRoot_PreviewKeyDown;
+            _wireKeyRoot = null;
+        }
+
+        _wireSourceChassis = null;
+        _wireSourcePort = null;
+        _wireGuide.Visibility = Visibility.Collapsed;
+        _wireTip.Visibility = Visibility.Collapsed;
+        if (hadWire)
+        {
+            _suppressTapUntil = Environment.TickCount64 + 400;
+        }
+    }
+
+    private Point SafeTransform(UIElement from, Point point)
+    {
+        try
+        {
+            return from.TransformToVisual(this).TransformPoint(point);
+        }
+        catch (ArgumentException)
+        {
+            return point;
+        }
     }
 }

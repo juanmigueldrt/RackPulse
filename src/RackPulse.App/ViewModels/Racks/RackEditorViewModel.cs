@@ -5,7 +5,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Validation;
+using RackPulse.Core.Connections;
 
 namespace RackPulse.App.ViewModels.Racks;
 
@@ -99,16 +102,101 @@ public sealed partial class RackEditorViewModel : ObservableObject
     private bool _isLoading;
     private bool _isBusy;
 
+    // ORC-221: cableado arrastrando de puerto a puerto (validación previa + alta con PermissionGate en backend).
+    private readonly PortDragWiringCoordinator _wiring;
+
     public RackEditorViewModel(
         IRackLayoutEditService layout,
         IDeviceLibraryService library,
         IRackQueryService racks,
-        IRackCommandService? commands = null)
+        IRackCommandService? commands = null,
+        ITopologyValidationService? validation = null,
+        IConnectionCommandService? connections = null,
+        IPermissionService? permissions = null)
     {
         _layout = layout;
         _library = library;
         _racks = racks;
         _commands = commands;
+        _wiring = new PortDragWiringCoordinator(
+            validation,
+            connections,
+            permissions is null ? null : (required, target, ct) => permissions.CanAsync(required, target, ct));
+    }
+
+    /// <summary>Verdadero si el editor puede cablear arrastrando (hay servicios de validación y de cableado).</summary>
+    public bool CanWirePorts => _wiring.IsAvailable;
+
+    /// <summary>
+    /// ORC-221: conecta dos puertos soltados en el lienzo. Delega en <see cref="PortDragWiringCoordinator"/> (mismo puerto,
+    /// permiso <c>EditRacks | EditCabling</c> sobre el rack, <c>ITopologyValidationService</c>, <c>CreateConnectionAsync</c>)
+    /// y, si se crea, recarga la cara para pintar los puertos ocupados. Rellena <see cref="StatusText"/> o <see cref="ErrorText"/>.
+    /// </summary>
+    /// <param name="sourcePortId">Puerto origen.</param>
+    /// <param name="targetPortId">Puerto destino.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El resultado con su mensaje para la InfoBar.</returns>
+    public async Task<PortDragWiringResult> TryConnectPortsByDragAsync(PortId sourcePortId, PortId targetPortId, CancellationToken ct = default)
+    {
+        if (_isBusy)
+        {
+            return new PortDragWiringResult(PortDragWiringOutcome.Failed, "Hay otra operación en curso; vuelve a intentarlo.");
+        }
+
+        IsBusy = true;
+        ErrorText = null;
+        try
+        {
+            var scope = _rackId is RackId rackId ? ResourceScopeTarget.Of(rackId) : null;
+            var result = await _wiring.TryConnectAsync(sourcePortId, targetPortId, scope, FindPortInfo, ct).ConfigureAwait(true);
+            if (result.Succeeded)
+            {
+                await LoadFaceAsync(ct).ConfigureAwait(true);
+                StatusText = result.Message;
+            }
+            else if (result.Outcome != PortDragWiringOutcome.SamePort)
+            {
+                ErrorText = result.Message;
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            return new PortDragWiringResult(PortDragWiringOutcome.Failed, "Operación cancelada.");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"RackEditorViewModel.TryConnectPortsByDragAsync: {ex}");
+            var message = $"No se pudo crear la conexión: {ex.Message}";
+            ErrorText = message;
+            return new PortDragWiringResult(PortDragWiringOutcome.Failed, message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private PortDragEndpointInfo? FindPortInfo(PortId id)
+    {
+        if (_faceData is null)
+        {
+            return null;
+        }
+
+        foreach (var device in _faceData.Devices)
+        {
+            foreach (var port in device.Ports)
+            {
+                if (port.Id == id)
+                {
+                    return new PortDragEndpointInfo(id, device.Name, port.Number, device.Kind);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Convierte un fallo de comando en excepción (RunEditAsync la muestra en ErrorText) y guarda los avisos.</summary>
@@ -181,7 +269,7 @@ public sealed partial class RackEditorViewModel : ObservableObject
 
     /// <summary>Texto de ayuda de la cara activa.</summary>
     public string FaceHintText => IsFront
-        ? "Vista frontal · clic en un equipo para seleccionarlo, clic en una U libre para moverlo · arrastra plantillas a una U libre"
+        ? "Vista frontal · clic en un equipo para seleccionarlo, clic en una U libre para moverlo · arrastra plantillas a una U libre · arrastra de un puerto a otro para cablear"
         : "Vista trasera · PSU A/B, ventilación y regletas IDC · PDU-A / PDU-B";
 
     /// <summary>Plantilla elegida en la paleta.</summary>

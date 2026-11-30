@@ -185,6 +185,7 @@
                     VerticalAlignment="Center"
                     Style="{StaticResource RpCaptionTextStyle}"
                     TextTrimming="CharacterEllipsis"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.FaceHintText, Mode=OneWay}"
                     Text="{x:Bind ViewModel.FaceHintText, Mode=OneWay}" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
@@ -235,6 +236,17 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+
+                    <!-- ORC-221: resultado del cableado arrastrando de puerto a puerto (superpuesto, no altera el layout). -->
+                    <InfoBar
+                        x:Name="WiringInfoBar"
+                        Margin="12"
+                        MaxWidth="640"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        IsOpen="False"
+                        IsClosable="True"
+                        AutomationProperties.Name="Resultado del cableado" />
                 </Grid>
             </Border>
         </Grid>
