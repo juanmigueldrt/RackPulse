@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Search;
 using RackPulse.Core.Traceability;
@@ -65,12 +66,15 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         var snapshot = await _factory.ReadAsync((db, token) => LoadAsync(db, parsed, scope, token), ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
-        var groups = new List<GlobalSearchGroupDto>(5);
+        var groups = new List<GlobalSearchGroupDto>(7);
         AddGroup(groups, GlobalSearchCategory.Rack, Top(ScoreRacks(snapshot, parsed), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Device, Top(ScoreDevices(snapshot, parsed), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Port, Top(DedupePanelFaces(ScorePorts(snapshot, parsed)), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Outlet, await ResolveOutletsAsync(Top(ScoreOutlets(snapshot, parsed), maxPerCategory), ct).ConfigureAwait(false));
         AddGroup(groups, GlobalSearchCategory.Endpoint, await ResolveEndpointsAsync(Top(ScoreEndpoints(snapshot, parsed), maxPerCategory), ct).ConfigureAwait(false));
+        // ORC-236: locales y salas por nombre y por categoría (etiqueta es/en y palabras clave del catálogo).
+        AddGroup(groups, GlobalSearchCategory.Site, Top(ScoreSites(snapshot, parsed), maxPerCategory));
+        AddGroup(groups, GlobalSearchCategory.Room, Top(ScoreRooms(snapshot, parsed), maxPerCategory));
         return groups;
     }
 
@@ -94,6 +98,15 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
         var endpoints = await db.Endpoints.ForOrganization(db, scope)
             .Select(e => new EndpointRow(e.Id, e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, e.Status))
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        // ORC-236: locales y salas (tablas pequeñas; la sala DEFAULT es lógica y no se ofrece).
+        var sites = await db.Sites.ForOrganization(scope)
+            .Select(x => new SiteRow(x.Id, x.Name, x.City, x.Address, x.Category))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var rooms = await db.Rooms.ForOrganization(scope)
+            .Where(r => !r.IsDefault)
+            .Select(r => new RoomRow(r.Id, r.FloorId, r.Name, r.Category, r.Floor != null ? r.Floor.Name : null, r.Floor != null ? r.Floor.SiteId : (Guid?)null))
             .ToListAsync(ct).ConfigureAwait(false);
 
         // Roseta (código y puesto) de cada equipo final, para encontrar un PC por su puesto.
@@ -125,7 +138,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             }
         }
 
-        return new Snapshot(racks, devices, ports, outlets, endpoints, dropByEndpoint, panelFront);
+        return new Snapshot(racks, devices, ports, outlets, endpoints, dropByEndpoint, panelFront, sites, rooms);
     }
 
     /// <summary>Prefiltro SQL de puertos: la palabra más larga (o el número de puerto) en cualquier campo.</summary>
@@ -283,6 +296,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         {
             var hasDrop = s.DropByEndpoint.TryGetValue(e.Id, out var drop);
             var kind = EndpointKindLabel(e.Kind);
+            var kindTerms = EndpointKindSearchTerms(e.Kind);
             var score = Score(q,
                 new[]
                 {
@@ -293,6 +307,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                     new Field(drop.Code, DetailField),
                     new Field(drop.Workstation, DetailField),
                     new Field(kind, ContextField),
+                    new Field(kindTerms, ContextField),
                     new Field(e.Status, ContextField),
                 },
                 null,
@@ -305,6 +320,53 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             var subtitle = Join(Join(kind, e.AssignedTo), hasDrop ? $"Roseta {drop.Code}" : null);
             var badge = e.Ip ?? e.Mac;
             yield return new GlobalSearchResultDto(cat, Label(cat), e.Id, e.Name, subtitle, badge, null, null, null, score);
+        }
+    }
+
+    // ORC-236: locales por nombre, ciudad, dirección y categoría (etiquetas es/en + palabras clave del catálogo).
+    private static IEnumerable<GlobalSearchResultDto> ScoreSites(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Site;
+        foreach (var site in s.Sites)
+        {
+            var category = SiteCategoryCatalog.Get(site.Category);
+            var categoryLabel = category?.LabelEs ?? site.Category;
+            var score = Score(q,
+                new Field(site.Name, KeyField),
+                new Field(site.City, DetailField),
+                new Field(site.Address, ContextField),
+                new Field(categoryLabel, DetailField),
+                new Field(SiteCategorySearchTerms(site.Category), ContextField));
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(categoryLabel, site.City);
+            yield return new GlobalSearchResultDto(cat, Label(cat), site.Id, site.Name, subtitle, categoryLabel, null, null, null, score, TargetSiteId: site.Id);
+        }
+    }
+
+    // ORC-236: salas por nombre y categoría (canónica, etiquetas es/en y palabras clave); contexto: planta.
+    private static IEnumerable<GlobalSearchResultDto> ScoreRooms(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Room;
+        foreach (var room in s.Rooms)
+        {
+            var label = RoomCategoryCatalog.Label(room.Category, null);
+            var score = Score(q,
+                new Field(room.Name, KeyField),
+                new Field(label, DetailField),
+                new Field(RoomCategorySearchTerms(room.Category), ContextField),
+                new Field(room.FloorName, ContextField));
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(label, room.FloorName);
+            yield return new GlobalSearchResultDto(cat, Label(cat), room.Id, room.Name, subtitle, string.IsNullOrWhiteSpace(label) ? null : label,
+                null, null, null, score, TargetSiteId: room.SiteId, TargetFloorId: room.FloorId);
         }
     }
 
@@ -552,14 +614,27 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         _ => kind.ToString(),
     };
 
-    private static string EndpointKindLabel(EndpointKind kind) => kind switch
+    // ORC-236: etiqueta (español) desde el catálogo único.
+    private static string EndpointKindLabel(EndpointKind kind) => EndpointKindCatalog.Label(kind, null);
+
+    // ORC-236: términos extra de búsqueda (etiqueta inglesa, clave y palabras clave «tpv», «kds»…).
+    private static string EndpointKindSearchTerms(EndpointKind kind)
     {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+        var info = EndpointKindCatalog.Get(kind);
+        return string.Join(' ', info.Keywords.Prepend(info.Kind.ToString()).Prepend(info.LabelEn));
+    }
+
+    private static string? SiteCategorySearchTerms(string? key)
+    {
+        var info = SiteCategoryCatalog.Get(key);
+        return info is null ? key : string.Join(' ', info.Keywords.Prepend(info.Key).Prepend(info.LabelEn).Prepend(info.LabelEs));
+    }
+
+    private static string? RoomCategorySearchTerms(string? value)
+    {
+        var info = RoomCategoryCatalog.Get(value);
+        return info is null ? value : string.Join(' ', info.Keywords.Prepend(info.Key).Prepend(info.LabelEn).Prepend(info.CanonicalValue));
+    }
 
     private static string PortStateLabel(PortLinkState state) => state switch
     {
@@ -620,7 +695,9 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         IReadOnlyList<OutletRow> Outlets,
         IReadOnlyList<EndpointRow> Endpoints,
         IReadOnlyDictionary<Guid, (string Code, string? Workstation)> DropByEndpoint,
-        IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront);
+        IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront,
+        IReadOnlyList<SiteRow> Sites,
+        IReadOnlyList<RoomRow> Rooms);
 
     private sealed record RackRow(Guid Id, string Name, string Location, int HeightU, string? FloorName);
 
@@ -633,4 +710,8 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     private sealed record OutletRow(Guid Id, string Code, string Location, string? Label, string? Workstation, string? RoomName);
 
     private sealed record EndpointRow(Guid Id, string Name, EndpointKind Kind, string? Ip, string? Mac, string? AssignedTo, string? Status);
+
+    private sealed record SiteRow(Guid Id, string Name, string City, string Address, string? Category);
+
+    private sealed record RoomRow(Guid Id, Guid FloorId, string Name, string Category, string? FloorName, Guid? SiteId);
 }

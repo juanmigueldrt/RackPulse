@@ -421,6 +421,24 @@ internal static class CsvExportColumns
         e.Message,
     };
 
+    /// <summary>Etiqueta CSV de un tipo de equipo final (ORC-236: catálogo único, claves «Csv_EndpointKind_*»).</summary>
+    /// <param name="kind">Tipo.</param>
+    /// <param name="language">Idioma (nulo = español).</param>
+    /// <returns>Etiqueta.</returns>
+    public static string EndpointKindLabel(EndpointKind kind, string? language = null)
+        => T(RackPulse.Contracts.Catalogs.EndpointKindCatalog.Get(kind).CsvTextKey, language);
+
+    /// <summary>Etiqueta CSV de la categoría de un local (ORC-236: «Csv_SiteCategory_*»; vacía si no tiene; desconocida tal cual).</summary>
+    /// <param name="key">Clave de la categoría.</param>
+    /// <param name="language">Idioma (nulo = español).</param>
+    /// <returns>Etiqueta.</returns>
+    public static string SiteCategoryLabel(string? key, string? language = null)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
+        var info = RackPulse.Contracts.Catalogs.SiteCategoryCatalog.Get(key);
+        return info is null ? key.Trim() : T(info.CsvTextKey, language);
+    }
+
     public static string KindLabel(DeviceKind kind, string? language = null) => kind switch
     {
         DeviceKind.Switch => "Switch",

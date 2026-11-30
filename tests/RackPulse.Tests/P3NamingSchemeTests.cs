@@ -15,7 +15,12 @@ namespace RackPulse.Tests;
 /// <summary>P3 · ORC-224: esquema de nombres configurable (reglas, organización, generación y uso real).</summary>
 public sealed class P3NamingSchemeTests
 {
-    private static readonly string[] LegacyPrefixes = { "SW", "RT", "PP", "SRV", "UPS", "FW", "ACC", "PC", "AP", "CAM", "PRN", "EQ", "RACK", "R" };
+    // ORC-236: tras los 14 prefijos históricos (mismo orden) se añaden los 8 de hostelería y oficina.
+    private static readonly string[] LegacyPrefixes =
+    {
+        "SW", "RT", "PP", "SRV", "UPS", "FW", "ACC", "PC", "AP", "CAM", "PRN", "EQ", "RACK", "R",
+        "TPV", "IMC", "PDA", "DAT", "KDS", "ALT", "TV", "TEL",
+    };
 
     /// <summary>Base demo + <see cref="P3DataUpgrade"/> (lo que hace el arranque de la app): siembra las 14 reglas globales.</summary>
     private static async Task<SqliteTestFixture> UpgradedFixtureAsync()

@@ -5,7 +5,9 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using RackPulse.App.Services;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Naming;
 using Windows.ApplicationModel.DataTransfer;
@@ -87,8 +89,17 @@ public sealed class DevicePaletteItem
     /// <summary>Sinónimos para el filtro.</summary>
     public string Keywords { get; }
 
+    /// <summary>Clave estable (no localizada) del grupo «Hostelería y oficina» (ORC-236).</summary>
+    public const string HospitalityGroupKey = "Catalog_PaletteGroupHospitality";
+
+    /// <summary>Texto del grupo «Hostelería y oficina» en el idioma activo (ORC-236).</summary>
+    public static string HospitalityGroupName { get; } = UiText.Get(HospitalityGroupKey, "Hostelería y oficina");
+
     /// <summary>Catálogo completo, agrupado y en orden de presentación.</summary>
     public static IReadOnlyList<DevicePaletteItem> All { get; } = Build();
+
+    /// <summary>Elementos del grupo «Hostelería y oficina» (ORC-236: los 8 tipos de <see cref="EndpointKindCatalog.Hospitality"/>).</summary>
+    public static IReadOnlyList<DevicePaletteItem> Hospitality => All.Where(i => i.Group == HospitalityGroupName).ToArray();
 
     /// <summary>Busca un elemento por clave.</summary>
     /// <param name="key">Clave.</param>
@@ -114,6 +125,15 @@ public sealed class DevicePaletteItem
             || Keywords.Contains(f, StringComparison.CurrentCultureIgnoreCase);
     }
 
+    // ORC-236: equipo final descrito por el catálogo único (etiqueta localizada, icono, categoría de nombres y sinónimos es/en).
+    private static DevicePaletteItem EndpointItem(string key, string group, EndpointKind kind, string description, string extraKeywords = "")
+    {
+        var info = EndpointKindCatalog.Get(kind);
+        var keywords = string.Join(' ', info.Keywords.Append(info.LabelEs).Append(info.LabelEn).Append(extraKeywords));
+        return new DevicePaletteItem(key, group, info.Label(UiCulture.CurrentLanguage), description, info.IconKey, DevicePalettePlacement.Endpoint,
+            Contracts.Naming.NamingCategory.ForEndpoint(kind), endpointKind: kind, keywords: keywords);
+    }
+
     private static IReadOnlyList<DevicePaletteItem> Build()
     {
         const string net = "Red";
@@ -121,6 +141,7 @@ public sealed class DevicePaletteItem
         const string infra = "Infraestructura";
         const string onRack = "Suelta sobre un rack del plano";
         const string onPoint = "Crea toma + equipo en el punto";
+        var hospitality = HospitalityGroupName;
         return new[]
         {
             new DevicePaletteItem("switch", net, "Switch", onRack, "RpIconSwitch", DevicePalettePlacement.RackDevice,
@@ -131,19 +152,24 @@ public sealed class DevicePaletteItem
                 Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.PatchPanel), Contracts.DeviceKind.PatchPanel, keywords: "pp panel parcheo"),
             new DevicePaletteItem("firewall", net, "Firewall", onRack, "RpIconDevices", DevicePalettePlacement.RackDevice,
                 Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Firewall), Contracts.DeviceKind.Firewall, keywords: "fw cortafuegos"),
-            new DevicePaletteItem("ap", net, "Punto de acceso", onPoint, "RpIconEndpointAp", DevicePalettePlacement.Endpoint,
-                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.AccessPoint), endpointKind: Contracts.EndpointKind.AccessPoint, keywords: "ap wifi wlan"),
+            EndpointItem("ap", net, Contracts.EndpointKind.AccessPoint, onPoint),
 
-            new DevicePaletteItem("pc", desk, "PC", onPoint, "RpIconEndpointPc", DevicePalettePlacement.Endpoint,
-                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Pc), endpointKind: Contracts.EndpointKind.Pc, keywords: "ordenador puesto equipo"),
-            new DevicePaletteItem("camera", desk, "Cámara IP", onPoint, "RpIconEndpointCamera", DevicePalettePlacement.Endpoint,
-                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.IpCamera), endpointKind: Contracts.EndpointKind.IpCamera, keywords: "cam camara cctv"),
-            new DevicePaletteItem("printer", desk, "Impresora", onPoint, "RpIconEndpointPrinter", DevicePalettePlacement.Endpoint,
-                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Printer), endpointKind: Contracts.EndpointKind.Printer, keywords: "prn impresora"),
+            EndpointItem("pc", desk, Contracts.EndpointKind.Pc, onPoint),
+            EndpointItem("camera", desk, Contracts.EndpointKind.IpCamera, onPoint),
+            EndpointItem("printer", desk, Contracts.EndpointKind.Printer, onPoint),
             new DevicePaletteItem("outlet", desk, "Toma de red", "Roseta RJ45 en el punto", "RpIconWallOutlet", DevicePalettePlacement.Outlet,
                 Contracts.Naming.NamingCategory.Outlet, keywords: "roseta toma rj45 punto"),
-            new DevicePaletteItem("other", desk, "Otro equipo", onPoint, "RpIconDevices", DevicePalettePlacement.Endpoint,
-                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Other), endpointKind: Contracts.EndpointKind.Other, keywords: "eq generico"),
+            EndpointItem("other", desk, Contracts.EndpointKind.Other, onPoint),
+
+            // ORC-236 · Hostelería y oficina (8 tipos; prefijos TPV, IMC, PDA, DAT, KDS, ALT, TV, TEL).
+            EndpointItem("pos", hospitality, Contracts.EndpointKind.PosTerminal, onPoint, "hosteleria restaurante bar"),
+            EndpointItem("kitchenprinter", hospitality, Contracts.EndpointKind.KitchenPrinter, onPoint, "hosteleria restaurante"),
+            EndpointItem("handheld", hospitality, Contracts.EndpointKind.OrderHandheld, onPoint, "hosteleria restaurante bar"),
+            EndpointItem("payment", hospitality, Contracts.EndpointKind.PaymentTerminal, onPoint, "hosteleria tienda"),
+            EndpointItem("kds", hospitality, Contracts.EndpointKind.KitchenDisplay, onPoint, "hosteleria restaurante"),
+            EndpointItem("speaker", hospitality, Contracts.EndpointKind.IpSpeaker, onPoint, "hosteleria oficina"),
+            EndpointItem("signage", hospitality, Contracts.EndpointKind.DigitalSignage, onPoint, "hosteleria oficina"),
+            EndpointItem("voip", hospitality, Contracts.EndpointKind.VoipPhone, onPoint, "oficina office"),
 
             new DevicePaletteItem("rack", infra, "Rack", "Armario 42U en el punto", "RpIconRack", DevicePalettePlacement.Rack,
                 Contracts.Naming.NamingCategory.Rack, heightU: 42, keywords: "armario bastidor"),
@@ -164,6 +190,12 @@ public sealed partial class DevicePalettePanel : UserControl
 {
     private readonly Dictionary<string, Border> _rows = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(string Group, TextBlock Header)> _headers = new();
+
+    /// <summary>Filas construidas por clave de elemento (ORC-236: comprobaciones de AutoVerify).</summary>
+    internal IReadOnlyDictionary<string, Border> RowsByKey => _rows;
+
+    /// <summary>Cabeceras de grupo construidas (ORC-236: comprobaciones de AutoVerify).</summary>
+    internal IReadOnlyList<(string Group, TextBlock Header)> GroupHeaders => _headers;
     private DevicePaletteItem? _selected;
     private bool _isPlacementEnabled = true;
     private bool _isExpanded = true;

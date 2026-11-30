@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Hierarchy;
@@ -23,8 +24,11 @@ public sealed partial class RoomEditDialog : ContentDialog
     /// <summary>Nombre reservado de la sala por defecto de cada planta.</summary>
     public const string ReservedDefaultName = "DEFAULT";
 
-    /// <summary>Categorías propuestas (el combo es editable).</summary>
-    public static readonly IReadOnlyList<string> Categories = new[] { "CPD / Racks", "Oficinas", "Comunicaciones", "Almacén", "Sala de reuniones", "Otros" };
+    /// <summary>
+    /// Categorías propuestas: valores canónicos guardados (ORC-236: <see cref="RoomCategoryCatalog"/>; heredadas + hostelería
+    /// y oficina). El combo es editable y muestra las etiquetas localizadas; un valor personalizado se conserva tal cual.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Categories = RoomCategoryCatalog.All.Select(c => c.CanonicalValue).ToArray();
 
     private readonly ISiteCommandService _commands;
     private readonly ISiteQueryService _queries;
@@ -48,9 +52,10 @@ public sealed partial class RoomEditDialog : ContentDialog
         _queries = queries ?? throw new ArgumentNullException(nameof(queries));
         InitializeComponent();
         RequestedTheme = theme;
-        foreach (var category in Categories)
+        // ORC-236: etiquetas localizadas; al guardar se convierten al valor canónico (RoomCategoryCatalog.ToCanonical).
+        foreach (var info in RoomCategoryCatalog.All)
         {
-            CategoryCombo.Items.Add(category);
+            CategoryCombo.Items.Add(info.Label(RackPulse.App.Services.UiCulture.CurrentLanguage));
         }
 
         CategoryCombo.SelectedIndex = 0;
@@ -141,7 +146,8 @@ public sealed partial class RoomEditDialog : ContentDialog
 
         NameBox.Text = room.Name ?? string.Empty;
         ResponsibleBox.Text = room.ResponsiblePerson ?? string.Empty;
-        var category = room.Category?.Trim() ?? string.Empty;
+        // ORC-236: categoría conocida → su etiqueta localizada; valor personalizado desconocido → tal cual (se conserva).
+        var category = RoomCategoryCatalog.Label(room.Category, RackPulse.App.Services.UiCulture.CurrentLanguage).Trim();
         if (category.Length > 0 && !CategoryCombo.Items.OfType<string>().Contains(category, StringComparer.CurrentCultureIgnoreCase))
         {
             CategoryCombo.Items.Add(category);
@@ -527,7 +533,8 @@ public sealed partial class RoomEditDialog : ContentDialog
     {
         CommandFeedback.Clear(ErrorBar);
         var name = NameBox.Text.Trim();
-        var category = (CategoryCombo.SelectedItem as string ?? CategoryCombo.Text ?? string.Empty).Trim();
+        // ORC-236: etiqueta (es/en) de una categoría conocida → valor canónico; texto libre → se guarda tal cual.
+        var category = RoomCategoryCatalog.ToCanonical(CategoryCombo.SelectedItem as string ?? CategoryCombo.Text ?? string.Empty);
         if (_editRoom is { } editing)
         {
             await SaveEditAsync(editing, name, category, args).ConfigureAwait(true);

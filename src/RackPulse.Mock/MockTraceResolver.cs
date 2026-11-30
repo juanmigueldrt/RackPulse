@@ -152,12 +152,6 @@ internal sealed class MockTraceResolver
         return new TraceHopDto(TraceHopKind.Endpoint, endpoint.Name, KindLabel(endpoint.Kind), details);
     }
 
-    private static string KindLabel(EndpointKind kind) => kind switch
-    {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de Acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+    // ORC-236: misma etiqueta que PortTraceDtoBuilder (catálogo único).
+    private static string KindLabel(EndpointKind kind) => RackPulse.Contracts.Catalogs.EndpointKindCatalog.Label(kind, null);
 }

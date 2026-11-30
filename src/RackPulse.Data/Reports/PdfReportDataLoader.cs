@@ -1,10 +1,12 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Reports;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Localization;
 using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
@@ -21,6 +23,9 @@ internal sealed partial class PdfReportDataLoader
 
     private readonly ITraceabilityGraphService? _graph;
     private readonly OrganizationScope _scope;
+
+    // ORC-236: idioma de las etiquetas de tipo de equipo final en las trazas (PdfReportRequest.Culture; nulo = español).
+    private string? _language;
 
     /// <summary>Crea el cargador.</summary>
     /// <param name="graph">Motor de trazabilidad, o nulo para deducir las trazas solo desde las conexiones.</param>
@@ -51,6 +56,7 @@ internal sealed partial class PdfReportDataLoader
         DateTimeOffset generatedAtUtc,
         CancellationToken ct)
     {
+        _language = request.Culture;
         var id = request.ResourceId;
         SiteEntity? site = null;
         List<FloorEntity> floors;
@@ -180,7 +186,8 @@ internal sealed partial class PdfReportDataLoader
             HierarchyPath = ScopePath(request.ScopeKind, site, floors, rooms, racks),
             GeneratedBy = Clean(generatedBy),
             GeneratedAtUtc = generatedAtUtc,
-            Site = site is null ? null : new ReportSite(site.Id, Clean(site.Name), Clean(site.Address), Clean(site.City), Clean(site.Status)),
+            Site = site is null ? null : new ReportSite(site.Id, Clean(site.Name), Clean(site.Address), Clean(site.City), Clean(site.Status),
+                SiteCategoryCatalog.Normalize(site.Category)),
             Floors = floors.Select(f => new ReportFloor(f.Id, f.SiteId, Clean(f.Name), f.Level)).ToList(),
             Rooms = rooms.Select(r => new ReportRoom(r.Id, r.FloorId, Clean(r.Name), Clean(r.Category), r.IsDefault)).ToList(),
             Racks = reportRacks,
@@ -439,7 +446,7 @@ internal sealed partial class PdfReportDataLoader
             .ToList();
     }
 
-    private static bool FollowStructured(
+    private bool FollowStructured(
         PortEntity panelPort,
         Dictionary<Guid, ConnectionEntity> structuredByPort,
         Dictionary<Guid, ConnectionEntity> dropByOutlet,
@@ -480,17 +487,19 @@ internal sealed partial class PdfReportDataLoader
             ? panelPort
             : portsByDevice[panelPort.DeviceId].FirstOrDefault(p => p.Face == RackFace.Front && p.Number == panelPort.Number);
 
-    private static string HopText(TraceHopDto hop)
-        => string.IsNullOrWhiteSpace(hop.Subtitle) ? Clean(hop.Title) : $"{Clean(hop.Title)} ({Clean(hop.Subtitle)})";
-
-    private static string EndpointKindLabel(EndpointKind kind) => kind switch
+    private string HopText(TraceHopDto hop)
     {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+        if (string.IsNullOrWhiteSpace(hop.Subtitle)) return Clean(hop.Title);
+        // ORC-236: el salto de equipo final trae la etiqueta española del catálogo; se traduce al idioma del informe.
+        var subtitle = hop.Kind == TraceHopKind.Endpoint && EndpointKindCatalog.FromLabel(hop.Subtitle) is { } kind
+            ? EndpointKindLabel(kind)
+            : hop.Subtitle;
+        return $"{Clean(hop.Title)} ({Clean(subtitle)})";
+    }
+
+    // ORC-236: etiqueta localizada desde el catálogo único (ReportTextProvider «Pdf_EndpointKind_*»).
+    private string EndpointKindLabel(EndpointKind kind)
+        => ReportTextProvider.Default.Get(EndpointKindCatalog.Get(kind).PdfTextKey, _language);
 
     private sealed class Chain
     {

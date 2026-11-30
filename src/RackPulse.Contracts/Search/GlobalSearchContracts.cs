@@ -20,6 +20,12 @@ public enum GlobalSearchCategory
 
     /// <summary>Equipos finales (PC, AP, cámara, impresora…).</summary>
     Endpoint = 4,
+
+    /// <summary>Locales (ORC-236: por nombre, ciudad o categoría «restaurante», «oficina»…).</summary>
+    Site = 5,
+
+    /// <summary>Salas / zonas (ORC-236: por nombre o categoría «cocina», «barra»…).</summary>
+    Room = 6,
 }
 
 /// <summary>Etiquetas visibles de <see cref="GlobalSearchCategory"/>.</summary>
@@ -35,6 +41,8 @@ public static class GlobalSearchCategoryLabels
         GlobalSearchCategory.Port => "Puertos",
         GlobalSearchCategory.Outlet => "Rosetas",
         GlobalSearchCategory.Endpoint => "Equipos finales",
+        GlobalSearchCategory.Site => "Locales",
+        GlobalSearchCategory.Room => "Salas",
         _ => category.ToString(),
     };
 }
@@ -53,6 +61,8 @@ public static class GlobalSearchCategoryLabels
 /// de trazabilidad (puerto de switch/router activo o, si falta latiguillo, puerto del patch panel).
 /// </param>
 /// <param name="MatchScore">Relevancia (mayor es mejor): coincidencia exacta de código/IP/MAC &gt; prefijo &gt; parcial.</param>
+/// <param name="TargetSiteId">Local al que saltar (ORC-236: resultados de locales), o nulo.</param>
+/// <param name="TargetFloorId">Planta cuyo plano abrir (ORC-236: resultados de salas), o nula.</param>
 public sealed record GlobalSearchResultDto(
     GlobalSearchCategory Category,
     string CategoryLabel,
@@ -63,7 +73,9 @@ public sealed record GlobalSearchResultDto(
     Guid? TargetRackId,
     Guid? TargetDeviceId,
     Guid? TargetPortId,
-    int MatchScore);
+    int MatchScore,
+    Guid? TargetSiteId = null,
+    Guid? TargetFloorId = null);
 
 /// <summary>Grupo de resultados de un mismo tipo, ya ordenado por relevancia.</summary>
 /// <param name="Category">Tipo de los resultados.</param>

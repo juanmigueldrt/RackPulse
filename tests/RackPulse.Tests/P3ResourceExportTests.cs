@@ -18,7 +18,7 @@ public sealed class P3ResourceExportTests
 {
     private static readonly Dictionary<ResourceTab, (string Stem, string[] Headers)> Spanish = new()
     {
-        [ResourceTab.Sites] = ("locales", new[] { "Nombre", "Dirección", "Ciudad", "Plantas", "Racks", "Rosetas", "Estado", "Responsable" }),
+        [ResourceTab.Sites] = ("locales", new[] { "Nombre", "Dirección", "Ciudad", "Plantas", "Racks", "Rosetas", "Estado", "Responsable", "Categoría" }),
         [ResourceTab.Floors] = ("pisos", new[] { "Local", "Planta", "Nivel", "Superficie (m²)", "Habitaciones", "Racks", "Responsable" }),
         [ResourceTab.Rooms] = ("habitaciones", new[] { "Local", "Planta", "Habitación", "Categoría", "Rosetas", "Racks", "Responsable", "Origen del responsable" }),
         [ResourceTab.Devices] = ("dispositivos", new[]

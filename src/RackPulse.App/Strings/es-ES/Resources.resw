@@ -1170,4 +1170,156 @@
     <value>La atribución debe ser texto plano de 1 a 256 caracteres, sin &lt; ni &gt;.</value>
     <comment>ORC-235 · Validación de atribución</comment>
   </data>
+  <data name="EndpointKind_Pc" xml:space="preserve">
+    <value>PC / Ordenador</value>
+    <comment>ORC-236 · tipo de equipo final</comment>
+  </data>
+  <data name="EndpointKind_AccessPoint" xml:space="preserve">
+    <value>Punto de acceso Wi-Fi</value>
+    <comment>ORC-236 · tipo de equipo final</comment>
+  </data>
+  <data name="EndpointKind_IpCamera" xml:space="preserve">
+    <value>Cámara CCTV / NVR</value>
+    <comment>ORC-236 · tipo de equipo final</comment>
+  </data>
+  <data name="EndpointKind_Printer" xml:space="preserve">
+    <value>Impresora</value>
+    <comment>ORC-236 · tipo de equipo final</comment>
+  </data>
+  <data name="EndpointKind_Other" xml:space="preserve">
+    <value>Otro equipo</value>
+    <comment>ORC-236 · tipo de equipo final</comment>
+  </data>
+  <data name="EndpointKind_PosTerminal" xml:space="preserve">
+    <value>TPV / Caja</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_KitchenPrinter" xml:space="preserve">
+    <value>Impresora de comandas</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_OrderHandheld" xml:space="preserve">
+    <value>Comandero / PDA Wi-Fi</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_PaymentTerminal" xml:space="preserve">
+    <value>Datáfono / Pinpad</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_KitchenDisplay" xml:space="preserve">
+    <value>Pantalla KDS</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_IpSpeaker" xml:space="preserve">
+    <value>Hilo musical / Altavoz IP</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_DigitalSignage" xml:space="preserve">
+    <value>TV / Cartelería digital</value>
+    <comment>ORC-236 · hostelería</comment>
+  </data>
+  <data name="EndpointKind_VoipPhone" xml:space="preserve">
+    <value>Teléfono VoIP</value>
+    <comment>ORC-236 · oficina</comment>
+  </data>
+  <data name="SiteCategory_Restaurant" xml:space="preserve">
+    <value>Restaurante</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_BarCafe" xml:space="preserve">
+    <value>Bar / Cafetería</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_Office" xml:space="preserve">
+    <value>Oficina</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_Industrial" xml:space="preserve">
+    <value>Industrial / Planta</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_DataCenter" xml:space="preserve">
+    <value>CPD / Centro de datos</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_Warehouse" xml:space="preserve">
+    <value>Almacén / Logística</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteCategory_Other" xml:space="preserve">
+    <value>Otro</value>
+    <comment>ORC-236 · categoría de local</comment>
+  </data>
+  <data name="SiteEdit_CategoryNone" xml:space="preserve">
+    <value>Sin categoría</value>
+    <comment>ORC-236 · opción «sin categoría» del local</comment>
+  </data>
+  <data name="RoomCategory_DataRoom" xml:space="preserve">
+    <value>CPD / Racks</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_Offices" xml:space="preserve">
+    <value>Oficinas</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_Comms" xml:space="preserve">
+    <value>Comunicaciones</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_Storage" xml:space="preserve">
+    <value>Almacén</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_MeetingRoom" xml:space="preserve">
+    <value>Sala de reuniones</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_Others" xml:space="preserve">
+    <value>Otros</value>
+    <comment>ORC-236 · categoría de sala (heredada)</comment>
+  </data>
+  <data name="RoomCategory_Bar" xml:space="preserve">
+    <value>Barra</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_DiningRoom" xml:space="preserve">
+    <value>Comedor / Salón</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_Kitchen" xml:space="preserve">
+    <value>Cocina</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_Terrace" xml:space="preserve">
+    <value>Terraza</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_ColdStorage" xml:space="preserve">
+    <value>Almacén / Cámara</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_Checkout" xml:space="preserve">
+    <value>Caja / Recepción</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="RoomCategory_PrivateOffice" xml:space="preserve">
+    <value>Despacho</value>
+    <comment>ORC-236 · categoría de sala</comment>
+  </data>
+  <data name="Catalog_PaletteGroupHospitality" xml:space="preserve">
+    <value>Hostelería y oficina</value>
+    <comment>ORC-236 · grupo de la paleta del plano</comment>
+  </data>
+  <data name="Endpoints_KindAll" xml:space="preserve">
+    <value>Todos los tipos</value>
+    <comment>ORC-236 · opción «Todos» del filtro de tipo</comment>
+  </data>
+  <data name="SiteEdit_CategoryLabel.Text" xml:space="preserve">
+    <value>Categoría del local</value>
+    <comment>ORC-236 · x:Uid SiteEditDialog</comment>
+  </data>
+  <data name="SiteEdit_CategoryCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Categoría del local</value>
+    <comment>ORC-236 · x:Uid SiteEditDialog</comment>
+  </data>
 </root>

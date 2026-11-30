@@ -101,6 +101,11 @@ public sealed record SiteExportDto
     public string? Notes { get; init; }
     /// <summary>Orden.</summary>
     public int SortOrder { get; init; }
+    /// <summary>
+    /// Categoría del local (ORC-236; clave de <c>Catalogs.SiteCategoryCatalog</c>), o nula. Opcional: los paquetes
+    /// anteriores (sin la propiedad) se importan con categoría nula; <see cref="InfrastructureExportPackage.SchemaVersion"/> no cambia.
+    /// </summary>
+    public string? Category { get; init; }
 }
 
 /// <summary>Planta.</summary>

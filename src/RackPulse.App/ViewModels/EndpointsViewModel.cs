@@ -1,7 +1,12 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using RackPulse.App.Services;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -18,6 +23,9 @@ public sealed class EndpointKindOption
 
     public EndpointKind? Kind { get; }
     public string Label { get; }
+
+    /// <summary>Geometría del icono del tipo (ORC-236; <c>RpIconDevices</c> para «Todos»).</summary>
+    public string IconKey => Kind is { } k ? EndpointKindCatalog.Get(k).IconKey : "RpIconDevices";
 
     public override string ToString() => Label;
 }
@@ -46,17 +54,22 @@ public sealed class EndpointRowItem
     public string AssignedText { get; }
     public string OutletText { get; }
 
-    // Visibilidad del icono de tipo (una geometría de Icons.xaml por tipo).
-    public bool IsPc => Kind == EndpointKind.Pc;
-    public bool IsAccessPoint => Kind == EndpointKind.AccessPoint;
-    public bool IsIpCamera => Kind == EndpointKind.IpCamera;
-    public bool IsPrinter => Kind == EndpointKind.Printer;
-    public bool IsOther => Kind == EndpointKind.Other;
+    /// <summary>Clave del icono del tipo en <c>Themes/Icons.xaml</c> (ORC-236: <see cref="EndpointKindCatalog"/>).</summary>
+    public string KindIconKey => EndpointKindCatalog.Get(Kind).IconKey;
+
+    private Geometry? _kindIcon;
+
+    /// <summary>
+    /// Geometría del icono del tipo (ORC-236: un único <c>PathIcon</c> dinámico dentro de un <c>Viewbox</c>). Una
+    /// instancia por fila: cada <c>PathIcon</c> necesita la suya.
+    /// </summary>
+    public Geometry? KindIcon => _kindIcon ??= EndpointsViewModel.CreateIconGeometry(KindIconKey);
 
     /// <summary>Indica si la fila coincide con el texto de búsqueda (sin distinguir mayúsculas ni acentos).</summary>
     public bool Matches(string query) =>
         TextMatch.Contains(Name, query)
         || TextMatch.Contains(KindLabel, query)
+        || EndpointKindCatalog.MatchesQuery(Kind, query)
         || TextMatch.Contains(Endpoint.Ip, query)
         || TextMatch.Contains(Endpoint.Mac, query)
         || TextMatch.Contains(Endpoint.AssignedTo, query)
@@ -77,15 +90,10 @@ public sealed partial class EndpointsViewModel : ObservableObject
     public EndpointsViewModel(IRackQueryService queryService)
     {
         _queryService = queryService;
-        KindOptions = new[]
-        {
-            new EndpointKindOption(null, "Todos los tipos"),
-            new EndpointKindOption(EndpointKind.Pc, GetKindLabel(EndpointKind.Pc)),
-            new EndpointKindOption(EndpointKind.AccessPoint, GetKindLabel(EndpointKind.AccessPoint)),
-            new EndpointKindOption(EndpointKind.IpCamera, GetKindLabel(EndpointKind.IpCamera)),
-            new EndpointKindOption(EndpointKind.Printer, GetKindLabel(EndpointKind.Printer)),
-            new EndpointKindOption(EndpointKind.Other, GetKindLabel(EndpointKind.Other)),
-        };
+        // ORC-236: «Todos» + los 13 tipos del catálogo único, en su orden de presentación.
+        KindOptions = new[] { new EndpointKindOption(null, UiText.Get("Endpoints_KindAll", "Todos los tipos")) }
+            .Concat(EndpointKindCatalog.All.Select(i => new EndpointKindOption(i.Kind, GetKindLabel(i.Kind))))
+            .ToArray();
         _selectedKind = KindOptions[0];
     }
 
@@ -159,15 +167,28 @@ public sealed partial class EndpointsViewModel : ObservableObject
         ? "No hay equipos documentados"
         : "Ningún equipo coincide con los filtros";
 
-    /// <summary>Etiqueta en español de un tipo de equipo final.</summary>
-    public static string GetKindLabel(EndpointKind kind) => kind switch
+    /// <summary>Etiqueta localizada (idioma activo) de un tipo de equipo final (ORC-236: <see cref="EndpointKindCatalog"/>).</summary>
+    public static string GetKindLabel(EndpointKind kind) => EndpointKindCatalog.Label(kind, UiCulture.CurrentLanguage);
+
+    /// <summary>Crea una geometría nueva a partir de una clave <c>RpIcon*</c> de <c>Themes/Icons.xaml</c>, o nula.</summary>
+    /// <param name="key">Clave del recurso.</param>
+    /// <returns>Geometría o nula.</returns>
+    internal static Geometry? CreateIconGeometry(string key)
     {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+        try
+        {
+            if (Application.Current?.Resources.TryGetValue(key, out var value) == true && value is string data)
+            {
+                return XamlBindingHelper.ConvertValue(typeof(Geometry), data) as Geometry;
+            }
+        }
+        catch
+        {
+            // Sin icono: la fila sigue siendo legible por su etiqueta.
+        }
+
+        return null;
+    }
 
     [RelayCommand]
     private async Task LoadAsync()

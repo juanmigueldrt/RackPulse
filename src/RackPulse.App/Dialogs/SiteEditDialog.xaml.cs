@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using RackPulse.App.Services;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Geocoding;
@@ -49,6 +51,7 @@ public sealed partial class SiteEditDialog : ContentDialog
         }
 
         StatusCombo.SelectedIndex = 0;
+        PopulateCategories(null);
         LatBox.Value = double.NaN;
         LonBox.Value = double.NaN;
 
@@ -98,6 +101,40 @@ public sealed partial class SiteEditDialog : ContentDialog
         LonBox.Value = site.Location.Lon;
         NotesBox.Text = site.Notes ?? string.Empty;
         ResponsibleBox.Text = site.ResponsiblePerson ?? string.Empty;
+        PopulateCategories(site.Category);
+    }
+
+    /// <summary>Categoría elegida (ORC-236): clave canónica, o cadena vacía para «Sin categoría» (= quitarla al guardar).</summary>
+    public string SelectedCategory => (CategoryCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? string.Empty;
+
+    /// <summary>
+    /// ORC-236: «Sin categoría» + <see cref="SiteCategoryCatalog.All"/> con etiquetas del idioma activo. Una categoría
+    /// desconocida del local editado se conserva como opción propia (no se pierde al guardar).
+    /// </summary>
+    /// <param name="current">Categoría actual, o nula.</param>
+    private void PopulateCategories(string? current)
+    {
+        var language = UiCulture.CurrentLanguage;
+        CategoryCombo.Items.Clear();
+        CategoryCombo.Items.Add(new ComboBoxItem
+        {
+            Content = UiText.Get(SiteCategoryCatalog.NoneResourceKey, SiteCategoryCatalog.NoneLabelEs),
+            Tag = string.Empty,
+        });
+        foreach (var info in SiteCategoryCatalog.All)
+        {
+            CategoryCombo.Items.Add(new ComboBoxItem { Content = UiText.Get(info.ResourceKey, info.Label(language)), Tag = info.Key });
+        }
+
+        var key = SiteCategoryCatalog.Normalize(current);
+        if (key is not null && SiteCategoryCatalog.Get(key) is null)
+        {
+            CategoryCombo.Items.Add(new ComboBoxItem { Content = key, Tag = key });
+        }
+
+        CategoryCombo.SelectedItem = CategoryCombo.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(i => string.Equals(i.Tag as string, key ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            ?? CategoryCombo.Items[0];
     }
 
     /// <summary>Valida los campos y compone el borrador (o devuelve el error legible).</summary>
@@ -112,9 +149,12 @@ public sealed partial class SiteEditDialog : ContentDialog
     /// <param name="responsiblePerson">
     /// Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla; otro valor se recorta.
     /// </param>
+    /// <param name="category">
+    /// Categoría (ORC-236): nulo = conservar la actual; vacío = quitarla; clave o etiqueta conocida → clave canónica.
+    /// </param>
     /// <returns>El borrador, o nulo si hay error.</returns>
     public static SiteDraft? BuildDraft(string? name, string? address, string? city, string? status, double lat, double lon, string? notes, out string? error,
-        string? responsiblePerson = null)
+        string? responsiblePerson = null, string? category = null)
     {
         error = null;
         var cleanName = name?.Trim() ?? string.Empty;
@@ -147,8 +187,9 @@ public sealed partial class SiteEditDialog : ContentDialog
         var location = hasLat ? new GeoPoint(lat, lon) : DefaultLocation;
         var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         var cleanResponsible = responsiblePerson is null ? null : responsiblePerson.Trim();
+        var cleanCategory = category is null ? null : SiteCategoryCatalog.Normalize(category) ?? string.Empty;
         return new SiteDraft(cleanName, address?.Trim() ?? string.Empty, city?.Trim() ?? string.Empty, status?.Trim() ?? string.Empty, location, cleanNotes,
-            cleanResponsible);
+            cleanResponsible, Category: cleanCategory);
     }
 
     /// <summary>Texto a geocodificar: el del buscador o, si está vacío, «Dirección, Ciudad».</summary>
@@ -332,7 +373,7 @@ public sealed partial class SiteEditDialog : ContentDialog
         CommandFeedback.Clear(ErrorBar);
         var status = StatusCombo.SelectedItem as string ?? StatusCombo.Text;
         var draft = BuildDraft(NameBox.Text, AddressBox.Text, CityBox.Text, status, LatBox.Value, LonBox.Value, NotesBox.Text, out var error,
-            ResponsibleBox.Text ?? string.Empty);
+            ResponsibleBox.Text ?? string.Empty, SelectedCategory);
         if (draft is null)
         {
             args.Cancel = true;

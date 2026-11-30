@@ -1,3 +1,4 @@
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Localization;
 
 namespace RackPulse.Data.Localization;
@@ -8,7 +9,7 @@ namespace RackPulse.Data.Localization;
 /// </summary>
 public sealed class ReportTextProvider : IReportTextProvider
 {
-    private static readonly IReadOnlyDictionary<string, (string Es, string En)> Texts = new Dictionary<string, (string Es, string En)>(StringComparer.Ordinal)
+    private static readonly IReadOnlyDictionary<string, (string Es, string En)> Texts = WithCatalogs(new Dictionary<string, (string Es, string En)>(StringComparer.Ordinal)
     {
         ["Pdf_Section_Summary"] = ("Resumen e inventario jerárquico", "Summary and hierarchical inventory"),
         ["Pdf_Section_RacksViews"] = ("Racks: alzados frontal/trasero e inventario", "Racks: front/rear elevations and inventory"),
@@ -219,7 +220,33 @@ public sealed class ReportTextProvider : IReportTextProvider
         ["Csv_Cat_Network"] = ("Red", "Network"),
         ["Csv_Cat_Settings"] = ("Ajustes", "Settings"),
         ["Csv_Cat_Billing"] = ("Facturación", "Billing"),
-    };
+        // ORC-236: rótulo de la categoría del local en la portada del PDF.
+        ["Pdf_SiteCategoryLabel"] = ("Categoría del local", "Site category"),
+    });
+
+    /// <summary>
+    /// ORC-236: añade las etiquetas de los catálogos únicos de dominio (sin duplicar textos):
+    /// «Pdf_EndpointKind_*» / «Csv_EndpointKind_*» (<see cref="EndpointKindCatalog"/>) y
+    /// «Pdf_SiteCategory_*» / «Csv_SiteCategory_*» (<see cref="SiteCategoryCatalog"/>).
+    /// </summary>
+    /// <param name="texts">Textos base.</param>
+    /// <returns>Textos completos.</returns>
+    private static IReadOnlyDictionary<string, (string Es, string En)> WithCatalogs(Dictionary<string, (string Es, string En)> texts)
+    {
+        foreach (var info in EndpointKindCatalog.All)
+        {
+            texts[info.PdfTextKey] = (info.LabelEs, info.LabelEn);
+            texts[info.CsvTextKey] = (info.LabelEs, info.LabelEn);
+        }
+
+        foreach (var info in SiteCategoryCatalog.All)
+        {
+            texts[info.PdfTextKey] = (info.LabelEs, info.LabelEn);
+            texts[info.CsvTextKey] = (info.LabelEs, info.LabelEn);
+        }
+
+        return texts;
+    }
 
     /// <summary>Instancia compartida (los textos son inmutables).</summary>
     public static ReportTextProvider Default { get; } = new();

@@ -226,6 +226,22 @@
                                                 FontSize="12"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind City}" />
+                                            <!--  ORC-236: insignia de categoría del local (solo claves conocidas de SiteCategoryCatalog).  -->
+                                            <Border
+                                                Margin="0,2,0,0"
+                                                Padding="8,1,8,2"
+                                                HorizontalAlignment="Left"
+                                                AutomationProperties.Name="{x:Bind CategoryText}"
+                                                Background="{ThemeResource RpSurfaceBrush}"
+                                                BorderBrush="{ThemeResource RpBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Visibility="{x:Bind HasCategory}">
+                                                <TextBlock
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource RpAccentBrush}"
+                                                    Text="{x:Bind CategoryText}" />
+                                            </Border>
                                             <TextBlock
                                                 FontSize="12"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"

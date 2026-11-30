@@ -63,7 +63,7 @@ internal sealed class PdfReportModel
 }
 
 /// <summary>Local.</summary>
-internal sealed record ReportSite(Guid Id, string Name, string Address, string City, string Status);
+internal sealed record ReportSite(Guid Id, string Name, string Address, string City, string Status, string? Category = null);
 
 /// <summary>Planta.</summary>
 internal sealed record ReportFloor(Guid Id, Guid SiteId, string Name, int Level);

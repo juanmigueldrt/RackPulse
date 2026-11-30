@@ -514,6 +514,8 @@ internal sealed partial class AutoVerifyRunner
             CheckRotateRoom30Async);
         await UiCheckAsync("ui-orc234-rotate-group-45", "ORC-234 · Grupo de 2 salas girado 45° (vista previa)", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
             CheckRotateGroup45Async);
+        // UX · ORC-236: paleta de hostelería y oficina, filtro de equipos finales y catálogos de categorías.
+        await RunOrc236ChecksAsync((object?)cpd?.Id);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);

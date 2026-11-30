@@ -49,7 +49,8 @@ public sealed class P3FoundationTests
             await using (var db = new RackPulseDbContext(options))
             {
                 await db.GetService<IMigrator>().MigrateAsync(P1Migration);
-                Assert.Equal(new[] { P3Migration }, await db.Database.GetPendingMigrationsAsync());
+                // ORC-236: tras P3SchemaUpdate pueden venir migraciones posteriores (UxSiteCategory…); P3 es la primera pendiente.
+                Assert.Equal(P3Migration, (await db.Database.GetPendingMigrationsAsync()).First());
                 var connection = db.Database.GetDbConnection();
                 await connection.OpenAsync();
                 await using var cmd = connection.CreateCommand();
@@ -74,8 +75,8 @@ public sealed class P3FoundationTests
                 Assert.False(await RackPulseDatabaseInitializer.MigrateAndSeedAsync(db));
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync());
                 var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-                Assert.Equal(P3Migration, applied[^1]);
-                Assert.Equal(3, applied.Count);
+                Assert.Contains(P3Migration, applied);
+                Assert.Equal(db.Database.GetMigrations().Count(), applied.Count);
             }
 
             // 3) Datos: organización semilla, backfill y columnas nuevas nulas.

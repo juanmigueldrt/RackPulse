@@ -43,6 +43,12 @@ public class SiteEntity
     /// <summary>Persona responsable propia, o nulo (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
     public string? ResponsiblePerson { get; set; }
 
+    /// <summary>
+    /// Categoría del local (ORC-236; clave de <c>SiteCategoryCatalog</c>: «Restaurant», «Office»…), o nula = sin categoría.
+    /// Columna <c>Sites.Category</c> TEXT NULL (máx. 32), migración <c>UxSiteCategory</c>.
+    /// </summary>
+    public string? Category { get; set; }
+
     /// <summary>Organización.</summary>
     public OrganizationEntity? Organization { get; set; }
 

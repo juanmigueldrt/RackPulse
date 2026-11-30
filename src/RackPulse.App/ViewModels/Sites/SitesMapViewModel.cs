@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Localization;
@@ -31,7 +32,18 @@ public sealed class SiteCardItem
         HasNotes = !string.IsNullOrEmpty(notes);
         NotesPreview = HasNotes ? notes!.ReplaceLineEndings(" · ") : string.Empty;
         DeepLink = site.Id.Value == Guid.Empty ? string.Empty : RackPulse.Core.Navigation.RackPulseUriParser.Build(RackPulse.Contracts.Navigation.DeepLinkTarget.Site, site.Id.Value);
+
+        // ORC-236: insignia de categoría solo para claves conocidas del catálogo (etiqueta en el idioma de la interfaz).
+        var category = SiteCategoryCatalog.Get(site.Category);
+        HasCategory = category is not null;
+        CategoryText = category?.Label(UiCulture.CurrentLanguage) ?? string.Empty;
     }
+
+    /// <summary>Indica si el local tiene una categoría conocida de <see cref="SiteCategoryCatalog"/> (ORC-236).</summary>
+    public bool HasCategory { get; }
+
+    /// <summary>Etiqueta localizada de la categoría del local (vacía si no tiene o es desconocida).</summary>
+    public string CategoryText { get; }
 
     /// <summary>Indica si el local tiene notas (P2 · ORC-216).</summary>
     public bool HasNotes { get; }
@@ -59,14 +71,15 @@ public sealed class SiteCardItem
     public string OutletsText { get; }
     public bool HasFloors { get; }
 
-    /// <summary>Coincidencia de búsqueda en vivo por nombre, ciudad, dirección o estado.</summary>
+    /// <summary>Coincidencia de búsqueda en vivo por nombre, ciudad, dirección, estado, notas o categoría (ORC-236).</summary>
     public bool Matches(string query) =>
         string.IsNullOrWhiteSpace(query)
         || Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || City.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || Address.Contains(query, StringComparison.CurrentCultureIgnoreCase)
         || StatusText.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-        || NotesPreview.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        || NotesPreview.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+        || SiteCategoryCatalog.MatchesQuery(Site.Category, query);
 }
 
 /// <summary>Resultado de guardar el ajuste del pin (la vista lo muestra en su InfoBar).</summary>

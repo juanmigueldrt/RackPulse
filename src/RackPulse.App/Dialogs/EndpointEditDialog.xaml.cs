@@ -18,10 +18,9 @@ public sealed partial class EndpointEditDialog : ContentDialog
     private const string Keep = "keep";
     private const string Disconnect = "disconnect";
 
+    // ORC-236: los 13 tipos del catálogo único, en su orden de presentación.
     private static readonly EndpointKind[] KindsInOrder =
-    {
-        EndpointKind.Pc, EndpointKind.AccessPoint, EndpointKind.IpCamera, EndpointKind.Printer, EndpointKind.Other,
-    };
+        RackPulse.Contracts.Catalogs.EndpointKindCatalog.All.Select(i => i.Kind).ToArray();
 
     private readonly IOutletEndpointCommandService _commands;
     private readonly IRackQueryService _query;
@@ -55,8 +54,26 @@ public sealed partial class EndpointEditDialog : ContentDialog
             var parts = (existing.AssignedTo ?? string.Empty).Split(RackEditDialog.LocationSeparator, 2, StringSplitOptions.TrimEntries);
             UserBox.Text = parts.Length > 0 ? parts[0] : string.Empty;
             WorkstationBox.Text = parts.Length > 1 ? parts[1] : string.Empty;
-            PoeToggle.IsOn = existing.Kind is EndpointKind.AccessPoint or EndpointKind.IpCamera;
+            PoeToggle.IsOn = RackPulse.Contracts.Catalogs.EndpointKindCatalog.Get(existing.Kind).DefaultPoe;
         }
+        else
+        {
+            PoeToggle.IsOn = RackPulse.Contracts.Catalogs.EndpointKindCatalog.Get(KindsInOrder[0]).DefaultPoe;
+        }
+
+        // ORC-236: en el alta, el PoE por defecto sigue al tipo elegido (AP, cámara, altavoz IP y teléfono VoIP: sí).
+        KindCombo.SelectionChanged += OnKindChanged;
+    }
+
+    private void OnKindChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_existing is not null || (KindCombo.SelectedItem as ComboBoxItem)?.Tag is not EndpointKind kind)
+        {
+            return;
+        }
+
+        PoeToggle.IsOn = RackPulse.Contracts.Catalogs.EndpointKindCatalog.Get(kind).DefaultPoe;
+        PoeDrawBox.IsEnabled = PoeToggle.IsOn;
     }
 
     /// <summary>Resultado del comando que tuvo éxito, o nulo si se canceló.</summary>

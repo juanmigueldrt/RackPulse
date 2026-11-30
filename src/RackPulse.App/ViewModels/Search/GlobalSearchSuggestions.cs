@@ -183,6 +183,8 @@ public sealed class GlobalSearchResultSuggestion : GlobalSearchSuggestion
             GlobalSearchCategory.Device => "RpIconSwitch",
             GlobalSearchCategory.Port => "RpIconPatchPanel",
             GlobalSearchCategory.Outlet => "RpIconWallOutlet",
+            GlobalSearchCategory.Site => "RpIconPin", // ORC-236
+            GlobalSearchCategory.Room => "RpIconDevices", // ORC-236
             _ => "RpIconEndpointPc",
         };
 

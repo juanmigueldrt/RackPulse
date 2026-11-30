@@ -195,10 +195,13 @@ public sealed class SqliteResourceExportService : IResourceExportService
                     .Where(s => s.OrganizationId is null || scope.Owns(s.OrganizationId))
                     .Where(s => filter.SiteId is not { } sid || s.Id == sid)
                     .OrderBy(s => s.Name, StringComparer.Create(t.Culture, true))
-                    .Select(s => new Candidate<SiteDto>(s.Id.Value, s, Join(s.Name, s.Address, s.City, s.Status)));
+                    // ORC-236: la búsqueda también encuentra el local por su categoría (es/en, clave).
+                    .Select(s => new Candidate<SiteDto>(s.Id.Value, s, Join(s.Name, s.Address, s.City, s.Status,
+                        s.Category, t.SiteCategory(s.Category), ResourceExportTexts.Spanish.SiteCategory(s.Category))));
                 var rows = Select(sites, request, t.Culture).Select(s => Row(
-                    s.Name, s.Address, s.City, Int(s.FloorCount), Int(s.RackCount), Int(s.OutletCount), s.Status, Responsible(s.ResponsiblePerson)));
-                return new ExportTable(t.SiteHeaders, new float[] { 1.4f, 2f, 1f, 0.6f, 0.6f, 0.6f, 1f, 1.1f }, rows.ToList());
+                    s.Name, s.Address, s.City, Int(s.FloorCount), Int(s.RackCount), Int(s.OutletCount), s.Status, Responsible(s.ResponsiblePerson),
+                    t.SiteCategory(s.Category)));
+                return new ExportTable(t.SiteHeaders, new float[] { 1.4f, 2f, 1f, 0.6f, 0.6f, 0.6f, 1f, 1.1f, 1f }, rows.ToList());
             }
 
             case ResourceTab.Floors:
@@ -689,9 +692,22 @@ internal sealed class ResourceExportTexts
 
     public string PathDirect => L("Directo", "Direct");
 
+    // ORC-236: «Categoría» se añade al final (no altera el índice de las columnas previas).
     public IReadOnlyList<string> SiteHeaders => English
-        ? new[] { "Name", "Address", "City", "Floors", "Racks", "Outlets", "Status", "Responsible" }
-        : new[] { "Nombre", "Dirección", "Ciudad", "Plantas", "Racks", "Rosetas", "Estado", "Responsable" };
+        ? new[] { "Name", "Address", "City", "Floors", "Racks", "Outlets", "Status", "Responsible", "Category" }
+        : new[] { "Nombre", "Dirección", "Ciudad", "Plantas", "Racks", "Rosetas", "Estado", "Responsable", "Categoría" };
+
+    /// <summary>Etiqueta de la categoría de un local (ORC-236: «Csv_SiteCategory_*»; vacía si no tiene; valor tal cual si es desconocida).</summary>
+    /// <param name="key">Clave de la categoría.</param>
+    /// <returns>Etiqueta.</returns>
+    public string SiteCategory(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
+        var info = RackPulse.Contracts.Catalogs.SiteCategoryCatalog.Get(key);
+        return info is null
+            ? key.Trim()
+            : RackPulse.Data.Localization.ReportTextProvider.Default.Get(info.CsvTextKey, English ? SupportedLanguages.English : SupportedLanguages.Spanish);
+    }
 
     public IReadOnlyList<string> FloorHeaders => English
         ? new[] { "Site", "Floor", "Level", "Area (m²)", "Rooms", "Racks", "Responsible" }

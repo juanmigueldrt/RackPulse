@@ -402,12 +402,22 @@ public sealed class TraceHopPresenter
         || title.StartsWith("GW", StringComparison.OrdinalIgnoreCase)
         || title.Contains("Router", StringComparison.OrdinalIgnoreCase);
 
+    // ORC-236: la etiqueta del DTO sale de EndpointKindCatalog (PortTraceDtoBuilder/MockTraceResolver); se resuelve el tipo
+    // con el mismo catálogo (admite también las etiquetas históricas «PC», «Impresora»…). Los tipos de hostelería usan el
+    // icono genérico en el tooltip de traza.
     private static TraceIconKind EndpointIcon(string? kindLabel) => kindLabel switch
     {
         "PC" => TraceIconKind.EndpointPc,
         "Punto de Acceso" => TraceIconKind.EndpointAp,
         "Cámara IP" => TraceIconKind.EndpointCamera,
         "Impresora" => TraceIconKind.EndpointPrinter,
-        _ => TraceIconKind.EndpointOther,
+        _ => RackPulse.Contracts.Catalogs.EndpointKindCatalog.FromLabel(kindLabel) switch
+        {
+            RackPulse.Contracts.EndpointKind.Pc => TraceIconKind.EndpointPc,
+            RackPulse.Contracts.EndpointKind.AccessPoint => TraceIconKind.EndpointAp,
+            RackPulse.Contracts.EndpointKind.IpCamera => TraceIconKind.EndpointCamera,
+            RackPulse.Contracts.EndpointKind.Printer => TraceIconKind.EndpointPrinter,
+            _ => TraceIconKind.EndpointOther,
+        },
     };
 }

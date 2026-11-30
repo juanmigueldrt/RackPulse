@@ -87,14 +87,15 @@ public sealed partial class PdfReportService : IPdfReportService
         try
         {
             var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+            // P3 · ORC-222: idioma explícito → idioma del perfil activo → «es-ES». ORC-236: se resuelve antes de cargar para
+            // que el cargador etiquete los tipos de equipo final en el idioma del informe.
+            var language = await ReportLanguage.ResolveAsync(request.Culture, _currentUser, _languages, ct).ConfigureAwait(false);
             var loader = new PdfReportDataLoader(_traceability, scope);
+            var localized = request with { Culture = language };
             var load = await _dbFactory
-                .ReadAsync((db, token) => loader.LoadAsync(db, request, generatedBy, now, token), ct)
+                .ReadAsync((db, token) => loader.LoadAsync(db, localized, generatedBy, now, token), ct)
                 .ConfigureAwait(false);
             if (load.Model is not { } model) return PdfReportResult.Fail(load.Error ?? "No se pudo recopilar la información del informe.");
-
-            // P3 · ORC-222: idioma explícito → idioma del perfil activo → «es-ES».
-            var language = await ReportLanguage.ResolveAsync(request.Culture, _currentUser, _languages, ct).ConfigureAwait(false);
             return await Task.Run(() => Render(model, outputPath, language, ct), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)

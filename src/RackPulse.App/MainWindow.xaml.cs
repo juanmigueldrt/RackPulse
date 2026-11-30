@@ -476,6 +476,9 @@ public sealed partial class MainWindow : Window
                 RackNavigationRequest.FromIds(rackId, result.TargetPortId, result.TargetDeviceId, openTooltip: result.TargetPortId is not null)),
             { Category: GlobalSearchCategory.Outlet } => navigation.NavigateTo(PageKeys.Outlets, new ListFilterRequest(result.Title)),
             { Category: GlobalSearchCategory.Endpoint } => navigation.NavigateTo(PageKeys.Endpoints, new ListFilterRequest(result.Title)),
+            // ORC-236: sala → plano de su planta; local → mapa de locales enfocando el local.
+            { Category: GlobalSearchCategory.Room, TargetFloorId: Guid floorId } => navigation.NavigateTo(PageKeys.FloorPlan, new RackPulse.Contracts.FloorId(floorId)),
+            { Category: GlobalSearchCategory.Site or GlobalSearchCategory.Room, TargetSiteId: Guid siteId } => navigation.NavigateTo(PageKeys.Sites, new RackPulse.Contracts.SiteId(siteId)),
             _ => navigation.NavigateTo(PageKeys.Racks),
         };
 

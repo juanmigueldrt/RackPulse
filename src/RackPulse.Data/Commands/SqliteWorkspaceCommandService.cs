@@ -140,6 +140,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 // P3 · ORC-228: nulo = conservar; vacío = quitar; otro valor = recortado (máx. 128).
                 var previousResponsible = site.ResponsiblePerson;
                 site.ResponsiblePerson = ResponsiblePersonResolver.ApplyEdit(site.ResponsiblePerson, draft.ResponsiblePerson);
+                // ORC-236: nulo = conservar; vacío = quitar; clave/etiqueta conocida → clave canónica (máx. 32).
+                if (draft.Category is not null) site.Category = RackPulse.Contracts.Catalogs.SiteCategoryCatalog.Normalize(draft.Category);
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
                     WithResponsibleNote(isNew ? $"Local creado en {site.City}" : "Local editado", isNew ? null : previousResponsible, site.ResponsiblePerson),
                     site.Name, ct: token).ConfigureAwait(false);
@@ -638,7 +640,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         var outlets = floors.Count == 0 ? 0 : await db.Outlets.CountAsync(o => floors.Contains(o.FloorId), ct).ConfigureAwait(false);
         return new SiteDto(new SiteId(site.Id), site.Name, site.Address, site.City, site.Status,
             new GeoPoint(site.Latitude, site.Longitude), floors.Count, racks, outlets, site.Notes,
-            new OrganizationId(site.OrganizationId), ResponsiblePersonResolver.Normalize(site.ResponsiblePerson));
+            new OrganizationId(site.OrganizationId), ResponsiblePersonResolver.Normalize(site.ResponsiblePerson), site.Category);
     }
 
     private static FloorDto ToDto(FloorEntity f) => SqliteSiteQueryService.ToDto(f);

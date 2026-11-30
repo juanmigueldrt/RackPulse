@@ -23,6 +23,8 @@ internal sealed class SiteConfiguration : IEntityTypeConfiguration<SiteEntity>
         b.HasIndex(x => x.OrganizationId);
         b.HasOne(x => x.Organization).WithMany(o => o.Sites).HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
+        // ORC-236: categoría opcional (nula en los locales existentes); migración UxSiteCategory.
+        b.Property(x => x.Category).HasMaxLength(RackPulse.Contracts.Catalogs.SiteCategoryCatalog.MaxLength).IsRequired(false);
     }
 }
 

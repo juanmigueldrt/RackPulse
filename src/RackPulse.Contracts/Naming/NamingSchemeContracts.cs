@@ -107,7 +107,7 @@ public static class NamingSchemeDefaults
     /// <summary>Patrón por defecto de equipos de rack (histórico «SW-CPD-01»).</summary>
     public const string DevicePattern = "{prefix}{sep}{rack}{sep}{n}";
 
-    /// <summary>Patrón por defecto del resto de categorías («AP-01», «R-114», «RACK-01»).</summary>
+    /// <summary>Patrón por defecto del resto de categorías («AP-01», «R-114», «RACK-01», «TPV-01»).</summary>
     public const string SimplePattern = "{prefix}{sep}{n}";
 
     /// <summary>Patrón por defecto de una categoría.</summary>
@@ -161,6 +161,11 @@ public static class NamingSchemeDefaults
         Add(NamingCategory.ForEndpoint(EndpointKind.Other), "Otro equipo", "EQ", 2);
         Add(NamingCategory.Rack, "Rack", "RACK", 2);
         Add(NamingCategory.Outlet, "Roseta", "R", 3);
+
+        // ORC-236 · Hostelería y oficina: prefijos del catálogo único (TPV, IMC, PDA, DAT, KDS, ALT, TV, TEL). Se añaden al
+        // final para no alterar el SortOrder de las reglas ya sembradas (P3DataUpgrade siembra las categorías que falten).
+        foreach (var info in Catalogs.EndpointKindCatalog.All.Where(e => e.IsHospitality))
+            Add(NamingCategory.ForEndpoint(info.Kind), info.LabelEs, info.Prefix, info.ZeroPadding);
         return list;
     }
 }

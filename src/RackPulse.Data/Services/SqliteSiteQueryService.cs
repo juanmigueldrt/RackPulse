@@ -56,7 +56,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             return sites.Select(s => new SiteDto(
                 new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
                 floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), s.Notes,
-                new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson))).ToArray();
+                new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category)).ToArray();
         }, ct).ConfigureAwait(false);
     }
 

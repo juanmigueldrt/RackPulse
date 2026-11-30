@@ -16,8 +16,12 @@ namespace RackPulse.Contracts.Commands;
 /// Organización (P3 · ORC-229): en el alta, nulo = organización activa (<c>IActiveOrganizationContext</c>) o la por
 /// defecto; en la edición se ignora (para cambiarla, <c>IHierarchyMoveService.MoveSiteToOrganizationAsync</c>).
 /// </param>
+/// <param name="Category">
+/// Categoría del local (ORC-236; clave de <c>Catalogs.SiteCategoryCatalog</c>, máx. 32): nulo = conservar la actual
+/// (en el alta: sin categoría); vacío = quitarla.
+/// </param>
 public sealed record SiteDraft(string Name, string Address, string City, string Status, Dtos.GeoPoint Location, string? Notes = null,
-    string? ResponsiblePerson = null, OrganizationId? OrganizationId = null);
+    string? ResponsiblePerson = null, OrganizationId? OrganizationId = null, string? Category = null);
 
 /// <summary>Datos de una planta (alta y edición).</summary>
 /// <param name="SiteId">Local al que pertenece.</param>

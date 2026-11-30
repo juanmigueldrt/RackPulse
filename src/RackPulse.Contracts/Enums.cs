@@ -60,14 +60,40 @@ public enum EndpointKind
     /// <summary>Punto de acceso Wi-Fi.</summary>
     AccessPoint,
 
-    /// <summary>Cámara IP.</summary>
+    /// <summary>Cámara CCTV / NVR.</summary>
     IpCamera,
 
     /// <summary>Impresora.</summary>
     Printer,
 
     /// <summary>Otro tipo de equipo.</summary>
-    Other
+    Other,
+
+    // ORC-236 · Hostelería y oficinas. Se añaden AL FINAL (el valor entero se persiste: no reordenar).
+
+    /// <summary>TPV / caja registradora.</summary>
+    PosTerminal,
+
+    /// <summary>Impresora de comandas (cocina/barra).</summary>
+    KitchenPrinter,
+
+    /// <summary>Comandero / PDA Wi-Fi.</summary>
+    OrderHandheld,
+
+    /// <summary>Datáfono / pinpad.</summary>
+    PaymentTerminal,
+
+    /// <summary>Pantalla de cocina (KDS).</summary>
+    KitchenDisplay,
+
+    /// <summary>Hilo musical / altavoz IP.</summary>
+    IpSpeaker,
+
+    /// <summary>TV / cartelería digital.</summary>
+    DigitalSignage,
+
+    /// <summary>Teléfono VoIP de sobremesa.</summary>
+    VoipPhone
 }
 
 /// <summary>Tipo de salto en la traza física de un puerto.</summary>

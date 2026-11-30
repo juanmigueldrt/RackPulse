@@ -212,6 +212,12 @@ internal sealed class PdfReportDocumentComposer
                             Meta(T("Pdf_Site"), site.Name);
                             var address = string.Join(", ", new[] { site.Address, site.City }.Where(x => x != "—"));
                             if (address.Length > 0) Meta(T("Pdf_Address"), address);
+                            // ORC-236: categoría del local (Restaurante, Oficina…) en el idioma del informe.
+                            if (!string.IsNullOrWhiteSpace(site.Category))
+                            {
+                                var category = RackPulse.Contracts.Catalogs.SiteCategoryCatalog.Get(site.Category);
+                                Meta(T("Pdf_SiteCategoryLabel"), category is null ? site.Category : T(category.PdfTextKey));
+                            }
                         }
 
                         Meta(T("Pdf_Identifier"), _m.ResourceId.ToString("D"));

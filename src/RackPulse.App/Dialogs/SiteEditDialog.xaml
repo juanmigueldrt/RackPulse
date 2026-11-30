@@ -55,6 +55,19 @@
                 </StackPanel>
             </Grid>
 
+            <!--  ORC-236: categoría del local (Restaurante, Bar / Cafetería, Oficina…); «Sin categoría» = nula.  -->
+            <StackPanel Spacing="6">
+                <TextBlock
+                    x:Uid="SiteEdit_CategoryLabel"
+                    Style="{StaticResource FieldLabelStyle}"
+                    Text="Categoría del local" />
+                <ComboBox
+                    x:Name="CategoryCombo"
+                    x:Uid="SiteEdit_CategoryCombo"
+                    HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="Categoría del local" />
+            </StackPanel>
+
             <StackPanel Spacing="6">
                 <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Dirección" />
                 <TextBox

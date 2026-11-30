@@ -203,14 +203,9 @@ public sealed class WiringCatalog
             .ToList();
     }
 
-    public static string EndpointKindLabel(EndpointKind kind) => kind switch
-    {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+    /// <summary>Etiqueta localizada del tipo de equipo final (ORC-236: catálogo único + idioma activo).</summary>
+    public static string EndpointKindLabel(EndpointKind kind)
+        => RackPulse.Contracts.Catalogs.EndpointKindCatalog.Label(kind, RackPulse.App.Services.UiCulture.CurrentLanguage);
 
     public static string StateText(PortLinkState state) => state switch
     {

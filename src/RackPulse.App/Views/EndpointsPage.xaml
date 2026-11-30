@@ -98,12 +98,15 @@
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Icono de tipo: una geometría de Icons.xaml por EndpointKind -->
-                <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{StaticResource RpIconEndpointPc}" Visibility="{x:Bind IsPc}" />
-                <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{StaticResource RpIconEndpointAp}" Visibility="{x:Bind IsAccessPoint}" />
-                <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{StaticResource RpIconEndpointCamera}" Visibility="{x:Bind IsIpCamera}" />
-                <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{StaticResource RpIconEndpointPrinter}" Visibility="{x:Bind IsPrinter}" />
-                <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{StaticResource RpIconDevices}" Visibility="{x:Bind IsOther}" />
+                <!-- ORC-236: icono de tipo único y dinámico (EndpointKindCatalog.IconKey). PathIcon < 20 px siempre dentro de un Viewbox. -->
+                <Viewbox
+                    Width="16"
+                    Height="16"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="{x:Bind KindLabel}">
+                    <PathIcon Style="{StaticResource EndpointKindIconStyle}" Data="{x:Bind KindIcon}" />
+                </Viewbox>
 
                 <TextBlock
                     Grid.Column="1"

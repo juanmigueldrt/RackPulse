@@ -124,15 +124,11 @@ public static class PortTraceDtoBuilder
     private static IReadOnlyList<string> Freeze(List<string> details) =>
         details.Count == 0 ? Array.Empty<string>() : details.ToArray();
 
-    /// <summary>Etiqueta legible del tipo de equipo final (igual que el mock).</summary>
+    /// <summary>
+    /// Etiqueta legible (español) del tipo de equipo final, desde el catálogo único (ORC-236; igual que el mock). Las
+    /// vistas recuperan el tipo con <see cref="Contracts.Catalogs.EndpointKindCatalog.FromLabel"/>.
+    /// </summary>
     /// <param name="kind">Tipo.</param>
     /// <returns>Etiqueta.</returns>
-    public static string KindLabel(EndpointKind kind) => kind switch
-    {
-        EndpointKind.Pc => "PC",
-        EndpointKind.AccessPoint => "Punto de Acceso",
-        EndpointKind.IpCamera => "Cámara IP",
-        EndpointKind.Printer => "Impresora",
-        _ => "Otro",
-    };
+    public static string KindLabel(EndpointKind kind) => Contracts.Catalogs.EndpointKindCatalog.Label(kind, null);
 }
