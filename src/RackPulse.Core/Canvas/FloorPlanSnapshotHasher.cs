@@ -1,0 +1,113 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using RackPulse.Contracts.Dtos;
+
+namespace RackPulse.Core.Canvas;
+
+/// <summary>
+/// Huella SHA-256 (hex en minúsculas) de una instantánea del plano (ORC-238). Serialización canónica determinista:
+/// colecciones ordenadas por Id, coordenadas redondeadas a 1e-6 y formato <see cref="CultureInfo.InvariantCulture"/>.
+/// La sala DEFAULT se excluye de la huella: Deshacer/Rehacer nunca la crea, borra ni modifica, así que su aparición
+/// (p. ej. al borrar una sala con racks) no debe provocar conflictos de historial.
+/// </summary>
+public static class FloorPlanSnapshotHasher
+{
+    /// <summary>Calcula la huella.</summary>
+    /// <param name="snapshot">Instantánea.</param>
+    /// <returns>SHA-256 en hexadecimal (64 caracteres en minúsculas).</returns>
+    public static string Compute(FloorPlanSnapshotDto snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var sb = new StringBuilder(1024);
+        sb.Append("floor:").Append(Id(snapshot.FloorId.Value)).Append('\n');
+
+        foreach (var r in (snapshot.Rooms ?? Array.Empty<RoomSnapshotDto>()).Where(r => !r.IsDefault).OrderBy(r => Id(r.Id.Value), StringComparer.Ordinal))
+        {
+            sb.Append("room:").Append(Id(r.Id.Value)).Append('|');
+            Str(sb, r.Name);
+            Str(sb, r.Category);
+            sb.Append((int)r.ShapeKind).Append('|').Append(r.SortOrder.ToString(CultureInfo.InvariantCulture)).Append('|');
+            Str(sb, r.ResponsiblePerson);
+            Points(sb, r.Outline);
+            sb.Append('\n');
+        }
+
+        foreach (var r in (snapshot.Racks ?? Array.Empty<RackPlanSnapshotDto>()).OrderBy(r => Id(r.RackId.Value), StringComparer.Ordinal))
+        {
+            sb.Append("rack:").Append(Id(r.RackId.Value)).Append('|')
+              .Append(OptId(r.FloorId?.Value)).Append('|')
+              .Append(Num(r.PlanX)).Append('|').Append(Num(r.PlanY)).Append('|')
+              .Append(Num(r.RotationDeg)).Append('|')
+              .Append(OptId(r.RoomId?.Value)).Append('\n');
+        }
+
+        foreach (var o in (snapshot.Outlets ?? Array.Empty<OutletPlanSnapshotDto>()).OrderBy(o => Id(o.OutletId.Value), StringComparer.Ordinal))
+        {
+            sb.Append("outlet:").Append(Id(o.OutletId.Value)).Append('|')
+              .Append(OptId(o.FloorId?.Value)).Append('|')
+              .Append(Num(o.PlanX)).Append('|').Append(Num(o.PlanY)).Append('|')
+              .Append(OptId(o.RoomId?.Value)).Append('\n');
+        }
+
+        foreach (var a in (snapshot.Assignments ?? Array.Empty<AssignmentPlanSnapshotDto>()).OrderBy(a => Id(a.Id), StringComparer.Ordinal))
+        {
+            sb.Append("assignment:").Append(Id(a.Id)).Append('|')
+              .Append(Num(a.PlanX)).Append('|').Append(Num(a.PlanY)).Append('\n');
+        }
+
+        foreach (var c in (snapshot.CableRuns ?? Array.Empty<CableRunSnapshotDto>()).OrderBy(c => Id(c.Id.Value), StringComparer.Ordinal))
+        {
+            sb.Append("cable:").Append(Id(c.Id.Value)).Append('|')
+              .Append(OptId(c.FromPortId?.Value)).Append('|')
+              .Append(OptId(c.ToOutletId?.Value)).Append('|')
+              .Append((int)c.FirstBend).Append('|')
+              .Append(c.SortOrder.ToString(CultureInfo.InvariantCulture)).Append('|');
+            Str(sb, c.Label);
+            Str(sb, c.Category);
+            Str(sb, c.ColorTokenKey);
+            Points(sb, c.Vertices);
+            sb.Append('\n');
+        }
+
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>Redondea una coordenada a la precisión de la huella (1e-6) normalizando −0.</summary>
+    /// <param name="value">Valor.</param>
+    /// <returns>Valor redondeado.</returns>
+    public static double Round(double value)
+    {
+        if (!double.IsFinite(value)) return value;
+        var r = Math.Round(value, 6, MidpointRounding.AwayFromZero);
+        return r == 0 ? 0d : r;
+    }
+
+    private static string Id(Guid id) => id.ToString("N", CultureInfo.InvariantCulture);
+
+    private static string OptId(Guid? id) => id is { } g ? Id(g) : "-";
+
+    private static string Num(double? value)
+        => value is { } v ? Round(v).ToString("0.######", CultureInfo.InvariantCulture) : "-";
+
+    private static void Str(StringBuilder sb, string? value)
+    {
+        if (value is null)
+        {
+            sb.Append("~|");
+            return;
+        }
+        sb.Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value).Append('|');
+    }
+
+    private static void Points(StringBuilder sb, IReadOnlyList<PlanPoint>? points)
+    {
+        sb.Append('[');
+        if (points is not null)
+        {
+            foreach (var p in points) sb.Append(Num(p.X)).Append(',').Append(Num(p.Y)).Append(';');
+        }
+        sb.Append(']');
+    }
+}

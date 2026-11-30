@@ -1454,4 +1454,108 @@
     <value>{0} rack(s) and {1} outlet(s) fall outside the new geometry and are reassigned.</value>
     <comment>ORC-237</comment>
   </data>
+  <data name="FloorPlanEditor_UndoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Undo (Ctrl+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Undo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Redo (Ctrl+Shift+Z / Ctrl+Y)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Redo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_SelectToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Select (A): select rooms and move racks (click the selected rack to pick it up; R rotates 90°)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_HandToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Hand (Space): tap Space to keep the Hand tool, or hold it and drag to pan; A returns to Select</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_CableToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>UTP cable: click the source, move without pressing and click to fix bends or connect the target (Space flips the leg, Ctrl+Z removes the last vertex)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_CreateRoom" xml:space="preserve">
+    <value>Create room “{0}”</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DeleteRoom" xml:space="preserve">
+    <value>Delete room “{0}”</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DuplicateRooms" xml:space="preserve">
+    <value>Duplicate {0} room(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_PasteRooms" xml:space="preserve">
+    <value>Paste {0} room(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_EditRoomGeometry" xml:space="preserve">
+    <value>Edit outline of “{0}”</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_ResizeRoom" xml:space="preserve">
+    <value>Resize room “{0}”</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RotateRooms" xml:space="preserve">
+    <value>Rotate {0} room(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MoveRack" xml:space="preserve">
+    <value>Move rack “{0}”</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoTooltipFormat" xml:space="preserve">
+    <value>Undo: {0} (Ctrl+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoTooltipEmpty" xml:space="preserve">
+    <value>Undo (Ctrl+Z) · nothing to undo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoTooltipFormat" xml:space="preserve">
+    <value>Redo: {0} (Ctrl+Shift+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoTooltipEmpty" xml:space="preserve">
+    <value>Redo (Ctrl+Shift+Z / Ctrl+Y) · nothing to redo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoDoneTitle" xml:space="preserve">
+    <value>Undone</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoDoneTitle" xml:space="preserve">
+    <value>Redone</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoConflictTitle" xml:space="preserve">
+    <value>History discarded</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoConflict" xml:space="preserve">
+    <value>The floor plan changed outside the history (another session or an untracked action): undo and redo are not possible.</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoFailedTitle" xml:space="preserve">
+    <value>Could not undo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoFailedTitle" xml:space="preserve">
+    <value>Could not redo</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_HandStatus" xml:space="preserve">
+    <value>Hand: drag to pan the canvas · A returns to Select</value>
+    <comment>ORC-238</comment>
+  </data>
 </root>

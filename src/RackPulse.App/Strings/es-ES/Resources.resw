@@ -1454,4 +1454,108 @@
     <value>{0} rack(s) y {1} roseta(s) quedan fuera de la nueva geometría y se reasignan.</value>
     <comment>ORC-237</comment>
   </data>
+  <data name="FloorPlanEditor_UndoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Deshacer (Ctrl+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Deshacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rehacer (Ctrl+Shift+Z / Ctrl+Y)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rehacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_SelectToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Seleccionar (A): selecciona salas y mueve racks (clic en el rack seleccionado para levantarlo; R gira 90°)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_HandToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mano (Espacio): toca Espacio para fijar la Mano o mantenlo y arrastra para desplazar; A vuelve a Seleccionar</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_CableToolButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cable UTP: clic en el origen, mueve sin pulsar y clic para fijar codos o conectar el destino (Espacio invierte el tramo, Ctrl+Z quita el último vértice)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_CreateRoom" xml:space="preserve">
+    <value>Crear sala «{0}»</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DeleteRoom" xml:space="preserve">
+    <value>Borrar sala «{0}»</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DuplicateRooms" xml:space="preserve">
+    <value>Duplicar {0} sala(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_PasteRooms" xml:space="preserve">
+    <value>Pegar {0} sala(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_EditRoomGeometry" xml:space="preserve">
+    <value>Editar contorno de «{0}»</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_ResizeRoom" xml:space="preserve">
+    <value>Redimensionar sala «{0}»</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RotateRooms" xml:space="preserve">
+    <value>Girar {0} sala(s)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MoveRack" xml:space="preserve">
+    <value>Mover rack «{0}»</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoTooltipFormat" xml:space="preserve">
+    <value>Deshacer: {0} (Ctrl+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoTooltipEmpty" xml:space="preserve">
+    <value>Deshacer (Ctrl+Z) · nada que deshacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoTooltipFormat" xml:space="preserve">
+    <value>Rehacer: {0} (Ctrl+Shift+Z)</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoTooltipEmpty" xml:space="preserve">
+    <value>Rehacer (Ctrl+Shift+Z / Ctrl+Y) · nada que rehacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoDoneTitle" xml:space="preserve">
+    <value>Deshecho</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoDoneTitle" xml:space="preserve">
+    <value>Rehecho</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoConflictTitle" xml:space="preserve">
+    <value>Historial descartado</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoConflict" xml:space="preserve">
+    <value>El plano cambió fuera del historial (otra sesión o una acción no rastreada): no se puede deshacer ni rehacer.</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoFailedTitle" xml:space="preserve">
+    <value>No se pudo deshacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_RedoFailedTitle" xml:space="preserve">
+    <value>No se pudo rehacer</value>
+    <comment>ORC-238</comment>
+  </data>
+  <data name="FloorPlanEditor_HandStatus" xml:space="preserve">
+    <value>Mano: arrastra para desplazar el lienzo · A vuelve a Seleccionar</value>
+    <comment>ORC-238</comment>
+  </data>
 </root>

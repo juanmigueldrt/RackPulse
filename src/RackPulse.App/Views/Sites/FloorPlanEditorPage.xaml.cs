@@ -53,6 +53,9 @@ public sealed partial class FloorPlanEditorPage : Page
     private bool _fitPending;
     private bool _attached;
     private bool _keepViewOnReload;
+    private bool _canEditPlan;          // ORC-238: EditRacks + SQLite habilitan Deshacer/Rehacer.
+    private bool _spaceDragged;         // ORC-238: hubo paneo mientras se mantenía Espacio.
+    private bool _spaceHandWasOn;       // ORC-238: la Mano ya estaba activa al pulsar Espacio.
 
     public FloorPlanEditorPage()
     {
@@ -85,7 +88,7 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvasHost.ViewportChanged += PlanCanvasHost_ViewportChanged;
         PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
         PlanFocusHost.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanFocusHost_PointerPressed), true);
-        PlanFocusHost.LostFocus += (_, _) => PlanCanvasHost.IsSpacePanActive = false;
+        PlanFocusHost.LostFocus += (_, _) => EndSpacePan();
 
         // P3 · ORC-224: arrastrar desde la paleta y soltar sobre el lienzo infinito (punto → coordenadas de mundo).
         PlanCanvasHost.AllowDrop = true;
@@ -172,6 +175,8 @@ public sealed partial class FloorPlanEditorPage : Page
         _calibration.Stop();
         StopRoomTools();
         ExitPlacementMode();
+        ViewModel.ClearHistory(); // ORC-238: el historial no sobrevive a la página.
+        EndSpacePan();
         Detach();
     }
 
@@ -211,6 +216,8 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomRotation.RotationRequested += RoomRotation_RotationRequested;
         _roomResize.ResizeRequested += RoomResize_ResizeRequested;
         _roomSelection.RoomContextRequested += RoomSelection_RoomContextRequested;
+        ViewModel.History.Changed += History_Changed;
+        UpdateHistoryUi();
     }
 
     private void Detach()
@@ -247,6 +254,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomRotation.RotationRequested -= RoomRotation_RotationRequested;
         _roomResize.ResizeRequested -= RoomResize_ResizeRequested;
         _roomSelection.RoomContextRequested -= RoomSelection_RoomContextRequested;
+        ViewModel.History.Changed -= History_Changed;
         _roomRotation.ClearPreview();
         _roomResize.ClearPreview();
         _backdrop.DimmedRoomIds = null;
@@ -319,6 +327,8 @@ public sealed partial class FloorPlanEditorPage : Page
 
             _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
             _canRotateRooms = canRacks && ViewModel.CanEditRooms;
+            _canEditPlan = canRacks && ViewModel.CanTrackHistory; // ORC-238: Deshacer/Rehacer.
+            UpdateHistoryUi();
             UpdateRoomSelectionTools();
             UpdateCloneUi();
             UpdateRoomPanel();
@@ -390,10 +400,18 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         _cables.Tool.Cancel();
-        if (await SiteStructurePresenter.CreateRoomAsync(this, StructureInfoBar, floor.SiteId, floor.Id) is { } room)
+        RoomDto? room = null;
+        await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryCreateRoom, () => room?.Name ?? string.Empty, async () =>
         {
+            room = await SiteStructurePresenter.CreateRoomAsync(this, StructureInfoBar, floor.SiteId, floor.Id);
+            if (room is null)
+            {
+                return false;
+            }
+
             await ReloadAsync(room.FloorId);
-        }
+            return true;
+        });
     }
 
     /// <summary>Recarga sin reajustar el zoom (tras editar salas en el lienzo).</summary>
@@ -749,28 +767,38 @@ public sealed partial class FloorPlanEditorPage : Page
 
         try
         {
-            var created = await SiteStructurePresenter.CreateDrawnRoomAsync(
-                this, StructureInfoBar, floor.SiteId, plan.FloorId, e.ShapeKind, e.Outline, plan.PxPerMeter, plan.Rooms);
+            // ORC-238: la creación (diálogo + alta + reasignación) es un único paso del historial.
+            RoomDto? created = null;
+            await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryCreateRoom, () => created?.Name ?? string.Empty, async () =>
+            {
+                created = await SiteStructurePresenter.CreateDrawnRoomAsync(
+                    this, StructureInfoBar, floor.SiteId, plan.FloorId, e.ShapeKind, e.Outline, plan.PxPerMeter, plan.Rooms);
+                if (created is null)
+                {
+                    return false;
+                }
+
+                _roomDrawing.Stop();
+                UpdateRoomToolUi();
+                var overlapNote = e.Overlaps.Count > 0
+                    ? " · solapa con " + string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»"))
+                    : string.Empty;
+                await AfterRoomsChangedAsync(
+                    plan.FloorId,
+                    $"Sala «{created.Name}» creada",
+                    string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : "Polígono")} · {e.AreaM2:0.#} m²{overlapNote}"),
+                    "crear la sala",
+                    e.Overlaps.Count > 0);
+                StopRoomTools();
+                return true;
+            });
+
             if (created is null)
             {
                 // Cancelado: se puede volver a dibujar con la misma herramienta.
                 _roomDrawing.Restart();
                 PlanFocusHost.Focus(FocusState.Programmatic);
-                return;
             }
-
-            _roomDrawing.Stop();
-            UpdateRoomToolUi();
-            var overlapNote = e.Overlaps.Count > 0
-                ? " · solapa con " + string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»"))
-                : string.Empty;
-            await AfterRoomsChangedAsync(
-                plan.FloorId,
-                $"Sala «{created.Name}» creada",
-                string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : "Polígono")} · {e.AreaM2:0.#} m²{overlapNote}"),
-                "crear la sala",
-                e.Overlaps.Count > 0);
-            StopRoomTools();
         }
         catch (Exception ex)
         {
@@ -897,60 +925,64 @@ public sealed partial class FloorPlanEditorPage : Page
                 return;
             }
 
-            var allowOverlap = false;
-            if (e.Overlaps.Count > 0)
+            await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryEditRoomGeometry, e.Room.Name, async () =>
             {
-                allowOverlap = await ConfirmOverlapAsync(e.Room.Name, e.Overlaps.Select(o => o.Name).ToArray());
-                if (!allowOverlap)
+                var allowOverlap = false;
+                if (e.Overlaps.Count > 0)
+                {
+                    allowOverlap = await ConfirmOverlapAsync(e.Room.Name, e.Overlaps.Select(o => o.Name).ToArray());
+                    if (!allowOverlap)
+                    {
+                        _roomEdit.RevertPending();
+                        ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
+                        return false;
+                    }
+                }
+
+                var result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap);
+                if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+                {
+                    // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
+                    var names = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
+                    if (await ConfirmOverlapAsync(e.Room.Name, names, namesAreMessages: true))
+                    {
+                        allowOverlap = true;
+                        result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap: true);
+                    }
+                    else
+                    {
+                        _roomEdit.RevertPending();
+                        ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
+                        return false;
+                    }
+                }
+
+                if (result.Failed || result.Value is null)
                 {
                     _roomEdit.RevertPending();
-                    ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
-                    return;
+                    StructureInfoBar.ActionButton = null;
+                    Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
+                    return false;
                 }
-            }
 
-            var result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap);
-            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
-            {
-                // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
-                var names = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
-                if (await ConfirmOverlapAsync(e.Room.Name, names, namesAreMessages: true))
+                _roomEdit.AcceptPending();
+                var area = plan.PxPerMeter > 0 ? RoomGeometryHelper.Area(e.Outline) / (plan.PxPerMeter * plan.PxPerMeter) : 0;
+                var action = e.Kind switch
                 {
-                    allowOverlap = true;
-                    result = await ViewModel.SaveRoomGeometryAsync(e.Room.Id, e.Outline, allowOverlap: true);
-                }
-                else
-                {
-                    _roomEdit.RevertPending();
-                    ShowStructure(InfoBarSeverity.Informational, "Cambio revertido", $"«{e.Room.Name}» vuelve a su contorno anterior.");
-                    return;
-                }
-            }
-
-            if (result.Failed || result.Value is null)
-            {
-                _roomEdit.RevertPending();
-                StructureInfoBar.ActionButton = null;
-                Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
-                return;
-            }
-
-            _roomEdit.AcceptPending();
-            var area = plan.PxPerMeter > 0 ? RoomGeometryHelper.Area(e.Outline) / (plan.PxPerMeter * plan.PxPerMeter) : 0;
-            var action = e.Kind switch
-            {
-                RoomGeometryEditKind.Translate => "movida",
-                RoomGeometryEditKind.InsertVertex => "con un vértice nuevo",
-                RoomGeometryEditKind.RemoveVertex => "con un vértice menos",
-                _ => "redimensionada",
-            };
-            var overlapNote = result.Value.OverlappingRooms.Count > 0 ? $" · solape permitido con {result.Value.OverlappingRooms.Count} sala(s)" : string.Empty;
-            await AfterRoomsChangedAsync(
-                plan.FloorId,
-                $"Sala «{e.Room.Name}» {action}",
-                string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : $"Polígono de {e.Outline.Count} vértices")} · {area:0.#} m²{overlapNote}"),
-                "editar la sala",
-                result.Value.OverlappingRooms.Count > 0);
+                    RoomGeometryEditKind.Translate => "movida",
+                    RoomGeometryEditKind.InsertVertex => "con un vértice nuevo",
+                    RoomGeometryEditKind.RemoveVertex => "con un vértice menos",
+                    _ => "redimensionada",
+                };
+                var overlapNote = result.Value.OverlappingRooms.Count > 0 ? $" · solape permitido con {result.Value.OverlappingRooms.Count} sala(s)" : string.Empty;
+                await AfterRoomsChangedAsync(
+                    plan.FloorId,
+                    $"Sala «{e.Room.Name}» {action}",
+                    string.Create(CultureInfo.CurrentCulture, $"{(e.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : $"Polígono de {e.Outline.Count} vértices")} · {area:0.#} m²{overlapNote}"),
+                    "editar la sala",
+                    result.Value.OverlappingRooms.Count > 0);
+                return true;
+            });
         }
         catch (Exception ex)
         {
@@ -1046,17 +1078,21 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
-        var result = await ViewModel.DeleteRoomAsync(room.Id);
-        if (result.Failed)
+        await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryDeleteRoom, room.Name, async () =>
         {
-            StructureInfoBar.ActionButton = null;
-            Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
-            return;
-        }
+            var result = await ViewModel.DeleteRoomAsync(room.Id);
+            if (result.Failed)
+            {
+                StructureInfoBar.ActionButton = null;
+                Dialogs.CommandFeedback.ShowErrors(StructureInfoBar, result);
+                return false;
+            }
 
-        _roomEdit.SelectRoom(null);
-        var moved = count.Total == 0 ? string.Empty : RoomOccupancy.Describe(count.Racks, count.Outlets) + " pasan a la sala DEFAULT";
-        await AfterRoomsChangedAsync(plan.FloorId, $"Sala «{room.Name}» borrada", moved, "borrar la sala", hadOverlap: false);
+            _roomEdit.SelectRoom(null);
+            var moved = count.Total == 0 ? string.Empty : RoomOccupancy.Describe(count.Racks, count.Outlets) + " pasan a la sala DEFAULT";
+            await AfterRoomsChangedAsync(plan.FloorId, $"Sala «{room.Name}» borrada", moved, "borrar la sala", hadOverlap: false);
+            return true;
+        });
     }
 
     // ===================== P1 · ORC-231: editar sala (nombre y categoría) =====================
@@ -1114,6 +1150,7 @@ public sealed partial class FloorPlanEditorPage : Page
                 return;
             }
 
+            ViewModel.ClearHistory(); // ORC-238: editar nombre/categoría no se rastrea.
             var renamed = !string.Equals(updated.Name, room.Name, StringComparison.Ordinal);
             await AfterRoomsChangedAsync(
                 plan.FloorId,
@@ -1160,6 +1197,7 @@ public sealed partial class FloorPlanEditorPage : Page
                 return;
             }
 
+            ViewModel.ClearHistory(); // ORC-238: mover a otra planta no se rastrea.
             _roomEdit.SelectRoom(null);
             await ReloadKeepingViewAsync(plan.FloorId);
         }
@@ -1233,6 +1271,11 @@ public sealed partial class FloorPlanEditorPage : Page
     private async Task ReassignNowAsync(FloorId floorId, RoomReassignMode mode)
     {
         var result = await ViewModel.ReassignAsync(mode);
+        if (result.Succeeded && !ViewModel.IsHistoryBusy)
+        {
+            ViewModel.ClearHistory(); // ORC-238: la reasignación manual no se rastrea.
+        }
+
         if (result.Failed || result.Value is not { } ra)
         {
             StructureInfoBar.ActionButton = null;
@@ -1449,7 +1492,7 @@ public sealed partial class FloorPlanEditorPage : Page
     /// comprueba solapes en cliente (RoomOverlap → «Revertir» / «Guardar con solape»), guarda, reasigna si procede
     /// y recarga conservando la vista y la selección.
     /// </summary>
-    private async Task RotateSelectionAsync(double angleDeg, PlanPoint? pivot = null)
+    internal async Task RotateSelectionAsync(double angleDeg, PlanPoint? pivot = null)
     {
         if (!double.IsFinite(angleDeg) || angleDeg < -360 || angleDeg > 360)
         {
@@ -1475,73 +1518,77 @@ public sealed partial class FloorPlanEditorPage : Page
                 return;
             }
 
-            var ids = _roomSelectionModel.Selected.ToArray();
-            var effectivePivot = pivot ?? _roomSelectionModel.Pivot;
-            var names = _roomSelectionModel.SelectedRooms.Select(r => r.Name).ToArray();
-            var subject = names.Length == 1 ? names[0] : string.Join(", ", names);
-            var revertedTitle = UiText.Get("FloorPlanEditor_RotateRevertedTitle", "Giro revertido");
-
-            // 1) Pre-comprobación de solapes en cliente (misma geometría que el backend).
-            var allowOverlap = false;
-            var overlaps = PredictRotationOverlaps(plan, ids, angleDeg, effectivePivot);
-            if (overlaps.Count > 0)
+            await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryRotateRooms, _roomSelectionModel.Selected.Count.ToString(CultureInfo.CurrentCulture), async () =>
             {
-                allowOverlap = await ConfirmOverlapAsync(subject, overlaps);
-                if (!allowOverlap)
+                var ids = _roomSelectionModel.Selected.ToArray();
+                var effectivePivot = pivot ?? _roomSelectionModel.Pivot;
+                var names = _roomSelectionModel.SelectedRooms.Select(r => r.Name).ToArray();
+                var subject = names.Length == 1 ? names[0] : string.Join(", ", names);
+                var revertedTitle = UiText.Get("FloorPlanEditor_RotateRevertedTitle", "Giro revertido");
+
+                // 1) Pre-comprobación de solapes en cliente (misma geometría que el backend).
+                var allowOverlap = false;
+                var overlaps = PredictRotationOverlaps(plan, ids, angleDeg, effectivePivot);
+                if (overlaps.Count > 0)
                 {
-                    ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
-                    return;
+                    allowOverlap = await ConfirmOverlapAsync(subject, overlaps);
+                    if (!allowOverlap)
+                    {
+                        ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
+                        return false;
+                    }
                 }
-            }
 
-            // 2) Giro real.
-            var result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap);
-            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
-            {
-                // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
-                var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
-                if (await ConfirmOverlapAsync(subject, messages, namesAreMessages: true))
+                // 2) Giro real.
+                var result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap);
+                if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
                 {
-                    allowOverlap = true;
-                    result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap: true);
+                    // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
+                    var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
+                    if (await ConfirmOverlapAsync(subject, messages, namesAreMessages: true))
+                    {
+                        allowOverlap = true;
+                        result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap: true);
+                    }
+                    else
+                    {
+                        ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
+                        return false;
+                    }
                 }
-                else
+
+                if (result.Failed || result.Value is not { } rotation)
                 {
-                    ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
-                    return;
+                    ShowStructure(
+                        InfoBarSeverity.Error,
+                        UiText.Get("FloorPlanEditor_RotateFailedTitle", "No se pudieron girar las salas"),
+                        result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                    return false;
                 }
-            }
 
-            if (result.Failed || result.Value is not { } rotation)
-            {
-                ShowStructure(
-                    InfoBarSeverity.Error,
-                    UiText.Get("FloorPlanEditor_RotateFailedTitle", "No se pudieron girar las salas"),
-                    result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
-                return;
-            }
+                // 3) Recarga (con «Auto-reasignar» si está activo) conservando vista y selección.
+                _roomRotation.ClearPreview();
+                var title = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_RotateDoneTitle", "Salas giradas {0}°"),
+                    rotation.AngleDeg.ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture));
+                var detail = string.Format(
+                    CultureInfo.CurrentCulture,
+                    UiText.Get("FloorPlanEditor_RotateDoneDetail", "{0} rack(s), {1} roseta(s) y {2} cable(s) recalculado(s)"),
+                    rotation.RacksMoved,
+                    rotation.OutletsMoved,
+                    rotation.CableRunsRerouted);
+                if (rotation.OverlappingRooms.Count > 0)
+                {
+                    detail = JoinDetail(detail, $"solape permitido con {rotation.OverlappingRooms.Count} sala(s)");
+                }
 
-            // 3) Recarga (con «Auto-reasignar» si está activo) conservando vista y selección.
-            _roomRotation.ClearPreview();
-            var title = string.Format(
-                CultureInfo.CurrentCulture,
-                UiText.Get("FloorPlanEditor_RotateDoneTitle", "Salas giradas {0}°"),
-                rotation.AngleDeg.ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture));
-            var detail = string.Format(
-                CultureInfo.CurrentCulture,
-                UiText.Get("FloorPlanEditor_RotateDoneDetail", "{0} rack(s), {1} roseta(s) y {2} cable(s) recalculado(s)"),
-                rotation.RacksMoved,
-                rotation.OutletsMoved,
-                rotation.CableRunsRerouted);
-            if (rotation.OverlappingRooms.Count > 0)
-            {
-                detail = JoinDetail(detail, $"solape permitido con {rotation.OverlappingRooms.Count} sala(s)");
-            }
-
-            await AfterRoomsChangedAsync(plan.FloorId, title, detail, "girar las salas", rotation.OverlappingRooms.Count > 0);
-            _roomSelectionModel.Set(ids);
-            SyncRoomListFromSelection();
-            UpdateRotatePanel();
+                await AfterRoomsChangedAsync(plan.FloorId, title, detail, "girar las salas", rotation.OverlappingRooms.Count > 0);
+                _roomSelectionModel.Set(ids);
+                SyncRoomListFromSelection();
+                UpdateRotatePanel();
+                return true;
+            });
         }
         catch (Exception ex)
         {
@@ -1557,7 +1604,7 @@ public sealed partial class FloorPlanEditorPage : Page
     }
 
     /// <summary>Nombres de las salas no seleccionadas (no DEFAULT) con las que solaparían las salas giradas.</summary>
-    private static IReadOnlyList<string> PredictRotationOverlaps(FloorPlanDto plan, IReadOnlyCollection<RoomId> ids, double angleDeg, PlanPoint pivot)
+    internal static IReadOnlyList<string> PredictRotationOverlaps(FloorPlanDto plan, IReadOnlyCollection<RoomId> ids, double angleDeg, PlanPoint pivot)
     {
         try
         {
@@ -1608,21 +1655,7 @@ public sealed partial class FloorPlanEditorPage : Page
     {
         if (HandToolButton.IsChecked == true)
         {
-            ExitPlacementMode();
-            _cables.Tool.Cancel();
-            if (_calibration.IsActive)
-            {
-                _calibration.Cancel();
-            }
-
-            StopRoomTools();
-            _cables.Tool.IsActive = false;
-            _racks.IsInteractive = false;
-            SelectToolButton.IsChecked = false;
-            CableToolButton.IsChecked = false;
-            SetHandMode(true);
-            ViewModel.StatusText = "Mano: arrastra para desplazar el lienzo";
-            PlanFocusHost.Focus(FocusState.Programmatic);
+            ActivateHandTool();
         }
         else
         {
@@ -1661,7 +1694,8 @@ public sealed partial class FloorPlanEditorPage : Page
     /// ORC-230B: si ninguna capa consume Espacio, mantenerlo activa el pan temporal del lienzo infinito.</summary>
     private void RootGrid_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or PasswordBox or NumberBox or AutoSuggestBox or ComboBox or ComboBoxItem)
+        // ORC-238: nada de atajos mientras se escribe en un campo o hay un diálogo / menú / flyout abierto.
+        if (EditorKeyboardGuard.ShouldSuppress(XamlRoot))
         {
             return;
         }
@@ -1679,23 +1713,11 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
-        // ORC-237: Ctrl+D duplica, Ctrl+C copia y Ctrl+V pega salas (nunca la DEFAULT; con EditRacks).
-        if (e.Key is VirtualKey.D or VirtualKey.C or VirtualKey.V && IsCtrlDown() && !RoomToolActive && !_calibration.IsActive)
+        // ORC-238: atajos de herramienta e historial (Ctrl+Z/Y/D/C/V, A) resueltos por el mapa puro del Core.
+        var shortcut = EditorShortcutMap.Resolve((int)e.Key, IsCtrlDown(), IsShiftDown(), IsAltDown());
+        if (shortcut is not EditorShortcut.None and not EditorShortcut.HandTool && HandleShortcut(shortcut, e.KeyStatus.WasKeyDown))
         {
             e.Handled = true;
-            switch (e.Key)
-            {
-                case VirtualKey.D:
-                    _ = DuplicateSelectedRoomsAsync();
-                    break;
-                case VirtualKey.C:
-                    CopySelectedRooms();
-                    break;
-                default:
-                    _ = PasteRoomsAsync();
-                    break;
-            }
-
             return;
         }
 
@@ -1745,10 +1767,11 @@ public sealed partial class FloorPlanEditorPage : Page
                 break;
         }
 
-        if (e.Key == VirtualKey.Space && !e.Handled)
+        if (e.Key == VirtualKey.Space && !e.Handled
+            && EditorShortcutMap.Resolve((int)e.Key, IsCtrlDown(), IsShiftDown(), IsAltDown()) == EditorShortcut.HandTool)
         {
-            // Ninguna capa/herramienta consumió Espacio: pan temporal mientras se mantenga.
-            PlanCanvasHost.IsSpacePanActive = true;
+            // ORC-238: ninguna capa consumió Espacio → Mano (paneo temporal si se arrastra; Mano fija si es un toque).
+            BeginSpacePan(e.KeyStatus.WasKeyDown);
             e.Handled = true;
         }
     }
@@ -1757,7 +1780,7 @@ public sealed partial class FloorPlanEditorPage : Page
     {
         if (e.Key == VirtualKey.Space && PlanCanvasHost.IsSpacePanActive)
         {
-            PlanCanvasHost.IsSpacePanActive = false;
+            EndSpacePan(fromKeyUp: true);
             e.Handled = true;
         }
     }
@@ -1787,7 +1810,11 @@ public sealed partial class FloorPlanEditorPage : Page
         }
     }
 
-    private void Tool_CableCompleted(object? sender, CableCompletedEventArgs e) => ViewModel.OnCableAdded(e.Run);
+    private void Tool_CableCompleted(object? sender, CableCompletedEventArgs e)
+    {
+        ViewModel.OnCableAdded(e.Run);
+        ViewModel.ClearHistory(); // ORC-238: el trazado de cables no se rastrea; el historial quedaría obsoleto.
+    }
 
     private void Tool_RoutingFailed(object? sender, string message) => ViewModel.ErrorText = message;
 
@@ -1814,6 +1841,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
         if (await ViewModel.DeleteCableAsync(run.Id))
         {
+            ViewModel.ClearHistory(); // ORC-238
             _cables.RemoveRun(run.Id);
             _backdrop.HighlightedOutletId = null;
         }
@@ -1852,14 +1880,12 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
-        if (await ViewModel.MoveRackAsync(e.Placement.RackId, e.Position, e.RotationDeg))
-        {
-            _racks.UpdatePlacement(placement);
-        }
-        else
-        {
-            _racks.UpdatePlacement(e.Placement);
-        }
+        // ORC-238: mover / girar un rack es un paso del historial.
+        var moved = await ViewModel.ExecuteTrackedAsync(
+            FloorPlanEditorViewModel.HistoryMoveRack,
+            e.Placement.RackName,
+            () => ViewModel.MoveRackAsync(e.Placement.RackId, e.Position, e.RotationDeg));
+        _racks.UpdatePlacement(moved ? placement : e.Placement);
     }
 
     private void Racks_SelectedRackChanged(object? sender, RackPlacementDto? rack)
@@ -2000,6 +2026,7 @@ public sealed partial class FloorPlanEditorPage : Page
             var result = await ViewModel.PlacePaletteItemAsync(item, position, _loadCts?.Token ?? CancellationToken.None);
             if (result.Succeeded)
             {
+                ViewModel.ClearHistory(); // ORC-238: las altas desde la paleta no se rastrean.
                 ShowStructure(InfoBarSeverity.Success, $"{item.DisplayName} colocado", result.Value ?? string.Empty);
             }
             else
@@ -2140,6 +2167,11 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void PlanCanvasHost_ViewportChanged(object? sender, CanvasViewport viewport)
     {
+        if (PlanCanvasHost.IsSpacePanActive && PlanCanvasHost.IsPanning)
+        {
+            _spaceDragged = true; // ORC-238: Espacio mantenido + arrastre = paneo temporal clásico.
+        }
+
         SyncZoomUi(viewport);
         UpdateSnapContext(viewport);
     }
@@ -2263,88 +2295,92 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomBusy = true;
         try
         {
-            _roomRotation.ClearPreview();
-            _roomResize.ClearPreview();
-            var sources = entries
-                .Select(en => new RoomDto(en.SourceRoomId, plan.FloorId, en.BaseName, en.Category, en.Outline, en.ShapeKind, false, en.ResponsiblePerson))
-                .ToArray();
-            var placement = RoomClonePlanner.PlaceCopies(sources, plan.Rooms, PlanCanvas.SnapContext.EffectiveStep, plan.PxPerMeter);
-            if (placement.Outlines.Count != entries.Count)
+            await ViewModel.ExecuteTrackedAsync(paste ? FloorPlanEditorViewModel.HistoryPasteRooms : FloorPlanEditorViewModel.HistoryDuplicateRooms, entries.Count.ToString(CultureInfo.CurrentCulture), async () =>
             {
-                ShowStructure(InfoBarSeverity.Warning, failedTitle,
-                    UiText.Get("FloorPlanEditor_CloneNothing", "Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica)."));
-                return;
-            }
-
-            var existing = plan.Rooms.Select(r => r.Id).ToHashSet();
-            var items = entries
-                .Select((en, i) => new RoomCloneItem(
-                    sameFloor && existing.Contains(en.SourceRoomId) ? en.SourceRoomId : null,
-                    en.BaseName,
-                    en.Category,
-                    en.ShapeKind,
-                    placement.Outlines[i],
-                    en.ResponsiblePerson))
-                .ToArray();
-
-            var allowOverlap = false;
-            if (!placement.OverlapFree)
-            {
-                var names = placement.Outlines
-                    .SelectMany(o => RoomGeometryHelper.FindOverlaps(o, plan.Rooms))
-                    .Select(r => $"«{r.Name}»")
-                    .Distinct(StringComparer.Ordinal)
+                _roomRotation.ClearPreview();
+                _roomResize.ClearPreview();
+                var sources = entries
+                    .Select(en => new RoomDto(en.SourceRoomId, plan.FloorId, en.BaseName, en.Category, en.Outline, en.ShapeKind, false, en.ResponsiblePerson))
                     .ToArray();
-                var message = string.Format(
-                    CultureInfo.CurrentCulture,
-                    UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
-                    names.Length == 0 ? "—" : string.Join(", ", names));
-                if (!await ConfirmSaveWithOverlapAsync(message))
+                var placement = RoomClonePlanner.PlaceCopies(sources, plan.Rooms, PlanCanvas.SnapContext.EffectiveStep, plan.PxPerMeter);
+                if (placement.Outlines.Count != entries.Count)
                 {
-                    return;
+                    ShowStructure(InfoBarSeverity.Warning, failedTitle,
+                        UiText.Get("FloorPlanEditor_CloneNothing", "Selecciona al menos una sala con contorno (la sala DEFAULT no se duplica)."));
+                    return false;
                 }
 
-                allowOverlap = true;
-            }
+                var existing = plan.Rooms.Select(r => r.Id).ToHashSet();
+                var items = entries
+                    .Select((en, i) => new RoomCloneItem(
+                        sameFloor && existing.Contains(en.SourceRoomId) ? en.SourceRoomId : null,
+                        en.BaseName,
+                        en.Category,
+                        en.ShapeKind,
+                        placement.Outlines[i],
+                        en.ResponsiblePerson))
+                    .ToArray();
 
-            var result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: !allowOverlap));
-            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
-            {
-                // El backend detectó un solape que la colocación no vio (otra sesión): se pregunta igualmente.
-                var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).Distinct(StringComparer.Ordinal);
-                var message = string.Format(
-                    CultureInfo.CurrentCulture,
-                    UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
-                    string.Join(Environment.NewLine, messages));
-                if (!await ConfirmSaveWithOverlapAsync(message))
+                var allowOverlap = false;
+                if (!placement.OverlapFree)
                 {
-                    return;
+                    var names = placement.Outlines
+                        .SelectMany(o => RoomGeometryHelper.FindOverlaps(o, plan.Rooms))
+                        .Select(r => $"«{r.Name}»")
+                        .Distinct(StringComparer.Ordinal)
+                        .ToArray();
+                    var message = string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
+                        names.Length == 0 ? "—" : string.Join(", ", names));
+                    if (!await ConfirmSaveWithOverlapAsync(message))
+                    {
+                        return false;
+                    }
+
+                    allowOverlap = true;
                 }
 
-                result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: false));
-            }
+                var result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: !allowOverlap));
+                if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+                {
+                    // El backend detectó un solape que la colocación no vio (otra sesión): se pregunta igualmente.
+                    var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).Distinct(StringComparer.Ordinal);
+                    var message = string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiText.Get("FloorPlanEditor_OverlapCloneMessage", "Las copias se solapan con: {0}. ¿Guardar con solape o cancelar?"),
+                        string.Join(Environment.NewLine, messages));
+                    if (!await ConfirmSaveWithOverlapAsync(message))
+                    {
+                        return false;
+                    }
 
-            if (result.Failed || result.Value is not { } clone)
-            {
-                ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
-                return;
-            }
+                    result = await ViewModel.CloneRoomsAsync(new RoomCloneDraft(items, RejectOverlaps: false));
+                }
 
-            var ids = clone.Created.Select(r => r.Id).ToArray();
-            var title = string.Format(
-                CultureInfo.CurrentCulture,
-                paste ? UiText.Get("FloorPlanEditor_PasteDoneTitle", "{0} sala(s) pegada(s)") : UiText.Get("FloorPlanEditor_CloneDoneTitle", "{0} sala(s) duplicada(s)"),
-                ids.Length);
-            var detail = string.Join(", ", clone.Created.Select(r => $"«{r.Name}»"));
-            if (clone.OverlappingRooms.Count > 0)
-            {
-                detail = JoinDetail(detail, $"solape permitido con {clone.OverlappingRooms.Count} sala(s)");
-            }
+                if (result.Failed || result.Value is not { } clone)
+                {
+                    ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                    return false;
+                }
 
-            await AfterRoomsChangedAsync(plan.FloorId, title, detail, paste ? "pegar las salas" : "duplicar las salas", clone.OverlappingRooms.Count > 0);
-            _roomSelectionModel.Set(ids);
-            SyncRoomListFromSelection();
-            UpdateRotatePanel();
+                var ids = clone.Created.Select(r => r.Id).ToArray();
+                var title = string.Format(
+                    CultureInfo.CurrentCulture,
+                    paste ? UiText.Get("FloorPlanEditor_PasteDoneTitle", "{0} sala(s) pegada(s)") : UiText.Get("FloorPlanEditor_CloneDoneTitle", "{0} sala(s) duplicada(s)"),
+                    ids.Length);
+                var detail = string.Join(", ", clone.Created.Select(r => $"«{r.Name}»"));
+                if (clone.OverlappingRooms.Count > 0)
+                {
+                    detail = JoinDetail(detail, $"solape permitido con {clone.OverlappingRooms.Count} sala(s)");
+                }
+
+                await AfterRoomsChangedAsync(plan.FloorId, title, detail, paste ? "pegar las salas" : "duplicar las salas", clone.OverlappingRooms.Count > 0);
+                _roomSelectionModel.Set(ids);
+                SyncRoomListFromSelection();
+                UpdateRotatePanel();
+                return true;
+            });
         }
         catch (Exception ex)
         {
@@ -2466,77 +2502,81 @@ public sealed partial class FloorPlanEditorPage : Page
                 return;
             }
 
-            var allowOverlap = false;
-            if (e.Overlaps.Count > 0)
+            await ViewModel.ExecuteTrackedAsync(FloorPlanEditorViewModel.HistoryResizeRoom, e.Room.Name, async () =>
             {
-                var message = string.Format(
-                    CultureInfo.CurrentCulture,
-                    UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
-                    e.Room.Name,
-                    string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»")));
-                if (!await ConfirmSaveWithOverlapAsync(message))
+                var allowOverlap = false;
+                if (e.Overlaps.Count > 0)
                 {
-                    ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
-                    return;
+                    var message = string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
+                        e.Room.Name,
+                        string.Join(", ", e.Overlaps.Select(o => $"«{o.Name}»")));
+                    if (!await ConfirmSaveWithOverlapAsync(message))
+                    {
+                        ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
+                        return false;
+                    }
+
+                    allowOverlap = true;
                 }
 
-                allowOverlap = true;
-            }
-
-            var result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap);
-            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
-            {
-                var message = string.Format(
-                    CultureInfo.CurrentCulture,
-                    UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
-                    e.Room.Name,
-                    string.Join(Environment.NewLine, result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message)));
-                if (!await ConfirmSaveWithOverlapAsync(message))
+                var result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap);
+                if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
                 {
-                    ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
-                    return;
+                    var message = string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiText.Get("FloorPlanEditor_OverlapResizeMessage", "El nuevo tamaño de «{0}» se solapa con: {1}. ¿Guardar con solape o cancelar?"),
+                        e.Room.Name,
+                        string.Join(Environment.NewLine, result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message)));
+                    if (!await ConfirmSaveWithOverlapAsync(message))
+                    {
+                        ShowStructure(InfoBarSeverity.Informational, canceledTitle, $"«{e.Room.Name}»");
+                        return false;
+                    }
+
+                    result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap: true);
                 }
 
-                result = await ViewModel.ResizeRoomAsync(e.Room.Id, e.Outline, allowOverlap: true);
-            }
+                if (result.Failed || result.Value is not { } saved)
+                {
+                    ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                    return false;
+                }
 
-            if (result.Failed || result.Value is not { } saved)
-            {
-                ShowStructure(InfoBarSeverity.Error, failedTitle, result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
-                return;
-            }
+                // Racks y rosetas de la sala que quedan fuera de la nueva geometría (el backend los reasigna).
+                var racksOut = plan.Racks.Count(r => r.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, r.Position));
+                var outletsOut = plan.Outlets.Count(o => o.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, o.Position));
+                var ppm = plan.PxPerMeter;
+                var title = string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeDoneTitle", "Sala «{0}» redimensionada"), e.Room.Name);
+                var detail = ppm > 0
+                    ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHud", "An {0} × Al {1} m"),
+                        (e.WidthPx / ppm).ToString("0.00", CultureInfo.CurrentCulture), (e.HeightPx / ppm).ToString("0.00", CultureInfo.CurrentCulture))
+                    : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHudPx", "An {0} × Al {1} px"),
+                        e.WidthPx.ToString("0", CultureInfo.CurrentCulture), e.HeightPx.ToString("0", CultureInfo.CurrentCulture));
+                if (racksOut + outletsOut > 0)
+                {
+                    detail = JoinDetail(detail, string.Format(
+                        CultureInfo.CurrentCulture,
+                        UiText.Get("FloorPlanEditor_ResizeOutsideWarning", "{0} rack(s) y {1} roseta(s) quedan fuera de la nueva geometría y se reasignan."),
+                        racksOut,
+                        outletsOut));
+                }
 
-            // Racks y rosetas de la sala que quedan fuera de la nueva geometría (el backend los reasigna).
-            var racksOut = plan.Racks.Count(r => r.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, r.Position));
-            var outletsOut = plan.Outlets.Count(o => o.RoomId == e.Room.Id && !RoomGeometryHelper.PointInPolygon(e.Outline, o.Position));
-            var ppm = plan.PxPerMeter;
-            var title = string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeDoneTitle", "Sala «{0}» redimensionada"), e.Room.Name);
-            var detail = ppm > 0
-                ? string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHud", "An {0} × Al {1} m"),
-                    (e.WidthPx / ppm).ToString("0.00", CultureInfo.CurrentCulture), (e.HeightPx / ppm).ToString("0.00", CultureInfo.CurrentCulture))
-                : string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_ResizeHudPx", "An {0} × Al {1} px"),
-                    e.WidthPx.ToString("0", CultureInfo.CurrentCulture), e.HeightPx.ToString("0", CultureInfo.CurrentCulture));
-            if (racksOut + outletsOut > 0)
-            {
-                detail = JoinDetail(detail, string.Format(
-                    CultureInfo.CurrentCulture,
-                    UiText.Get("FloorPlanEditor_ResizeOutsideWarning", "{0} rack(s) y {1} roseta(s) quedan fuera de la nueva geometría y se reasignan."),
-                    racksOut,
-                    outletsOut));
-            }
+                if (saved.OverlappingRooms.Count > 0)
+                {
+                    detail = JoinDetail(detail, $"solape permitido con {saved.OverlappingRooms.Count} sala(s)");
+                }
 
-            if (saved.OverlappingRooms.Count > 0)
-            {
-                detail = JoinDetail(detail, $"solape permitido con {saved.OverlappingRooms.Count} sala(s)");
-            }
-
-            var ids = new[] { e.Room.Id };
-            _roomResize.ClearPreview();
-            await ReloadKeepingViewAsync(plan.FloorId);
-            _roomSelectionModel.Set(ids);
-            SyncRoomListFromSelection();
-            UpdateRotatePanel();
-            ShowStructure(racksOut + outletsOut > 0 || saved.OverlappingRooms.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success, title, detail);
+                var ids = new[] { e.Room.Id };
+                _roomResize.ClearPreview();
+                await ReloadKeepingViewAsync(plan.FloorId);
+                _roomSelectionModel.Set(ids);
+                SyncRoomListFromSelection();
+                UpdateRotatePanel();
+                ShowStructure(racksOut + outletsOut > 0 || saved.OverlappingRooms.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success, title, detail);
+                return true;
+            });
         }
         catch (Exception ex)
         {

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using RackPulse.App.Services;
 using Windows.System;
 
 namespace RackPulse.App.Controls.InfiniteCanvas;
@@ -13,15 +14,10 @@ namespace RackPulse.App.Controls.InfiniteCanvas;
 public static class InfiniteCanvasKeyboard
 {
     /// <summary>
-    /// Verdadero si el elemento con foco es un control de entrada de texto (Espacio debe escribir, no desplazar).
+    /// Verdadero si el elemento con foco es un control de entrada de texto o hay un diálogo / menú / flyout abierto
+    /// (Espacio debe escribir, no desplazar). ORC-238: delega en <see cref="EditorKeyboardGuard.ShouldSuppress"/>.
     /// </summary>
-    public static bool IsTextInputFocused(XamlRoot? root)
-    {
-        if (root is null)
-            return false;
-        var focused = FocusManager.GetFocusedElement(root);
-        return focused is TextBox or PasswordBox or RichEditBox or NumberBox or AutoSuggestBox or ComboBox;
-    }
+    public static bool IsTextInputFocused(XamlRoot? root) => EditorKeyboardGuard.ShouldSuppress(root);
 
     /// <summary>
     /// Conecta Espacio (mantener) → <see cref="InfiniteCanvasHost.IsSpacePanActive"/> sobre <paramref name="focusHost"/>,

@@ -1038,11 +1038,13 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
         if (plan is null)
         {
+            ClearHistory(); // ORC-238
             Plan = null;
             ErrorText = "La planta no tiene plano.";
             return;
         }
 
+        SyncHistoryFloor(plan.FloorId); // ORC-238: el historial es por planta.
         foreach (var run in plan.CableRuns)
         {
             Cables.Add(new CableRunItem(run, plan.PxPerMeter));

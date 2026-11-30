@@ -164,6 +164,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ToggleButton
                             x:Name="SelectToolButton"
+                            x:Uid="FloorPlanEditor_SelectToolButton"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="SelectToolButton_Click"
                             ToolTipService.ToolTip="Seleccionar y mover racks (clic en el rack seleccionado para levantarlo, clic para soltarlo; R gira 90°)"
@@ -176,6 +177,7 @@
                         <!--  ORC-230B: herramienta mano (pan del lienzo infinito).  -->
                         <ToggleButton
                             x:Name="HandToolButton"
+                            x:Uid="FloorPlanEditor_HandToolButton"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="HandToolButton_Click"
                             ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
@@ -187,6 +189,7 @@
                         </ToggleButton>
                         <ToggleButton
                             x:Name="CableToolButton"
+                            x:Uid="FloorPlanEditor_CableToolButton"
                             Style="{StaticResource ToolButtonStyle}"
                             IsChecked="True"
                             Click="CableToolButton_Click"
@@ -197,6 +200,34 @@
                                 <TextBlock Text="Cable UTP (L 90°)" />
                             </StackPanel>
                         </ToggleButton>
+
+                        <Border Width="1" Margin="4,4" Background="{ThemeResource RpBorderBrush}" />
+
+                        <!--  ORC-238: Deshacer / Rehacer del plano (historial transaccional; tooltips dinámicos).  -->
+                        <Button
+                            x:Name="UndoButton"
+                            x:Uid="FloorPlanEditor_UndoButton"
+                            Style="{StaticResource BarButtonStyle}"
+                            Width="36"
+                            Padding="0"
+                            IsEnabled="False"
+                            Click="UndoButton_Click"
+                            ToolTipService.ToolTip="Deshacer (Ctrl+Z)"
+                            AutomationProperties.Name="Deshacer">
+                            <SymbolIcon Symbol="Undo" />
+                        </Button>
+                        <Button
+                            x:Name="RedoButton"
+                            x:Uid="FloorPlanEditor_RedoButton"
+                            Style="{StaticResource BarButtonStyle}"
+                            Width="36"
+                            Padding="0"
+                            IsEnabled="False"
+                            Click="RedoButton_Click"
+                            ToolTipService.ToolTip="Rehacer (Ctrl+Shift+Z / Ctrl+Y)"
+                            AutomationProperties.Name="Rehacer">
+                            <SymbolIcon Symbol="Redo" />
+                        </Button>
 
                         <Border Width="1" Margin="4,4" Background="{ThemeResource RpBorderBrush}" />
 
@@ -217,9 +248,10 @@
                             Padding="0"
                             Click="UndoVertexButton_Click"
                             ToolTipService.ToolTip="Quitar el último vértice (Retroceso)"
-                            AutomationProperties.Name="Deshacer vértice">
+                            AutomationProperties.Name="Quitar último vértice">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <SymbolIcon Symbol="Undo" />
+                                <!--  ORC-238: glifo «Retroceso» para no confundirlo con el Deshacer global.  -->
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE750;" />
                             </StackPanel>
                         </Button>
                         <Button

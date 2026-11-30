@@ -201,6 +201,32 @@ public interface ISiteCommandService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Salas creadas y salas existentes con las que solapan (si se admiten solapes).</returns>
     Task<CommandResult<RoomCloneResultDto>> CloneRoomsAsync(FloorId floorId, RoomCloneDraft draft, CancellationToken ct = default);
+
+    // ---------------------------------------------------------------- UX · ORC-238: Deshacer/Rehacer del editor de planos
+
+    /// <summary>
+    /// Captura (ORC-238) el estado completo del plano de una planta de la organización activa: salas, racks y rosetas
+    /// colocados, asignaciones y tendidos de cable. Una planta de otra organización devuelve <see cref="CommandErrorCode.NotFound"/>.
+    /// </summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La instantánea del plano.</returns>
+    Task<CommandResult<FloorPlanSnapshotDto>> CaptureFloorPlanSnapshotAsync(FloorId floorId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Restaura (ORC-238) el plano de una planta a <paramref name="target"/> en una única transacción. Si el estado actual
+    /// no coincide con <paramref name="expectedCurrentHash"/> (<c>FloorPlanSnapshotHasher</c>) falla con
+    /// <see cref="CommandErrorCode.Conflict"/> sin tocar nada. Recrea con el mismo Id las salas y cables que falten, borra
+    /// los sobrantes y nunca borra ni modifica la sala DEFAULT. Requiere <c>EditRacks</c> y, si cambian rosetas,
+    /// asignaciones o cables, también <c>EditCabling</c>.
+    /// </summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="target">Estado a restaurar.</param>
+    /// <param name="expectedCurrentHash">Huella esperada del estado actual.</param>
+    /// <param name="descriptionForActivity">Texto para el registro de Actividad.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El estado restaurado (leído tras guardar).</returns>
+    Task<CommandResult<FloorPlanSnapshotDto>> RestoreFloorPlanSnapshotAsync(FloorId floorId, FloorPlanSnapshotDto target, string expectedCurrentHash, string descriptionForActivity, CancellationToken ct = default);
 }
 
 /// <summary>Redes LAN/VLAN, WLAN y asignación de puertos.</summary>
