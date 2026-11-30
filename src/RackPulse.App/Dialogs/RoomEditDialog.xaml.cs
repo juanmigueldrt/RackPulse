@@ -110,6 +110,86 @@ public sealed partial class RoomEditDialog : ContentDialog
     /// <summary>Sala creada, o nulo si se canceló.</summary>
     public RoomDto? Created { get; private set; }
 
+    // P1 · ORC-231: modo edición de una sala existente (nombre y categoría; el contorno se conserva intacto).
+    private RoomDto? _editRoom;
+
+    /// <summary>Indica si el diálogo está en modo edición (<see cref="InitializeForEditAsync"/>).</summary>
+    public bool IsEditMode => _editRoom is not null;
+
+    /// <summary>Sala actualizada tras «Guardar cambios», o nulo si se canceló.</summary>
+    public RoomDto? Updated { get; private set; }
+
+    /// <summary>
+    /// P1 · ORC-231: prepara el diálogo para editar <paramref name="room"/>. Precarga nombre y categoría, fija local y
+    /// planta (la sala no cambia de planta) y oculta las medidas: el contorno existente (rectángulo o polígono dibujado en
+    /// el editor) se envía tal cual a <see cref="ISiteCommandService.UpdateRoomAsync"/>. La sala <c>DEFAULT</c> no se
+    /// puede editar: el diálogo lo indica y deshabilita «Guardar cambios». Sustituye a <see cref="InitializeAsync"/>.
+    /// </summary>
+    /// <param name="room">Sala a editar.</param>
+    /// <returns>Tarea.</returns>
+    public async Task InitializeForEditAsync(RoomDto room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        _editRoom = room;
+        Title = "Editar sala";
+        PrimaryButtonText = "Guardar cambios";
+        DescriptionText.Text = "Cambia el nombre o la categoría de la sala. El contorno no se modifica: ajusta sus vértices con «Editar salas» en el editor de planos.";
+        GeometryPanel.Visibility = Visibility.Collapsed;
+        OverlapPanel.Visibility = Visibility.Collapsed;
+
+        NameBox.Text = room.Name ?? string.Empty;
+        var category = room.Category?.Trim() ?? string.Empty;
+        if (category.Length > 0 && !CategoryCombo.Items.OfType<string>().Contains(category, StringComparer.CurrentCultureIgnoreCase))
+        {
+            CategoryCombo.Items.Add(category);
+        }
+
+        CategoryCombo.SelectedItem = category.Length == 0
+            ? null
+            : CategoryCombo.Items.OfType<string>().First(c => string.Equals(c, category, StringComparison.CurrentCultureIgnoreCase));
+        if (category.Length == 0)
+        {
+            CategoryCombo.Text = string.Empty;
+        }
+
+        // Forma actual, solo informativa.
+        if (room.Outline is { Count: >= 3 } outline)
+        {
+            ShapePanel.Visibility = Visibility.Visible;
+            ShapeKindText.Text = room.ShapeKind == RoomShapeKind.Rectangle ? "Rectángulo" : "Polígono";
+            ShapeInfoText.Text = string.Create(CultureInfo.CurrentCulture, $"{outline.Count} vértices · se conserva el contorno actual");
+        }
+        else
+        {
+            ShapePanel.Visibility = Visibility.Collapsed;
+        }
+
+        try
+        {
+            await InitializeAsync(null, room.FloorId).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"RoomEditDialog: no se pudo cargar el local de la sala: {ex}");
+        }
+
+        SiteCombo.IsEnabled = false;
+        FloorCombo.IsEnabled = false;
+
+        if (room.IsDefault || IsReservedName(room.Name))
+        {
+            NameBox.IsEnabled = false;
+            CategoryCombo.IsEnabled = false;
+            IsPrimaryButtonEnabled = false;
+            CommandFeedback.Show(ErrorBar, InfoBarSeverity.Warning, "Sala protegida",
+                $"La sala «{ReservedDefaultName}» recoge los racks y rosetas sin sala de la planta y no se puede editar.");
+            return;
+        }
+
+        IsPrimaryButtonEnabled = true;
+        CommandFeedback.Clear(ErrorBar);
+    }
+
     /// <summary>Carga los locales y preselecciona local y planta.</summary>
     /// <param name="siteId">Local, o nulo.</param>
     /// <param name="floorId">Planta, o nulo (la más baja del local).</param>
@@ -350,11 +430,76 @@ public sealed partial class RoomEditDialog : ContentDialog
             $"Plano: {floor.PlanWidthPx / s:0.#} × {floor.PlanHeightPx / s:0.#} m · sala: {area:0.#} m²");
     }
 
+    /// <summary>
+    /// Guarda la edición (ORC-231). Valida de forma síncrona (antes de pedir el aplazamiento) nombre obligatorio y no
+    /// reservado; después llama a <see cref="ISiteCommandService.UpdateRoomAsync"/> con la misma planta y el contorno
+    /// original, mostrando en la InfoBar cualquier error del servicio (duplicado, permisos…) sin cerrar el diálogo.
+    /// </summary>
+    private async Task SaveEditAsync(RoomDto room, string name, string category, ContentDialogButtonClickEventArgs args)
+    {
+        string? error = null;
+        if (room.IsDefault)
+        {
+            error = $"La sala «{ReservedDefaultName}» no se puede editar.";
+        }
+        else if (name.Length == 0)
+        {
+            error = "El nombre de la sala es obligatorio.";
+        }
+        else if (IsReservedName(name))
+        {
+            error = $"«{ReservedDefaultName}» está reservado para la zona sin asignar de cada planta. Usa otro nombre.";
+        }
+        else if (room.Outline is null || room.Outline.Count < 3)
+        {
+            error = "La sala no tiene un contorno válido. Redibújala en el editor de planos.";
+        }
+
+        if (error is not null)
+        {
+            args.Cancel = true;
+            CommandFeedback.ShowError(ErrorBar, error);
+            return;
+        }
+
+        var draft = new RoomDraft(room.FloorId, name, category, room.Outline!.ToArray());
+        var deferral = args.GetDeferral();
+        IsPrimaryButtonEnabled = false;
+        try
+        {
+            var result = await _commands.UpdateRoomAsync(room.Id, draft).ConfigureAwait(true);
+            if (result.Failed || result.Value is null)
+            {
+                args.Cancel = true;
+                CommandFeedback.ShowErrors(ErrorBar, result);
+                return;
+            }
+
+            Updated = result.Value;
+        }
+        catch (Exception ex)
+        {
+            args.Cancel = true;
+            CommandFeedback.ShowError(ErrorBar, ex.Message);
+        }
+        finally
+        {
+            IsPrimaryButtonEnabled = true;
+            deferral.Complete();
+        }
+    }
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         CommandFeedback.Clear(ErrorBar);
         var name = NameBox.Text.Trim();
         var category = (CategoryCombo.SelectedItem as string ?? CategoryCombo.Text ?? string.Empty).Trim();
+        if (_editRoom is { } editing)
+        {
+            await SaveEditAsync(editing, name, category, args).ConfigureAwait(true);
+            return;
+        }
+
         string? error = null;
         IReadOnlyList<PlanPoint>? outline = null;
         if (_floor is null)

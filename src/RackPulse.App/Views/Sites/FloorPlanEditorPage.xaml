@@ -534,7 +534,8 @@
 
                     <!--  P1 · ORC-212: dibujo y edición de salas, sala DEFAULT y reasignación.  -->
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,4" Text="SALAS DEL PLANO" />
-                    <Grid ColumnSpacing="6">
+                    <!--  UI-B2: padding/fuente compactos para que «Rectángulo», «Polígono» y «Vértices» quepan completos.  -->
+                    <Grid ColumnSpacing="4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -543,11 +544,13 @@
                         <ToggleButton
                             x:Name="RoomRectToolButton"
                             HorizontalAlignment="Stretch"
+                            Padding="6,0"
+                            FontSize="12"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomRectToolButton_Click"
                             ToolTipService.ToolTip="Sala rectángulo: clic en una esquina y clic en la opuesta"
                             AutomationProperties.Name="Dibujar sala rectangular">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE739;" />
                                 <TextBlock Text="Rectángulo" />
                             </StackPanel>
@@ -556,11 +559,13 @@
                             x:Name="RoomPolygonToolButton"
                             Grid.Column="1"
                             HorizontalAlignment="Stretch"
+                            Padding="6,0"
+                            FontSize="12"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomPolygonToolButton_Click"
                             ToolTipService.ToolTip="Sala polígono: clic por vértice; cierra en el primer vértice, doble clic, Enter o «Cerrar polígono»"
                             AutomationProperties.Name="Dibujar sala poligonal">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE879;" />
                                 <TextBlock Text="Polígono" />
                             </StackPanel>
@@ -569,11 +574,13 @@
                             x:Name="RoomEditToolButton"
                             Grid.Column="2"
                             HorizontalAlignment="Stretch"
+                            Padding="6,0"
+                            FontSize="12"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomEditToolButton_Click"
                             ToolTipService.ToolTip="Editar salas: arrastra vértices o el interior, (+) inserta vértice, clic derecho / Supr lo borra"
                             AutomationProperties.Name="Editar salas y vértices">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
                                 <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
                                 <TextBlock Text="Vértices" />
                             </StackPanel>
@@ -588,13 +595,19 @@
                         Toggled="AutoReassignToggle_Toggled"
                         ToolTipService.ToolTip="Tras crear, editar, mover o borrar una sala, reasigna racks y rosetas desfasados a la sala que los contiene (o a DEFAULT)"
                         AutomationProperties.Name="Auto-reasignar elementos" />
-                    <Grid ColumnSpacing="8">
+                    <!--  P1 · ORC-231: «Reasignar» arriba; «Editar sala» y «Borrar sala» debajo, sobre la sala seleccionada.  -->
+                    <Grid ColumnSpacing="8" RowSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Button
                             x:Name="ReassignRoomsButton"
+                            Grid.ColumnSpan="2"
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Click="ReassignRoomsButton_Click"
@@ -606,7 +619,22 @@
                             </StackPanel>
                         </Button>
                         <Button
+                            x:Name="EditRoomButton"
+                            Grid.Row="1"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="EditRoomButton_Click"
+                            IsEnabled="False"
+                            ToolTipService.ToolTip="Edita el nombre y la categoría de la sala seleccionada (la sala DEFAULT no se puede editar)"
+                            AutomationProperties.Name="Editar sala">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <SymbolIcon Symbol="Edit" />
+                                <TextBlock Text="Editar sala" />
+                            </StackPanel>
+                        </Button>
+                        <Button
                             x:Name="DeleteRoomButton"
+                            Grid.Row="1"
                             Grid.Column="1"
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource RpSubtleButtonStyle}"

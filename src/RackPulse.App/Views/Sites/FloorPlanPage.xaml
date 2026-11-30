@@ -410,18 +410,66 @@
             <!-- Panel lateral: resumen de habitaciones y rosetas de la planta. -->
             <Grid
                 Grid.Column="1"
+                Grid.RowSpan="2"
                 Background="{ThemeResource RpSurfaceBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
                 BorderThickness="1,0,0,0">
                 <ScrollViewer Padding="16" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="12">
-                        <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="HABITACIONES" />
+                        <!--  P1 · ORC-231: «Editar sala» / «Borrar sala» sobre la sala seleccionada (nunca DEFAULT).  -->
+                        <Grid ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                Grid.ColumnSpan="2"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource SectionHeaderStyle}"
+                                Text="HABITACIONES" />
+                            <Button
+                                x:Name="EditRoomButton"
+                                Grid.Row="1"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,4"
+                                AutomationProperties.Name="Editar sala"
+                                Click="EditRoomButton_Click"
+                                IsEnabled="False"
+                                Style="{StaticResource RpSubtleButtonStyle}"
+                                ToolTipService.ToolTip="Editar el nombre y la categoría de la sala seleccionada">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
+                                    <TextBlock FontSize="12" Text="Editar sala" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="DeleteRoomButton"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,4"
+                                AutomationProperties.Name="Borrar sala"
+                                Click="DeleteRoomButton_Click"
+                                IsEnabled="False"
+                                Style="{StaticResource RpSubtleButtonStyle}"
+                                ToolTipService.ToolTip="Borrar la sala seleccionada (sus racks y rosetas pasan a DEFAULT)">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
+                                    <TextBlock FontSize="12" Text="Borrar sala" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                         <ListView
                             x:Name="RoomsList"
                             IsItemClickEnabled="True"
                             ItemClick="RoomsList_ItemClick"
                             ItemsSource="{x:Bind ViewModel.Rooms}"
                             ScrollViewer.VerticalScrollMode="Disabled"
+                            SelectionChanged="RoomsList_SelectionChanged"
                             SelectionMode="Single">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
@@ -432,38 +480,62 @@
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RoomSummaryItem">
-                                    <Grid ColumnSpacing="8">
+                                    <Grid Background="Transparent" ColumnSpacing="8">
+                                        <!--  P1 · ORC-231: menú contextual de cada sala (deshabilitado en DEFAULT).  -->
+                                        <Grid.ContextFlyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem
+                                                    Click="EditRoomMenuItem_Click"
+                                                    IsEnabled="{x:Bind IsEditable}"
+                                                    Tag="{x:Bind}"
+                                                    Text="Editar sala">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70F;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="DeleteRoomMenuItem_Click"
+                                                    IsEnabled="{x:Bind IsEditable}"
+                                                    Tag="{x:Bind}"
+                                                    Text="Borrar sala">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE74D;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="1">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <TextBlock
-                                                    FontSize="13"
-                                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
-                                                    Text="{x:Bind Name}"
-                                                    TextTrimming="CharacterEllipsis" />
-                                                <!--  P1 · ORC-212: badge de la sala lógica DEFAULT.  -->
-                                                <Border
-                                                    Padding="6,0"
-                                                    VerticalAlignment="Center"
-                                                    Background="{ThemeResource RpElevatedBrush}"
-                                                    BorderBrush="{ThemeResource RpPoeBrush}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Visibility="{x:Bind DefaultBadgeVisibility}">
-                                                    <TextBlock
-                                                        FontSize="10"
-                                                        FontWeight="SemiBold"
-                                                        Foreground="{ThemeResource RpPoeBrush}"
-                                                        Text="Predeterminada" />
-                                                </Border>
-                                            </StackPanel>
+                                            <TextBlock
+                                                FontSize="13"
+                                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                                Text="{x:Bind Name}"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind Name}" />
                                             <TextBlock
                                                 FontSize="11"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
-                                                Text="{x:Bind Category}" />
+                                                Text="{x:Bind Category}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <!--  P1 · ORC-212 / UI-B2: badge DEFAULT en su propia línea (nunca invade la columna derecha).  -->
+                                            <Border
+                                                Margin="0,3,0,0"
+                                                Padding="6,0"
+                                                HorizontalAlignment="Left"
+                                                Background="{ThemeResource RpElevatedBrush}"
+                                                BorderBrush="{ThemeResource RpPoeBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Visibility="{x:Bind DefaultBadgeVisibility}">
+                                                <TextBlock
+                                                    FontSize="10"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource RpPoeBrush}"
+                                                    Text="Predeterminada" />
+                                            </Border>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" HorizontalAlignment="Right">
                                             <TextBlock

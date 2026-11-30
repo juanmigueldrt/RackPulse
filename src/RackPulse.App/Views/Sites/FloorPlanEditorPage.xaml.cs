@@ -657,10 +657,12 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         UpdateRoomToolUi();
+        _ = UpdateEditRoomButtonAsync();
     }
 
     private void RoomList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        _ = UpdateEditRoomButtonAsync();
         if (_syncingRoom)
         {
             return;
@@ -837,10 +839,13 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
+        // ORC-231: el backend mueve racks Y rosetas de la sala a DEFAULT; la confirmación muestra cuántos.
+        var count = ViewModel.Occupancy?.CountOf(room.Id) ?? default;
         if (!await EnsureRoomToolsAsync("borrar salas de esta planta")
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(room.Id), "borrar esta sala")
             || XamlRoot is not { } root
             || !await Dialogs.CommandFeedback.ConfirmAsync(root, ActualTheme, $"¿Borrar la sala «{room.Name}»?",
-                "Sus racks y rosetas pasarán a la sala DEFAULT (o a la sala que los contenga si se reasignan). Esta acción no se puede deshacer.",
+                SiteStructurePresenter.DeleteRoomMessage(count.Racks, count.Outlets),
                 "Borrar sala"))
         {
             return;
@@ -855,7 +860,81 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         _roomEdit.SelectRoom(null);
-        await AfterRoomsChangedAsync(plan.FloorId, $"Sala «{room.Name}» borrada", string.Empty, "borrar la sala", hadOverlap: false);
+        var moved = count.Total == 0 ? string.Empty : RoomOccupancy.Describe(count.Racks, count.Outlets) + " pasan a la sala DEFAULT";
+        await AfterRoomsChangedAsync(plan.FloorId, $"Sala «{room.Name}» borrada", moved, "borrar la sala", hadOverlap: false);
+    }
+
+    // ===================== P1 · ORC-231: editar sala (nombre y categoría) =====================
+
+    /// <summary>Sala seleccionada (herramienta «Vértices» o lista), o nula si no hay o es DEFAULT.</summary>
+    private RoomDto? SelectedEditableRoom()
+    {
+        var room = _roomEdit.SelectedRoom ?? (RoomList.SelectedItem as RoomListItem)?.Room;
+        return room is null || room.IsDefault || Dialogs.RoomEditDialog.IsReservedName(room.Name) ? null : room;
+    }
+
+    /// <summary>«Editar sala» solo con una sala no DEFAULT seleccionada, base de datos y permiso sobre esa sala.</summary>
+    private async Task UpdateEditRoomButtonAsync()
+    {
+        try
+        {
+            var room = SelectedEditableRoom();
+            var enabled = room is not null && ViewModel.CanEditRooms
+                && await _gate.CanAsync(Permission.EditRacks, ResourceScopeTarget.Of(room.Id));
+            if (SelectedEditableRoom()?.Id == room?.Id)
+            {
+                EditRoomButton.IsEnabled = enabled;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage.UpdateEditRoomButtonAsync: {ex.Message}");
+        }
+    }
+
+    private async void EditRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede borrar ni editar.");
+            return;
+        }
+
+        if (SelectedEditableRoom() is not { } room || ViewModel.Plan is not { } plan)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sin sala seleccionada", "Selecciona una sala en la lista o con «Vértices» para editarla.");
+            return;
+        }
+
+        if (_roomBusy || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(room.Id), "editar esta sala"))
+        {
+            return;
+        }
+
+        try
+        {
+            if (await SiteStructurePresenter.EditRoomAsync(this, StructureInfoBar, room) is not { } updated)
+            {
+                return;
+            }
+
+            var renamed = !string.Equals(updated.Name, room.Name, StringComparison.Ordinal);
+            await AfterRoomsChangedAsync(
+                plan.FloorId,
+                renamed ? $"Sala «{room.Name}» renombrada a «{updated.Name}»" : $"Sala «{updated.Name}» actualizada",
+                updated.Category ?? string.Empty,
+                "editar la sala",
+                hadOverlap: false);
+            if (ViewModel.RoomItems.FirstOrDefault(r => r.Id == updated.Id) is { } item)
+            {
+                RoomList.SelectedItem = item;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al editar la sala: {ex}");
+            ShowStructure(InfoBarSeverity.Error, "No se pudo editar la sala", ex.Message);
+        }
     }
 
     private void AutoReassignToggle_Toggled(object sender, RoutedEventArgs e) => ViewModel.AutoReassign = AutoReassignToggle.IsOn;

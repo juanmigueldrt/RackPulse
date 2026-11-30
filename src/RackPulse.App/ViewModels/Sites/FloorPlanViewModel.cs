@@ -32,6 +32,8 @@ public sealed class RoomSummaryItem
     public RoomSummaryItem(RoomDto room, double areaM2, int outlets, int racks)
     {
         Room = room;
+        OutletCount = outlets;
+        RackCount = racks;
         AreaText = string.Create(CultureInfo.CurrentCulture, $"{areaM2:0.#} m²");
         CountsText = $"{outlets} {(outlets == 1 ? "roseta" : "rosetas")}" + (racks > 0 ? $" · {racks} {(racks == 1 ? "rack" : "racks")}" : string.Empty);
     }
@@ -54,8 +56,17 @@ public sealed class RoomSummaryItem
     public string AreaText { get; private init; }
     public string CountsText { get; }
 
+    /// <summary>P1 · ORC-231: rosetas asignadas a la sala (para la confirmación de borrado).</summary>
+    public int OutletCount { get; }
+
+    /// <summary>P1 · ORC-231: racks asignados a la sala (para la confirmación de borrado).</summary>
+    public int RackCount { get; }
+
     /// <summary>Es la sala lógica DEFAULT.</summary>
     public bool IsDefault => Room.IsDefault;
+
+    /// <summary>P1 · ORC-231: la sala se puede editar o borrar (todas salvo la DEFAULT).</summary>
+    public bool IsEditable => !Room.IsDefault;
 
     /// <summary>Visibilidad del badge «Predeterminada».</summary>
     public Microsoft.UI.Xaml.Visibility DefaultBadgeVisibility => IsDefault ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;

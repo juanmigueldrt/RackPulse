@@ -419,6 +419,117 @@ public sealed partial class FloorPlanPage : Page
         }
     }
 
+    // ===================== P1 · ORC-231: editar y borrar salas =====================
+
+    private void RoomsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RoomsList.SelectedItem is RoomSummaryItem item)
+        {
+            _selectedRoom = item;
+        }
+
+        UpdateRoomActions();
+    }
+
+    /// <summary>Habilita «Editar sala» / «Borrar sala» solo con una sala no DEFAULT seleccionada en la planta activa.</summary>
+    private void UpdateRoomActions()
+    {
+        var room = RoomsList.SelectedItem as RoomSummaryItem;
+        var enabled = room is { IsEditable: true } && ViewModel.Rooms.Contains(room);
+        EditRoomButton.IsEnabled = enabled;
+        DeleteRoomButton.IsEnabled = enabled;
+    }
+
+    private async void EditRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RoomsList.SelectedItem is RoomSummaryItem item)
+        {
+            await EditRoomAsync(item);
+        }
+    }
+
+    private async void DeleteRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RoomsList.SelectedItem is RoomSummaryItem item)
+        {
+            await DeleteRoomAsync(item);
+        }
+    }
+
+    private async void EditRoomMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is RoomSummaryItem item)
+        {
+            await EditRoomAsync(item);
+        }
+    }
+
+    private async void DeleteRoomMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is RoomSummaryItem item)
+        {
+            await DeleteRoomAsync(item);
+        }
+    }
+
+    private async Task EditRoomAsync(RoomSummaryItem item)
+    {
+        if (item.IsDefault
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Room.Id), "editar esta sala"))
+        {
+            return;
+        }
+
+        try
+        {
+            if (await SiteStructurePresenter.EditRoomAsync(this, PdfInfoBar, item.Room) is { } updated)
+            {
+                // Recarga la planta activa y vuelve a seleccionar la sala editada.
+                await ViewModel.LoadAsync(updated.FloorId);
+                if (ViewModel.Rooms.FirstOrDefault(r => r.Room.Id == updated.Id) is { } refreshed)
+                {
+                    _selectedRoom = refreshed;
+                    RoomsList.SelectedItem = refreshed;
+                    RoomsList.ScrollIntoView(refreshed);
+                    _rooms.HighlightRoom(updated.Id);
+                }
+
+                UpdateRoomActions();
+            }
+        }
+        catch (Exception ex)
+        {
+            PdfInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, "No se pudo editar la sala", ex.Message);
+        }
+    }
+
+    private async Task DeleteRoomAsync(RoomSummaryItem item)
+    {
+        if (item.IsDefault
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Room.Id), "borrar esta sala"))
+        {
+            return;
+        }
+
+        try
+        {
+            var floorId = item.Room.FloorId;
+            if (await SiteStructurePresenter.DeleteRoomAsync(this, PdfInfoBar, item.Room, item.RackCount, item.OutletCount))
+            {
+                _selectedRoom = null;
+                _rooms.HighlightRoom(null);
+                await ViewModel.LoadAsync(floorId);
+                UpdateRoomActions();
+            }
+        }
+        catch (Exception ex)
+        {
+            PdfInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, "No se pudo borrar la sala", ex.Message);
+        }
+    }
+
     private void OutletsList_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is OutletSummaryItem item)

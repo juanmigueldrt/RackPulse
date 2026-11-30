@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!--  P1 · ORC-207: alta de sala (habitación rectangular). Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
+<!--  P1 · ORC-207: alta de sala (habitación rectangular); ORC-231: también edición (nombre y categoría). Solo tokens Rp* de UniFiTheme (Dark y Light).  -->
 <ContentDialog
     x:Class="RackPulse.App.Dialogs.RoomEditDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

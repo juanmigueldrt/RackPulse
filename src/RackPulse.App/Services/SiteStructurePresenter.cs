@@ -126,6 +126,136 @@ public static class SiteStructurePresenter
         return dialog.Created;
     }
 
+    // ===================== P1 · ORC-231: edición y borrado de salas =====================
+
+    /// <summary>
+    /// Edita una sala existente (nombre y categoría) con <see cref="RoomEditDialog"/> en modo edición; el contorno se
+    /// conserva. La sala <c>DEFAULT</c> no se edita. El llamador comprueba antes <c>EditRacks</c> sobre la sala.
+    /// </summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema).</param>
+    /// <param name="infoBar">InfoBar de la página para el resultado, o nulo.</param>
+    /// <param name="room">Sala a editar.</param>
+    /// <returns>La sala actualizada, o nulo si se canceló.</returns>
+    public static async Task<RoomDto?> EditRoomAsync(FrameworkElement owner, InfoBar? infoBar, RoomDto room)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.IsDefault || RoomEditDialog.IsReservedName(room.Name))
+        {
+            ShowDefaultProtected(infoBar, "editar");
+            return null;
+        }
+
+        if (!TryGetServices(infoBar, out var commands, out var queries, "La edición de salas requiere la base de datos (no está disponible con datos simulados)."))
+        {
+            return null;
+        }
+
+        var dialog = new RoomEditDialog(commands, queries, owner.ActualTheme) { XamlRoot = owner.XamlRoot };
+        await dialog.InitializeForEditAsync(room).ConfigureAwait(true);
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Updated is { } updated && infoBar is not null)
+        {
+            infoBar.ActionButton = null;
+            var renamed = !string.Equals(updated.Name, room.Name, StringComparison.Ordinal);
+            CommandFeedback.Show(
+                infoBar,
+                InfoBarSeverity.Success,
+                renamed ? $"Sala «{room.Name}» renombrada a «{updated.Name}»" : $"Sala «{updated.Name}» actualizada",
+                string.IsNullOrWhiteSpace(updated.Category) ? string.Empty : updated.Category);
+        }
+
+        return dialog.Updated;
+    }
+
+    /// <summary>
+    /// Borra una sala con confirmación explícita indicando cuántos racks y rosetas pasarán a la sala <c>DEFAULT</c> de la
+    /// planta. La sala <c>DEFAULT</c> no se borra. El llamador comprueba antes <c>EditRacks</c> sobre la sala.
+    /// </summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema).</param>
+    /// <param name="infoBar">InfoBar de la página para el resultado, o nulo.</param>
+    /// <param name="room">Sala a borrar.</param>
+    /// <param name="rackCount">Racks asignados a la sala.</param>
+    /// <param name="outletCount">Rosetas asignadas a la sala.</param>
+    /// <returns>Verdadero si la sala se eliminó.</returns>
+    public static async Task<bool> DeleteRoomAsync(FrameworkElement owner, InfoBar? infoBar, RoomDto room, int rackCount = 0, int outletCount = 0)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.IsDefault || RoomEditDialog.IsReservedName(room.Name))
+        {
+            ShowDefaultProtected(infoBar, "borrar");
+            return false;
+        }
+
+        if (!TryGetServices(infoBar, out var commands, out _, "El borrado de salas requiere la base de datos (no está disponible con datos simulados)."))
+        {
+            return false;
+        }
+
+        var confirmed = await SafeConfirmAsync(
+            owner,
+            $"¿Borrar la sala «{room.Name}»?",
+            DeleteRoomMessage(rackCount, outletCount),
+            "Borrar sala").ConfigureAwait(true);
+        if (!confirmed)
+        {
+            return false;
+        }
+
+        try
+        {
+            var result = await commands.DeleteRoomAsync(room.Id).ConfigureAwait(true);
+            if (infoBar is not null)
+            {
+                infoBar.ActionButton = null;
+                CommandFeedback.ShowResult(infoBar, result, $"Sala «{room.Name}» eliminada");
+            }
+
+            return result.Succeeded;
+        }
+        catch (Exception ex)
+        {
+            if (infoBar is not null)
+            {
+                infoBar.ActionButton = null;
+                CommandFeedback.Show(infoBar, InfoBarSeverity.Error, "No se pudo borrar la sala", ex.Message);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Texto de confirmación del borrado de una sala con el recuento de elementos que pasan a <c>DEFAULT</c>.</summary>
+    /// <param name="rackCount">Racks de la sala.</param>
+    /// <param name="outletCount">Rosetas de la sala.</param>
+    /// <returns>Mensaje.</returns>
+    public static string DeleteRoomMessage(int rackCount, int outletCount)
+    {
+        rackCount = Math.Max(0, rackCount);
+        outletCount = Math.Max(0, outletCount);
+        if (rackCount + outletCount == 0)
+        {
+            return "La sala no tiene racks ni rosetas asignados. Si más adelante se coloca algo en esa zona, irá a la sala DEFAULT de la planta. Esta acción no se puede deshacer.";
+        }
+
+        var racks = rackCount == 1 ? "1 rack" : $"{rackCount} racks";
+        var outlets = outletCount == 1 ? "1 roseta" : $"{outletCount} rosetas";
+        return $"Sus {racks} y {outlets} pasarán a la sala DEFAULT de la planta (no se borran ni se mueven en el plano). Esta acción no se puede deshacer.";
+    }
+
+    private static void ShowDefaultProtected(InfoBar? infoBar, string verb)
+    {
+        if (infoBar is null)
+        {
+            return;
+        }
+
+        infoBar.ActionButton = null;
+        CommandFeedback.Show(infoBar, InfoBarSeverity.Warning, "Sala protegida",
+            $"No se puede {verb} la sala {RoomEditDialog.ReservedDefaultName}: recoge los racks y rosetas sin sala de la planta.");
+    }
+
     // ===================== P2 · ORC-216: notas y borrado de local desde su tarjeta =====================
 
     /// <summary>

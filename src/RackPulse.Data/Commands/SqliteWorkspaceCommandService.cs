@@ -336,15 +336,21 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 if (room.IsDefault)
                     return CommandResult.Fail(CommandErrorCode.InUse, "La sala DEFAULT de la planta no se puede borrar.", room.Id);
                 var floorName = await db.Floors.Where(f => f.Id == room.FloorId).Select(f => f.Name).FirstAsync(token).ConfigureAwait(false);
-                // P1 · ORC-212: los racks de la habitación pasan a la sala DEFAULT (columna sin FK).
+                // P1 · ORC-212 / ORC-231: los racks Y las rosetas de la habitación pasan a la sala DEFAULT de la planta
+                // (nunca quedan con RoomId nulo), tal como anuncia la confirmación de la UI.
                 var racksInRoom = await db.Racks.Where(r => r.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
-                if (racksInRoom.Count > 0)
+                var outletsInRoom = await db.Outlets.Where(o => o.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
+                if (racksInRoom.Count > 0 || outletsInRoom.Count > 0)
                 {
                     var (fallback, _) = await RoomAssignment.EnsureDefaultRoomAsync(db, room.FloorId, token).ConfigureAwait(false);
                     foreach (var rack in racksInRoom) rack.RoomId = fallback.Id;
+                    foreach (var outlet in outletsInRoom) outlet.RoomId = fallback.Id;
                 }
-                db.Rooms.Remove(room); // rosetas: RoomId → NULL
-                await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, $"Habitación eliminada: {room.Name}", floorName, ct: token).ConfigureAwait(false);
+                db.Rooms.Remove(room);
+                var moved = racksInRoom.Count + outletsInRoom.Count > 0
+                    ? $" ({racksInRoom.Count} rack(s) y {outletsInRoom.Count} roseta(s) pasan a DEFAULT)"
+                    : string.Empty;
+                await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, $"Habitación eliminada: {room.Name}{moved}", floorName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();
             }, ct).ConfigureAwait(false);
