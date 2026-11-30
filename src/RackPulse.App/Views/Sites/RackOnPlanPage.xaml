@@ -125,7 +125,7 @@
                         UseSystemFocusVisuals="False"
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch">
-                        <ic:InfiniteCanvasHost x:Name="PlanCanvasHost">
+                        <ic:InfiniteCanvasHost x:Name="PlanCanvasHost" MinZoom="0.05" MaxZoom="8">
                             <ic:InfiniteCanvasHost.CanvasContent>
                                 <fp:FloorPlanCanvas
                                     x:Name="PlanCanvas"

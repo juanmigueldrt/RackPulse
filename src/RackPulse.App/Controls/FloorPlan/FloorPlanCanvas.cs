@@ -3,52 +3,53 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Path = Microsoft.UI.Xaml.Shapes.Path;
+using RackPulse.App.Controls.InfiniteCanvas;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.Canvas;
 using Windows.Foundation;
 
 namespace RackPulse.App.Controls.FloorPlan;
 
 /// <summary>
-/// Lienzo del plano de planta (ADR-002 §11.3). Pinta fondo y rejilla, apila las
-/// <see cref="FloorPlanLayer"/> en orden Z (orden de inserción) y les enruta puntero y teclado
-/// de arriba abajo. Las coordenadas locales coinciden con las del plano (1:1): el zoom lo aplica
-/// el <c>ScrollViewer</c> contenedor (<c>ZoomMode="Enabled"</c> + <c>ChangeView</c>, igual que el rack §6),
-/// nunca un <c>Viewbox</c>.
+/// Lienzo del plano de planta (ADR-002 §11.3). Apila las <see cref="FloorPlanLayer"/> en orden Z (orden de inserción)
+/// y les enruta puntero y teclado de arriba abajo. Las coordenadas locales coinciden con las del plano (1:1).
+/// <para>
+/// ORC-233 (lienzo infinito): se monta dentro de un <see cref="InfiniteCanvasHost"/>, que aplica zoom/pan, pinta el fondo
+/// (<see cref="SurfaceBrush"/>) y la rejilla infinita (<see cref="GridBrush"/>) en todo el viewport y le reenvía el puntero
+/// de cualquier punto (<see cref="RouteHostPointer"/>), con coordenadas de mundo arbitrarias (negativas o más allá del
+/// plano). Este lienzo ya no pinta fondo ni rejilla limitados a <c>[0, W] × [0, H]</c>; solo la imagen de fondo
+/// (ORC-208) queda anclada en <c>(0, 0, PlanWidthPx, PlanHeightPx)</c>.
+/// </para>
 /// </summary>
-public sealed partial class FloorPlanCanvas : Canvas
+public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
 {
-    private const double MinorGridFallbackPx = 20;
-    private const int MajorGridEvery = 5;
-    private const double MinorGridOpacity = 0.35;
-    private const double MajorGridOpacity = 0.7;
-
     private readonly List<FloorPlanLayer> _layers = new();
-    private readonly Path _minorGrid = new() { StrokeThickness = 1, IsHitTestVisible = false };
-    private readonly Path _majorGrid = new() { StrokeThickness = 1, IsHitTestVisible = false };
 
-    // P1 · ORC-208: plano de fondo subido (imagen o PDF rasterizado), debajo de la rejilla y de todas las capas.
+    // P1 · ORC-208: plano de fondo subido (imagen o PDF rasterizado), debajo de todas las capas.
     private readonly Image _planImage = new() { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
     private double _planImageOpacity = DefaultPlanImageOpacity;
     private string? _planImagePath;
     private int _planImageVersion;
+
+    private Brush? _surfaceBrush;
+    private Brush? _gridBrush;
+    private IReadOnlyList<PlanPoint>? _extraBoundsPoints;
 
     /// <summary>Opacidad por defecto del plano de fondo.</summary>
     public const double DefaultPlanImageOpacity = 0.65;
 
     public FloorPlanCanvas()
     {
-        _minorGrid.Opacity = MinorGridOpacity;
-        _majorGrid.Opacity = MajorGridOpacity;
+        // ORC-233: sin fondo propio (lo pinta el host en todo el viewport). Con Background nulo este Canvas no participa
+        // en el hit-testing de su área vacía: el clic llega al host, que lo reenvía por RouteHostPointer.
+        Background = null;
         _planImage.Opacity = _planImageOpacity;
+        Canvas.SetLeft(_planImage, 0);
+        Canvas.SetTop(_planImage, 0);
         Children.Add(_planImage);
-        Children.Add(_minorGrid);
-        Children.Add(_majorGrid);
 
-        PointerPressed += OnPointerPressed;
-        PointerMoved += OnPointerMoved;
-        PointerReleased += OnPointerReleased;
+        // Sin suscripciones propias a PointerPressed/Moved/Released: el enrutado lo hace el host (evita doble enrutado).
         KeyDown += OnKeyDown;
         ActualThemeChanged += OnActualThemeChanged;
         Loaded += (_, _) => ApplyTheme();
@@ -77,7 +78,36 @@ public sealed partial class FloorPlanCanvas : Canvas
     /// <summary>Capas en orden Z (la última está encima).</summary>
     public IReadOnlyList<FloorPlanLayer> Layers => _layers;
 
-    /// <summary>Fija el tamaño al del plano, redibuja la rejilla y notifica a todas las capas.</summary>
+    /// <summary>Puntos de mundo adicionales que deben entrar en <see cref="ContentBounds"/> (p. ej. marcadores de puertos).</summary>
+    public IReadOnlyList<PlanPoint>? ExtraBoundsPoints
+    {
+        get => _extraBoundsPoints;
+        set
+        {
+            _extraBoundsPoints = value;
+            RaiseContentChanged();
+        }
+    }
+
+    /// <inheritdoc />
+    public CanvasRect ContentBounds => PlanWorldBounds.Compute(CurrentPlan, ExtraBoundsPoints);
+
+    /// <inheritdoc />
+    public double GridBaseStepWorld => InfiniteGridMath.BaseStepFor(CurrentPlan?.PxPerMeter ?? 0);
+
+    /// <inheritdoc />
+    public Brush? SurfaceBrush => _surfaceBrush;
+
+    /// <inheritdoc />
+    public Brush? GridBrush => _gridBrush;
+
+    /// <inheritdoc />
+    public event EventHandler? ContentChanged;
+
+    /// <summary>
+    /// Fija el tamaño de layout al del plano (no es un límite de mundo: un Canvas no recorta a sus hijos) y notifica a
+    /// todas las capas.
+    /// </summary>
     public void Load(FloorPlanDto plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -85,7 +115,6 @@ public sealed partial class FloorPlanCanvas : Canvas
         Width = plan.PlanWidthPx;
         Height = plan.PlanHeightPx;
 
-        BuildGrid(plan);
         ApplyTheme();
         _ = LoadPlanImageAsync(plan);
 
@@ -93,6 +122,37 @@ public sealed partial class FloorPlanCanvas : Canvas
         {
             SizeLayer(layer);
             layer.OnPlanLoaded(plan);
+        }
+
+        RaiseContentChanged();
+    }
+
+    /// <summary>
+    /// Punto de entrada del puntero enrutado por el <see cref="InfiniteCanvasHost"/> (ORC-233). Las coordenadas se
+    /// toman con <c>e.GetCurrentPoint(this)</c> y pueden ser negativas o exceder el plano. Se reparte a las capas de
+    /// arriba abajo; la primera que lo consume marca <c>e.Handled</c>.
+    /// </summary>
+    /// <param name="e">Evento original del host.</param>
+    /// <param name="kind">Fase del evento.</param>
+    public void RouteHostPointer(PointerRoutedEventArgs e, HostPointerKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.Handled)
+        {
+            return;
+        }
+
+        switch (kind)
+        {
+            case HostPointerKind.Pressed:
+                Route(e, static (layer, p, args) => layer.HandlePointerPressed(p, args));
+                break;
+            case HostPointerKind.Moved:
+                Route(e, static (layer, p, args) => layer.HandlePointerMoved(p, args));
+                break;
+            case HostPointerKind.Released:
+                Route(e, static (layer, p, args) => layer.HandlePointerReleased(p, args));
+                break;
         }
     }
 
@@ -253,39 +313,20 @@ public sealed partial class FloorPlanCanvas : Canvas
         _planImagePath = null;
     }
 
-    private void BuildGrid(FloorPlanDto plan)
-    {
-        // Rejilla de 1 m si la escala es legible; si no, paso fijo de 20 px.
-        var step = plan.PxPerMeter >= 8 ? plan.PxPerMeter : MinorGridFallbackPx;
-        var minor = new GeometryGroup();
-        var major = new GeometryGroup();
-
-        var index = 0;
-        for (var x = 0.0; x <= plan.PlanWidthPx + 0.01; x += step, index++)
-        {
-            var target = index % MajorGridEvery == 0 ? major : minor;
-            target.Children.Add(new LineGeometry { StartPoint = new Point(x, 0), EndPoint = new Point(x, plan.PlanHeightPx) });
-        }
-
-        index = 0;
-        for (var y = 0.0; y <= plan.PlanHeightPx + 0.01; y += step, index++)
-        {
-            var target = index % MajorGridEvery == 0 ? major : minor;
-            target.Children.Add(new LineGeometry { StartPoint = new Point(0, y), EndPoint = new Point(plan.PlanWidthPx, y) });
-        }
-
-        _minorGrid.Data = minor;
-        _majorGrid.Data = major;
-    }
-
-    /// <summary>Resuelve fondo y rejilla con los tokens del tema real (sin hex).</summary>
+    /// <summary>
+    /// Resuelve los pinceles de fondo y rejilla con los tokens del tema real (sin hex). No pinta el rectángulo
+    /// <c>[0, W] × [0, H]</c>: el host los aplica a todo el viewport al recibir <see cref="ContentChanged"/>.
+    /// </summary>
     private void ApplyTheme()
     {
         var palette = PortBrushPalette.Resolve(this);
-        Background = palette.Surface;
-        _minorGrid.Stroke = palette.Border;
-        _majorGrid.Stroke = palette.Border;
+        Background = null;
+        _surfaceBrush = palette.Surface;
+        _gridBrush = palette.Border;
+        RaiseContentChanged();
     }
+
+    private void RaiseContentChanged() => ContentChanged?.Invoke(this, EventArgs.Empty);
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
@@ -295,15 +336,6 @@ public sealed partial class FloorPlanCanvas : Canvas
             layer.OnThemeChanged();
         }
     }
-
-    private void OnPointerPressed(object sender, PointerRoutedEventArgs e) =>
-        Route(e, static (layer, p, args) => layer.HandlePointerPressed(p, args));
-
-    private void OnPointerMoved(object sender, PointerRoutedEventArgs e) =>
-        Route(e, static (layer, p, args) => layer.HandlePointerMoved(p, args));
-
-    private void OnPointerReleased(object sender, PointerRoutedEventArgs e) =>
-        Route(e, static (layer, p, args) => layer.HandlePointerReleased(p, args));
 
     private void Route(PointerRoutedEventArgs e, Func<FloorPlanLayer, PlanPoint, PointerRoutedEventArgs, bool> handler)
     {

@@ -684,9 +684,10 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
             return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Colocar dispositivos requiere la base de datos (no está disponible con datos simulados).");
         }
 
-        if (position.X < 0 || position.Y < 0 || position.X > plan.PlanWidthPx || position.Y > plan.PlanHeightPx)
+        // ORC-233: lienzo infinito; cualquier coordenada finita (negativa o fuera del plano nominal) es válida.
+        if (!PlanCoordinates.IsValid(position))
         {
-            return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Suelta el elemento dentro del plano de la planta.");
+            return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Posición no válida.");
         }
 
         try

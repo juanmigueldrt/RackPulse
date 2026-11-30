@@ -121,14 +121,13 @@ public sealed partial class RackOnPlanPage : Page
     private void FitToView(bool animate = false)
     {
         _ = animate;
-        if (PlanCanvas.CurrentPlan is not { } plan || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
+        if (PlanCanvas.CurrentPlan is null || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
         {
             _fitPending = true;
             return;
         }
 
         _fitPending = false;
-        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
         PlanCanvasHost.FitToView();
         SyncZoomUi(PlanCanvasHost.Viewport);
     }

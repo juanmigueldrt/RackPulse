@@ -139,7 +139,6 @@
                         x:Name="XBox"
                         AutomationProperties.Name="Posición X en metros"
                         Header="X"
-                        Minimum="0"
                         SpinButtonPlacementMode="Hidden"
                         ValueChanged="Geometry_ValueChanged" />
                     <NumberBox
@@ -147,7 +146,6 @@
                         Grid.Column="1"
                         AutomationProperties.Name="Posición Y en metros"
                         Header="Y"
-                        Minimum="0"
                         SpinButtonPlacementMode="Hidden"
                         ValueChanged="Geometry_ValueChanged" />
                     <NumberBox

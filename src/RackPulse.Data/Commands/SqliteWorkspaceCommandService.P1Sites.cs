@@ -149,8 +149,8 @@ public sealed partial class SqliteWorkspaceCommandService
                 if (room is null) return CommandResult<RoomGeometryResultDto>.NotFound("La habitación no existe.", roomId.Value);
                 if (room.IsDefault) return CommandGuard.Invalid<RoomGeometryResultDto>("La sala DEFAULT no tiene geometría.", room.Id);
                 var floor = room.Floor!;
-                if (polygon.Any(p => !InsidePlan(floor, p)))
-                    return CommandGuard.Invalid<RoomGeometryResultDto>("La habitación queda fuera del plano.", room.Id);
+                if (!PlanCoordinates.AreValid(polygon))
+                    return CommandGuard.Invalid<RoomGeometryResultDto>("La habitación contiene coordenadas no válidas.", room.Id);
 
                 var others = await db.Rooms.AsNoTracking().Where(r => r.FloorId == room.FloorId && r.Id != room.Id && !r.IsDefault)
                     .OrderBy(r => r.SortOrder).ToListAsync(token).ConfigureAwait(false);

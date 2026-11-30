@@ -10,6 +10,12 @@ namespace RackPulse.App.Controls.FloorPlan;
 /// La capa ocupa todo el plano en coordenadas del plano (1 unidad = 1 px del plano);
 /// el zoom lo pone el <c>ScrollViewer</c> que envuelve al lienzo.
 /// Los manejadores devuelven <c>true</c> si consumen el evento; entonces las capas inferiores no lo reciben.
+/// <para>
+/// ORC-233 (lienzo infinito): <c>Width</c>/<c>Height</c> de la capa (= tamaño del plano) NO representan un límite de
+/// mundo. Un <see cref="Canvas"/> de WinUI no recorta a sus hijos fuera de sus bounds, así que el contenido puede
+/// dibujarse en coordenadas negativas o más allá del marco; el puntero llega enrutado desde el
+/// <c>InfiniteCanvasHost</c> vía <see cref="FloorPlanCanvas.RouteHostPointer"/> con coordenadas arbitrarias.
+/// </para>
 /// </summary>
 public abstract partial class FloorPlanLayer : Canvas
 {

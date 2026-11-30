@@ -21,6 +21,7 @@ using RackPulse.App.Views.Users;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Canvas;
 using Windows.Graphics;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -504,6 +505,8 @@ internal sealed class AutoVerifyRunner
             _ => CheckFloorPlanInfiniteAsync<FloorPlanEditorPage>(checkInvariant: true));
         await UiCheckAsync("ui-floorplan-viewer", "ORC-230B / ORC-231 · Plano de planta: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlan, site?.Id, 1500,
             _ => CheckFloorPlanInfiniteAsync<FloorPlanPage>(checkInvariant: true));
+        await UiCheckAsync("ui-orc233-infinite-negative", "ORC-233 · Lienzo infinito: rejilla en coordenadas negativas", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
+            CheckInfiniteNegativeGridAsync);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -1099,11 +1102,13 @@ internal sealed class AutoVerifyRunner
             return result;
         }
 
-        await WaitUntilAsync(() => host.ActualWidth > 0 && host.ActualHeight > 0 && canvas.CurrentPlan is not null && host.WorldBounds.IsValid, 6000);
+        // ORC-233: las páginas ya no fijan WorldBounds; «Ajustar» encuadra ContentBounds del lienzo.
+        await WaitUntilAsync(() => host.ActualWidth > 0 && host.ActualHeight > 0 && canvas.CurrentPlan is not null && canvas.ContentBounds.IsValid, 6000);
         await PerfSweepButton.NextFrameAsync();
         var plan = canvas.CurrentPlan;
         var fit = host.Viewport;
-        result["worldBounds"] = $"{host.WorldBounds.Width:0}x{host.WorldBounds.Height:0}";
+        var contentBounds = canvas.ContentBounds;
+        result["worldBounds"] = $"{contentBounds.X:0},{contentBounds.Y:0} {contentBounds.Width:0}x{contentBounds.Height:0}";
         result["fitZoom"] = Math.Round(fit.Zoom, 4);
         result["hostSize"] = $"{host.ActualWidth:0}x{host.ActualHeight:0}";
 
@@ -1152,6 +1157,93 @@ internal sealed class AutoVerifyRunner
         result["handToolButtonVisible"] = Shown(hand);
         result["pass"] = invariantOk && Shown(edit) && Shown(delete) && Shown(hand);
         Log($"{typeof(TPage).Name} lienzo infinito: {JsonSerializer.Serialize(result)}");
+        return result;
+    }
+
+    /// <summary>
+    /// ORC-233 (§3.6): con el origen de mundo centrado a zoom 0.5, la rejilla infinita cubre todo el viewport (también
+    /// el cuadrante X &lt; 0, Y &lt; 0), el punto (-200, -150) es visible, el fondo del host es opaco y
+    /// <c>ContentBounds</c> es válido; a zoom 0.05 y 8 la rejilla sigue cubriendo la vista con un paso menor legible.
+    /// Deja la vista en (0.5, origen centrado) para que la captura muestre la rejilla en coordenadas negativas.
+    /// </summary>
+    private async Task<Dictionary<string, object?>> CheckInfiniteNegativeGridAsync(Func<Task> capture)
+    {
+        _ = capture;
+        var page = await CurrentPageAsync<FloorPlanEditorPage>();
+        var host = page.FindName("PlanCanvasHost") as InfiniteCanvasHost;
+        var canvas = page.FindName("PlanCanvas") as FloorPlanCanvas;
+        var result = new Dictionary<string, object?> { ["hostFound"] = host is not null, ["canvasFound"] = canvas is not null };
+        if (host is null || canvas is null)
+        {
+            result["pass"] = false;
+            return result;
+        }
+
+        await WaitUntilAsync(() => host.ActualWidth > 0 && host.ActualHeight > 0 && canvas.CurrentPlan is not null, 6000);
+        await PerfSweepButton.NextFrameAsync();
+        result["hostSize"] = $"{host.ActualWidth:0}x{host.ActualHeight:0}";
+        result["minZoom"] = host.MinZoom;
+        result["maxZoom"] = host.MaxZoom;
+        result["allowSoftClamp"] = host.AllowSoftClamp;
+
+        async Task ApplyAsync(double zoom)
+        {
+            host.SetViewport(new CanvasViewport(zoom, host.ActualWidth / 2.0, host.ActualHeight / 2.0), applySoftClamp: false);
+            await PerfSweepButton.NextFrameAsync();
+            await PerfSweepButton.NextFrameAsync();
+            await DelayAsync(120);
+        }
+
+        // 1) Origen centrado a zoom 0.5: rejilla, punto negativo visible, fondo opaco, ContentBounds válido.
+        await ApplyAsync(0.5);
+        var grid = host.Grid;
+        var covers = grid.CoversViewport;
+        var minorLines = grid.MinorLineCount;
+        var majorLines = grid.MajorLineCount;
+        var negative = canvas.TransformToVisual(host).TransformPoint(new Windows.Foundation.Point(-200, -150));
+        var negativeVisible = negative.X >= 0 && negative.X <= host.ActualWidth && negative.Y >= 0 && negative.Y <= host.ActualHeight;
+        var background = host.Background as SolidColorBrush;
+        var opaqueBackground = background is not null && background.Color.A > 0;
+        var contentBounds = canvas.ContentBounds;
+        result["zoom"] = Math.Round(host.Zoom, 4);
+        result["coversViewport"] = covers;
+        result["minorLineCount"] = minorLines;
+        result["majorLineCount"] = majorLines;
+        result["negativePointScreen"] = $"{negative.X:0.#},{negative.Y:0.#}";
+        result["negativePointVisible"] = negativeVisible;
+        result["backgroundAlpha"] = background?.Color.A;
+        result["contentBounds"] = $"{contentBounds.X:0},{contentBounds.Y:0} {contentBounds.Width:0}x{contentBounds.Height:0}";
+        result["contentBoundsValid"] = contentBounds.IsValid;
+        var baseOk = covers && minorLines > 0 && majorLines > 0 && negativeVisible && opaqueBackground && contentBounds.IsValid;
+
+        // 2) Zoom extremo mínimo (0.05) y máximo (8): la rejilla sigue cubriendo la vista con un paso menor legible.
+        await ApplyAsync(0.05);
+        var minZoomApplied = host.Zoom;
+        var minCovers = host.Grid.CoversViewport;
+        var minStep = host.Grid.LastSpec.MinorStepScreen;
+        result["zoomMinApplied"] = Math.Round(minZoomApplied, 4);
+        result["zoomMinCovers"] = minCovers;
+        result["zoomMinMinorStepScreen"] = Math.Round(minStep, 3);
+        // Con zoom muy bajo el nivel de rejilla puede topar con su máximo: se admite un paso ≥ 1 px.
+        var minOk = Math.Abs(minZoomApplied - 0.05) < 1e-6 && minCovers && minStep >= 1;
+        result["zoomMinStepReadable"] = minStep >= 8;
+
+        await ApplyAsync(8.0);
+        var maxZoomApplied = host.Zoom;
+        var maxCovers = host.Grid.CoversViewport;
+        var maxStep = host.Grid.LastSpec.MinorStepScreen;
+        result["zoomMaxApplied"] = Math.Round(maxZoomApplied, 4);
+        result["zoomMaxCovers"] = maxCovers;
+        result["zoomMaxMinorStepScreen"] = Math.Round(maxStep, 3);
+        var maxOk = Math.Abs(maxZoomApplied - 8.0) < 1e-6 && maxCovers && maxStep >= 8;
+
+        // 3) Restaura la vista de coordenadas negativas para la captura ui-orc233-infinite-negative.png.
+        await ApplyAsync(0.5);
+        result["restoredCoversViewport"] = host.Grid.CoversViewport;
+        await DelayAsync(200);
+
+        result["pass"] = baseOk && minOk && maxOk && host.Grid.CoversViewport;
+        Log($"ORC-233 rejilla negativa: {JsonSerializer.Serialize(result)}");
         return result;
     }
 

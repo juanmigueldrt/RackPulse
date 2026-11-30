@@ -126,14 +126,17 @@ public sealed partial class PortAssignmentPage : Page
     private void FitToView(bool animate = false)
     {
         _ = animate;
-        if (PlanCanvas.CurrentPlan is not { } plan || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
+        if (PlanCanvas.CurrentPlan is null || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
         {
             _fitPending = true;
             return;
         }
 
         _fitPending = false;
-        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
+        // ORC-233: sin WorldBounds fijo, «Ajustar» encuadra ContentBounds del lienzo (coordenadas negativas incluidas)
+        // más los marcadores de asignación que caigan fuera del rectángulo nominal del plano.
+        var markers = ViewModel.BuildMarkers();
+        PlanCanvas.ExtraBoundsPoints = markers.Count > 0 ? markers.Select(m => m.Position).ToList() : null;
         PlanCanvasHost.FitToView();
         SyncZoomUi(PlanCanvasHost.Viewport);
     }

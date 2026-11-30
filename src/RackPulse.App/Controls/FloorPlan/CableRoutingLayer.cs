@@ -396,14 +396,9 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
         _hudText.Text = Tool.HudText;
         _hud.Visibility = Visibility.Visible;
         var anchor = Tool.Cursor;
+        // ORC-233: el lienzo es infinito; el HUD sigue siempre al cursor sin acotarse al marco del plano.
         var left = anchor.X + 14;
         var top = anchor.Y + 12;
-        if (_plan is not null)
-        {
-            left = Math.Min(left, Math.Max(0, _plan.PlanWidthPx - 200));
-            top = Math.Min(top, Math.Max(0, _plan.PlanHeightPx - 28));
-        }
-
         SetLeft(_hud, left);
         SetTop(_hud, top);
     }

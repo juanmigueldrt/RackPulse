@@ -373,7 +373,6 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         PlanCanvas.Load(plan);
-        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
         UpdatePlanBackgroundUi(plan);
         UpdateRoomPanel();
         if (!_keepViewOnReload)

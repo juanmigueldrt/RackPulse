@@ -237,7 +237,10 @@ public sealed partial class RoomEditDialog : ContentDialog
         SiteCombo.SelectedIndex = index >= 0 ? index : 0;
     }
 
-    /// <summary>Rectángulo (px) de una sala dada en metros, o el error si no cabe en el plano.</summary>
+    /// <summary>
+    /// Rectángulo (px) de una sala dada en metros, o el error si los valores no son válidos. ORC-233: el lienzo es
+    /// infinito, así que la posición puede ser negativa o quedar fuera del tamaño nominal del plano.
+    /// </summary>
     /// <param name="floor">Planta.</param>
     /// <param name="xM">X (m).</param>
     /// <param name="yM">Y (m).</param>
@@ -255,23 +258,22 @@ public sealed partial class RoomEditDialog : ContentDialog
             return null;
         }
 
-        if (xM < 0 || yM < 0 || wM <= 0 || hM <= 0)
+        if (wM <= 0 || hM <= 0)
         {
-            error = "La posición no puede ser negativa y el tamaño debe ser positivo.";
+            error = "El ancho y el fondo de la sala deben ser positivos.";
             return null;
         }
 
         var s = floor.PxPerMeter > 0 ? floor.PxPerMeter : 1;
         double x = xM * s, y = yM * s, w = wM * s, h = hM * s;
-        const double Epsilon = 0.5;
-        if (x + w > floor.PlanWidthPx + Epsilon || y + h > floor.PlanHeightPx + Epsilon)
+        var outline = new[] { new PlanPoint(x, y), new PlanPoint(x + w, y), new PlanPoint(x + w, y + h), new PlanPoint(x, y + h) };
+        if (!PlanCoordinates.AreValid(outline))
         {
-            error = string.Create(CultureInfo.CurrentCulture,
-                $"La sala se sale del plano ({floor.PlanWidthPx / s:0.#} × {floor.PlanHeightPx / s:0.#} m).");
+            error = "La posición o el tamaño de la sala no son válidos.";
             return null;
         }
 
-        return new[] { new PlanPoint(x, y), new PlanPoint(x + w, y), new PlanPoint(x + w, y + h), new PlanPoint(x, y + h) };
+        return outline;
     }
 
     /// <summary>Indica si el nombre es el reservado de la sala por defecto.</summary>
@@ -372,25 +374,8 @@ public sealed partial class RoomEditDialog : ContentDialog
 
     private void FloorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        // ORC-233: lienzo infinito; los valores de X/Y/ancho/fondo ya no se recolocan dentro del plano nominal.
         _floor = (FloorCombo.SelectedItem as ComboBoxItem)?.Tag as FloorDto;
-        if (_floor is { } floor && floor.PxPerMeter > 0 && _presetOutline is null)
-        {
-            // Mantiene los valores por defecto dentro de un plano pequeño.
-            var maxW = floor.PlanWidthPx / floor.PxPerMeter;
-            var maxH = floor.PlanHeightPx / floor.PxPerMeter;
-            if (XBox.Value + WBox.Value > maxW)
-            {
-                XBox.Value = 0;
-                WBox.Value = Math.Max(0.5, Math.Floor(Math.Min(8, maxW)));
-            }
-
-            if (YBox.Value + HBox.Value > maxH)
-            {
-                YBox.Value = 0;
-                HBox.Value = Math.Max(0.5, Math.Floor(Math.Min(6, maxH)));
-            }
-        }
-
         UpdateGeometryHint();
         UpdatePresetInfo();
         UpdateResponsibleHint();
@@ -468,14 +453,14 @@ public sealed partial class RoomEditDialog : ContentDialog
 
         if (_floor is not { } floor || floor.PxPerMeter <= 0)
         {
-            GeometryHintText.Text = "Elige una planta para ver el tamaño del plano.";
+            GeometryHintText.Text = "Elige una planta para ver la escala del plano.";
             return;
         }
 
         var s = floor.PxPerMeter;
         var area = double.IsNaN(WBox.Value) || double.IsNaN(HBox.Value) ? 0 : WBox.Value * HBox.Value;
         GeometryHintText.Text = string.Create(CultureInfo.CurrentCulture,
-            $"Plano: {floor.PlanWidthPx / s:0.#} × {floor.PlanHeightPx / s:0.#} m · sala: {area:0.#} m²");
+            $"Sala: {area:0.#} m² · imagen del plano de referencia: {floor.PlanWidthPx / s:0.#} × {floor.PlanHeightPx / s:0.#} m (el lienzo es infinito; X/Y admiten valores negativos)");
     }
 
     /// <summary>

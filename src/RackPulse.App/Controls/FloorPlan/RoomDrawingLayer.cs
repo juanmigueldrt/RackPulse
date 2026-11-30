@@ -597,9 +597,9 @@ public sealed partial class RoomDrawingLayer : FloorPlanLayer
 
     private void RaisePhase() => PhaseChanged?.Invoke(this, EventArgs.Empty);
 
-    private PlanPoint Clamp(PlanPoint p) => _plan is null
-        ? p
-        : new PlanPoint(Math.Clamp(p.X, 0, _plan.PlanWidthPx), Math.Clamp(p.Y, 0, _plan.PlanHeightPx));
+    // ORC-233 (lienzo infinito): ya no se acota a [0, PlanWidthPx] × [0, PlanHeightPx]; solo se sanea
+    // (no finitos → 0, |v| ≤ PlanCoordinates.MaxAbs), así se puede dibujar/editar en coordenadas negativas.
+    private static PlanPoint Clamp(PlanPoint p) => PlanCoordinates.Sanitize(new PlanPoint(p.X, p.Y));
 
     private static RackPulse.Contracts.Dtos.PlanRect RectOf(PlanPoint a, PlanPoint b) =>
         new(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));

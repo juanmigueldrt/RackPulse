@@ -297,13 +297,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         }
         else if (_drag == DragKind.Body)
         {
-            var box = RoomGeometryHelper.ComputeBoundingBox(_dragOrigin);
-            if (_plan is not null)
-            {
-                dx = Math.Clamp(dx, -box.X, _plan.PlanWidthPx - box.Right);
-                dy = Math.Clamp(dy, -box.Y, _plan.PlanHeightPx - box.Bottom);
-            }
-
+            // ORC-233: sin límite al marco del plano; la sala puede desplazarse a coordenadas negativas.
             _working = RoomGeometryHelper.Translate(_dragOrigin, dx, dy).ToList();
         }
 
@@ -578,7 +572,7 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         _badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var box = RoomGeometryHelper.ComputeBoundingBox(_working);
         SetLeft(_badge, box.X + (box.Width / 2) - (_badge.DesiredSize.Width / 2));
-        SetTop(_badge, Math.Max(0, box.Y - _badge.DesiredSize.Height - 8));
+        SetTop(_badge, box.Y - _badge.DesiredSize.Height - 8);
     }
 
     private void Clear()
@@ -589,9 +583,9 @@ public sealed partial class RoomVertexEditLayer : FloorPlanLayer
         _overlaps = Array.Empty<RoomDto>();
     }
 
-    private PlanPoint Clamp(PlanPoint p) => _plan is null
-        ? p
-        : new PlanPoint(Math.Clamp(p.X, 0, _plan.PlanWidthPx), Math.Clamp(p.Y, 0, _plan.PlanHeightPx));
+    // ORC-233 (lienzo infinito): ya no se acota a [0, PlanWidthPx] × [0, PlanHeightPx]; solo se sanea
+    // (no finitos → 0, |v| ≤ PlanCoordinates.MaxAbs), así se puede dibujar/editar en coordenadas negativas.
+    private static PlanPoint Clamp(PlanPoint p) => PlanCoordinates.Sanitize(new PlanPoint(p.X, p.Y));
 
     private static bool SameOutline(IReadOnlyList<PlanPoint> a, IReadOnlyList<PlanPoint> b) =>
         a.Count == b.Count && a.Zip(b).All(t => Math.Abs(t.First.X - t.Second.X) < 0.01 && Math.Abs(t.First.Y - t.Second.Y) < 0.01);

@@ -7,6 +7,7 @@ using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Contracts.Validation;
+using RackPulse.Core.Geometry;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Organizations;
@@ -406,8 +407,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 if (floor is null) return CommandResult<RackPlacementDto>.NotFound("La planta no existe.", floorId.Value);
                 var rack = await db.Racks.FirstOrDefaultAsync(r => r.Id == placement.RackId.Value, token).ConfigureAwait(false);
                 if (rack is null) return CommandResult<RackPlacementDto>.NotFound("El rack no existe.", placement.RackId.Value);
-                if (!InsidePlan(floor, placement.Position))
-                    return CommandGuard.Invalid<RackPlacementDto>($"La posición ({placement.Position.X:0}, {placement.Position.Y:0}) queda fuera del plano.", rack.Id);
+                if (!IsValidPlanPoint(placement.Position))
+                    return CommandGuard.Invalid<RackPlacementDto>($"La posición ({placement.Position.X:0}, {placement.Position.Y:0}) no es una coordenada válida.", rack.Id);
 
                 var moved = rack.FloorId == floor.Id;
                 rack.FloorId = floor.Id;
@@ -468,8 +469,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 if (floor is null) return CommandResult<OutletPlacementDto>.NotFound("La planta no existe.", floorId.Value);
                 var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == outletId.Value, token).ConfigureAwait(false);
                 if (outlet is null) return CommandResult<OutletPlacementDto>.NotFound("La roseta no existe.", outletId.Value);
-                if (!InsidePlan(floor, position))
-                    return CommandGuard.Invalid<OutletPlacementDto>($"La posición ({position.X:0}, {position.Y:0}) queda fuera del plano.", outlet.Id);
+                if (!IsValidPlanPoint(position))
+                    return CommandGuard.Invalid<OutletPlacementDto>($"La posición ({position.X:0}, {position.Y:0}) no es una coordenada válida.", outlet.Id);
 
                 var rooms = await db.Rooms.AsNoTracking().Where(r => r.FloorId == floor.Id).OrderBy(r => r.SortOrder).ToListAsync(token).ConfigureAwait(false);
                 Guid? room = roomId?.Value;
@@ -555,8 +556,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     return CommandResult<CableRunDto>.NotFound("El puerto de origen no existe.", port.Value);
                 if (draft.ToOutlet is { } outlet && !await db.Outlets.AnyAsync(o => o.Id == outlet.Value, token).ConfigureAwait(false))
                     return CommandResult<CableRunDto>.NotFound("La roseta de destino no existe.", outlet.Value);
-                if (vertices.Any(v => !InsidePlan(floor, v)))
-                    return CommandGuard.Invalid<CableRunDto>("El trazado se sale del plano.");
+                if (!PlanCoordinates.AreValid(vertices))
+                    return CommandGuard.Invalid<CableRunDto>("El trazado contiene coordenadas no válidas.");
 
                 CableRunEntity? run = null;
                 if (runId is { } id)
@@ -615,8 +616,11 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
     // Utilidades
     // =================================================================================================
 
-    private static bool InsidePlan(FloorEntity floor, PlanPoint p)
-        => p.X >= 0 && p.Y >= 0 && (floor.PlanWidthPx <= 0 || p.X <= floor.PlanWidthPx) && (floor.PlanHeightPx <= 0 || p.Y <= floor.PlanHeightPx);
+    /// <summary>
+    /// ORC-233 · lienzo infinito: cualquier coordenada finita (negativa o positiva) dentro de
+    /// <c>±PlanCoordinates.MaxAbs</c> es válida; el tamaño del plano de fondo ya no limita la colocación.
+    /// </summary>
+    private static bool IsValidPlanPoint(PlanPoint p) => PlanCoordinates.IsValid(p);
 
     private static async Task<int> PlacedCountAsync(RackPulseDbContext db, IReadOnlyCollection<Guid> floorIds, CancellationToken ct)
     {

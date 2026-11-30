@@ -105,8 +105,6 @@ public sealed partial class FloorPlanPage : Page
         _rooms.HighlightRoom(null);
         _outlets.SelectOutlet(null);
 
-        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
-
         // Se ajusta cuando el lienzo ya tiene tamaño (primera carga) o de inmediato (cambio de planta).
         _fitPending = true;
         if (PlanCanvasHost.ActualWidth > 0)
@@ -120,14 +118,13 @@ public sealed partial class FloorPlanPage : Page
     private void FitToView(bool animate = false)
     {
         _ = animate;
-        if (PlanCanvas.CurrentPlan is not { } plan || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
+        if (PlanCanvas.CurrentPlan is null || PlanCanvasHost.ActualWidth <= 0 || PlanCanvasHost.ActualHeight <= 0)
         {
             _fitPending = true;
             return;
         }
 
         _fitPending = false;
-        PlanCanvasHost.WorldBounds = new CanvasRect(0, 0, plan.PlanWidthPx, plan.PlanHeightPx);
         PlanCanvasHost.FitToView();
         SyncZoomUi(PlanCanvasHost.Viewport);
     }

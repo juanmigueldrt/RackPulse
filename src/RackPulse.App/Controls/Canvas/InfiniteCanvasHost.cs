@@ -35,6 +35,7 @@ public sealed partial class InfiniteCanvasHost : Grid
     private readonly Border _contentHost;
     private readonly CompositeTransform _transform;
     private readonly RectangleGeometry _clip;
+    private readonly InfiniteGridLayer _gridLayer;
 
     private CanvasViewport _viewport = CanvasViewport.Identity;
     private UIElement? _content;
@@ -47,6 +48,12 @@ public sealed partial class InfiniteCanvasHost : Grid
     private bool _isPanning;
     private uint _panPointerId;
     private Point _lastPanPoint;
+
+    private IInfiniteCanvasContent? _infiniteContent;
+    private bool _showGrid = true;
+    private int _gridMajorEvery = InfiniteGridMath.DefaultMajorEvery;
+    private double _hostWidth;
+    private double _hostHeight;
 
     /// <summary>Crea el host vacío con vista identidad.</summary>
     public InfiniteCanvasHost()
@@ -73,6 +80,10 @@ public sealed partial class InfiniteCanvasHost : Grid
             VerticalAlignment = VerticalAlignment.Stretch,
         };
         _surface.Children.Add(_contentHost);
+
+        // ORC-233: rejilla infinita en espacio pantalla, primer hijo (debajo del contenido), sin hit-testing.
+        _gridLayer = new InfiniteGridLayer();
+        Children.Add(_gridLayer);
         Children.Add(_surface);
 
         // Central / mano / espacio deben funcionar aunque una capa haya marcado el evento como manejado.
@@ -107,10 +118,50 @@ public sealed partial class InfiniteCanvasHost : Grid
         {
             if (ReferenceEquals(_content, value))
                 return;
+
+            if (_infiniteContent is not null)
+                _infiniteContent.ContentChanged -= OnInfiniteContentChanged;
+
             _content = value;
+            _infiniteContent = value as IInfiniteCanvasContent;
             _contentHost.Child = value;
+
+            if (_infiniteContent is not null)
+                _infiniteContent.ContentChanged += OnInfiniteContentChanged;
+
+            SyncFromContent();
         }
     }
+
+    /// <summary>Muestra la rejilla infinita adaptativa (ORC-233) en todo el viewport.</summary>
+    public bool ShowGrid
+    {
+        get => _showGrid;
+        set
+        {
+            if (_showGrid == value)
+                return;
+            _showGrid = value;
+            UpdateGrid();
+        }
+    }
+
+    /// <summary>Cada cuántas líneas menores se pinta una mayor (&lt; 2 → <see cref="InfiniteGridMath.DefaultMajorEvery"/>).</summary>
+    public int GridMajorEvery
+    {
+        get => _gridMajorEvery;
+        set
+        {
+            int next = value < 2 ? InfiniteGridMath.DefaultMajorEvery : value;
+            if (_gridMajorEvery == next)
+                return;
+            _gridMajorEvery = next;
+            UpdateGrid();
+        }
+    }
+
+    /// <summary>Capa de rejilla infinita (diagnóstico / AutoVerify).</summary>
+    public InfiniteGridLayer Grid => _gridLayer;
 
     /// <summary>Límites del contenido en coordenadas de mundo, usados por <see cref="FitToView"/> y el límite suave del pan.
     /// Si no es válido se usa el tamaño del <see cref="CanvasContent"/>.</summary>
@@ -157,8 +208,9 @@ public sealed partial class InfiniteCanvasHost : Grid
     /// <summary>Si es verdadero, mantener Espacio (no consumido por ninguna capa) activa <see cref="IsSpacePanActive"/>.</summary>
     public bool EnableSpaceKeyPan { get; set; } = true;
 
-    /// <summary>Aplica <see cref="InfiniteCanvasMath.SoftClampPan"/> para no perder nunca el contenido de vista.</summary>
-    public bool AllowSoftClamp { get; set; } = true;
+    /// <summary>Aplica <see cref="InfiniteCanvasMath.SoftClampPan"/> para no perder nunca el contenido de vista.
+    /// Desactivado por defecto (ORC-233): el lienzo es verdaderamente infinito, sin límite de pan ni rebote.</summary>
+    public bool AllowSoftClamp { get; set; }
 
     /// <summary>Herramienta mano: arrastrar con el botón izquierdo desplaza la vista.</summary>
     public bool IsHandPanMode
@@ -267,6 +319,14 @@ public sealed partial class InfiniteCanvasHost : Grid
 
     // ================================================================= puntero
 
+    // Enrutado (ORC-233 · R1): el host recibe el puntero de TODO el viewport (su fondo nunca es nulo), también fuera
+    // de los bounds de layout del contenido. Tras la lógica de pan, si nadie manejó el evento, se reenvía al contenido
+    // (IInfiniteCanvasContent.RouteHostPointer), que es el ÚNICO punto de enrutado a las capas: FloorPlanCanvas ya no se
+    // suscribe a sus propios eventos de puntero, así que no hay doble enrutado.
+    // Captura: si una capa hizo CapturePointer (RoomVertexEditLayer), WinUI entrega Moved/Released al elemento
+    // capturador y el evento burbujea por sus ancestros hasta el host UNA sola vez; el host lo reenvía una vez y la capa
+    // libera la captura en su HandlePointerReleased. Los handlers con handledEventsToo también reciben eventos ya
+    // manejados (p. ej. por un control interactivo hijo), por eso se comprueba !e.Handled antes de reenviar.
     private void OnHostPointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (_isPanning)
@@ -275,38 +335,58 @@ public sealed partial class InfiniteCanvasHost : Grid
         var props = e.GetCurrentPoint(this).Properties;
         bool middle = props.IsMiddleButtonPressed;
         bool leftPan = props.IsLeftButtonPressed && (_isHandPanMode || _isSpacePanActive);
-        if (!middle && !leftPan)
+        if ((middle || leftPan) && CapturePointer(e.Pointer))
+        {
+            _isPanning = true;
+            _panPointerId = e.Pointer.PointerId;
+            _lastPanPoint = e.GetCurrentPoint(this).Position;
+            SetCursor(InputSystemCursorShape.SizeAll);
+            e.Handled = true;
             return;
+        }
 
-        if (!CapturePointer(e.Pointer))
-            return;
-        _isPanning = true;
-        _panPointerId = e.Pointer.PointerId;
-        _lastPanPoint = e.GetCurrentPoint(this).Position;
-        SetCursor(InputSystemCursorShape.SizeAll);
-        e.Handled = true;
+        RouteToContent(e, HostPointerKind.Pressed);
     }
 
     private void OnHostPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isPanning || e.Pointer.PointerId != _panPointerId)
-            return;
+        if (_isPanning)
+        {
+            if (e.Pointer.PointerId != _panPointerId)
+                return;
 
-        var position = e.GetCurrentPoint(this).Position;
-        double dx = position.X - _lastPanPoint.X;
-        double dy = position.Y - _lastPanPoint.Y;
-        _lastPanPoint = position;
-        if (dx != 0 || dy != 0)
-            PanBy(dx, dy);
-        e.Handled = true;
+            var position = e.GetCurrentPoint(this).Position;
+            double dx = position.X - _lastPanPoint.X;
+            double dy = position.Y - _lastPanPoint.Y;
+            _lastPanPoint = position;
+            if (dx != 0 || dy != 0)
+                PanBy(dx, dy);
+            e.Handled = true;
+            return;
+        }
+
+        RouteToContent(e, HostPointerKind.Moved);
     }
 
     private void OnHostPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isPanning || e.Pointer.PointerId != _panPointerId)
+        if (_isPanning)
+        {
+            if (e.Pointer.PointerId != _panPointerId)
+                return;
+            EndPan(e.Pointer);
+            e.Handled = true;
             return;
-        EndPan(e.Pointer);
-        e.Handled = true;
+        }
+
+        RouteToContent(e, HostPointerKind.Released);
+    }
+
+    private void RouteToContent(PointerRoutedEventArgs e, HostPointerKind kind)
+    {
+        if (e.Handled || _isPanning || _isHandPanMode || _isSpacePanActive)
+            return;
+        _infiniteContent?.RouteHostPointer(e, kind);
     }
 
     private void OnHostPointerCaptureLost(object sender, PointerRoutedEventArgs e)
@@ -398,15 +478,55 @@ public sealed partial class InfiniteCanvasHost : Grid
 
     private void OnHostSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        _clip.Rect = new Rect(0, 0, Math.Max(0, e.NewSize.Width), Math.Max(0, e.NewSize.Height));
+        _hostWidth = Math.Max(0, e.NewSize.Width);
+        _hostHeight = Math.Max(0, e.NewSize.Height);
+        _clip.Rect = new Rect(0, 0, _hostWidth, _hostHeight);
         // Reaplica el límite suave con el nuevo tamaño (no altera vistas válidas).
         SetViewport(_viewport);
+        UpdateGrid();
+    }
+
+    private void OnInfiniteContentChanged(object? sender, EventArgs e)
+    {
+        if (!ReferenceEquals(sender, _infiniteContent))
+            return;
+        SyncFromContent();
+    }
+
+    /// <summary>Sincroniza fondo y pincel de rejilla con el contenido y redibuja la rejilla.</summary>
+    private void SyncFromContent()
+    {
+        // Fondo nunca nulo: el host debe capturar puntero en todo el viewport.
+        Background = _infiniteContent?.SurfaceBrush ?? new SolidColorBrush(Colors.Transparent);
+        _gridLayer.Stroke = _infiniteContent?.GridBrush;
+        UpdateGrid();
+    }
+
+    private void UpdateGrid()
+    {
+        // ApplyTransform puede llamarse antes de crear la capa (constructor).
+        if (_gridLayer is null)
+            return;
+        if (!_showGrid)
+        {
+            _gridLayer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _gridLayer.Visibility = Visibility.Visible;
+        double baseStep = _infiniteContent?.GridBaseStepWorld ?? InfiniteGridMath.DefaultBaseStepWorld;
+        var spec = InfiniteGridMath.Compute(_viewport, baseStep, _gridMajorEvery);
+        double w = _hostWidth > 0 ? _hostWidth : ActualWidth;
+        double h = _hostHeight > 0 ? _hostHeight : ActualHeight;
+        _gridLayer.Update(spec, w, h);
     }
 
     private CanvasRect EffectiveWorldBounds()
     {
-        if (WorldBounds.IsValid)
+        if (WorldBounds is { IsValid: true })
             return WorldBounds;
+        if (_content is IInfiniteCanvasContent ic && ic.ContentBounds.IsValid)
+            return ic.ContentBounds;
         if (_content is FrameworkElement fe)
         {
             double w = double.IsFinite(fe.Width) && fe.Width > 0 ? fe.Width : fe.ActualWidth;
@@ -427,6 +547,7 @@ public sealed partial class InfiniteCanvasHost : Grid
         _transform.ScaleY = _viewport.Zoom;
         _transform.TranslateX = _viewport.PanX;
         _transform.TranslateY = _viewport.PanY;
+        UpdateGrid();
     }
 
     private void UpdatePanModeVisuals()
