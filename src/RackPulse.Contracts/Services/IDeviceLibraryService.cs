@@ -27,4 +27,13 @@ public interface IDeviceLibraryService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Tarea de la operación.</returns>
     Task DeleteTemplateAsync(DeviceTemplateId templateId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Impacto de editar o borrar una plantilla (P2 · ORC-219): equipos montados desde ella y conexiones que tocan sus
+    /// puertos. Solo lectura; la UI lo muestra antes de guardar cambios en una plantilla en uso.
+    /// </summary>
+    /// <param name="templateId">Plantilla.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El resumen (sin impacto si nadie la usa), o nulo si la plantilla no existe.</returns>
+    Task<TemplateImpactSummaryDto?> GetTemplateImpactAsync(DeviceTemplateId templateId, CancellationToken ct = default);
 }

@@ -53,6 +53,19 @@ public sealed class MockDeviceLibraryService : IDeviceLibraryService
     }
 
     /// <inheritdoc />
+    /// <remarks>El almacén en memoria no guarda la plantilla de origen de cada equipo: nunca hay impacto.</remarks>
+    public Task<TemplateImpactSummaryDto?> GetTemplateImpactAsync(DeviceTemplateId templateId, CancellationToken ct = default)
+    {
+        lock (_store.Gate)
+        {
+            var template = _store.Templates.FirstOrDefault(t => t.Id == templateId);
+            return Task.FromResult<TemplateImpactSummaryDto?>(template is null
+                ? null
+                : new TemplateImpactSummaryDto(templateId, $"{template.Vendor} {template.Model}".Trim(), 0, 0, Array.Empty<TemplateImpactDeviceDto>()));
+        }
+    }
+
+    /// <inheritdoc />
     public Task DeleteTemplateAsync(DeviceTemplateId templateId, CancellationToken ct = default)
     {
         lock (_store.Gate)

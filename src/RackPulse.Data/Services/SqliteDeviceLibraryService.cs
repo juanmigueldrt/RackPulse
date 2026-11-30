@@ -105,6 +105,44 @@ public sealed class SqliteDeviceLibraryService : IDeviceLibraryService
             await db.SaveChangesAsync(token).ConfigureAwait(false);
         }, ct);
 
+    /// <inheritdoc />
+    public Task<TemplateImpactSummaryDto?> GetTemplateImpactAsync(DeviceTemplateId templateId, CancellationToken ct = default)
+        => _factory.ReadAsync(async (db, token) =>
+        {
+            var template = await db.DeviceTemplates.AsNoTracking()
+                .Where(t => t.Id == templateId.Value)
+                .Select(t => new { t.Vendor, t.Model })
+                .FirstOrDefaultAsync(token).ConfigureAwait(false);
+            if (template is null) return null;
+
+            var devices = await db.Devices.AsNoTracking()
+                .Where(d => d.TemplateId == templateId.Value)
+                .Select(d => new { d.Id, d.Name, d.RackId, RackName = d.Rack!.Name, d.PositionU })
+                .ToListAsync(token).ConfigureAwait(false);
+            var deviceIds = devices.Select(d => d.Id).ToList();
+            var connections = deviceIds.Count == 0
+                ? new List<(Guid Id, Guid? FromDevice, Guid? ToDevice)>()
+                : (await db.Connections.AsNoTracking()
+                    .Where(c => (c.FromPort != null && deviceIds.Contains(c.FromPort.DeviceId)) || (c.ToPort != null && deviceIds.Contains(c.ToPort.DeviceId)))
+                    .Select(c => new { c.Id, FromDevice = c.FromPort != null ? (Guid?)c.FromPort.DeviceId : null, ToDevice = c.ToPort != null ? (Guid?)c.ToPort.DeviceId : null })
+                    .ToListAsync(token).ConfigureAwait(false))
+                    .Select(c => (c.Id, c.FromDevice, c.ToDevice)).ToList();
+
+            var perDevice = new Dictionary<Guid, int>();
+            foreach (var (_, from, to) in connections)
+            {
+                if (from is { } f && deviceIds.Contains(f)) perDevice[f] = perDevice.GetValueOrDefault(f) + 1;
+                if (to is { } t && t != from && deviceIds.Contains(t)) perDevice[t] = perDevice.GetValueOrDefault(t) + 1;
+            }
+
+            var rows = devices
+                .OrderBy(d => d.RackName, StringComparer.CurrentCultureIgnoreCase).ThenBy(d => d.PositionU)
+                .Select(d => new TemplateImpactDeviceDto(new DeviceId(d.Id), d.Name, new RackId(d.RackId), d.RackName, d.PositionU, perDevice.GetValueOrDefault(d.Id)))
+                .ToArray();
+            return (TemplateImpactSummaryDto?)new TemplateImpactSummaryDto(
+                templateId, $"{template.Vendor} {template.Model}".Trim(), rows.Length, connections.Select(c => c.Id).Distinct().Count(), rows);
+        }, ct);
+
     private static async Task<IReadOnlyList<DeviceTemplateDto>> LoadAsync(RackPulseDbContext db, Guid? only, CancellationToken ct)
     {
         var templatesQuery = db.DeviceTemplates.AsQueryable();
