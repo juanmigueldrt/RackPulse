@@ -1,5 +1,6 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Organizations;
 
 namespace RackPulse.Data.Entities;
 
@@ -32,6 +33,18 @@ public class SiteEntity
 
     /// <summary>Orden de presentación.</summary>
     public int SortOrder { get; set; }
+
+    /// <summary>
+    /// Organización propietaria (P3 · ORC-229). Por defecto «Acme Industrial S.L.» para que cualquier alta que no la
+    /// indique (semilla, importación JSON, comandos previos) quede siempre con una FK válida.
+    /// </summary>
+    public Guid OrganizationId { get; set; } = OrganizationDefaults.DefaultOrganizationGuid;
+
+    /// <summary>Persona responsable propia, o nulo (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
+    public string? ResponsiblePerson { get; set; }
+
+    /// <summary>Organización.</summary>
+    public OrganizationEntity? Organization { get; set; }
 
     /// <summary>Plantas.</summary>
     public List<FloorEntity> Floors { get; set; } = new();
@@ -76,6 +89,9 @@ public class FloorEntity
     /// <summary>Alto de la imagen renderizada (px), o nulo.</summary>
     public double? FloorPlanHeightPx { get; set; }
 
+    /// <summary>Persona responsable de la planta (raíz de la herencia), o nulo (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
+    public string? ResponsiblePerson { get; set; }
+
     /// <summary>Local.</summary>
     public SiteEntity? Site { get; set; }
 
@@ -109,6 +125,9 @@ public class RoomEntity
 
     /// <summary>Orden de presentación dentro de la planta.</summary>
     public int SortOrder { get; set; }
+
+    /// <summary>Persona responsable propia, o nulo para heredar la de la planta (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
+    public string? ResponsiblePerson { get; set; }
 
     /// <summary>Planta.</summary>
     public FloorEntity? Floor { get; set; }

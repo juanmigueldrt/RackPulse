@@ -10,6 +10,7 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="RackCount">Número de racks.</param>
 /// <param name="OutletCount">Número de rosetas.</param>
 /// <param name="AreaM2">Superficie de las habitaciones en m².</param>
+/// <param name="ResponsiblePerson">Persona responsable de la planta (P3 · ORC-228), o nulo.</param>
 public sealed record FloorRowDto(
     FloorId Id,
     SiteId SiteId,
@@ -19,7 +20,8 @@ public sealed record FloorRowDto(
     int RoomCount,
     int RackCount,
     int OutletCount,
-    double AreaM2);
+    double AreaM2,
+    string? ResponsiblePerson = null);
 
 /// <summary>Fila de la pestaña Habitaciones de Recursos.</summary>
 /// <param name="Id">Identificador de la habitación.</param>
@@ -31,6 +33,8 @@ public sealed record FloorRowDto(
 /// <param name="AreaM2">Superficie en m².</param>
 /// <param name="OutletCount">Número de rosetas.</param>
 /// <param name="RackCount">Número de racks.</param>
+/// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo.</param>
+/// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta), o nulo.</param>
 public sealed record RoomRowDto(
     RoomId Id,
     FloorId FloorId,
@@ -40,7 +44,9 @@ public sealed record RoomRowDto(
     string Category,
     double AreaM2,
     int OutletCount,
-    int RackCount);
+    int RackCount,
+    string? ResponsiblePerson = null,
+    string? EffectiveResponsiblePerson = null);
 
 /// <summary>Fila de la pestaña Dispositivos de Recursos.</summary>
 /// <param name="Id">Identificador del equipo.</param>
@@ -61,6 +67,8 @@ public sealed record RoomRowDto(
 /// <param name="SerialNumber">Número de serie, o nulo.</param>
 /// <param name="PurchaseDate">Fecha de compra, o nulo.</param>
 /// <param name="CommissionDate">Fecha de puesta en servicio, o nulo.</param>
+/// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo.</param>
+/// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta), o nulo.</param>
 public sealed record DeviceRowDto(
     DeviceId Id,
     string Code,
@@ -79,7 +87,9 @@ public sealed record DeviceRowDto(
     string Manufacturer = "",
     string? SerialNumber = null,
     DateOnly? PurchaseDate = null,
-    DateOnly? CommissionDate = null);
+    DateOnly? CommissionDate = null,
+    string? ResponsiblePerson = null,
+    string? EffectiveResponsiblePerson = null);
 
 /// <summary>Fila de la pestaña Puertos de Recursos.</summary>
 /// <param name="Id">Identificador del puerto.</param>

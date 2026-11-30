@@ -28,6 +28,7 @@ public enum PdfReportScopeKind
 /// <param name="IncludeVlanWlanSummary">Incluir el resumen de VLAN/WLAN.</param>
 /// <param name="IncludeQrCodes">Incluir códigos QR de racks/equipos.</param>
 /// <param name="GeneratedBy">Nombre de quien genera el informe, o nulo para el usuario actual.</param>
+/// <param name="Culture">Idioma de textos y formatos (P3 · ORC-222, «es-ES»/«en-US»), o nulo para el del perfil activo / «es-ES».</param>
 public sealed record PdfReportRequest(
     PdfReportScopeKind ScopeKind,
     Guid ResourceId,
@@ -36,7 +37,8 @@ public sealed record PdfReportRequest(
     bool IncludePhysicalTraces = true,
     bool IncludeVlanWlanSummary = true,
     bool IncludeQrCodes = true,
-    string? GeneratedBy = null);
+    string? GeneratedBy = null,
+    string? Culture = null);
 
 /// <summary>Resultado de la generación de un informe PDF.</summary>
 /// <param name="Success">Indica si se generó.</param>

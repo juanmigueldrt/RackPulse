@@ -67,6 +67,9 @@ namespace RackPulse.Data.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ActiveOrganizationId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("MapAttribution")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -329,6 +332,10 @@ namespace RackPulse.Data.Migrations
                     b.Property<Guid>("RackId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ResponsiblePerson")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SerialNumber")
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
@@ -476,6 +483,10 @@ namespace RackPulse.Data.Migrations
                     b.Property<double>("PxPerMeter")
                         .HasColumnType("REAL");
 
+                    b.Property<string>("ResponsiblePerson")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("TEXT");
 
@@ -520,6 +531,63 @@ namespace RackPulse.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Invoices", (string)null);
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.NamingSchemeRuleEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Pattern")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Separator")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StartIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ZeroPadding")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Category")
+                        .IsUnique();
+
+                    b.ToTable("NamingSchemeRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NamingSchemeRules_StartIndex", "\"StartIndex\" >= 0");
+
+                            t.HasCheckConstraint("CK_NamingSchemeRules_ZeroPadding", "\"ZeroPadding\" >= 0 AND \"ZeroPadding\" <= 6");
+                        });
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.NetworkEntity", b =>
@@ -568,6 +636,61 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("Networks", null, t =>
                         {
                             t.HasCheckConstraint("CK_Networks_VlanTag", "\"VlanTag\" IS NULL OR (\"VlanTag\" BETWEEN 1 AND 4094)");
+                        });
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.OrganizationEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsDefault")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Organizations_Default")
+                        .HasFilter("\"IsDefault\" = 1");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Organizations", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("a7c3e100-0d1f-4a2b-8c3d-000000000001"),
+                            CreatedAtUtc = 1309319036928000000L,
+                            IsDefault = true,
+                            Name = "Acme Industrial S.L.",
+                            Slug = "acme-industrial",
+                            UpdatedAtUtc = 1309319036928000000L
                         });
                 });
 
@@ -779,6 +902,9 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -791,6 +917,8 @@ namespace RackPulse.Data.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Projects", (string)null);
                 });
@@ -858,6 +986,9 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("PlanX")
                         .HasColumnType("REAL");
 
@@ -876,6 +1007,8 @@ namespace RackPulse.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId");
 
                     b.HasIndex("RoomId");
 
@@ -936,6 +1069,10 @@ namespace RackPulse.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("OutlineJson");
+
+                    b.Property<string>("ResponsiblePerson")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ShapeKind")
                         .IsRequired()
@@ -1001,6 +1138,15 @@ namespace RackPulse.Data.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("OrganizationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue(new Guid("a7c3e100-0d1f-4a2b-8c3d-000000000001"));
+
+                    b.Property<string>("ResponsiblePerson")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("INTEGER");
 
@@ -1013,6 +1159,8 @@ namespace RackPulse.Data.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("Sites", (string)null);
                 });
@@ -1116,6 +1264,10 @@ namespace RackPulse.Data.Migrations
                     b.Property<int>("Permissions")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("PreferredLanguage")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1142,6 +1294,75 @@ namespace RackPulse.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.UserInvitationEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("AcceptedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("AcceptedUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ExpiresAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("InvitedByEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("InvitedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LastSentAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ResentCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("RevokedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("InvitedByUserId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("UserInvitations", (string)null);
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.WlanEntity", b =>
@@ -1296,6 +1517,16 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.NamingSchemeRuleEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.OutletEntity", b =>
                 {
                     b.HasOne("RackPulse.Data.Entities.FloorEntity", "Floor")
@@ -1416,6 +1647,17 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Floor");
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.SiteEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", "Organization")
+                        .WithMany("Sites")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.SubscriptionEntity", b =>
                 {
                     b.HasOne("RackPulse.Data.Entities.CustomerEntity", "Customer")
@@ -1444,6 +1686,23 @@ namespace RackPulse.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.UserInvitationEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.UserEntity", "InvitedBy")
+                        .WithMany()
+                        .HasForeignKey("InvitedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("InvitedBy");
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.WlanEntity", b =>
@@ -1477,6 +1736,11 @@ namespace RackPulse.Data.Migrations
             modelBuilder.Entity("RackPulse.Data.Entities.FloorEntity", b =>
                 {
                     b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.OrganizationEntity", b =>
+                {
+                    b.Navigation("Sites");
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.ProjectEntity", b =>

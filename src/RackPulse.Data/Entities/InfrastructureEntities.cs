@@ -42,6 +42,12 @@ public class RackEntity
     /// </summary>
     public Guid? RoomId { get; set; }
 
+    /// <summary>
+    /// Organización (P3 · ORC-229) del rack cuando no está colocado en ninguna planta (si lo está, manda la del sitio), o nulo = organización por defecto. Columna indexada sin
+    /// clave foránea (como <c>Racks.RoomId</c>: evita reconstruir la tabla en SQLite).
+    /// </summary>
+    public Guid? OrganizationId { get; set; }
+
     /// <summary>Planta de colocación.</summary>
     public FloorEntity? Floor { get; set; }
 
@@ -93,6 +99,9 @@ public class DeviceEntity
 
     /// <summary>Fecha de puesta en servicio, o nulo.</summary>
     public DateOnly? CommissionDate { get; set; }
+
+    /// <summary>Persona responsable propia, o nulo para heredar la de la planta del rack (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
+    public string? ResponsiblePerson { get; set; }
 
     /// <summary>Rack.</summary>
     public RackEntity? Rack { get; set; }

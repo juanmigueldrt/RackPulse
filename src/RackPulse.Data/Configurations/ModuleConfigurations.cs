@@ -104,6 +104,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<ProjectEnt
         b.Property(x => x.Customer).IsRequired().HasMaxLength(128);
         b.Property(x => x.Status).IsRequired().HasMaxLength(32);
         b.HasIndex(x => x.Code).IsUnique();
+        b.HasIndex(x => x.OrganizationId); // P3 · ORC-229 (sin FK: evita reconstruir Projects)
     }
 }
 
@@ -163,6 +164,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<UserEntity>
         b.Property(x => x.Scope).HasMaxLength(256);
         b.Property(x => x.PasswordHash).HasMaxLength(256);
         b.Property(x => x.ScopeLevel).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.PreferredLanguage).HasMaxLength(RackPulse.Contracts.Localization.SupportedLanguages.MaxLength); // P3 · ORC-222
         b.HasIndex(x => x.Email).IsUnique();
     }
 }

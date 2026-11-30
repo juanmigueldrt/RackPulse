@@ -34,6 +34,9 @@ public class AppSettingsEntity
 
     /// <summary>Zoom por defecto.</summary>
     public double MapDefaultZoom { get; set; }
+
+    /// <summary>Organización activa persistida (P3 · ORC-229), o nulo = la por defecto. Sin FK (si se borra, se ignora).</summary>
+    public Guid? ActiveOrganizationId { get; set; }
 }
 
 /// <summary>Marca de siembra aplicada (garantiza que la semilla demo solo se inserta una vez).</summary>

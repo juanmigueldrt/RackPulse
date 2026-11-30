@@ -19,6 +19,7 @@ internal sealed class RackConfiguration : IEntityTypeConfiguration<RackEntity>
         b.HasIndex(x => x.Name).IsUnique();
         b.HasIndex(x => x.FloorId);
         b.HasIndex(x => x.RoomId);
+        b.HasIndex(x => x.OrganizationId); // P3 · ORC-229 (sin FK, como RoomId)
         b.HasOne(x => x.Floor).WithMany().HasForeignKey(x => x.FloorId).OnDelete(DeleteBehavior.SetNull);
     }
 }
@@ -39,6 +40,7 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<DeviceEntit
         b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
         b.Property(x => x.Manufacturer).IsRequired().HasMaxLength(128);
         b.Property(x => x.SerialNumber).HasMaxLength(128);
+        b.Property(x => x.ResponsiblePerson).HasMaxLength(RackPulse.Contracts.Hierarchy.ResponsiblePersonResolver.MaxLength);
         b.HasIndex(x => new { x.RackId, x.Name }).IsUnique();
         b.HasIndex(x => x.TemplateId);
         b.HasOne(x => x.Rack).WithMany(r => r.Devices).HasForeignKey(x => x.RackId).OnDelete(DeleteBehavior.Cascade);

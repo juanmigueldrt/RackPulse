@@ -22,6 +22,12 @@ public static class CommandErrorCode
 
     /// <summary>Error inesperado de persistencia.</summary>
     public const string Unexpected = nameof(Unexpected);
+
+    /// <summary>
+    /// Operación declarada en el contrato pero aún sin implementar (stubs base de la Ola P3-0; cada worker de P3-A/B/C
+    /// los sustituye por la implementación real).
+    /// </summary>
+    public const string NotImplemented = nameof(NotImplemented);
 }
 
 /// <summary>

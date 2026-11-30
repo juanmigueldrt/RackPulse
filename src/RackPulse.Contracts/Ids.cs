@@ -75,3 +75,15 @@ public readonly record struct SubscriptionId(Guid Value);
 /// <summary>Identificador de una factura.</summary>
 /// <param name="Value">Valor GUID del identificador.</param>
 public readonly record struct InvoiceId(Guid Value);
+
+/// <summary>Identificador de una organización (tenant) (P3 · ORC-229).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct OrganizationId(Guid Value);
+
+/// <summary>Identificador de una invitación de usuario (P3 · ORC-225).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct UserInvitationId(Guid Value);
+
+/// <summary>Identificador de una regla del esquema de nombres (P3 · ORC-224).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct NamingSchemeRuleId(Guid Value);

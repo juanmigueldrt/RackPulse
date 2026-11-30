@@ -13,6 +13,10 @@ namespace RackPulse.Contracts.Dtos;
 /// Nivel del ámbito estructurado (P1 · ORC-210). Al guardar, nulo = conservar el actual; al leer de SQLite siempre viene informado.
 /// </param>
 /// <param name="ScopeResourceId">Recurso raíz del ámbito (local, planta, habitación, rack o equipo), o nulo si es global.</param>
+/// <param name="PreferredLanguage">
+/// Idioma preferido del perfil (P3 · ORC-222, «es-ES» / «en-US»), o nulo = <c>SupportedLanguages.Default</c>.
+/// Al guardar con <c>UpdateUserAsync</c>, nulo = conservar el actual.
+/// </param>
 public sealed record UserDto(
     UserId Id,
     string Name,
@@ -23,7 +27,8 @@ public sealed record UserDto(
     DateTimeOffset? LastSeen,
     string? Scope = null,
     Security.ScopeLevel? ScopeLevel = null,
-    Guid? ScopeResourceId = null);
+    Guid? ScopeResourceId = null,
+    string? PreferredLanguage = null);
 
 /// <summary>Rol con sus permisos por defecto.</summary>
 /// <param name="Id">Identificador del rol.</param>

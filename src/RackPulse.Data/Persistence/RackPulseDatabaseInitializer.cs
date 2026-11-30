@@ -18,6 +18,8 @@ public static class RackPulseDatabaseInitializer
         var seeded = await (seeder ?? new RackPulseDbSeeder()).SeedAsync(db, ct).ConfigureAwait(false);
         // P1: sala DEFAULT por planta y contraseñas demo en bases que ya existían (idempotente).
         await P1DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
+        // P3: organización por defecto, backfill de OrganizationId y reglas de nombres por defecto (idempotente).
+        await P3DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
         return seeded;
     }
 }

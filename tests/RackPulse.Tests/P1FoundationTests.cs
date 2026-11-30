@@ -62,14 +62,15 @@ public sealed class P1FoundationTests
                 await cmd.ExecuteNonQueryAsync();
             }
 
-            // 2) Arranque de la versión P1: MigrateAsync aplica solo P1SchemaUpdate + ajustes de datos idempotentes.
+            // 2) Arranque de la versión actual: MigrateAsync aplica P1SchemaUpdate (y las incrementales posteriores, P3) +
+            //    ajustes de datos idempotentes.
             await using (var db = new RackPulseDbContext(options))
             {
-                Assert.Equal(new[] { "20261129194855_P1SchemaUpdate" }, (await db.Database.GetPendingMigrationsAsync()).Select(m => m).ToArray());
+                Assert.Equal("20261129194855_P1SchemaUpdate", (await db.Database.GetPendingMigrationsAsync()).First());
                 var seeded = await RackPulseDatabaseInitializer.MigrateAndSeedAsync(db);
                 Assert.False(seeded); // ya había datos: la semilla demo no se aplica
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-                Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+                Assert.Equal(db.Database.GetMigrations().Count(), (await db.Database.GetAppliedMigrationsAsync()).Count());
             }
 
             // 3) Datos antiguos intactos y columnas nuevas con valores seguros.

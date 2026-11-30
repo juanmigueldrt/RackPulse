@@ -25,6 +25,8 @@ public readonly record struct PlanPoint(
 /// <param name="RackCount">Número de racks colocados en sus plantas.</param>
 /// <param name="OutletCount">Número de rosetas colocadas en sus plantas.</param>
 /// <param name="Notes">Notas libres del local, o nulo.</param>
+/// <param name="OrganizationId">Organización propietaria (P3 · ORC-229), o nula si la consulta no la informa.</param>
+/// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228; el sitio no hereda), o nulo.</param>
 public sealed record SiteDto(
     SiteId Id,
     string Name,
@@ -35,7 +37,9 @@ public sealed record SiteDto(
     int FloorCount,
     int RackCount,
     int OutletCount,
-    string? Notes = null);
+    string? Notes = null,
+    OrganizationId? OrganizationId = null,
+    string? ResponsiblePerson = null);
 
 /// <summary>Planta de un local, con las dimensiones de su plano.</summary>
 /// <param name="Id">Identificador de la planta.</param>
@@ -46,6 +50,7 @@ public sealed record SiteDto(
 /// <param name="PlanHeightPx">Alto del plano en píxeles.</param>
 /// <param name="PxPerMeter">Escala del plano en píxeles por metro.</param>
 /// <param name="PlanImage">Plano de fondo subido (imagen renderizada), o nulo si la planta no tiene (P1 · ORC-208).</param>
+/// <param name="ResponsiblePerson">Persona responsable de la planta (P3 · ORC-228; raíz de la herencia), o nulo.</param>
 public sealed record FloorDto(
     FloorId Id,
     SiteId SiteId,
@@ -54,7 +59,8 @@ public sealed record FloorDto(
     double PlanWidthPx,
     double PlanHeightPx,
     double PxPerMeter,
-    FloorPlanImageDto? PlanImage = null);
+    FloorPlanImageDto? PlanImage = null,
+    string? ResponsiblePerson = null);
 
 /// <summary>Plano de fondo de una planta (imagen local ya renderizada; un PDF subido se guarda rasterizado).</summary>
 /// <param name="ImagePath">Ruta local de la imagen renderizada (normalmente bajo la carpeta de datos de la app).</param>
@@ -107,6 +113,8 @@ public enum RoomShapeKind
 /// Sala <c>DEFAULT</c> de la planta: sala lógica sin contorno que recoge los racks y rosetas que no caen en ninguna otra
 /// habitación. Hay como mucho una por planta y no se pinta en el plano.
 /// </param>
+/// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo si hereda de la planta.</param>
+/// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta), o nulo.</param>
 public sealed record RoomDto(
     RoomId Id,
     FloorId FloorId,
@@ -114,8 +122,13 @@ public sealed record RoomDto(
     string Category,
     IReadOnlyList<PlanPoint> Outline,
     RoomShapeKind ShapeKind = RoomShapeKind.Polygon,
-    bool IsDefault = false)
+    bool IsDefault = false,
+    string? ResponsiblePerson = null,
+    string? EffectiveResponsiblePerson = null)
 {
+    /// <summary>Indica si el responsable efectivo viene heredado de la planta (P3 · ORC-228).</summary>
+    public bool IsResponsibleInherited => string.IsNullOrWhiteSpace(ResponsiblePerson) && !string.IsNullOrWhiteSpace(EffectiveResponsiblePerson);
+
     /// <summary>Caja envolvente del contorno (vacía si no tiene vértices, como la sala <c>DEFAULT</c>).</summary>
     public PlanRect Bounds
     {

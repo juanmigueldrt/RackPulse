@@ -5,6 +5,12 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Geocoding;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Localization;
+using RackPulse.Contracts.Naming;
+using RackPulse.Contracts.Organizations;
+using RackPulse.Contracts.Resources;
+using RackPulse.Contracts.Users;
 using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Security;
@@ -150,6 +156,16 @@ public static class ServiceCollectionExtensions
 
         // P2 · ORC-217: geocodificación de direcciones con Nominatim/OSM (factory: evita ambigüedad de constructores).
         services.TryAddSingleton<IGeocodingService>(_ => new RackPulse.Data.Geocoding.NominatimGeocodingService());
+
+        // P3 (Ola P3-0): contratos ORC-222 a ORC-229 con su implementación base. Cada worker de P3-A/B/C completa SU
+        // archivo de implementación; estas líneas no deberían volver a tocarse salvo para añadir servicios nuevos.
+        services.TryAddSingleton<IOrganizationService, RackPulse.Data.Organizations.SqliteOrganizationService>();          // ORC-229
+        services.TryAddSingleton<IActiveOrganizationContext, RackPulse.Data.Organizations.ActiveOrganizationContext>();    // ORC-229
+        services.TryAddSingleton<IUserInvitationService, RackPulse.Data.Users.SqliteUserInvitationService>();              // ORC-225
+        services.TryAddSingleton<IHierarchyMoveService, RackPulse.Data.Hierarchy.SqliteHierarchyMoveService>();            // ORC-223
+        services.TryAddSingleton<INamingSchemeService, RackPulse.Data.Naming.SqliteNamingSchemeService>();                 // ORC-224
+        services.TryAddSingleton<IResourceExportService, SqliteResourceExportService>();                                   // ORC-227
+        services.TryAddSingleton<IUserLanguagePreferenceService, RackPulse.Data.Localization.SqliteUserLanguagePreferenceService>(); // ORC-222
         return services;
     }
 

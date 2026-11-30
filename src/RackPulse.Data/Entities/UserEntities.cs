@@ -60,4 +60,7 @@ public class UserEntity
 
     /// <summary>Orden de presentación.</summary>
     public int SortOrder { get; set; }
+
+    /// <summary>Idioma preferido («es-ES», «en-US»), o nulo = «es-ES» (P3 · ORC-222; ver <c>SupportedLanguages</c>).</summary>
+    public string? PreferredLanguage { get; set; }
 }

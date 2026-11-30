@@ -26,6 +26,12 @@ public class ProjectEntity
     /// <summary>Resumen, o nulo.</summary>
     public string? Summary { get; set; }
 
+    /// <summary>
+    /// Organización (P3 · ORC-229) del proyecto, o nulo = organización por defecto. Columna indexada sin
+    /// clave foránea (como <c>Racks.RoomId</c>: evita reconstruir la tabla en SQLite).
+    /// </summary>
+    public Guid? OrganizationId { get; set; }
+
     /// <summary>Locales vinculados.</summary>
     public List<ProjectSiteEntity> Sites { get; set; } = new();
 

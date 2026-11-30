@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Data.Entities;
 
 namespace RackPulse.Data.Configurations;
@@ -16,6 +18,11 @@ internal sealed class SiteConfiguration : IEntityTypeConfiguration<SiteEntity>
         b.Property(x => x.City).IsRequired().HasMaxLength(128);
         b.Property(x => x.Status).IsRequired().HasMaxLength(64);
         b.HasIndex(x => x.Name).IsUnique();
+        // P3 · ORC-229: organización obligatoria; el valor por defecto rellena las filas existentes en P3SchemaUpdate.
+        b.Property(x => x.OrganizationId).HasDefaultValue(OrganizationDefaults.DefaultOrganizationGuid);
+        b.HasIndex(x => x.OrganizationId);
+        b.HasOne(x => x.Organization).WithMany(o => o.Sites).HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
     }
 }
 
@@ -30,6 +37,7 @@ internal sealed class FloorConfiguration : IEntityTypeConfiguration<FloorEntity>
         b.Property(x => x.FloorPlanImagePath).HasMaxLength(1024);
         b.Property(x => x.FloorPlanSourceFileName).HasMaxLength(260);
         b.Property(x => x.FloorPlanMediaType).HasMaxLength(128);
+        b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
         b.HasIndex(x => new { x.SiteId, x.Level }).IsUnique();
         b.HasOne(x => x.Site).WithMany(s => s.Floors).HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -46,6 +54,7 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<RoomEntity>
         b.Property(x => x.Category).IsRequired().HasMaxLength(64);
         b.Property(x => x.Outline).HasJsonListConversion().HasColumnName("OutlineJson");
         b.Property(x => x.ShapeKind).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
         b.HasIndex(x => new { x.FloorId, x.Name }).IsUnique();
         // Como mucho una sala DEFAULT por planta.
         b.HasIndex(x => x.FloorId).IsUnique().HasFilter("\"IsDefault\" = 1").HasDatabaseName("IX_Rooms_FloorId_Default");

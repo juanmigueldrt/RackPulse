@@ -30,7 +30,8 @@ public enum CsvExportEntityKind
 /// <param name="MaxRows">Máximo de filas de datos (sin cabecera); el resto se descarta y el resultado queda <c>Truncated</c>.</param>
 /// <param name="IncludeUtf8Bom">Anteponer BOM UTF-8 (Excel en Windows reconoce así los acentos).</param>
 /// <param name="Delimiter">Separador de campos (<c>;</c> es el que espera Excel con configuración regional es-ES).</param>
-public sealed record CsvExportOptions(int MaxRows = CsvExportOptions.DefaultMaxRows, bool IncludeUtf8Bom = true, char Delimiter = ';')
+/// <param name="Culture">Idioma de textos y formatos (P3 · ORC-222, «es-ES»/«en-US»), o nulo para el del perfil activo / «es-ES».</param>
+public sealed record CsvExportOptions(int MaxRows = CsvExportOptions.DefaultMaxRows, bool IncludeUtf8Bom = true, char Delimiter = ';', string? Culture = null)
 {
     /// <summary>Límite por defecto de filas exportadas.</summary>
     public const int DefaultMaxRows = 10_000;

@@ -105,6 +105,16 @@ public class RackPulseDbContext : DbContext
     /// <summary>Registro de actividad.</summary>
     public DbSet<ActivityEntryEntity> ActivityEntries => Set<ActivityEntryEntity>();
 
+    // P3 (ORC-222 a ORC-229)
+    /// <summary>Organizaciones (tenants) (ORC-229).</summary>
+    public DbSet<OrganizationEntity> Organizations => Set<OrganizationEntity>();
+
+    /// <summary>Invitaciones de usuario (ORC-225).</summary>
+    public DbSet<UserInvitationEntity> UserInvitations => Set<UserInvitationEntity>();
+
+    /// <summary>Reglas del esquema de nombres (ORC-224).</summary>
+    public DbSet<NamingSchemeRuleEntity> NamingSchemeRules => Set<NamingSchemeRuleEntity>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

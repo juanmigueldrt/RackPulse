@@ -11,7 +11,13 @@ namespace RackPulse.Contracts.Commands;
 /// <param name="Status">Estado legible («Operativo», «En obra»…).</param>
 /// <param name="Location">Coordenadas para el mapa.</param>
 /// <param name="Notes">Notas, o nulo.</param>
-public sealed record SiteDraft(string Name, string Address, string City, string Status, Dtos.GeoPoint Location, string? Notes = null);
+/// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla.</param>
+/// <param name="OrganizationId">
+/// Organización (P3 · ORC-229): en el alta, nulo = organización activa (<c>IActiveOrganizationContext</c>) o la por
+/// defecto; en la edición se ignora (para cambiarla, <c>IHierarchyMoveService.MoveSiteToOrganizationAsync</c>).
+/// </param>
+public sealed record SiteDraft(string Name, string Address, string City, string Status, Dtos.GeoPoint Location, string? Notes = null,
+    string? ResponsiblePerson = null, OrganizationId? OrganizationId = null);
 
 /// <summary>Datos de una planta (alta y edición).</summary>
 /// <param name="SiteId">Local al que pertenece.</param>
@@ -20,14 +26,18 @@ public sealed record SiteDraft(string Name, string Address, string City, string 
 /// <param name="PlanWidthPx">Ancho del plano (px).</param>
 /// <param name="PlanHeightPx">Alto del plano (px).</param>
 /// <param name="PxPerMeter">Escala (px por metro).</param>
-public sealed record FloorDraft(SiteId SiteId, string Name, int Level, double PlanWidthPx, double PlanHeightPx, double PxPerMeter);
+/// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla.</param>
+public sealed record FloorDraft(SiteId SiteId, string Name, int Level, double PlanWidthPx, double PlanHeightPx, double PxPerMeter,
+    string? ResponsiblePerson = null);
 
 /// <summary>Datos de una habitación (alta y edición).</summary>
 /// <param name="FloorId">Planta.</param>
 /// <param name="Name">Nombre único en la planta.</param>
 /// <param name="Category">Categoría («Oficina», «CPD»…).</param>
 /// <param name="Outline">Contorno (al menos 3 vértices, en px).</param>
-public sealed record RoomDraft(FloorId FloorId, string Name, string Category, IReadOnlyList<Dtos.PlanPoint> Outline);
+/// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla.</param>
+public sealed record RoomDraft(FloorId FloorId, string Name, string Category, IReadOnlyList<Dtos.PlanPoint> Outline,
+    string? ResponsiblePerson = null);
 
 /// <summary>
 /// Trazado de cable UTP en el plano. Si <paramref name="Vertices"/> es nulo se genera una L ortogonal de
