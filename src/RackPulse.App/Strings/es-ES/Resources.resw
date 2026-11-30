@@ -975,4 +975,67 @@
   <data name="Users_UsersAndPermissions.Text" xml:space="preserve">
     <value>Usuarios y permisos</value>
   </data>
+  <data name="FloorPlanEditor_RotateHeader.Text" xml:space="preserve">
+    <value>Girar selección</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus90Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 90° en sentido antihorario</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus45Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 45° en sentido antihorario</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus15Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 15° en sentido antihorario</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus15Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 15° en sentido horario</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus45Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 45° en sentido horario</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus90Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Girar 90° en sentido horario</value>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.Header" xml:space="preserve">
+    <value>Ángulo exacto (°)</value>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.PlaceholderText" xml:space="preserve">
+    <value>p. ej. -37,5</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyText.Text" xml:space="preserve">
+    <value>Aplicar giro</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Gira la selección el ángulo indicado (Enter)</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Aplicar giro a la selección</value>
+  </data>
+  <data name="FloorPlanEditor_SelectionSummary" xml:space="preserve">
+    <value>{0} sala(s) seleccionada(s) · pivote ({1:0}, {2:0})</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDoneTitle" xml:space="preserve">
+    <value>Salas giradas {0}°</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDoneDetail" xml:space="preserve">
+    <value>{0} rack(s), {1} roseta(s) y {2} cable(s) recalculado(s)</value>
+  </data>
+  <data name="FloorPlanEditor_RotateFailedTitle" xml:space="preserve">
+    <value>No se pudieron girar las salas</value>
+  </data>
+  <data name="FloorPlanEditor_RotateRevertedTitle" xml:space="preserve">
+    <value>Giro revertido</value>
+  </data>
+  <data name="FloorPlanEditor_RotateInvalidAngle" xml:space="preserve">
+    <value>Introduce un ángulo numérico entre -360 y 360.</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDefaultExcluded" xml:space="preserve">
+    <value>La sala DEFAULT no tiene contorno y no se gira.</value>
+  </data>
+  <data name="FloorPlanEditor_RotateHandleName" xml:space="preserve">
+    <value>Asa de rotación</value>
+  </data>
+  <data name="FloorPlanEditor_RotateSnapHint" xml:space="preserve">
+    <value>Shift: 15°</value>
+  </data>
 </root>

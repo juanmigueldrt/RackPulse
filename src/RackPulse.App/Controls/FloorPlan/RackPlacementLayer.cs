@@ -484,6 +484,24 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
     }
 
+    /// <summary>
+    /// Salas originales atenuadas (opacidad 0,25) mientras se muestra la vista previa de su giro (ORC-234), o nulo.
+    /// </summary>
+    public IReadOnlyCollection<RoomId>? DimmedRoomIds
+    {
+        get => _dimmedRoomIds;
+        set
+        {
+            var same = ((_dimmedRoomIds is null || _dimmedRoomIds.Count == 0) && (value is null || value.Count == 0))
+                || (_dimmedRoomIds is not null && value is not null && _dimmedRoomIds.Count == value.Count && _dimmedRoomIds.ToHashSet().SetEquals(value));
+            _dimmedRoomIds = value;
+            if (!same)
+            {
+                ApplyDimming();
+            }
+        }
+    }
+
     /// <inheritdoc />
     public override void OnPlanLoaded(FloorPlanDto plan)
     {
@@ -498,13 +516,29 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         Render();
     }
 
+    private const double RoomOpacity = 0.9;
+    private const double DimmedRoomOpacity = 0.25;
+
+    private readonly List<(RoomId Id, UIElement Element, double Opacity)> _roomVisuals = new();
+    private IReadOnlyCollection<RoomId>? _dimmedRoomIds;
     private RoomId? _editingRoomId;
+
+    private bool IsDimmed(RoomId id) => _dimmedRoomIds is { Count: > 0 } dimmed && dimmed.Contains(id);
+
+    private void ApplyDimming()
+    {
+        foreach (var (id, element, opacity) in _roomVisuals)
+        {
+            element.Opacity = IsDimmed(id) ? DimmedRoomOpacity : opacity;
+        }
+    }
 
     private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
 
     private void Render()
     {
         Children.Clear();
+        _roomVisuals.Clear();
         if (_plan is null)
         {
             return;
@@ -525,9 +559,10 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
                 StrokeThickness = 3,
                 StrokeLineJoin = PenLineJoin.Miter,
                 Fill = palette.Canvas,
-                Opacity = 0.9,
+                Opacity = RoomOpacity,
                 IsHitTestVisible = false,
             };
+            _roomVisuals.Add((room.Id, polygon, RoomOpacity));
             foreach (var p in room.Outline)
             {
                 polygon.Points.Add(new Point(p.X, p.Y));
@@ -549,7 +584,10 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
             SetLeft(name, minX + 8);
             SetTop(name, minY + 6);
             Children.Add(name);
+            _roomVisuals.Add((room.Id, name, 1.0));
         }
+
+        ApplyDimming();
 
         foreach (var outlet in _plan.Outlets)
         {

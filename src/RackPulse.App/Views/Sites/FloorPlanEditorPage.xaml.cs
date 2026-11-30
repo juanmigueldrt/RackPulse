@@ -36,6 +36,11 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly RoomVertexEditLayer _roomEdit = new();
     private readonly RoomDrawingLayer _roomDrawing = new();
     private readonly PalettePlacementLayer _placement = new(); // P3 · ORC-224: «clic en paleta → clic en plano».
+    private readonly RoomSelectionModel _roomSelectionModel = new(); // ORC-234: selección de salas compartida.
+    private readonly RoomSelectionLayer _roomSelection;              // ORC-234: clic / marquee de salas.
+    private readonly RoomRotationLayer _roomRotation;                // ORC-234: asa de giro y vista previa.
+    private bool _syncingRoomSelection;
+    private bool _canRotateRooms;
     private bool _syncingPalette;
     private bool _placing;
     private bool _syncingRoom;
@@ -53,9 +58,13 @@ public sealed partial class FloorPlanEditorPage : Page
         _navigation = App.Services.GetRequiredService<INavigationService>();
         InitializeComponent();
 
+        _roomSelection = new RoomSelectionLayer(_roomSelectionModel);
+        _roomRotation = new RoomRotationLayer(_roomSelectionModel);
         PlanCanvas.AddLayer(_backdrop);
+        PlanCanvas.AddLayer(_roomSelection); // ORC-234: resaltado + marquee de salas, bajo cables y racks.
         PlanCanvas.AddLayer(_cables);
         PlanCanvas.AddLayer(_racks);
+        PlanCanvas.AddLayer(_roomRotation);  // ORC-234: asa de giro sobre los racks, bajo las herramientas modales.
         PlanCanvas.AddLayer(_roomEdit);    // P1 · ORC-212: edición de vértices; inactiva no consume eventos.
         PlanCanvas.AddLayer(_roomDrawing); // P1 · ORC-212: dibujo de salas; inactiva no consume eventos.
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
@@ -93,12 +102,26 @@ public sealed partial class FloorPlanEditorPage : Page
             .Add(ClosePolygonButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
             .Add(DeleteRoomButton, Permission.EditRacks, FloorTarget, "borrar salas de esta planta")
             .Add(ReassignRoomsButton, Permission.EditRacks, FloorTarget, "reasignar los elementos de esta planta")
-            .Add(AutoReassignToggle, Permission.EditRacks, FloorTarget, "reasignar los elementos de esta planta");
+            .Add(AutoReassignToggle, Permission.EditRacks, FloorTarget, "reasignar los elementos de esta planta")
+            // ORC-234: giro de salas (inspector «Girar selección»).
+            .Add(RotateApplyButton, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotateMinus90Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotateMinus45Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotateMinus15Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotatePlus15Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotatePlus45Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta")
+            .Add(RotatePlus90Button, Permission.EditRacks, FloorTarget, "girar las salas de esta planta");
         AutoReassignToggle.IsOn = ViewModel.AutoReassign;
         _gate.Changed += (_, _) => _ = ApplyEditPermissionsAsync();
     }
 
     public FloorPlanEditorViewModel ViewModel { get; }
+
+    /// <summary>ORC-234 · Capa de selección de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
+    internal RoomSelectionLayer RoomSelection => _roomSelection;
+
+    /// <summary>ORC-234 · Capa de giro de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
+    internal RoomRotationLayer RoomRotation => _roomRotation;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -162,6 +185,9 @@ public sealed partial class FloorPlanEditorPage : Page
         DevicePalette.SelectedItemChanged += DevicePalette_SelectedItemChanged;
         _placement.PlacementRequested += Placement_PlacementRequested;
         _placement.Canceled += Placement_Canceled;
+        _roomSelectionModel.Changed += RoomSelectionModel_Changed;
+        _roomRotation.PreviewChanged += RoomRotation_PreviewChanged;
+        _roomRotation.RotationRequested += RoomRotation_RotationRequested;
     }
 
     private void Detach()
@@ -193,6 +219,11 @@ public sealed partial class FloorPlanEditorPage : Page
         DevicePalette.SelectedItemChanged -= DevicePalette_SelectedItemChanged;
         _placement.PlacementRequested -= Placement_PlacementRequested;
         _placement.Canceled -= Placement_Canceled;
+        _roomSelectionModel.Changed -= RoomSelectionModel_Changed;
+        _roomRotation.PreviewChanged -= RoomRotation_PreviewChanged;
+        _roomRotation.RotationRequested -= RoomRotation_RotationRequested;
+        _roomRotation.ClearPreview();
+        _backdrop.DimmedRoomIds = null;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -261,6 +292,8 @@ public sealed partial class FloorPlanEditorPage : Page
             }
 
             _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
+            _canRotateRooms = canRacks && ViewModel.CanEditRooms;
+            UpdateRoomSelectionTools();
             UpdateRoomPanel();
 
             if (!canCable && !canRacks)
@@ -373,12 +406,19 @@ public sealed partial class FloorPlanEditorPage : Page
         }
 
         PlanCanvas.Load(plan);
+        _roomSelectionModel.SetPlan(plan); // ORC-234: conserva la selección (por id) de las salas que siguen existiendo.
         UpdatePlanBackgroundUi(plan);
         UpdateRoomPanel();
         if (!_keepViewOnReload)
         {
             FitToView(animate: false);
         }
+        else
+        {
+            SyncRoomLayersZoom(PlanCanvasHost.Zoom);
+        }
+
+        UpdateRotatePanel();
     }
 
     // ===================== P1 · ORC-208: plano de fondo y escala =====================
@@ -454,6 +494,7 @@ public sealed partial class FloorPlanEditorPage : Page
         CalibrateScaleButton.IsChecked = active;
         CalibrationBanner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         CalibrationBannerText.Text = _calibration.HintText;
+        UpdateRoomSelectionTools();
         if (active)
         {
             _cables.Tool.IsActive = false;
@@ -596,6 +637,7 @@ public sealed partial class FloorPlanEditorPage : Page
         SelectToolButton.IsChecked = false;
         CableToolButton.IsChecked = false;
         UpdateRoomToolUi();
+        UpdateRoomSelectionTools();
         PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
@@ -607,6 +649,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomEdit.Stop();
         _backdrop.EditingRoomId = null;
         UpdateRoomToolUi();
+        UpdateRoomSelectionTools();
         if (wasActive)
         {
             var tool = ViewModel.Tool;
@@ -718,6 +761,29 @@ public sealed partial class FloorPlanEditorPage : Page
             _syncingRoom = true;
             RoomList.SelectedItem = room is null ? null : ViewModel.RoomItems.FirstOrDefault(r => r.Id == room.Id);
             _syncingRoom = false;
+
+            // ORC-234: la sala elegida con «Vértices» pasa a ser la selección de giro (inspector «Girar selección»).
+            if (room is not null || _roomEdit.IsActive)
+            {
+                _syncingRoomSelection = true;
+                try
+                {
+                    if (room is null)
+                    {
+                        _roomSelectionModel.Clear();
+                    }
+                    else
+                    {
+                        _roomSelectionModel.Set(new[] { room.Id });
+                    }
+                }
+                finally
+                {
+                    _syncingRoomSelection = false;
+                }
+            }
+
+            UpdateRotatePanel();
         }
 
         UpdateRoomToolUi();
@@ -732,27 +798,58 @@ public sealed partial class FloorPlanEditorPage : Page
             return;
         }
 
+        // ORC-234: al reconstruir RoomItems (recarga) la lista pierde la selección; no se propaga a la selección de salas.
+        if (e.AddedItems.Count == 0 && e.RemovedItems.Count > 0
+            && e.RemovedItems.OfType<RoomListItem>().Any(i => !ViewModel.RoomItems.Contains(i)))
+        {
+            return;
+        }
+
         _syncingRoom = true;
         try
         {
-            if (RoomList.SelectedItem is RoomListItem { IsDefault: false, Id: { } id })
+            var items = RoomList.SelectedItems.OfType<RoomListItem>().ToList();
+            var single = items.Count == 1 ? items[0] : null;
+            if (single is { IsDefault: false, Id: { } id })
             {
                 if (_roomEdit.IsActive && !_roomEdit.IsPending)
                 {
                     _roomEdit.SelectRoom(id);
                 }
             }
-            else if (RoomList.SelectedItem is RoomListItem { IsDefault: true } item)
+            else if (single is { IsDefault: true } item)
             {
                 _roomEdit.SelectRoom(null);
                 ViewModel.StatusText = $"{RoomListItem.DefaultDisplayName}: sala lógica sin contorno · {item.CountsText}";
+            }
+            else if (items.Count > 1 && _roomEdit.IsActive && !_roomEdit.IsPending)
+            {
+                // Varias salas: «Vértices» edita una sola; se suelta la sala en edición y se giran todas.
+                _roomEdit.SelectRoom(null);
+            }
+
+            // ORC-234: Ctrl/Mayús + clic en la lista → selección múltiple de salas (sin DEFAULT).
+            _syncingRoomSelection = true;
+            try
+            {
+                _roomSelectionModel.Set(items.Where(i => !i.IsDefault && i.Id is not null).Select(i => i.Id!.Value));
+            }
+            finally
+            {
+                _syncingRoomSelection = false;
             }
         }
         finally
         {
             _syncingRoom = false;
         }
+
+        UpdateRotatePanel();
     }
+
+    /// <summary>Elemento de la lista de salas si hay exactamente uno seleccionado (las acciones de sala única lo usan).</summary>
+    private RoomListItem? SingleSelectedListItem() =>
+        RoomList.SelectedItems.Count == 1 ? RoomList.SelectedItems[0] as RoomListItem : null;
 
     /// <summary>Al soltar un vértice / la sala: guarda, o pregunta si hay solape.</summary>
     private async void RoomEdit_GeometryEdited(object? sender, RoomGeometryEditedEventArgs e)
@@ -890,10 +987,16 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private async void DeleteRoomButton_Click(object sender, RoutedEventArgs e)
     {
-        var room = _roomEdit.SelectedRoom ?? (RoomList.SelectedItem as RoomListItem)?.Room;
-        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        var room = _roomEdit.SelectedRoom ?? SingleSelectedListItem()?.Room;
+        if (SingleSelectedListItem() is { IsDefault: true } && _roomEdit.SelectedRoom is null)
         {
             ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede borrar ni editar.");
+            return;
+        }
+
+        if (room is null && RoomList.SelectedItems.Count > 1)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Varias salas seleccionadas", "«Borrar sala» actúa sobre una sola sala: selecciona solo una en la lista o con «Vértices».");
             return;
         }
 
@@ -933,7 +1036,7 @@ public sealed partial class FloorPlanEditorPage : Page
     /// <summary>Sala seleccionada (herramienta «Vértices» o lista), o nula si no hay o es DEFAULT.</summary>
     private RoomDto? SelectedEditableRoom()
     {
-        var room = _roomEdit.SelectedRoom ?? (RoomList.SelectedItem as RoomListItem)?.Room;
+        var room = _roomEdit.SelectedRoom ?? SingleSelectedListItem()?.Room;
         return room is null || room.IsDefault || Dialogs.RoomEditDialog.IsReservedName(room.Name) ? null : room;
     }
 
@@ -959,7 +1062,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private async void EditRoomButton_Click(object sender, RoutedEventArgs e)
     {
-        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        if (SingleSelectedListItem() is { IsDefault: true } && _roomEdit.SelectedRoom is null)
         {
             ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede borrar ni editar.");
             return;
@@ -1005,7 +1108,7 @@ public sealed partial class FloorPlanEditorPage : Page
     /// <summary>P3-B Integración · ORC-223: «Mover sala a otra planta…» (nunca la DEFAULT); recarga el plano al terminar.</summary>
     private async void MoveRoomButton_Click(object sender, RoutedEventArgs e)
     {
-        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        if (SingleSelectedListItem() is { IsDefault: true } && _roomEdit.SelectedRoom is null)
         {
             ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede mover.");
             return;
@@ -1132,7 +1235,12 @@ public sealed partial class FloorPlanEditorPage : Page
             StaleRoomsText.Visibility = Visibility.Collapsed;
         }
 
-        if (_roomEdit.SelectedRoom is { } selected)
+        if (_roomSelectionModel.HasSelection)
+        {
+            // ORC-234: tras recargar, la lista refleja la selección (simple o múltiple) conservada por id.
+            SyncRoomListFromSelection();
+        }
+        else if (_roomEdit.SelectedRoom is { } selected)
         {
             _syncingRoom = true;
             RoomList.SelectedItem = ViewModel.RoomItems.FirstOrDefault(r => r.Id == selected.Id);
@@ -1148,6 +1256,295 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private static string JoinDetail(string a, string b) =>
         string.IsNullOrWhiteSpace(a) ? b : string.IsNullOrWhiteSpace(b) ? a : $"{a} · {b}";
+
+    // ===================== ORC-234: selección múltiple y giro de salas =====================
+
+    /// <summary>
+    /// Activa la selección de salas (clic / marquee) y el asa de giro solo en el modo selección normal: no con la mano,
+    /// el trazado de cable, el dibujo o la edición de vértices, la calibración ni la colocación desde la paleta.
+    /// </summary>
+    private void UpdateRoomSelectionTools()
+    {
+        var selectMode = !PlanCanvasHost.IsHandPanMode
+            && ViewModel.Tool != FloorPlanEditorTool.Cable
+            && !RoomToolActive
+            && !_calibration.IsActive
+            && !_placement.IsActive;
+        _roomSelection.IsSelectionActive = selectMode;
+        var rotate = selectMode && _canRotateRooms;
+        if (!rotate && _roomRotation.IsPreviewActive)
+        {
+            _roomRotation.ClearPreview();
+        }
+
+        _roomRotation.IsRotationEnabled = rotate;
+    }
+
+    /// <summary>La selección cambió (lienzo, lista o «Vértices»): refleja la lista y el inspector «Girar selección».</summary>
+    private void RoomSelectionModel_Changed(object? sender, EventArgs e)
+    {
+        if (!_syncingRoomSelection)
+        {
+            SyncRoomListFromSelection();
+        }
+
+        UpdateRotatePanel();
+        _ = UpdateEditRoomButtonAsync();
+    }
+
+    /// <summary>Marca en <c>RoomList</c> (modo Extended) exactamente las salas de la selección, sin realimentar.</summary>
+    private void SyncRoomListFromSelection()
+    {
+        var wanted = _roomSelectionModel.Selected.ToHashSet();
+        var current = RoomList.SelectedItems.OfType<RoomListItem>()
+            .Where(i => !i.IsDefault && i.Id is not null)
+            .Select(i => i.Id!.Value)
+            .ToHashSet();
+        if (current.SetEquals(wanted) && RoomList.SelectedItems.OfType<RoomListItem>().All(i => !i.IsDefault))
+        {
+            return;
+        }
+
+        var wasSyncingRoom = _syncingRoom;
+        var wasSyncingSelection = _syncingRoomSelection;
+        _syncingRoom = true;
+        _syncingRoomSelection = true;
+        try
+        {
+            RoomList.SelectedItems.Clear();
+            foreach (var id in _roomSelectionModel.Selected)
+            {
+                if (ViewModel.RoomItems.FirstOrDefault(r => r.Id == id) is { } item)
+                {
+                    RoomList.SelectedItems.Add(item);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage.SyncRoomListFromSelection: {ex.Message}");
+        }
+        finally
+        {
+            _syncingRoom = wasSyncingRoom;
+            _syncingRoomSelection = wasSyncingSelection;
+        }
+    }
+
+    /// <summary>Inspector «Girar selección»: visible con 1+ salas (o aviso si solo está la DEFAULT en la lista).</summary>
+    private void UpdateRotatePanel()
+    {
+        var hasSelection = _roomSelectionModel.HasSelection;
+        var defaultListed = RoomList.SelectedItems.OfType<RoomListItem>().Any(i => i.IsDefault);
+        var excluded = UiText.Get("FloorPlanEditor_RotateDefaultExcluded", "La sala DEFAULT no tiene contorno y no se gira.");
+        RotateSelectionPanel.Visibility = hasSelection || defaultListed ? Visibility.Visible : Visibility.Collapsed;
+        RotateControlsPanel.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+        if (!hasSelection)
+        {
+            RotateSelectionSummaryText.Text = defaultListed ? excluded : string.Empty;
+            return;
+        }
+
+        var pivot = _roomSelectionModel.Pivot;
+        var summary = string.Format(
+            CultureInfo.CurrentCulture,
+            UiText.Get("FloorPlanEditor_SelectionSummary", "{0} sala(s) seleccionada(s) · pivote ({1:0}, {2:0})"),
+            _roomSelectionModel.Selected.Count,
+            pivot.X,
+            pivot.Y);
+        RotateSelectionSummaryText.Text = defaultListed ? summary + Environment.NewLine + excluded : summary;
+    }
+
+    /// <summary>Durante el arrastre del asa, las salas que no giran se atenúan en el fondo.</summary>
+    private void RoomRotation_PreviewChanged(object? sender, RoomRotationPreviewChangedEventArgs e) =>
+        _backdrop.DimmedRoomIds = e.IsActive ? e.DimmedRoomIds : null;
+
+    /// <summary>Al soltar el asa de giro: aplica el giro con el pivote de la vista previa.</summary>
+    private async void RoomRotation_RotationRequested(object? sender, RoomRotationRequestedEventArgs e) =>
+        await RotateSelectionAsync(e.AngleDeg, e.Pivot);
+
+    /// <summary>Botones rápidos −90°…+90° (el ángulo va en <c>Tag</c>).</summary>
+    private async void RotateQuickButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag }
+            && double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out var angle))
+        {
+            await RotateSelectionAsync(angle);
+        }
+    }
+
+    private async void RotateApplyButton_Click(object sender, RoutedEventArgs e) =>
+        await RotateSelectionAsync(ReadRotateAngle());
+
+    /// <summary>Enter en el campo de ángulo aplica el giro.</summary>
+    private async void RotateAngleBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await RotateSelectionAsync(ReadRotateAngle());
+    }
+
+    /// <summary>Ángulo del campo numérico: texto en la cultura actual (admite «-37,5» y «-37.5»), o su valor.</summary>
+    private double ReadRotateAngle()
+    {
+        var text = RotateAngleBox.Text?.Trim();
+        if (!string.IsNullOrEmpty(text))
+        {
+            text = text.Replace("°", string.Empty, StringComparison.Ordinal).Trim();
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var current))
+            {
+                return current;
+            }
+
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var invariant))
+            {
+                return invariant;
+            }
+
+            return double.NaN;
+        }
+
+        return RotateAngleBox.Value;
+    }
+
+    /// <summary>
+    /// Gira la selección <paramref name="angleDeg"/> grados alrededor de <paramref name="pivot"/> (o del pivote común):
+    /// comprueba solapes en cliente (RoomOverlap → «Revertir» / «Guardar con solape»), guarda, reasigna si procede
+    /// y recarga conservando la vista y la selección.
+    /// </summary>
+    private async Task RotateSelectionAsync(double angleDeg, PlanPoint? pivot = null)
+    {
+        if (!double.IsFinite(angleDeg) || angleDeg < -360 || angleDeg > 360)
+        {
+            ShowStructure(
+                InfoBarSeverity.Warning,
+                UiText.Get("FloorPlanEditor_RotateFailedTitle", "No se pudieron girar las salas"),
+                UiText.Get("FloorPlanEditor_RotateInvalidAngle", "Introduce un ángulo numérico entre -360 y 360."));
+            _roomRotation.ClearPreview();
+            return;
+        }
+
+        if (!_roomSelectionModel.HasSelection || _roomBusy || ViewModel.Plan is not { } plan)
+        {
+            _roomRotation.ClearPreview();
+            return;
+        }
+
+        _roomBusy = true;
+        try
+        {
+            if (!await _gate.EnsureAsync(this, Permission.EditRacks, FloorTarget(), "girar las salas de esta planta"))
+            {
+                return;
+            }
+
+            var ids = _roomSelectionModel.Selected.ToArray();
+            var effectivePivot = pivot ?? _roomSelectionModel.Pivot;
+            var names = _roomSelectionModel.SelectedRooms.Select(r => r.Name).ToArray();
+            var subject = names.Length == 1 ? names[0] : string.Join(", ", names);
+            var revertedTitle = UiText.Get("FloorPlanEditor_RotateRevertedTitle", "Giro revertido");
+
+            // 1) Pre-comprobación de solapes en cliente (misma geometría que el backend).
+            var allowOverlap = false;
+            var overlaps = PredictRotationOverlaps(plan, ids, angleDeg, effectivePivot);
+            if (overlaps.Count > 0)
+            {
+                allowOverlap = await ConfirmOverlapAsync(subject, overlaps);
+                if (!allowOverlap)
+                {
+                    ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
+                    return;
+                }
+            }
+
+            // 2) Giro real.
+            var result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap);
+            if (result.Failed && result.Errors.Any(i => i.Code == RoomOverlapCode) && !allowOverlap)
+            {
+                // El backend detectó un solape que la vista previa no vio (otra sesión): se pregunta igualmente.
+                var messages = result.Errors.Where(i => i.Code == RoomOverlapCode).Select(i => i.Message).ToArray();
+                if (await ConfirmOverlapAsync(subject, messages, namesAreMessages: true))
+                {
+                    allowOverlap = true;
+                    result = await ViewModel.RotateRoomsAsync(ids, angleDeg, effectivePivot, allowOverlap: true);
+                }
+                else
+                {
+                    ShowStructure(InfoBarSeverity.Informational, revertedTitle, $"«{subject}» conserva su orientación anterior.");
+                    return;
+                }
+            }
+
+            if (result.Failed || result.Value is not { } rotation)
+            {
+                ShowStructure(
+                    InfoBarSeverity.Error,
+                    UiText.Get("FloorPlanEditor_RotateFailedTitle", "No se pudieron girar las salas"),
+                    result.ErrorMessage ?? Dialogs.CommandFeedback.FormatErrors(result));
+                return;
+            }
+
+            // 3) Recarga (con «Auto-reasignar» si está activo) conservando vista y selección.
+            _roomRotation.ClearPreview();
+            var title = string.Format(
+                CultureInfo.CurrentCulture,
+                UiText.Get("FloorPlanEditor_RotateDoneTitle", "Salas giradas {0}°"),
+                rotation.AngleDeg.ToString("+0.#;-0.#;0", CultureInfo.CurrentCulture));
+            var detail = string.Format(
+                CultureInfo.CurrentCulture,
+                UiText.Get("FloorPlanEditor_RotateDoneDetail", "{0} rack(s), {1} roseta(s) y {2} cable(s) recalculado(s)"),
+                rotation.RacksMoved,
+                rotation.OutletsMoved,
+                rotation.CableRunsRerouted);
+            if (rotation.OverlappingRooms.Count > 0)
+            {
+                detail = JoinDetail(detail, $"solape permitido con {rotation.OverlappingRooms.Count} sala(s)");
+            }
+
+            await AfterRoomsChangedAsync(plan.FloorId, title, detail, "girar las salas", rotation.OverlappingRooms.Count > 0);
+            _roomSelectionModel.Set(ids);
+            SyncRoomListFromSelection();
+            UpdateRotatePanel();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al girar las salas: {ex}");
+            ShowStructure(InfoBarSeverity.Error, UiText.Get("FloorPlanEditor_RotateFailedTitle", "No se pudieron girar las salas"), ex.Message);
+        }
+        finally
+        {
+            _roomBusy = false;
+            _roomRotation.ClearPreview();
+            _backdrop.DimmedRoomIds = null;
+        }
+    }
+
+    /// <summary>Nombres de las salas no seleccionadas (no DEFAULT) con las que solaparían las salas giradas.</summary>
+    private static IReadOnlyList<string> PredictRotationOverlaps(FloorPlanDto plan, IReadOnlyCollection<RoomId> ids, double angleDeg, PlanPoint pivot)
+    {
+        try
+        {
+            var selected = ids.ToHashSet();
+            var preview = RoomRotationPlanner.Preview(plan, ids, angleDeg, pivot);
+            var others = plan.Rooms.Where(r => !r.IsDefault && !selected.Contains(r.Id) && r.Outline.Count >= 3).ToArray();
+            return preview.Rooms
+                .Where(r => selected.Contains(r.Id) && !r.IsDefault && r.Outline.Count >= 3)
+                .SelectMany(r => RoomGeometryHelper.FindOverlaps(r.Outline, others))
+                .Select(o => o.Name)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception ex)
+        {
+            // Si la vista previa falla, el backend sigue validando el solape (RoomOverlap) y se pregunta después.
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage.PredictRotationOverlaps: {ex.Message}");
+            return Array.Empty<string>();
+        }
+    }
 
     // ===================== Herramientas =====================
 
@@ -1167,6 +1564,7 @@ public sealed partial class FloorPlanEditorPage : Page
         SelectToolButton.IsChecked = !cable;
         CableToolButton.IsChecked = cable;
         ViewModel.StatusText = cable ? "Esperando clic en origen (rack o roseta)" : "Selecciona un rack o un cable";
+        UpdateRoomSelectionTools();
         PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
@@ -1203,6 +1601,7 @@ public sealed partial class FloorPlanEditorPage : Page
     {
         PlanCanvasHost.IsHandPanMode = on;
         HandToolButton.IsChecked = on;
+        UpdateRoomSelectionTools();
     }
 
     private void CableToolButton_Click(object sender, RoutedEventArgs e) => ApplyTool(FloorPlanEditorTool.Cable);
@@ -1239,6 +1638,17 @@ public sealed partial class FloorPlanEditorPage : Page
             // Autorrepetición mientras se mantiene Espacio: no volver a invertir el tramo vivo.
             e.Handled = true;
             return;
+        }
+
+        if (e.Key == VirtualKey.Escape)
+        {
+            // ORC-234: Esc cancela primero la vista previa del giro y, en modo selección, vacía la selección de salas.
+            if (_roomRotation.HandleEscape()
+                || (_roomSelection.IsSelectionActive && _roomSelection.HandleEscape()))
+            {
+                e.Handled = true;
+                return;
+            }
         }
 
         switch (e.Key)
@@ -1452,6 +1862,8 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             _syncingPalette = false;
         }
+
+        UpdateRoomSelectionTools();
     }
 
     /// <summary>Modo 1: clic en la paleta → el siguiente clic en el plano coloca el elemento.</summary>
@@ -1482,6 +1894,7 @@ public sealed partial class FloorPlanEditorPage : Page
         SelectToolButton.IsChecked = false;
         CableToolButton.IsChecked = false;
         _placement.Item = item;
+        UpdateRoomSelectionTools();
         ViewModel.StatusText = item.Placement == DevicePalettePlacement.RackDevice
             ? $"Colocando {item.DisplayName}: clic sobre un rack del plano (Esc cancela)"
             : $"Colocando {item.DisplayName}: clic en el plano (Esc cancela)";
@@ -1623,6 +2036,17 @@ public sealed partial class FloorPlanEditorPage : Page
     {
         UpdateZoomLabel(viewport.Zoom);
         ScaleBar.Zoom = viewport.Zoom;
+        SyncRoomLayersZoom(viewport.Zoom);
+    }
+
+    /// <summary>ORC-234: el grosor del contorno de selección y el tamaño del asa de giro son constantes en pantalla.</summary>
+    private void SyncRoomLayersZoom(double zoom)
+    {
+        if (zoom > 0 && double.IsFinite(zoom))
+        {
+            _roomSelection.Zoom = zoom;
+            _roomRotation.Zoom = zoom;
+        }
     }
 
     private void UpdateZoomLabel(double zoom) =>

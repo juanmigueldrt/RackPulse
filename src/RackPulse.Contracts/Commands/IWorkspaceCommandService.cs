@@ -166,6 +166,18 @@ public interface ISiteCommandService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Recuento de cambios.</returns>
     Task<CommandResult<RoomReassignmentDto>> ReassignRoomElementsAsync(FloorId floorId, RoomReassignMode mode = RoomReassignMode.All, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gira libremente (ORC-234) una o varias salas de la planta alrededor de un pivote común, junto con los racks,
+    /// rosetas y asignaciones que contienen; los cables afectados se recalculan ortogonalmente. Operación atómica:
+    /// un solape rechazado o un permiso denegado deja la planta intacta. Requiere <c>EditRacks</c> y, si hay rosetas,
+    /// asignaciones o cables afectados, también <c>EditCabling</c>.
+    /// </summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="draft">Salas, ángulo (positivo = horario en pantalla) y opciones.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Salas giradas y recuento de elementos movidos.</returns>
+    Task<CommandResult<RoomRotationResultDto>> RotateRoomsAsync(FloorId floorId, RoomRotationDraft draft, CancellationToken ct = default);
 }
 
 /// <summary>Redes LAN/VLAN, WLAN y asignación de puertos.</summary>

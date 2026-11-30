@@ -975,4 +975,67 @@
   <data name="Users_UsersAndPermissions.Text" xml:space="preserve">
     <value>Users and permissions</value>
   </data>
+  <data name="FloorPlanEditor_RotateHeader.Text" xml:space="preserve">
+    <value>Rotate selection</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus90Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 90° counter-clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus45Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 45° counter-clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotateMinus15Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 15° counter-clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus15Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 15° clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus45Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 45° clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotatePlus90Button.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate 90° clockwise</value>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.Header" xml:space="preserve">
+    <value>Exact angle (°)</value>
+  </data>
+  <data name="FloorPlanEditor_RotateAngleBox.PlaceholderText" xml:space="preserve">
+    <value>e.g. -37.5</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyText.Text" xml:space="preserve">
+    <value>Apply rotation</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rotate the selection by the given angle (Enter)</value>
+  </data>
+  <data name="FloorPlanEditor_RotateApplyButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Apply rotation to the selection</value>
+  </data>
+  <data name="FloorPlanEditor_SelectionSummary" xml:space="preserve">
+    <value>{0} room(s) selected · pivot ({1:0}, {2:0})</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDoneTitle" xml:space="preserve">
+    <value>Rooms rotated {0}°</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDoneDetail" xml:space="preserve">
+    <value>{0} rack(s), {1} outlet(s) and {2} cable run(s) rerouted</value>
+  </data>
+  <data name="FloorPlanEditor_RotateFailedTitle" xml:space="preserve">
+    <value>Could not rotate the rooms</value>
+  </data>
+  <data name="FloorPlanEditor_RotateRevertedTitle" xml:space="preserve">
+    <value>Rotation reverted</value>
+  </data>
+  <data name="FloorPlanEditor_RotateInvalidAngle" xml:space="preserve">
+    <value>Enter a numeric angle between -360 and 360.</value>
+  </data>
+  <data name="FloorPlanEditor_RotateDefaultExcluded" xml:space="preserve">
+    <value>The DEFAULT room has no outline and is not rotated.</value>
+  </data>
+  <data name="FloorPlanEditor_RotateHandleName" xml:space="preserve">
+    <value>Rotation handle</value>
+  </data>
+  <data name="FloorPlanEditor_RotateSnapHint" xml:space="preserve">
+    <value>Shift: 15°</value>
+  </data>
 </root>

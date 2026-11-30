@@ -632,6 +632,35 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         return await commands.UpdateRoomGeometryAsync(roomId, draft, ct).ConfigureAwait(true);
     }
 
+    /// <summary>ORC-234 · Gira una o varias salas de la planta actual (con sus racks, rosetas y cables) sin reasignar.</summary>
+    /// <param name="roomIds">Salas a girar (la DEFAULT se ignora en el backend).</param>
+    /// <param name="angleDeg">Ángulo en grados (positivo = horario en pantalla).</param>
+    /// <param name="pivot">Pivote; nulo = centroide común de la selección.</param>
+    /// <param name="allowOverlap">Guardar aunque solape (falso: el solape es error <c>RoomOverlap</c>).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomRotationResultDto>> RotateRoomsAsync(
+        IReadOnlyList<RoomId> roomIds,
+        double angleDeg,
+        PlanPoint? pivot,
+        bool allowOverlap,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roomIds);
+        if (_plan is null)
+        {
+            return CommandResult<RoomRotationResultDto>.Fail(CommandErrorCode.NotFound, "No hay planta cargada.");
+        }
+
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult<RoomRotationResultDto>.Fail(CommandErrorCode.InvalidInput, "Girar salas requiere la base de datos SQLite activa.");
+        }
+
+        var draft = new RoomRotationDraft(roomIds, angleDeg, pivot, RejectOverlaps: !allowOverlap, ReassignElements: false);
+        return await commands.RotateRoomsAsync(_plan.FloorId, draft, ct).ConfigureAwait(true);
+    }
+
     /// <summary>Reasigna racks y rosetas de la planta actual a su sala por geometría (o a DEFAULT).</summary>
     /// <param name="mode">Todos o solo los desfasados.</param>
     /// <param name="ct">Token de cancelación.</param>

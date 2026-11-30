@@ -713,11 +713,152 @@
                         Foreground="{ThemeResource RpPoeBrush}"
                         TextWrapping="WrapWholeWords"
                         Visibility="Collapsed" />
+                    <!--  ORC-234: inspector «Girar selección» (1+ salas no DEFAULT seleccionadas en el lienzo o en la lista).  -->
+                    <StackPanel
+                        x:Name="RotateSelectionPanel"
+                        Margin="0,8,0,0"
+                        Padding="10"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Spacing="6"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Uid="FloorPlanEditor_RotateHeader"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            FontWeight="SemiBold"
+                            Text="Girar selección" />
+                        <TextBlock
+                            x:Name="RotateSelectionSummaryText"
+                            Style="{StaticResource RpCaptionTextStyle}"
+                            TextWrapping="WrapWholeWords" />
+                        <StackPanel x:Name="RotateControlsPanel" Spacing="6">
+                            <Grid ColumnSpacing="4" RowSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Button
+                                    x:Name="RotateMinus90Button"
+                                    x:Uid="FloorPlanEditor_RotateMinus90Button"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="-90°"
+                                    Tag="-90"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 90° en sentido antihorario"
+                                    AutomationProperties.Name="Girar -90°" />
+                                <Button
+                                    x:Name="RotateMinus45Button"
+                                    x:Uid="FloorPlanEditor_RotateMinus45Button"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="-45°"
+                                    Tag="-45"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 45° en sentido antihorario"
+                                    AutomationProperties.Name="Girar -45°" />
+                                <Button
+                                    x:Name="RotateMinus15Button"
+                                    x:Uid="FloorPlanEditor_RotateMinus15Button"
+                                    Grid.Column="2"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="-15°"
+                                    Tag="-15"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 15° en sentido antihorario"
+                                    AutomationProperties.Name="Girar -15°" />
+                                <Button
+                                    x:Name="RotatePlus15Button"
+                                    x:Uid="FloorPlanEditor_RotatePlus15Button"
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="+15°"
+                                    Tag="15"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 15° en sentido horario"
+                                    AutomationProperties.Name="Girar +15°" />
+                                <Button
+                                    x:Name="RotatePlus45Button"
+                                    x:Uid="FloorPlanEditor_RotatePlus45Button"
+                                    Grid.Row="1"
+                                    Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="+45°"
+                                    Tag="45"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 45° en sentido horario"
+                                    AutomationProperties.Name="Girar +45°" />
+                                <Button
+                                    x:Name="RotatePlus90Button"
+                                    x:Uid="FloorPlanEditor_RotatePlus90Button"
+                                    Grid.Row="1"
+                                    Grid.Column="2"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="4,4"
+                                    FontSize="12"
+                                    Style="{StaticResource RpSubtleButtonStyle}"
+                                    Content="+90°"
+                                    Tag="90"
+                                    Click="RotateQuickButton_Click"
+                                    ToolTipService.ToolTip="Girar 90° en sentido horario"
+                                    AutomationProperties.Name="Girar +90°" />
+                            </Grid>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <NumberBox
+                                    x:Name="RotateAngleBox"
+                                    x:Uid="FloorPlanEditor_RotateAngleBox"
+                                    MinWidth="0"
+                                    Header="Ángulo exacto (°)"
+                                    PlaceholderText="p. ej. -37,5"
+                                    Minimum="-360"
+                                    Maximum="360"
+                                    SpinButtonPlacementMode="Hidden"
+                                    KeyDown="RotateAngleBox_KeyDown"
+                                    AutomationProperties.Name="Ángulo exacto en grados" />
+                                <Button
+                                    x:Name="RotateApplyButton"
+                                    x:Uid="FloorPlanEditor_RotateApplyButton"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Style="{StaticResource RpPrimaryButtonStyle}"
+                                    Click="RotateApplyButton_Click"
+                                    ToolTipService.ToolTip="Gira la selección el ángulo indicado (Enter)"
+                                    AutomationProperties.Name="Aplicar giro a la selección">
+                                    <TextBlock x:Uid="FloorPlanEditor_RotateApplyText" Text="Aplicar giro" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
                     <ListView
                         x:Name="RoomList"
                         MaxHeight="240"
                         Margin="0,4,0,0"
-                        SelectionMode="Single"
+                        SelectionMode="Extended"
                         ItemsSource="{x:Bind ViewModel.RoomItems}"
                         SelectionChanged="RoomList_SelectionChanged"
                         AutomationProperties.Name="Salas de la planta">

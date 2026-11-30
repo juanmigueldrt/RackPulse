@@ -507,6 +507,11 @@ internal sealed class AutoVerifyRunner
             _ => CheckFloorPlanInfiniteAsync<FloorPlanPage>(checkInvariant: true));
         await UiCheckAsync("ui-orc233-infinite-negative", "ORC-233 · Lienzo infinito: rejilla en coordenadas negativas", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
             CheckInfiniteNegativeGridAsync);
+        // ORC-234 (§4.7): giro de salas en vista previa real (no persiste nada en la BD demo).
+        await UiCheckAsync("ui-orc234-rotate-room-30", "ORC-234 · Sala girada 30° (vista previa)", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
+            CheckRotateRoom30Async);
+        await UiCheckAsync("ui-orc234-rotate-group-45", "ORC-234 · Grupo de 2 salas girado 45° (vista previa)", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
+            CheckRotateGroup45Async);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -1247,7 +1252,178 @@ internal sealed class AutoVerifyRunner
         return result;
     }
 
-    private static double Distance(double x1, double y1, double x2, double y2) => Math.Sqrt(((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)));
+    // ===================== ORC-234: giro de salas (vista previa) =====================
+
+    /// <summary>
+    /// ORC-234 (§4.7): selecciona la primera sala con contorno, muestra la vista previa de giro a +30° y comprueba asa,
+    /// ángulo, un contorno girado y área conservada. Captura con la vista previa activa y después la limpia.
+    /// </summary>
+    private Task<Dictionary<string, object?>> CheckRotateRoom30Async(Func<Task> capture) =>
+        CheckRoomRotationPreviewAsync(capture, roomCount: 1, angleDeg: 30);
+
+    /// <summary>
+    /// ORC-234 (§4.7): selecciona las dos primeras salas con contorno, muestra la vista previa a +45° y comprueba resaltado,
+    /// caja común, pivote = <c>RoomRotationMath.GroupPivot</c>, dos contornos y distancia entre centroides conservada.
+    /// </summary>
+    private Task<Dictionary<string, object?>> CheckRotateGroup45Async(Func<Task> capture) =>
+        CheckRoomRotationPreviewAsync(capture, roomCount: 2, angleDeg: 45);
+
+    private async Task<Dictionary<string, object?>> CheckRoomRotationPreviewAsync(Func<Task> capture, int roomCount, double angleDeg)
+    {
+        var page = await CurrentPageAsync<FloorPlanEditorPage>();
+        var host = page.FindName("PlanCanvasHost") as InfiniteCanvasHost;
+        var canvas = page.FindName("PlanCanvas") as FloorPlanCanvas;
+        var result = new Dictionary<string, object?> { ["hostFound"] = host is not null, ["canvasFound"] = canvas is not null };
+        if (host is null || canvas is null)
+        {
+            result["pass"] = false;
+            return result;
+        }
+
+        await WaitUntilAsync(
+            () => !page.ViewModel.IsLoading && page.ViewModel.Plan is not null && canvas.CurrentPlan is not null
+                && page.RoomSelection.Selection.Plan is not null && host.ActualWidth > 0 && host.ActualHeight > 0,
+            8000);
+        var plan = page.ViewModel.Plan;
+        var rooms = plan?.Rooms.Where(r => !r.IsDefault && r.Outline.Count >= 3).Take(roomCount).ToList() ?? new List<RoomDto>();
+        result["rooms"] = rooms.Select(r => r.Name).ToList();
+        if (rooms.Count < roomCount)
+        {
+            result["pass"] = false;
+            result["reason"] = $"Se necesitan {roomCount} sala(s) con contorno.";
+            return result;
+        }
+
+        var rotation = page.RoomRotation;
+        var selection = page.RoomSelection;
+        var rotationWasEnabled = rotation.IsRotationEnabled;
+        result["rotationEnabledByPage"] = rotationWasEnabled;
+        try
+        {
+            // Encuadre cómodo: plano completo con un margen extra para el asa y los contornos girados.
+            host.FitToView();
+            await PerfSweepButton.NextFrameAsync();
+            var vp = host.Viewport;
+            const double k = 0.85;
+            var cx = host.ActualWidth / 2.0;
+            var cy = host.ActualHeight / 2.0;
+            host.SetViewport(new CanvasViewport(vp.Zoom * k, cx - ((cx - vp.PanX) * k), cy - ((cy - vp.PanY) * k)), applySoftClamp: false);
+            await PerfSweepButton.NextFrameAsync();
+
+            // Asa visible en la captura aunque la sesión sea de solo lectura (vista previa: no se persiste nada).
+            rotation.IsRotationEnabled = true;
+            selection.Select(rooms.Select(r => r.Id));
+            await PerfSweepButton.NextFrameAsync();
+            rotation.BeginPreview(angleDeg);
+            await PerfSweepButton.NextFrameAsync();
+            await PerfSweepButton.NextFrameAsync();
+            await DelayAsync(250);
+
+            var outlines = rotation.PreviewOutlines;
+            var angleOk = Math.Abs(rotation.PreviewAngle - angleDeg) < 1e-6;
+            result["handleVisible"] = rotation.IsHandleVisible;
+            result["previewActive"] = rotation.IsPreviewActive;
+            result["previewAngle"] = Math.Round(rotation.PreviewAngle, 6);
+            result["previewOutlines"] = outlines.Count;
+            result["highlightedRooms"] = selection.HighlightedRoomCount;
+            result["boundingBox"] = selection.HasBoundingBoxVisual;
+            result["summary"] = (page.FindName("RotateSelectionSummaryText") as TextBlock)?.Text;
+            result["inspectorVisible"] = (page.FindName("RotateSelectionPanel") as FrameworkElement)?.Visibility == Visibility.Visible;
+            var pass = rotation.IsHandleVisible && rotation.IsPreviewActive && angleOk && outlines.Count == roomCount;
+
+            if (roomCount == 1)
+            {
+                var before = RackPulse.Core.Geometry.RoomGeometryHelper.Area(rooms[0].Outline);
+                var after = outlines.Count == 1 ? RackPulse.Core.Geometry.RoomGeometryHelper.Area(outlines[0]) : double.NaN;
+                var relError = before > 0 ? Math.Abs(after - before) / before : double.NaN;
+                result["areaBefore"] = Math.Round(before, 3);
+                result["areaAfter"] = FiniteOrNull(Math.Round(after, 3));
+                result["areaRelError"] = FiniteOrNull(relError);
+                pass &= relError < 1e-6;
+            }
+            else
+            {
+                var expectedPivot = RackPulse.Core.Geometry.RoomRotationMath.GroupPivot(rooms);
+                var pivot = rotation.PreviewPivot;
+                var pivotError = Distance(pivot.X, pivot.Y, expectedPivot.X, expectedPivot.Y);
+                var c0 = RackPulse.Core.Geometry.RoomRotationMath.Centroid(rooms[0].Outline);
+                var c1 = RackPulse.Core.Geometry.RoomRotationMath.Centroid(rooms[1].Outline);
+                var before = Distance(c0.X, c0.Y, c1.X, c1.Y);
+                var after = double.NaN;
+                if (outlines.Count == 2)
+                {
+                    var r0 = RackPulse.Core.Geometry.RoomRotationMath.Centroid(outlines[0]);
+                    var r1 = RackPulse.Core.Geometry.RoomRotationMath.Centroid(outlines[1]);
+                    after = Distance(r0.X, r0.Y, r1.X, r1.Y);
+                }
+
+                var relError = before > 0 ? Math.Abs(after - before) / before : double.NaN;
+                result["pivot"] = $"{pivot.X:0.###},{pivot.Y:0.###}";
+                result["expectedPivot"] = $"{expectedPivot.X:0.###},{expectedPivot.Y:0.###}";
+                result["pivotError"] = FiniteOrNull(pivotError);
+                result["centroidDistanceBefore"] = Math.Round(before, 3);
+                result["centroidDistanceAfter"] = FiniteOrNull(Math.Round(after, 3));
+                result["centroidDistanceRelError"] = FiniteOrNull(relError);
+                pass &= selection.HighlightedRoomCount == 2
+                    && selection.HasBoundingBoxVisual
+                    && pivotError < 1e-6 * Math.Max(1, Math.Abs(expectedPivot.X) + Math.Abs(expectedPivot.Y))
+                    && relError < 1e-6;
+            }
+
+            // El inspector vive al final del panel derecho (con scroll): se desplaza hasta él para que la captura muestre
+            // los 6 botones, el NumberBox y «Aplicar giro» completos.
+            if (page.FindName("RotateSelectionPanel") is FrameworkElement inspector && inspector.Visibility == Visibility.Visible)
+            {
+                inspector.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 1.0 });
+                await PerfSweepButton.NextFrameAsync();
+                await DelayAsync(150);
+                await PerfSweepButton.NextFrameAsync();
+                result["inspectorInView"] = IsFullyInsideScrollViewport(inspector);
+                pass &= result["inspectorInView"] is true;
+            }
+
+            // Captura con la vista previa activa: salas giradas, HUD «+N°», asa y panel «Girar selección».
+            await capture();
+            result["pass"] = pass;
+            Log($"ORC-234 giro {angleDeg}° ({roomCount} sala/s): {JsonSerializer.Serialize(result)}");
+            return result;
+        }
+        finally
+        {
+            rotation.ClearPreview();
+            selection.Clear();
+            rotation.IsRotationEnabled = rotationWasEnabled;
+        }
+    }
+
+    /// <summary>Indica si el elemento cabe entero dentro del viewport de su <see cref="ScrollViewer"/> ascendiente más cercano.</summary>
+    private static bool IsFullyInsideScrollViewport(FrameworkElement element)
+    {
+        DependencyObject? node = element;
+        ScrollViewer? scroller = null;
+        while ((node = VisualTreeHelper.GetParent(node)) is not null)
+        {
+            if (node is ScrollViewer sv)
+            {
+                scroller = sv;
+                break;
+            }
+        }
+
+        if (scroller is null || element.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var bounds = element.TransformToVisual(scroller).TransformBounds(new Windows.Foundation.Rect(0, 0, element.ActualWidth, element.ActualHeight));
+        return bounds.Top >= -0.5 && bounds.Left >= -0.5
+            && bounds.Bottom <= scroller.ViewportHeight + 0.5 && bounds.Right <= scroller.ViewportWidth + 0.5;
+    }
+
+    /// <summary>Valor serializable en JSON (NaN / infinito → nulo).</summary>
+    private static object? FiniteOrNull(double value) => double.IsFinite(value) ? value : null;
+
+    private static double Distance(double x1, double y1, double x2, double y2) =>Math.Sqrt(((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)));
 
     private async Task<T> CurrentPageAsync<T>()
         where T : Page
