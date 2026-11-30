@@ -1,0 +1,537 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using RackPulse.Contracts;
+using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Naming;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace RackPulse.App.Controls.FloorPlan;
+
+/// <summary>Qué crea un elemento de la paleta al colocarse en el plano (P3 · ORC-224).</summary>
+public enum DevicePalettePlacement
+{
+    /// <summary>Rack colocado en el plano (nombre «RACK-NN»).</summary>
+    Rack,
+
+    /// <summary>Toma de red / roseta en el punto (código «R-NNN»).</summary>
+    Outlet,
+
+    /// <summary>Equipo final (PC, AP, cámara…): roseta nueva en el punto + equipo conectado a ella.</summary>
+    Endpoint,
+
+    /// <summary>Equipo de rack (switch, router…): se monta en el rack sobre el que se suelta.</summary>
+    RackDevice,
+}
+
+/// <summary>Elemento de la paleta de dispositivos del plano.</summary>
+public sealed class DevicePaletteItem
+{
+    /// <summary>Prefijo del texto que viaja en el arrastre («rackpulse-palette:&lt;clave&gt;»).</summary>
+    public const string DragTextPrefix = "rackpulse-palette:";
+
+    /// <summary>Clave de la propiedad del <see cref="DataPackage"/> con la clave del elemento.</summary>
+    public const string DragPropertyKey = "RackPulsePaletteKey";
+
+    private DevicePaletteItem(string key, string group, string displayName, string description, string iconKey,
+        DevicePalettePlacement placement, string namingCategory, DeviceKind? deviceKind = null, EndpointKind? endpointKind = null,
+        int heightU = 1, string keywords = "")
+    {
+        Key = key;
+        Group = group;
+        DisplayName = displayName;
+        Description = description;
+        IconKey = iconKey;
+        Placement = placement;
+        NamingCategory = namingCategory;
+        DeviceKind = deviceKind;
+        EndpointKind = endpointKind;
+        HeightU = heightU;
+        Keywords = keywords;
+    }
+
+    /// <summary>Clave estable.</summary>
+    public string Key { get; }
+
+    /// <summary>Grupo («Red», «Puestos y periféricos», «Infraestructura»).</summary>
+    public string Group { get; }
+
+    /// <summary>Nombre visible.</summary>
+    public string DisplayName { get; }
+
+    /// <summary>Descripción corta (pista de colocación).</summary>
+    public string Description { get; }
+
+    /// <summary>Clave del icono en <c>Icons.xaml</c>.</summary>
+    public string IconKey { get; }
+
+    /// <summary>Tipo de colocación.</summary>
+    public DevicePalettePlacement Placement { get; }
+
+    /// <summary>Categoría del esquema de nombres (<see cref="Contracts.Naming.NamingCategory"/>).</summary>
+    public string NamingCategory { get; }
+
+    /// <summary>Tipo de equipo de rack, si aplica.</summary>
+    public DeviceKind? DeviceKind { get; }
+
+    /// <summary>Tipo de equipo final, si aplica.</summary>
+    public EndpointKind? EndpointKind { get; }
+
+    /// <summary>Altura en U (equipos de rack) o altura del rack (42U).</summary>
+    public int HeightU { get; }
+
+    /// <summary>Sinónimos para el filtro.</summary>
+    public string Keywords { get; }
+
+    /// <summary>Catálogo completo, agrupado y en orden de presentación.</summary>
+    public static IReadOnlyList<DevicePaletteItem> All { get; } = Build();
+
+    /// <summary>Busca un elemento por clave.</summary>
+    /// <param name="key">Clave.</param>
+    /// <returns>Elemento, o nulo.</returns>
+    public static DevicePaletteItem? Find(string? key) =>
+        string.IsNullOrWhiteSpace(key) ? null : All.FirstOrDefault(i => string.Equals(i.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Extrae la clave de un texto de arrastre (o nulo si no es de la paleta).</summary>
+    /// <param name="text">Texto.</param>
+    /// <returns>Clave, o nulo.</returns>
+    public static string? KeyFromDragText(string? text) =>
+        text is not null && text.StartsWith(DragTextPrefix, StringComparison.Ordinal) ? text[DragTextPrefix.Length..] : null;
+
+    /// <summary>¿Coincide con el filtro (nombre, grupo, sinónimos)?</summary>
+    /// <param name="filter">Texto de búsqueda.</param>
+    /// <returns>Verdadero si coincide o el filtro está vacío.</returns>
+    public bool Matches(string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return true;
+        var f = filter.Trim();
+        return DisplayName.Contains(f, StringComparison.CurrentCultureIgnoreCase)
+            || Group.Contains(f, StringComparison.CurrentCultureIgnoreCase)
+            || Keywords.Contains(f, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    private static IReadOnlyList<DevicePaletteItem> Build()
+    {
+        const string net = "Red";
+        const string desk = "Puestos y periféricos";
+        const string infra = "Infraestructura";
+        const string onRack = "Suelta sobre un rack del plano";
+        const string onPoint = "Crea toma + equipo en el punto";
+        return new[]
+        {
+            new DevicePaletteItem("switch", net, "Switch", onRack, "RpIconSwitch", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Switch), Contracts.DeviceKind.Switch, keywords: "sw conmutador"),
+            new DevicePaletteItem("router", net, "Router", onRack, "RpIconRouter", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Router), Contracts.DeviceKind.Router, keywords: "rt enrutador"),
+            new DevicePaletteItem("patchpanel", net, "Patch panel", onRack, "RpIconPatchPanel", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.PatchPanel), Contracts.DeviceKind.PatchPanel, keywords: "pp panel parcheo"),
+            new DevicePaletteItem("firewall", net, "Firewall", onRack, "RpIconDevices", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Firewall), Contracts.DeviceKind.Firewall, keywords: "fw cortafuegos"),
+            new DevicePaletteItem("ap", net, "Punto de acceso", onPoint, "RpIconEndpointAp", DevicePalettePlacement.Endpoint,
+                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.AccessPoint), endpointKind: Contracts.EndpointKind.AccessPoint, keywords: "ap wifi wlan"),
+
+            new DevicePaletteItem("pc", desk, "PC", onPoint, "RpIconEndpointPc", DevicePalettePlacement.Endpoint,
+                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Pc), endpointKind: Contracts.EndpointKind.Pc, keywords: "ordenador puesto equipo"),
+            new DevicePaletteItem("camera", desk, "Cámara IP", onPoint, "RpIconEndpointCamera", DevicePalettePlacement.Endpoint,
+                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.IpCamera), endpointKind: Contracts.EndpointKind.IpCamera, keywords: "cam camara cctv"),
+            new DevicePaletteItem("printer", desk, "Impresora", onPoint, "RpIconEndpointPrinter", DevicePalettePlacement.Endpoint,
+                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Printer), endpointKind: Contracts.EndpointKind.Printer, keywords: "prn impresora"),
+            new DevicePaletteItem("outlet", desk, "Toma de red", "Roseta RJ45 en el punto", "RpIconWallOutlet", DevicePalettePlacement.Outlet,
+                Contracts.Naming.NamingCategory.Outlet, keywords: "roseta toma rj45 punto"),
+            new DevicePaletteItem("other", desk, "Otro equipo", onPoint, "RpIconDevices", DevicePalettePlacement.Endpoint,
+                Contracts.Naming.NamingCategory.ForEndpoint(Contracts.EndpointKind.Other), endpointKind: Contracts.EndpointKind.Other, keywords: "eq generico"),
+
+            new DevicePaletteItem("rack", infra, "Rack", "Armario 42U en el punto", "RpIconRack", DevicePalettePlacement.Rack,
+                Contracts.Naming.NamingCategory.Rack, heightU: 42, keywords: "armario bastidor"),
+            new DevicePaletteItem("server", infra, "Servidor", onRack, "RpIconDevices", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Server), Contracts.DeviceKind.Server, heightU: 2, keywords: "srv servidor"),
+            new DevicePaletteItem("ups", infra, "SAI / UPS", onRack, "RpIconDevices", DevicePalettePlacement.RackDevice,
+                Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Ups), Contracts.DeviceKind.Ups, heightU: 2, keywords: "ups sai bateria"),
+        };
+    }
+}
+
+/// <summary>
+/// Paleta lateral de dispositivos del editor de plano (P3 · ORC-224). Solo presenta y selecciona: la página decide qué
+/// hacer con <see cref="SelectedItemChanged"/> (modo «clic en paleta → clic en plano») y con el arrastre (el
+/// <see cref="DataPackage"/> lleva <see cref="DevicePaletteItem.DragTextPrefix"/> + clave).
+/// </summary>
+public sealed partial class DevicePalettePanel : UserControl
+{
+    private readonly Dictionary<string, Border> _rows = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(string Group, TextBlock Header)> _headers = new();
+    private DevicePaletteItem? _selected;
+    private bool _isPlacementEnabled = true;
+    private bool _isExpanded = true;
+    private string? _disabledReason;
+
+    public DevicePalettePanel()
+    {
+        InitializeComponent();
+        BuildItems();
+        ActualThemeChanged += (_, _) => RefreshRowVisuals();
+    }
+
+    /// <summary>Cambia el elemento seleccionado (nulo = sin modo colocación).</summary>
+    public event EventHandler<DevicePaletteItem?>? SelectedItemChanged;
+
+    /// <summary>Cambia el estado expandido/contraído.</summary>
+    public event EventHandler<bool>? ExpandedChanged;
+
+    /// <summary>Elemento seleccionado para colocar, o nulo.</summary>
+    public DevicePaletteItem? SelectedItem => _selected;
+
+    /// <summary>Indica si la paleta está expandida.</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value) return;
+            _isExpanded = value;
+            ExpandedRoot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            CollapsedRoot.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            ExpandedChanged?.Invoke(this, value);
+        }
+    }
+
+    /// <summary>
+    /// Permite colocar (falso en solo lectura: sin selección ni arrastre). Al desactivarlo se anula la selección.
+    /// </summary>
+    public bool IsPlacementEnabled
+    {
+        get => _isPlacementEnabled;
+        set
+        {
+            if (_isPlacementEnabled == value) return;
+            _isPlacementEnabled = value;
+            if (!value) ClearSelection();
+            foreach (var row in _rows.Values)
+            {
+                row.CanDrag = value;
+                row.Opacity = value ? 1.0 : 0.45;
+                row.IsTapEnabled = value;
+            }
+            UpdateFooter();
+        }
+    }
+
+    /// <summary>Motivo de solo lectura que se muestra al pie (o nulo).</summary>
+    public string? DisabledReason
+    {
+        get => _disabledReason;
+        set
+        {
+            _disabledReason = value;
+            UpdateFooter();
+        }
+    }
+
+    /// <summary>Selecciona un elemento (o nulo) y notifica.</summary>
+    /// <param name="item">Elemento.</param>
+    public void Select(DevicePaletteItem? item)
+    {
+        if (item is not null && !_isPlacementEnabled) item = null;
+        if (ReferenceEquals(item, _selected)) return;
+        _selected = item;
+        RefreshRowVisuals();
+        PlacementBanner.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
+        CollapsedActiveDot.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
+        PlacementBannerText.Text = item is null ? string.Empty : $"Colocando {item.DisplayName}: clic en el plano";
+        SelectedItemChanged?.Invoke(this, item);
+    }
+
+    /// <summary>Anula el modo colocación.</summary>
+    public void ClearSelection() => Select(null);
+
+    // ===================== Construcción =====================
+
+    private void BuildItems()
+    {
+        ItemsHost.Children.Clear();
+        _rows.Clear();
+        _headers.Clear();
+        foreach (var group in DevicePaletteItem.All.GroupBy(i => i.Group))
+        {
+            var header = new TextBlock
+            {
+                Text = group.Key.ToUpperInvariant(),
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(2, _headers.Count == 0 ? 0 : 10, 0, 4),
+            };
+            if (Application.Current.Resources.TryGetValue("RpCaptionTextStyle", out var style) && style is Style s) header.Style = s;
+            _headers.Add((group.Key, header));
+            ItemsHost.Children.Add(header);
+            foreach (var item in group)
+            {
+                var row = BuildRow(item);
+                _rows[item.Key] = row;
+                ItemsHost.Children.Add(row);
+            }
+        }
+        RefreshRowVisuals();
+    }
+
+    private Border BuildRow(DevicePaletteItem item)
+    {
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // Iconos de 20x20 → < 20 px siempre dentro de Viewbox (ORC-232).
+        var icon = new Viewbox { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+        if (CreateGeometry(item.IconKey) is { } geometry)
+        {
+            icon.Child = new PathIcon { Data = geometry };
+        }
+        grid.Children.Add(icon);
+
+        var texts = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
+        var name = new TextBlock { Text = item.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (Application.Current.Resources.TryGetValue("RpBodyTextStyle", out var body) && body is Style bs) name.Style = bs;
+        var detail = new TextBlock { Text = item.Description, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 11 };
+        if (Application.Current.Resources.TryGetValue("RpCaptionTextStyle", out var cap) && cap is Style cs) detail.Style = cs;
+        detail.FontSize = 11;
+        texts.Children.Add(name);
+        texts.Children.Add(detail);
+        Grid.SetColumn(texts, 1);
+        grid.Children.Add(texts);
+
+        var row = new Border
+        {
+            Child = grid,
+            Padding = new Thickness(8, 6, 8, 6),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Colors.Transparent),
+            CanDrag = true,
+            Tag = item,
+        };
+        AutomationPropertiesHelper(row, item);
+        ToolTipService.SetToolTip(row, $"{item.DisplayName} — {item.Description}. Clic para colocar con clic en el plano, o arrástralo al plano.");
+        row.Tapped += Row_Tapped;
+        row.DragStarting += Row_DragStarting;
+        row.PointerEntered += (_, _) => { if (!ReferenceEquals(row.Tag, _selected) && _isPlacementEnabled) row.Background = ResourceBrush("RpSurfaceHoverBrush"); };
+        row.PointerExited += (_, _) => RefreshRowVisuals();
+        return row;
+    }
+
+    private static void AutomationPropertiesHelper(Border row, DevicePaletteItem item) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"Colocar {item.DisplayName}");
+
+    private static Geometry? CreateGeometry(string key)
+    {
+        try
+        {
+            if (Application.Current?.Resources.TryGetValue(key, out var value) == true && value is string data)
+            {
+                return XamlBindingHelper.ConvertValue(typeof(Geometry), data) as Geometry;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"DevicePalettePanel: icono «{key}» no disponible: {ex.Message}");
+        }
+
+        return null;
+    }
+
+    private Brush ResourceBrush(string key)
+    {
+        // Recursos de tema: primero los del árbol (respetan ThemeDictionaries), luego los de la aplicación.
+        if (Resources.TryGetValue(key, out var local) && local is Brush lb) return lb;
+        if (Application.Current.Resources.TryGetValue(key, out var value) && value is Brush b) return b;
+        return key switch
+        {
+            "RpAccentBrush" => new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x00, 0x6F, 0xFF)),
+            "RpElevatedBrush" or "RpSurfaceHoverBrush" => new SolidColorBrush(Windows.UI.Color.FromArgb(0x26, 0x00, 0x6F, 0xFF)),
+            _ => new SolidColorBrush(Colors.Transparent),
+        };
+    }
+
+    private void RefreshRowVisuals()
+    {
+        foreach (var row in _rows.Values)
+        {
+            var selected = ReferenceEquals(row.Tag, _selected);
+            row.Background = selected ? ResourceBrush("RpElevatedBrush") : new SolidColorBrush(Colors.Transparent);
+            row.BorderBrush = selected ? ResourceBrush("RpAccentBrush") : new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private void UpdateFooter()
+    {
+        FooterText.Text = _isPlacementEnabled
+            ? "Clic y luego clic en el plano, o arrastra al plano. Los nombres salen del esquema de nombres."
+            : "Solo lectura: " + (_disabledReason ?? "no tienes permiso para colocar dispositivos en esta planta.");
+    }
+
+    // ===================== Eventos =====================
+
+    private void Row_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!_isPlacementEnabled || sender is not Border { Tag: DevicePaletteItem item }) return;
+        // Segundo clic sobre el elemento activo = salir del modo colocación.
+        Select(ReferenceEquals(item, _selected) ? null : item);
+        e.Handled = true;
+    }
+
+    private void Row_DragStarting(UIElement sender, DragStartingEventArgs args)
+    {
+        if (!_isPlacementEnabled || sender is not Border { Tag: DevicePaletteItem item })
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        args.Data.RequestedOperation = DataPackageOperation.Copy;
+        args.Data.SetText(DevicePaletteItem.DragTextPrefix + item.Key);
+        args.Data.Properties[DevicePaletteItem.DragPropertyKey] = item.Key;
+        args.Data.Properties.Title = item.DisplayName;
+        args.AllowedOperations = DataPackageOperation.Copy;
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var filter = SearchBox.Text;
+        var visibleGroups = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in _rows.Values)
+        {
+            var item = (DevicePaletteItem)row.Tag;
+            var match = item.Matches(filter);
+            row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            if (match) visibleGroups.Add(item.Group);
+        }
+
+        foreach (var (group, header) in _headers)
+        {
+            header.Visibility = visibleGroups.Contains(group) ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void CollapseButton_Click(object sender, RoutedEventArgs e) => IsExpanded = false;
+
+    private void ExpandButton_Click(object sender, RoutedEventArgs e) => IsExpanded = true;
+
+    private void CancelPlacementButton_Click(object sender, RoutedEventArgs e) => ClearSelection();
+}
+
+/// <summary>Petición de colocación (clic o soltar) en coordenadas del plano.</summary>
+public sealed class PalettePlacementRequestedEventArgs : EventArgs
+{
+    public PalettePlacementRequestedEventArgs(DevicePaletteItem item, PlanPoint position)
+    {
+        Item = item;
+        Position = position;
+    }
+
+    /// <summary>Elemento a colocar.</summary>
+    public DevicePaletteItem Item { get; }
+
+    /// <summary>Punto en coordenadas de mundo del plano (no de viewport).</summary>
+    public PlanPoint Position { get; }
+}
+
+/// <summary>
+/// Capa superior del <see cref="FloorPlanCanvas"/> para el modo «clic en paleta → clic en plano» (P3 · ORC-224). Recibe
+/// el punto ya en coordenadas del plano (el lienzo descuenta la transformación de <c>InfiniteCanvasHost</c>), dibuja un
+/// fantasma que sigue al puntero y consume el clic solo mientras hay un elemento activo; inactiva no consume eventos.
+/// Esc cancela.
+/// </summary>
+public sealed partial class PalettePlacementLayer : FloorPlanLayer
+{
+    private const double GhostSize = 28;
+    private readonly Rectangle _ghost = new()
+    {
+        Width = GhostSize,
+        Height = GhostSize,
+        RadiusX = 4,
+        RadiusY = 4,
+        StrokeThickness = 1.5,
+        StrokeDashArray = new DoubleCollection { 3, 2 },
+        IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed,
+    };
+
+    private DevicePaletteItem? _item;
+
+    public PalettePlacementLayer()
+    {
+        IsHitTestVisible = false;
+        Children.Add(_ghost);
+        ApplyBrushes();
+    }
+
+    /// <summary>Clic en el plano con un elemento activo.</summary>
+    public event EventHandler<PalettePlacementRequestedEventArgs>? PlacementRequested;
+
+    /// <summary>Esc con un elemento activo.</summary>
+    public event EventHandler? Canceled;
+
+    /// <summary>Elemento activo, o nulo (capa inactiva).</summary>
+    public DevicePaletteItem? Item
+    {
+        get => _item;
+        set
+        {
+            _item = value;
+            if (value is null) _ghost.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>Hay un elemento activo.</summary>
+    public bool IsActive => _item is not null;
+
+    /// <summary>Muestra el fantasma en un punto (también lo usa el arrastre desde la paleta).</summary>
+    /// <param name="p">Punto del plano, o nulo para ocultarlo.</param>
+    public void ShowGhost(PlanPoint? p)
+    {
+        if (p is not { } point)
+        {
+            _ghost.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        SetLeft(_ghost, point.X - (GhostSize / 2));
+        SetTop(_ghost, point.Y - (GhostSize / 2));
+        _ghost.Visibility = Visibility.Visible;
+    }
+
+    public override bool HandlePointerMoved(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (!IsActive) return false;
+        ShowGhost(p);
+        return true;
+    }
+
+    public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        if (_item is not { } item) return false;
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return false; // botón central: pan del host.
+        PlacementRequested?.Invoke(this, new PalettePlacementRequestedEventArgs(item, p));
+        return true;
+    }
+
+    public override bool HandlePointerReleased(PlanPoint p, PointerRoutedEventArgs e) => IsActive;
+
+    public override bool HandleKeyDown(Windows.System.VirtualKey key)
+    {
+        if (key != Windows.System.VirtualKey.Escape || !IsActive) return false;
+        Item = null;
+        Canceled?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    public override void OnThemeChanged() => ApplyBrushes();
+
+    private void ApplyBrushes()
+    {
+        if (Application.Current?.Resources is not { } res) return;
+        if (res.TryGetValue("RpAccentBrush", out var accent) && accent is Brush a) _ghost.Stroke = a;
+        _ghost.Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x00, 0x6F, 0xFF));
+    }
+}

@@ -297,6 +297,17 @@
             <!-- Lienzo del plano -->
             <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="0">
                 <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!--  P3 · ORC-224: paleta de dispositivos (colapsable). Clic → clic en el plano, o arrastrar al plano.  -->
+                    <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,1,0">
+                        <fp:DevicePalettePanel x:Name="DevicePalette" />
+                    </Border>
+
+                    <Grid Grid.Column="1">
                     <!--  ORC-230B: lienzo infinito (zoom al cursor, pan con mano / botón central / Espacio).  -->
                     <ContentControl
                         x:Name="PlanFocusHost"
@@ -393,6 +404,7 @@
                                 ToolTipService.ToolTip="Cancelar / salir (Esc)" />
                         </StackPanel>
                     </Border>
+                    </Grid>
                 </Grid>
             </Border>
 
@@ -635,6 +647,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Button
                             x:Name="ReassignRoomsButton"
@@ -675,6 +688,21 @@
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <SymbolIcon Symbol="Delete" />
                                 <TextBlock Text="Borrar sala" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="MoveRoomButton"
+                            Grid.Row="2"
+                            Grid.ColumnSpan="2"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="MoveRoomButton_Click"
+                            IsEnabled="False"
+                            ToolTipService.ToolTip="Mueve la sala seleccionada (con sus racks y rosetas) a otra planta (la sala DEFAULT no se puede mover)"
+                            AutomationProperties.Name="Mover sala a otra planta">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE8DE;" />
+                                <TextBlock Text="Mover sala a otra planta…" />
                             </StackPanel>
                         </Button>
                     </Grid>

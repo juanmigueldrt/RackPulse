@@ -3,10 +3,12 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Naming;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Naming;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -31,6 +33,7 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     private readonly ITopologyValidationService _validation;
     private readonly ITraceabilityGraphService _graph;
     private readonly PermissionGate _gate;
+    private readonly INamingSchemeService? _naming;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -38,13 +41,16 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
     /// <param name="graph">Motor de trazabilidad (se invalida tras cada cambio).</param>
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual (arranque de la sesión por defecto).</param>
+    /// <param name="naming">Esquema de nombres configurable (P3 · ORC-224); nulo = prefijos por defecto (<see cref="NamingSchemeDefaults"/>).</param>
     public SqliteInfrastructureCommandService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITopologyValidationService validation,
         ITraceabilityGraphService graph,
         IPermissionService? permissions = null,
-        ICurrentUserService? session = null)
+        ICurrentUserService? session = null,
+        INamingSchemeService? naming = null)
     {
+        _naming = naming;
         _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _validation = validation ?? throw new ArgumentNullException(nameof(validation));
@@ -210,17 +216,10 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 var name = CommandGuard.Clean(command.Name);
                 if (name is null)
                 {
+                    // P3 · ORC-224: nombre automático según el esquema configurable (por defecto «SW-CPD-01»).
                     var kind = template?.Kind ?? command.Kind;
-                    var names = (await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(token).ConfigureAwait(false))
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    var prefix = SqliteRackLayoutEditService.CodePrefix(kind);
-                    var rackCode = rack.Name.Replace("RACK-", string.Empty, StringComparison.Ordinal);
-                    var n = 1;
-                    do
-                    {
-                        name = $"{prefix}-{rackCode}-{n++:00}";
-                    }
-                    while (names.Contains(name));
+                    var names = await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(token).ConfigureAwait(false);
+                    name = await AutoDeviceNaming.NextDeviceNameAsync(_naming, rack.Id, rack.Name, kind, names, token).ConfigureAwait(false);
                 }
                 return new DevicePlan(rack, template, templatePorts, name, TemplateMissing: false);
             }, ct).ConfigureAwait(false);

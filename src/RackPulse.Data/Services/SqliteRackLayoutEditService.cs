@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Naming;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Naming;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Repositories;
 
@@ -24,6 +26,7 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     private readonly ITraceabilityGraphService _graph;
     private readonly PermissionGate _gate;
     private readonly IConnectionRepository? _connections;
+    private readonly INamingSchemeService? _naming;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
@@ -32,9 +35,11 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual.</param>
     /// <param name="connections">Conexiones para pintar el cable de cada puerto (P2 · ORC-218); nulo = sin <see cref="PortDto.Cable"/>.</param>
-    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null, IConnectionRepository? connections = null)
+    /// <param name="naming">Esquema de nombres configurable (P3 · ORC-224); nulo = prefijos por defecto (<see cref="NamingSchemeDefaults"/>).</param>
+    public SqliteRackLayoutEditService(IDbContextFactory<RackPulseDbContext> factory, IRackRepository racks, ITraceabilityGraphService graph, IPermissionService? permissions = null, ICurrentUserService? session = null, IConnectionRepository? connections = null, INamingSchemeService? naming = null)
     {
         _connections = connections;
+        _naming = naming;
         _gate = new PermissionGate(permissions, session);
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _racks = racks ?? throw new ArgumentNullException(nameof(racks));
@@ -90,17 +95,9 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
                 .OrderBy(p => p.SortOrder).ToListAsync(token).ConfigureAwait(false);
             await EnsureFreeAsync(db, rack, positionU, template.HeightU, null, token).ConfigureAwait(false);
 
-            var names = (await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(token).ConfigureAwait(false))
-                .ToHashSet(StringComparer.Ordinal);
-            var prefix = CodePrefix(template.Kind);
-            var rackCode = rack.Name.Replace("RACK-", string.Empty, StringComparison.Ordinal);
-            var n = 1;
-            string name;
-            do
-            {
-                name = $"{prefix}-{rackCode}-{n++:00}";
-            }
-            while (names.Contains(name));
+            // P3 · ORC-224: nombre según el esquema configurable (por defecto, el histórico «SW-CPD-01»).
+            var names = await db.Devices.Where(d => d.RackId == rack.Id).Select(d => d.Name).ToListAsync(token).ConfigureAwait(false);
+            var name = await AutoDeviceNaming.NextDeviceNameAsync(_naming, rack.Id, rack.Name, template.Kind, names, token).ConfigureAwait(false);
 
             var device = new DeviceEntity
             {
@@ -189,15 +186,6 @@ public sealed class SqliteRackLayoutEditService : IRackLayoutEditService
         }
     }
 
-    /// <summary>Prefijo de nombre/código por tipo de equipo.</summary>
-    internal static string CodePrefix(DeviceKind kind) => kind switch
-    {
-        DeviceKind.Switch => "SW",
-        DeviceKind.Router => "RT",
-        DeviceKind.PatchPanel => "PP",
-        DeviceKind.Server => "SRV",
-        DeviceKind.Ups => "UPS",
-        DeviceKind.Firewall => "FW",
-        _ => "ACC",
-    };
+    /// <summary>Prefijo por defecto por tipo de equipo (compatibilidad; los nombres automáticos usan <see cref="INamingSchemeService"/>).</summary>
+    internal static string CodePrefix(DeviceKind kind) => NamingSchemeDefaults.DevicePrefixFor(kind);
 }

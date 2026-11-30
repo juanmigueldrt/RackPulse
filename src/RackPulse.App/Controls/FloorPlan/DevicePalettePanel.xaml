@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    P3 · ORC-224: paleta de dispositivos del editor de plano. Dos modos de colocación compatibles con InfiniteCanvasHost:
+    (1) clic en un elemento de la paleta → clic en el plano; (2) arrastrar el elemento y soltarlo sobre el plano.
+    Colapsable a una franja de 44 px para no robar espacio al lienzo.
+-->
+<UserControl
+    x:Class="RackPulse.App.Controls.FloorPlan.DevicePalettePanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <!-- ===================== Expandida ===================== -->
+        <Grid
+            x:Name="ExpandedRoot"
+            Width="224"
+            Padding="10,10,6,10"
+            RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource RpIconDevices}" Foreground="{ThemeResource RpAccentBrush}" />
+                </Viewbox>
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Text="PALETA DE DISPOSITIVOS" />
+                <Button
+                    x:Name="CollapseButton"
+                    Grid.Column="2"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    AutomationProperties.Name="Contraer la paleta"
+                    Click="CollapseButton_Click"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    ToolTipService.ToolTip="Contraer la paleta">
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE76B;" />
+                </Button>
+            </Grid>
+
+            <TextBox
+                x:Name="SearchBox"
+                Grid.Row="1"
+                AutomationProperties.Name="Filtrar dispositivos de la paleta"
+                PlaceholderText="Buscar (switch, AP, rack…)"
+                TextChanged="SearchBox_TextChanged" />
+
+            <!-- Indicador de modo colocación activo -->
+            <Border
+                x:Name="PlacementBanner"
+                Grid.Row="2"
+                Padding="8,6"
+                Background="{ThemeResource RpElevatedBrush}"
+                BorderBrush="{ThemeResource RpAccentBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RpCornerRadius}"
+                Visibility="Collapsed">
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock
+                        x:Name="PlacementBannerText"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource RpAccentBrush}"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        TextWrapping="WrapWholeWords" />
+                    <Button
+                        x:Name="CancelPlacementButton"
+                        Grid.Column="1"
+                        Padding="8,2"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Cancelar la colocación"
+                        Click="CancelPlacementButton_Click"
+                        Content="Esc"
+                        FontFamily="{StaticResource RpMonoFontFamily}"
+                        Style="{StaticResource RpSubtleButtonStyle}"
+                        ToolTipService.ToolTip="Cancelar la colocación (Esc)" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer
+                Grid.Row="3"
+                Padding="0,0,6,0"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ItemsHost" Spacing="2" />
+            </ScrollViewer>
+
+            <TextBlock
+                x:Name="FooterText"
+                Grid.Row="4"
+                Style="{StaticResource RpCaptionTextStyle}"
+                Text="Clic y luego clic en el plano, o arrastra al plano."
+                TextWrapping="WrapWholeWords" />
+        </Grid>
+
+        <!-- ===================== Contraída ===================== -->
+        <StackPanel
+            x:Name="CollapsedRoot"
+            Width="44"
+            Padding="0,10"
+            HorizontalAlignment="Center"
+            Spacing="8"
+            Visibility="Collapsed">
+            <Button
+                x:Name="ExpandButton"
+                Width="32"
+                Height="32"
+                Padding="0"
+                HorizontalAlignment="Center"
+                AutomationProperties.Name="Mostrar la paleta de dispositivos"
+                Click="ExpandButton_Click"
+                Style="{StaticResource RpSubtleButtonStyle}"
+                ToolTipService.ToolTip="Mostrar la paleta de dispositivos">
+                <Viewbox Width="16" Height="16">
+                    <PathIcon Data="{StaticResource RpIconDevices}" />
+                </Viewbox>
+            </Button>
+            <Ellipse
+                x:Name="CollapsedActiveDot"
+                Width="8"
+                Height="8"
+                HorizontalAlignment="Center"
+                Fill="{ThemeResource RpAccentBrush}"
+                ToolTipService.ToolTip="Colocación activa"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</UserControl>

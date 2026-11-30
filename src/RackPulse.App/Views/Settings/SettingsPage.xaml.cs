@@ -9,6 +9,7 @@ using RackPulse.App.ViewModels.Settings;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using Windows.Storage.Pickers;
 
@@ -30,6 +31,47 @@ public sealed partial class SettingsPage : Page
         InitializeComponent();
         // P1 · ORC-210: el backend exige ManageUsers sobre la organización para guardar la configuración del mapa.
         _gate = new PageGate(this).Add(SaveMapButton, Permission.ManageUsers, () => ResourceScopeTarget.Organization, "cambiar la configuración del mapa");
+
+        // P3 · ORC-224: el esquema de nombres es por organización; se recarga al cambiar la organización activa.
+        _activeOrganization = App.Services.GetService<IActiveOrganizationContext>();
+        Loaded += SettingsPage_Loaded;
+        Unloaded += SettingsPage_Unloaded;
+    }
+
+    private readonly IActiveOrganizationContext? _activeOrganization;
+    private bool _organizationSubscribed;
+
+    private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_activeOrganization is not null && !_organizationSubscribed)
+        {
+            _activeOrganization.Changed += ActiveOrganization_Changed;
+            _organizationSubscribed = true;
+        }
+    }
+
+    private void SettingsPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        if (_activeOrganization is not null && _organizationSubscribed)
+        {
+            _activeOrganization.Changed -= ActiveOrganization_Changed;
+            _organizationSubscribed = false;
+        }
+    }
+
+    private void ActiveOrganization_Changed(object? sender, ActiveOrganizationChangedEventArgs e)
+    {
+        DispatcherQueue?.TryEnqueue(async () =>
+        {
+            try
+            {
+                await NamingSchemePanel.ReloadAsync();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"SettingsPage: error al recargar el esquema de nombres: {ex}");
+            }
+        });
     }
 
     private async void SaveMapButton_Click(object sender, RoutedEventArgs e)

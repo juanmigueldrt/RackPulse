@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:dtos="using:RackPulse.Contracts.Dtos"
+    xmlns:settings="using:RackPulse.App.Controls.Settings"
     Background="{ThemeResource RpCanvasBrush}">
 
     <!-- Configuración: Apariencia y mapa (D28 / L28) · Importar y exportar (D29 / L29). ORC-191. -->
@@ -201,6 +202,11 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                </Border>
+
+                <!-- P3 · ORC-224: esquema de nombres configurable por organización. -->
+                <Border Style="{StaticResource SectionCardStyle}">
+                    <settings:NamingSchemeSettingsPanel x:Name="NamingSchemePanel" />
                 </Border>
             </StackPanel>
         </ScrollViewer>

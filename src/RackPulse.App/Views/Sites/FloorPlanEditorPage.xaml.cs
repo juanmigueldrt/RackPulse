@@ -15,6 +15,7 @@ using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Security;
 using RackPulse.Core.Canvas;
 using RackPulse.Core.Geometry;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 namespace RackPulse.App.Views.Sites;
@@ -34,6 +35,9 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly ScaleCalibrationLayer _calibration = new();
     private readonly RoomVertexEditLayer _roomEdit = new();
     private readonly RoomDrawingLayer _roomDrawing = new();
+    private readonly PalettePlacementLayer _placement = new(); // P3 · ORC-224: «clic en paleta → clic en plano».
+    private bool _syncingPalette;
+    private bool _placing;
     private bool _syncingRoom;
     private bool _roomBusy;
     private CancellationTokenSource? _loadCts;
@@ -55,6 +59,7 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvas.AddLayer(_roomEdit);    // P1 · ORC-212: edición de vértices; inactiva no consume eventos.
         PlanCanvas.AddLayer(_roomDrawing); // P1 · ORC-212: dibujo de salas; inactiva no consume eventos.
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
+        PlanCanvas.AddLayer(_placement);   // P3 · ORC-224: colocación desde la paleta; inactiva no consume eventos.
         _cables.Tool.EditService = ViewModel.EditService;
 
         // ORC-230B: lienzo infinito. Espacio lo gestiona la página (CableRunTool / RoomVertexEditLayer lo usan antes).
@@ -63,6 +68,12 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
         PlanFocusHost.AddHandler(PointerPressedEvent, new PointerEventHandler(PlanFocusHost_PointerPressed), true);
         PlanFocusHost.LostFocus += (_, _) => PlanCanvasHost.IsSpacePanActive = false;
+
+        // P3 · ORC-224: arrastrar desde la paleta y soltar sobre el lienzo infinito (punto → coordenadas de mundo).
+        PlanCanvasHost.AllowDrop = true;
+        PlanCanvasHost.DragOver += PlanCanvasHost_DragOver;
+        PlanCanvasHost.DragLeave += PlanCanvasHost_DragLeave;
+        PlanCanvasHost.Drop += PlanCanvasHost_Drop;
         ApplyTool(ViewModel.Tool);
 
         // P1 · ORC-210 / ORC-207: herramientas y altas gateadas por ámbito (local / planta activos).
@@ -116,6 +127,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _cables.Tool.Cancel();
         _calibration.Stop();
         StopRoomTools();
+        ExitPlacementMode();
         Detach();
     }
 
@@ -147,6 +159,9 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomEdit.SelectionChanged += RoomEdit_SelectionChanged;
         _roomEdit.GeometryEdited += RoomEdit_GeometryEdited;
         _roomEdit.Rejected += RoomTool_Rejected;
+        DevicePalette.SelectedItemChanged += DevicePalette_SelectedItemChanged;
+        _placement.PlacementRequested += Placement_PlacementRequested;
+        _placement.Canceled += Placement_Canceled;
     }
 
     private void Detach()
@@ -175,6 +190,9 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomEdit.SelectionChanged -= RoomEdit_SelectionChanged;
         _roomEdit.GeometryEdited -= RoomEdit_GeometryEdited;
         _roomEdit.Rejected -= RoomTool_Rejected;
+        DevicePalette.SelectedItemChanged -= DevicePalette_SelectedItemChanged;
+        _placement.PlacementRequested -= Placement_PlacementRequested;
+        _placement.Canceled -= Placement_Canceled;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -214,7 +232,22 @@ public sealed partial class FloorPlanEditorPage : Page
                 ApplyTool(FloorPlanEditorTool.Select);
             }
 
-            _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable && !RoomToolActive;
+            _cables.Tool.IsActive = canCable && ViewModel.Tool == FloorPlanEditorTool.Cable && !RoomToolActive && !_placement.IsActive;
+            if (_placement.IsActive)
+            {
+                _racks.IsInteractive = false;
+            }
+
+            // P3 · ORC-224: la paleta coloca racks/equipos (EditRacks) y tomas/equipos finales (EditCabling).
+            var canPlace = ViewModel.CanPlaceDevices && (canCable || canRacks);
+            DevicePalette.DisabledReason = !ViewModel.CanPlaceDevices
+                ? "colocar dispositivos requiere la base de datos."
+                : _gate.DeniedReason(Permission.EditCabling | Permission.EditRacks, "colocar dispositivos en esta planta");
+            DevicePalette.IsPlacementEnabled = canPlace;
+            if (!canPlace)
+            {
+                ExitPlacementMode();
+            }
             _racks.IsEditable = canRacks;
             if (!canRacks && _calibration.IsActive)
             {
@@ -410,6 +443,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
         _cables.Tool.Cancel();
         StopRoomTools();
+        ExitPlacementMode();
         SetHandMode(false);
         _calibration.Start();
         PlanFocusHost.Focus(FocusState.Programmatic);
@@ -556,6 +590,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void EnterRoomToolMode()
     {
+        ExitPlacementMode();
         SetHandMode(false);
         _cables.Tool.IsActive = false;
         _racks.IsInteractive = false;
@@ -914,6 +949,7 @@ public sealed partial class FloorPlanEditorPage : Page
             if (SelectedEditableRoom()?.Id == room?.Id)
             {
                 EditRoomButton.IsEnabled = enabled;
+                MoveRoomButton.IsEnabled = enabled;
             }
         }
         catch (Exception ex)
@@ -964,6 +1000,43 @@ public sealed partial class FloorPlanEditorPage : Page
         {
             System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al editar la sala: {ex}");
             ShowStructure(InfoBarSeverity.Error, "No se pudo editar la sala", ex.Message);
+        }
+    }
+
+    /// <summary>P3-B Integración · ORC-223: «Mover sala a otra planta…» (nunca la DEFAULT); recarga el plano al terminar.</summary>
+    private async void MoveRoomButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RoomList.SelectedItem is RoomListItem { IsDefault: true } && _roomEdit.SelectedRoom is null)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sala protegida", $"{RoomListItem.DefaultDisplayName} es la sala lógica de la planta: no se puede mover.");
+            return;
+        }
+
+        if (SelectedEditableRoom() is not { } room || ViewModel.Plan is not { } plan)
+        {
+            ShowStructure(InfoBarSeverity.Informational, "Sin sala seleccionada", "Selecciona una sala en la lista o con «Vértices» para moverla.");
+            return;
+        }
+
+        if (_roomBusy || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(room.Id), "mover esta sala"))
+        {
+            return;
+        }
+
+        try
+        {
+            if (await SiteStructurePresenter.MoveRoomAsync(this, StructureInfoBar, room) is null)
+            {
+                return;
+            }
+
+            _roomEdit.SelectRoom(null);
+            await ReloadKeepingViewAsync(plan.FloorId);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: error al mover la sala: {ex}");
+            ShowStructure(InfoBarSeverity.Error, "No se pudo mover la sala", ex.Message);
         }
     }
 
@@ -1081,6 +1154,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void ApplyTool(FloorPlanEditorTool tool)
     {
+        ExitPlacementMode();
         if (RoomToolActive)
         {
             StopRoomTools();
@@ -1104,6 +1178,7 @@ public sealed partial class FloorPlanEditorPage : Page
     {
         if (HandToolButton.IsChecked == true)
         {
+            ExitPlacementMode();
             _cables.Tool.Cancel();
             if (_calibration.IsActive)
             {
@@ -1355,6 +1430,177 @@ public sealed partial class FloorPlanEditorPage : Page
         if (rackId is { } id)
         {
             _navigation.NavigateTo(PageKeys.RackEditor, id);
+        }
+    }
+
+    // ===================== P3 · ORC-224: paleta de dispositivos =====================
+
+    /// <summary>Sale del modo colocación (capa y selección de la paleta) sin reentrar en <see cref="ApplyTool"/>.</summary>
+    private void ExitPlacementMode()
+    {
+        if (_placement.Item is null && DevicePalette.SelectedItem is null)
+        {
+            return;
+        }
+
+        _syncingPalette = true;
+        try
+        {
+            _placement.Item = null;
+            DevicePalette.ClearSelection();
+        }
+        finally
+        {
+            _syncingPalette = false;
+        }
+    }
+
+    /// <summary>Modo 1: clic en la paleta → el siguiente clic en el plano coloca el elemento.</summary>
+    private void DevicePalette_SelectedItemChanged(object? sender, DevicePaletteItem? item)
+    {
+        if (_syncingPalette)
+        {
+            return;
+        }
+
+        if (item is null)
+        {
+            _placement.Item = null;
+            ApplyTool(ViewModel.Tool);
+            return;
+        }
+
+        _cables.Tool.Cancel();
+        if (_calibration.IsActive)
+        {
+            _calibration.Cancel();
+        }
+
+        StopRoomTools();
+        SetHandMode(false);
+        _cables.Tool.IsActive = false;
+        _racks.IsInteractive = false;
+        SelectToolButton.IsChecked = false;
+        CableToolButton.IsChecked = false;
+        _placement.Item = item;
+        ViewModel.StatusText = item.Placement == DevicePalettePlacement.RackDevice
+            ? $"Colocando {item.DisplayName}: clic sobre un rack del plano (Esc cancela)"
+            : $"Colocando {item.DisplayName}: clic en el plano (Esc cancela)";
+        PlanFocusHost.Focus(FocusState.Programmatic);
+    }
+
+    private async void Placement_PlacementRequested(object? sender, PalettePlacementRequestedEventArgs e) =>
+        await PlaceAsync(e.Item, e.Position);
+
+    private void Placement_Canceled(object? sender, EventArgs e)
+    {
+        ExitPlacementMode();
+        ApplyTool(ViewModel.Tool);
+    }
+
+    /// <summary>Coloca un elemento en un punto del plano (coordenadas de mundo) a través de los comandos reales.</summary>
+    private async Task PlaceAsync(DevicePaletteItem item, PlanPoint position)
+    {
+        if (_placing || ViewModel.Plan is null)
+        {
+            return;
+        }
+
+        var permission = item.Placement is DevicePalettePlacement.Rack or DevicePalettePlacement.RackDevice
+            ? Permission.EditRacks
+            : Permission.EditCabling;
+        if (!await _gate.EnsureAsync(this, permission, FloorTarget(), "colocar dispositivos en esta planta"))
+        {
+            return;
+        }
+
+        _placing = true;
+        _keepViewOnReload = true;
+        try
+        {
+            var result = await ViewModel.PlacePaletteItemAsync(item, position, _loadCts?.Token ?? CancellationToken.None);
+            if (result.Succeeded)
+            {
+                ShowStructure(InfoBarSeverity.Success, $"{item.DisplayName} colocado", result.Value ?? string.Empty);
+            }
+            else
+            {
+                ShowStructure(InfoBarSeverity.Warning, $"No se pudo colocar {item.DisplayName}", result.ErrorMessage ?? "Error desconocido.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Página abandonada.
+        }
+        finally
+        {
+            _keepViewOnReload = false;
+            _placing = false;
+            if (_placement.IsActive)
+            {
+                // Se sigue en modo colocación para poner varios elementos seguidos (Esc sale).
+                _cables.Tool.IsActive = false;
+                _racks.IsInteractive = false;
+            }
+        }
+    }
+
+    /// <summary>Convierte el punto del arrastre (relativo al host) a coordenadas de mundo del plano.</summary>
+    private PlanPoint DragWorldPoint(DragEventArgs e)
+    {
+        var world = PlanCanvasHost.ScreenToWorld(e.GetPosition(PlanCanvasHost));
+        return new PlanPoint(world.X, world.Y);
+    }
+
+    private static string? DragKey(DragEventArgs e) =>
+        e.DataView.Properties.TryGetValue(DevicePaletteItem.DragPropertyKey, out var value) ? value as string : null;
+
+    /// <summary>Modo 2: arrastre desde la paleta; acepta solo elementos de la paleta y muestra el fantasma.</summary>
+    private void PlanCanvasHost_DragOver(object sender, DragEventArgs e)
+    {
+        var fromPalette = DragKey(e) is not null || e.DataView.Contains(StandardDataFormats.Text);
+        if (!fromPalette || !DevicePalette.IsPlacementEnabled || ViewModel.Plan is null)
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
+        e.AcceptedOperation = DataPackageOperation.Copy;
+        var item = DevicePaletteItem.Find(DragKey(e));
+        e.DragUIOverride.Caption = item is null
+            ? "Colocar aquí"
+            : item.Placement == DevicePalettePlacement.RackDevice ? $"Montar {item.DisplayName} en el rack" : $"Colocar {item.DisplayName}";
+        e.DragUIOverride.IsCaptionVisible = true;
+        _placement.ShowGhost(DragWorldPoint(e));
+    }
+
+    private void PlanCanvasHost_DragLeave(object sender, DragEventArgs e) => _placement.ShowGhost(null);
+
+    private async void PlanCanvasHost_Drop(object sender, DragEventArgs e)
+    {
+        _placement.ShowGhost(null);
+        var position = DragWorldPoint(e);
+        var key = DragKey(e);
+        if (key is null && e.DataView.Contains(StandardDataFormats.Text))
+        {
+            var deferral = e.GetDeferral();
+            try
+            {
+                key = DevicePaletteItem.KeyFromDragText(await e.DataView.GetTextAsync());
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"FloorPlanEditorPage: arrastre no legible: {ex.Message}");
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        }
+
+        if (DevicePaletteItem.Find(key) is { } item && DevicePalette.IsPlacementEnabled)
+        {
+            await PlaceAsync(item, position);
         }
     }
 

@@ -6,8 +6,10 @@ using RackPulse.App.Controls.FloorPlan;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Naming;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Geometry;
+using RackPulse.Core.Naming;
 
 namespace RackPulse.App.ViewModels.Sites;
 
@@ -234,12 +236,30 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
     private bool _isLoading;
     private bool _isRouting;
 
-    public FloorPlanEditorViewModel(ISiteQueryService sites, IFloorPlanEditService edit, ISiteCommandService? siteCommands = null)
+    // P3 · ORC-224: paleta de dispositivos. Las altas pasan por los comandos reales (PermissionGate + ActivityRecorder) y
+    // los nombres por el esquema configurable. Sin comandos (datos simulados) la paleta queda en solo lectura.
+    private readonly IInfrastructureCommandService? _infra;
+    private readonly INamingSchemeService? _naming;
+    private readonly IRackLayoutEditService? _rackLayout;
+
+    public FloorPlanEditorViewModel(
+        ISiteQueryService sites,
+        IFloorPlanEditService edit,
+        ISiteCommandService? siteCommands = null,
+        IInfrastructureCommandService? infra = null,
+        INamingSchemeService? naming = null,
+        IRackLayoutEditService? rackLayout = null)
     {
         _sites = sites;
         _edit = edit;
         _siteCommands = siteCommands;
+        _infra = infra;
+        _naming = naming;
+        _rackLayout = rackLayout;
     }
+
+    /// <summary>Indica si se pueden colocar dispositivos desde la paleta (requiere los comandos de infraestructura).</summary>
+    public bool CanPlaceDevices => _infra is not null;
 
     /// <summary>Reglas activas (enlazable con x:Bind).</summary>
     public string Rules => RulesText;
@@ -639,6 +659,256 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
         return await commands.DeleteRoomAsync(roomId, ct).ConfigureAwait(true);
     }
+
+    // ===================== P3 · ORC-224: paleta de dispositivos =====================
+
+    /// <summary>
+    /// Coloca un elemento de la paleta en un punto del plano (coordenadas de mundo): rack en el plano, toma de red, equipo
+    /// final (toma nueva + equipo conectado) o equipo de rack (montado en el rack que hay bajo el punto). El nombre sale de
+    /// <see cref="INamingSchemeService"/>; permisos y Actividad los aplican los comandos.
+    /// </summary>
+    /// <param name="item">Elemento de la paleta.</param>
+    /// <param name="position">Punto del plano.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado con el mensaje de éxito («Switch SW-CPD-03 montado en RACK-CPD (U40)»).</returns>
+    public async Task<CommandResult<string>> PlacePaletteItemAsync(DevicePaletteItem item, PlanPoint position, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_plan is not { } plan)
+        {
+            return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "No hay ninguna planta cargada.");
+        }
+
+        if (_infra is not { } infra)
+        {
+            return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Colocar dispositivos requiere la base de datos (no está disponible con datos simulados).");
+        }
+
+        if (position.X < 0 || position.Y < 0 || position.X > plan.PlanWidthPx || position.Y > plan.PlanHeightPx)
+        {
+            return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Suelta el elemento dentro del plano de la planta.");
+        }
+
+        try
+        {
+            var room = RoomAt(plan, position);
+            var location = room is null ? plan.FloorName : $"{plan.FloorName} · {room.Name}";
+            CommandResult<string> result;
+            switch (item.Placement)
+            {
+                case DevicePalettePlacement.Rack:
+                {
+                    var name = await SuggestNameAsync(item.NamingCategory, room?.Id, plan.Racks.Select(r => r.RackName), ct).ConfigureAwait(true);
+                    var created = await infra.CreateRackAsync(new CreateRackCommand(name, location, item.HeightU, plan.FloorId, position), ct).ConfigureAwait(true);
+                    if (created.Failed || created.Value is null)
+                    {
+                        return CommandResult<string>.FromFailure(created);
+                    }
+
+                    // La sala del rack se asigna por geometría al colocarlo (PlaceRackAsync usa RoomAssignment).
+                    if (_siteCommands is { } commands)
+                    {
+                        var placed = await commands.PlaceRackAsync(plan.FloorId, new RackPlacementDto(created.Value.Id, created.Value.Name, position, 0), ct).ConfigureAwait(true);
+                        if (placed.Failed)
+                        {
+                            Debug.WriteLine($"FloorPlanEditorViewModel: rack creado sin asignar sala: {placed.ErrorMessage}");
+                        }
+                    }
+
+                    result = CommandResult.Ok($"Rack {created.Value.Name} colocado en {location}");
+                    break;
+                }
+
+                case DevicePalettePlacement.Outlet:
+                {
+                    var outlet = await CreateOutletAtAsync(infra, plan, position, room, location, ct).ConfigureAwait(true);
+                    if (outlet.Failed || outlet.Value is null)
+                    {
+                        return CommandResult<string>.FromFailure(outlet);
+                    }
+
+                    result = CommandResult.Ok($"Toma {outlet.Value.Code} creada en {location}");
+                    break;
+                }
+
+                case DevicePalettePlacement.Endpoint:
+                {
+                    var outlet = await CreateOutletAtAsync(infra, plan, position, room, location, ct).ConfigureAwait(true);
+                    if (outlet.Failed || outlet.Value is null)
+                    {
+                        return CommandResult<string>.FromFailure(outlet);
+                    }
+
+                    var name = await SuggestNameAsync(item.NamingCategory, room?.Id, Array.Empty<string>(), ct).ConfigureAwait(true);
+                    var endpoint = await infra.CreateEndpointAsync(
+                        new EndpointDraft(name, item.EndpointKind ?? EndpointKind.Other, AssignedTo: room?.Name),
+                        outlet.Value.Id,
+                        ct).ConfigureAwait(true);
+                    if (endpoint.Failed)
+                    {
+                        // La toma queda creada: es un punto de red válido aunque el equipo no se haya podido dar de alta.
+                        await ReloadAsync(ct).ConfigureAwait(true);
+                        return CommandResult<string>.Fail(
+                            CommandErrorCode.Unexpected,
+                            $"Toma {outlet.Value.Code} creada, pero no el equipo {item.DisplayName}: {endpoint.ErrorMessage}");
+                    }
+
+                    result = CommandResult.Ok($"{item.DisplayName} {endpoint.Value?.Name ?? name} conectado a la toma {outlet.Value.Code}");
+                    break;
+                }
+
+                case DevicePalettePlacement.RackDevice:
+                    result = await MountOnRackAsync(infra, item, position, ct).ConfigureAwait(true);
+                    break;
+
+                default:
+                    return CommandResult<string>.Fail(CommandErrorCode.InvalidInput, "Elemento de paleta no soportado.");
+            }
+
+            if (result.Succeeded)
+            {
+                await ReloadAsync(ct).ConfigureAwait(true);
+                ErrorText = null;
+                StatusText = result.Value ?? "Elemento colocado";
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.PlacePaletteItemAsync: {ex}");
+            return CommandResult<string>.Fail(CommandErrorCode.Unexpected, $"No se pudo colocar {item.DisplayName}.");
+        }
+    }
+
+    /// <summary>Rack del plano bajo un punto (con margen de 6 px), o nulo.</summary>
+    /// <param name="position">Punto del plano.</param>
+    /// <returns>Rack, o nulo.</returns>
+    public RackPlacementDto? RackAt(PlanPoint position)
+    {
+        if (_plan is null)
+        {
+            return null;
+        }
+
+        const double inflate = 6;
+        return _plan.Racks.LastOrDefault(r =>
+        {
+            var swap = Math.Abs(Math.IEEERemainder(r.RotationDeg, 180)) > 45;
+            var w = swap ? r.DepthPx : r.WidthPx;
+            var h = swap ? r.WidthPx : r.DepthPx;
+            return Math.Abs(position.X - r.Position.X) <= (w / 2) + inflate && Math.Abs(position.Y - r.Position.Y) <= (h / 2) + inflate;
+        });
+    }
+
+    private async Task<CommandResult<string>> MountOnRackAsync(IInfrastructureCommandService infra, DevicePaletteItem item, PlanPoint position, CancellationToken ct)
+    {
+        if (RackAt(position) is not { } rack)
+        {
+            return CommandResult<string>.Fail(
+                CommandErrorCode.InvalidInput,
+                $"Suelta «{item.DisplayName}» sobre un rack del plano (o coloca antes un Rack desde la paleta).");
+        }
+
+        var height = Math.Max(1, item.HeightU);
+        var positionU = await FirstFreeUAsync(rack.RackId, height, ct).ConfigureAwait(true);
+        if (positionU is not { } u)
+        {
+            return CommandResult<string>.Fail(CommandErrorCode.Conflict, $"No quedan {height}U libres contiguas en {rack.RackName}.");
+        }
+
+        // Nombre nulo: el comando lo genera con el esquema de nombres (contador único dentro del rack).
+        var created = await infra.CreateDeviceAsync(
+            new CreateDeviceCommand(rack.RackId, item.DeviceKind ?? DeviceKind.Accessory, u, height),
+            ct).ConfigureAwait(true);
+        if (created.Failed || created.Value is null)
+        {
+            return CommandResult<string>.FromFailure(created);
+        }
+
+        return CommandResult.Ok($"{item.DisplayName} {created.Value.Name} montado en {rack.RackName} (U{u})");
+    }
+
+    /// <summary>Primera posición libre empezando por arriba (U más alta) con <paramref name="heightU"/> unidades contiguas.</summary>
+    private async Task<int?> FirstFreeUAsync(RackId rackId, int heightU, CancellationToken ct)
+    {
+        if (_rackLayout is null)
+        {
+            return 1;
+        }
+
+        var face = await _rackLayout.GetRackFaceAsync(rackId, RackFace.Front, ct).ConfigureAwait(true);
+        if (face is null)
+        {
+            return null;
+        }
+
+        var occupied = new bool[face.HeightU + 2];
+        foreach (var device in face.Devices)
+        {
+            for (var u = Math.Max(1, device.PositionU); u < device.PositionU + device.HeightU && u <= face.HeightU; u++)
+            {
+                occupied[u] = true;
+            }
+        }
+
+        for (var bottom = face.HeightU - heightU + 1; bottom >= 1; bottom--)
+        {
+            var free = true;
+            for (var u = bottom; u < bottom + heightU; u++)
+            {
+                if (occupied[u])
+                {
+                    free = false;
+                    break;
+                }
+            }
+
+            if (free)
+            {
+                return bottom;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<CommandResult<WallOutletDto>> CreateOutletAtAsync(
+        IInfrastructureCommandService infra, FloorPlanDto plan, PlanPoint position, RoomDto? room, string location, CancellationToken ct)
+    {
+        var code = await SuggestNameAsync(NamingCategory.Outlet, room?.Id, plan.Outlets.Select(o => o.Code), ct).ConfigureAwait(true);
+        // Sin RoomId: el comando asigna la sala por geometría (o DEFAULT) a partir de la posición.
+        return await infra.CreateOutletAsync(new OutletDraft(code, location, FloorId: plan.FloorId, PlanPosition: position), ct).ConfigureAwait(true);
+    }
+
+    /// <summary>Nombre sugerido por el esquema; sin servicio, la regla por defecto frente a los nombres conocidos del plano.</summary>
+    private async Task<string> SuggestNameAsync(string category, RoomId? roomId, IEnumerable<string> knownNames, CancellationToken ct)
+    {
+        if (_naming is { } naming && _plan is { } plan)
+        {
+            try
+            {
+                var generated = await naming.GenerateNameAsync(new GenerateDeviceNameRequest(category, FloorId: plan.FloorId, RoomId: roomId), ct).ConfigureAwait(true);
+                if (generated.Succeeded && !string.IsNullOrWhiteSpace(generated.Value))
+                {
+                    return generated.Value;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Debug.WriteLine($"FloorPlanEditorViewModel: esquema de nombres no disponible: {ex.Message}");
+            }
+        }
+
+        return DeviceNameFormatter.NextAvailable(NamingSchemeDefaults.RuleFor(category), NamingContext.Empty, knownNames);
+    }
+
+    private static RoomDto? RoomAt(FloorPlanDto plan, PlanPoint position) =>
+        plan.Rooms.FirstOrDefault(r => !r.IsDefault && r.Outline.Count >= 3 && RoomGeometryHelper.PointInPolygon(r.Outline, position));
 
     private void RebuildRooms(FloorPlanDto plan)
     {
