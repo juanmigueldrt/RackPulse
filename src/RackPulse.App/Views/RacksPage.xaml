@@ -78,6 +78,12 @@
                                 <FontIcon Glyph="&#xEA90;" />
                             </MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
+                        <!-- P2 · ORC-215: imagen PNG de la tarjeta del rack. -->
+                        <MenuFlyoutItem Text="Exportar imagen PNG..." Tag="{x:Bind}" Click="ExportPngMenuItem_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xEB9F;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click">
                             <MenuFlyoutItem.Icon>
@@ -199,6 +205,7 @@
                 HorizontalScrollBarVisibility="Disabled"
                 HorizontalScrollMode="Disabled">
                 <ItemsRepeater
+                    x:Name="RacksRepeater"
                     ItemsSource="{x:Bind ViewModel.Racks}"
                     ItemTemplate="{StaticResource RackCardTemplate}">
                     <ItemsRepeater.Layout>

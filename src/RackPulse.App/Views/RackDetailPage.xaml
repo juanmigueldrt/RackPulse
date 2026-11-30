@@ -153,6 +153,16 @@
                                     <FontIcon Glyph="&#xEDE1;" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
+                            <!-- P2 · ORC-215: imagen PNG del bastidor (marco RackFrameCard). -->
+                            <MenuFlyoutItem
+                                x:Name="ExportPngMenuItem"
+                                Text="Exportar imagen PNG…"
+                                Click="OnExportRackPngClick"
+                                AutomationProperties.Name="Exportar PNG">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xEB9F;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>

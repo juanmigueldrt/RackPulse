@@ -68,6 +68,26 @@ public sealed partial class RacksPage : Page
     private async void OnExportCsvClick(object sender, RoutedEventArgs e)
         => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Racks);
 
+    // P2 · ORC-215: imagen PNG de la tarjeta del rack (solo si está materializada en el ItemsRepeater).
+    private async void ExportPngMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: RackCardItem item } || XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        try
+        {
+            StatusInfoBar.IsOpen = false;
+            var result = await RackPngExportHelper.ExportRackPreviewToPngAsync(RacksRepeater, ViewModel.Racks.IndexOf(item), item.Rack.Name, xamlRoot);
+            RackPngExportHelper.ShowExportFeedback(StatusInfoBar, result);
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo exportar la imagen", ex.Message);
+        }
+    }
+
     private void NewRackButton_Click(object sender, RoutedEventArgs e) => _ = EditRackAsync(null);
 
     private void EditMenuItem_Click(object sender, RoutedEventArgs e)
