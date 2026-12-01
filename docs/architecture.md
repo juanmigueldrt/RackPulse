@@ -1,0 +1,213 @@
+# Código y arquitectura
+
+Estado real del código. Si algo no está verificado en el código, se marca como suposición.
+Producto: [PRODUCT.md](../PRODUCT.md). Diseño visual: [docs/design.md](design.md).
+
+## 1. Stack real
+
+Versiones leídas de los `.csproj`.
+
+| Elemento | Valor | Dónde |
+|---|---|---|
+| Lenguaje | C# 12 (`LangVersion` 12), `Nullable` y `ImplicitUsings` activos | todos los proyectos |
+| TFM librerías y tests | `net8.0` | Contracts, Core, Data, Mock, Tests |
+| TFM app | `net8.0-windows10.0.19041.0` (mínimo 10.0.19041.0) | `RackPulse.App.csproj` |
+| Plataformas app | `x64` y `ARM64` (RID `win-x64` / `win-arm64`) | `RackPulse.App.csproj` |
+| UI | WinUI 3, `Microsoft.WindowsAppSDK` 2.7.0 | App |
+| MVVM | `CommunityToolkit.Mvvm` 8.4.0 | App |
+| DI | `Microsoft.Extensions.DependencyInjection` 8.0.1 (App, Tests); `.Abstractions` 8.0.2 (Mock) | App, Mock, Tests |
+| ORM | `Microsoft.EntityFrameworkCore.Sqlite` 8.0.34 | Data, Tests |
+| Herramientas EF | `Microsoft.EntityFrameworkCore.Design` 8.0.34 (`PrivateAssets=all`) | Data |
+| PDF | `QuestPDF` 2026.9.2 (licencia Community en código) | Data |
+| QR | `QRCoder` 1.9.0 | Data |
+| Tests | `xunit` 2.9.3, `xunit.runner.visualstudio` 2.8.2, `Microsoft.NET.Test.Sdk` 17.12.0 | Tests |
+
+Empaquetado: app sin empaquetar (`WindowsPackageType=None`, sin MSIX) y autocontenida.
+Lleva el runtime de Windows App SDK (`WindowsAppSDKSelfContained=true`) y el de .NET 8 (`SelfContained=true`).
+Motivo (comentario del `.csproj` y ADR-001 §5): la máquina de desarrollo solo tenía el runtime de .NET 10.
+
+## 2. Mapa de código
+
+### Grafo de dependencias (`ProjectReference`)
+
+```
+RackPulse.App ──► Contracts
+      ├─────────► Core ───► Contracts
+      └─────────► Data ───► Contracts, Core
+RackPulse.Mock ─► Contracts
+RackPulse.Tests ► Contracts, Core, Data, Mock
+```
+
+`RackPulse.App` ya no referencia `RackPulse.Mock` (comentario en el `.csproj`, ORC-194).
+`Mock` solo lo usan los tests.
+
+### Proyectos
+
+| Proyecto | Contiene |
+|---|---|
+| `src/RackPulse.Contracts` | Interfaces de servicio, DTOs `record`, IDs fuertes (`Ids.cs`), `Enums.cs`. Sin lógica de datos. |
+| `src/RackPulse.Core` | Lógica pura sin UI ni EF: geometría, trazabilidad, validación, utilidades. |
+| `src/RackPulse.Data` | EF Core + SQLite, entidades, migraciones, repositorios, servicios, semilla, export/import, PDF. |
+| `src/RackPulse.Mock` | Implementaciones en memoria de los contratos (`AddMockData()`). Heredado de la Fase 1. |
+| `src/RackPulse.App` | Aplicación WinUI 3: vistas, ViewModels, controles, diálogos, diagnósticos. |
+| `tests/RackPulse.Tests` | xUnit. SQLite `:memory:` o archivo temporal, más el mock. |
+
+### `RackPulse.Contracts`
+
+| Carpeta | Contenido |
+|---|---|
+| `Services/` | Consultas: `IRackQueryService`, `ISiteQueryService`, `INetworkService`, `IPortTraceTooltipService`, etc. |
+| `Commands/` | Comandos de escritura (`I*CommandService`) y `CommandResult` / `CommandErrorCode`. |
+| `Dtos/` | DTOs por módulo (racks, sitios, red, biblioteca, proyectos, usuarios, ajustes...). |
+| `Security/` | Contratos de sesión y permisos (`ICurrentUserService`, `IPermissionService`). |
+| `Organizations/`, `Users/` | Organización activa; invitaciones. |
+| `Localization/`, `Naming/`, `Hierarchy/` | Idioma; reglas de nombres; mover en la jerarquía. |
+| `Export/`, `Reports/`, `Geocoding/` | JSON, CSV, PDF y geocodificación. |
+| `Search/`, `CommandPalette/`, `Navigation/`, `Validation/`, `Catalogs/`, `Resources/` | Búsqueda global, paleta, enlaces `rackpulse://`, validación, catálogos. |
+
+### `RackPulse.Core`
+
+| Carpeta | Contenido |
+|---|---|
+| `Traceability/` | Grafo en memoria (`GraphIndex`), resolución de cadenas, `GraphPortTraceTooltipService`. |
+| `Validation/` | Reglas de topología (PoE, IP, MAC). |
+| `Geometry/`, `Canvas/` | Matemática de planos, salas y lienzo infinito; deshacer/rehacer de planos. |
+| `Connections/` | Estilo de cables y arrastre de cableado. |
+| `CommandPalette/`, `Navigation/`, `Naming/`, `Export/`, `Maps/`, `Sites/`, `Collections/` | Paleta (Ctrl+K), parser de URI, formato de nombres, CSV, plantillas de mapa, localizador de plano. |
+
+### `RackPulse.Data`
+
+| Carpeta | Contenido |
+|---|---|
+| `Persistence/` | `RackPulseDbContext`, `RackPulseDbPaths`, `RackPulseDatabaseInitializer`, `RackPulseDbContextFactory` (design-time), `P1/P3/UxDataUpgrade`. |
+| `Entities/`, `Configurations/` | Entidades y mapeo EF (`IEntityTypeConfiguration`). |
+| `Migrations/` | Migraciones EF Core y `RackPulseDbContextModelSnapshot`. |
+| `Repositories/` | Repositorios de infraestructura física. |
+| `Services/`, `Commands/` | Consultas (`Sqlite*Service`) y comandos de escritura con permisos (`PermissionGate`). |
+| `Traceability/`, `Validation/` | Fuentes SQLite para el motor de Core. |
+| `Seeding/` | Semilla demo (`RackPulseDbSeeder`, `SeedIds`). |
+| `Export/`, `Reports/` | JSON versionado, CSV; PDF con QuestPDF y QR. |
+| `Security/`, `Users/`, `Organizations/` | Hash de contraseñas, sesión, permisos; invitaciones; organizaciones. |
+| `Hierarchy/`, `Naming/`, `Localization/`, `Geocoding/` | Mover nodos, reglas de nombres, idioma de perfil e informes, Nominatim. |
+| `DependencyInjection/` | `AddSqliteData(...)` y métodos de arranque. |
+
+### `RackPulse.App`
+
+| Carpeta | Contenido |
+|---|---|
+| `Views/` | Páginas por módulo (`ShellPage`, `RackDetailPage`, `Sites/`, `Networks/`...). `Views/Dev/` tiene la galería de tooltips. |
+| `ViewModels/` | ViewModels con CommunityToolkit.Mvvm, una carpeta por módulo. |
+| `Controls/` | Controles propios: `Rack`, `Chassis`, `Ports`, `Tooltip`, `FloorPlan`, `Canvas`, `Map`... |
+| `Dialogs/` | Diálogos de edición, login, invitación, importación JSON. |
+| `Services/` | Servicios de UI: navegación, tema, idioma, deep links, exportación, permisos de UI. |
+| `Themes/` | `UniFiTheme.xaml`, `Icons.xaml`. |
+| `Strings/` | `es-ES/Resources.resw` y `en-US/Resources.resw`. |
+| `Diagnostics/` | `PerfProbe`, `AutoVerifyRunner*`, `PerfReport`, `PerfSweepButton`, `NavigationPerfTracker`. |
+| `Assets/` | Icono y `Map/` (copiados a la salida). |
+
+## 3. Límites y flujo
+
+Flujo típico de una operación:
+
+```
+Vista (XAML + code-behind) → ViewModel → interfaz de Contracts
+   → Sqlite*Service / Sqlite*CommandService (Data) → RackPulseDbContext → SQLite
+                         └→ motores puros de Core (trazabilidad, validación, geometría)
+```
+
+Reglas observadas:
+
+- Las vistas y ViewModels dependen de interfaces de `Contracts`, no de tipos de `Data`.
+  Excepción verificada: `App.xaml.cs` usa `RackPulse.Data.DependencyInjection` y `Persistence` (raíz de composición).
+- `Core` y `Contracts` no dependen de EF ni de WinUI.
+- Los servicios de `Data` son singleton y abren un `DbContext` corto por operación (`IDbContextFactory`).
+- Los comandos devuelven `CommandResult` en vez de lanzar por errores de negocio (convención de P3-0).
+- Cada escritura relevante pasa por `PermissionGate` y se registra con `ActivityRecorder`.
+
+### Composición de servicios (DI)
+
+- Único lugar: `App.ConfigureServices()` en `src/RackPulse.App/App.xaml.cs`.
+- Hoy registra **solo SQLite**: `services.AddSqliteData(PerfDatabasePath)`. No hay `AddMockData()` ni selector mock/SQLite en la app.
+- Con `RACKPULSE_PERF=1` usa un archivo aparte, `rackpulse-perf.db`, para no mezclar datos de medición con los reales.
+- Además registra `NavigationService`, `ThemeService`, `LocalizationService`, ViewModels (transitorios, `ShellViewModel` singleton), `DeepLinkRouter`, `CsvExportUiHelper` y la paleta de comandos (`AddCommandPalette()`).
+- Arranque: el constructor lanza en el pool de hilos migración, semilla, organización activa e idioma. `OnLaunched` espera ese `Task`, crea `MainWindow` y precarga el grafo en segundo plano (`WarmUpRackPulseCachesAsync`).
+
+### Navegación, tema, localización
+
+- Navegación: `NavigationService` mantiene un `Frame` y una tabla `PageKeys` → tipo de página. Se inicializa en `ShellPage`.
+- Enlaces: `rackpulse://{tipo}/{guid}` y `rackpulse://invite?token=...`. `ProtocolRegistration` los registra en HKCU; `DeepLinkRouter` navega.
+- Tema: `ThemeService` alterna `Dark` (por defecto) y `Light` sobre el elemento raíz. Recursos en `Themes/`.
+- Localización: cadenas en `Strings/{es-ES,en-US}/Resources.resw`, enlazadas con `x:Uid` en XAML. `DefaultLanguage` es `es-ES`.
+  Los `.resw` van al PRI y también incrustados en el ensamblado; `LocalizationService` los lee como respaldo si MRT Core no tiene PRI.
+  El idioma sale de `Users.PreferredLanguage` (nulo = `es-ES`). Los informes PDF usan `ReportTextProvider` (Data).
+
+### Diagnósticos (`src/RackPulse.App/Diagnostics/`)
+
+| Pieza | Qué es | Cómo se activa |
+|---|---|---|
+| `PerfProbe` | Sonda de rendimiento con búferes circulares. No-op si está inactiva. | `RACKPULSE_PERF=1` al arrancar. |
+| `PerfReport`, `PerfSweepButton`, `NavigationPerfTracker` | Informe CSV, barrido de hover y medición de navegación. | Con `PerfProbe` activa (suposición para `PerfSweepButton` y `NavigationPerfTracker`: no se leyó su condición exacta). |
+| `AutoVerifyRunner*` | Recorre vistas, mide el rack `RACK-PERF-42U`, guarda capturas PNG, CSV y JSON y cierra la app. | `RACKPULSE_PERF=1` **y** `RACKPULSE_AUTO_VERIFY=1`. En ese modo no se registra el protocolo ni se navega por enlaces. |
+
+Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULSE_WARM_OPENS`, `RACKPULSE_WINDOW_SIZE`, `RACKPULSE_SKIP_TOUR`, `RACKPULSE_SWEEP_LIMIT`. Detalle de la medición: [docs/perf/M2-11-medicion.md](perf/M2-11-medicion.md).
+
+## 4. Datos y migraciones
+
+- `DbContext`: `RackPulseDbContext` (`Data/Persistence/`). Proveedor SQLite, `ForeignKeys=true`, caché privada.
+- Archivo en ejecución: `%LocalAppData%\RackPulse\rackpulse.db` (`RackPulseDbPaths`; la carpeta se crea si falta). En SQLite pueden aparecer `-wal` y `-shm`.
+- Migraciones (en `Data/Migrations/`, ensamblado `RackPulse.Data`):
+
+| Migración | Marca de tiempo |
+|---|---|
+| `InitialCreate` | 20261128161817 |
+| `P1SchemaUpdate` | 20261129194855 |
+| `P3SchemaUpdate` | 20261130072120 |
+| `UxSiteCategory` | 20261130180656 |
+
+- Aplicación al arrancar (`RackPulseDatabaseInitializer.MigrateAndSeedAsync`, vía `PrepareRackPulseDatabaseAsync`):
+  1. `Database.MigrateAsync()`.
+  2. Semilla demo si la base está vacía (`RackPulseDbSeeder`).
+  3. Ajustes de datos idempotentes, en este orden: `P1DataUpgrade` (sala `DEFAULT`, contraseñas demo), `P3DataUpgrade` (organización por defecto, backfill, 14 reglas de nombres), `UxDataUpgrade` (semilla de mapa).
+- Semilla demo: dataset de la Fase 1 en `Data/Seeding/` (sitios, racks, equipos, conexiones, usuarios, proyectos).
+- JSON: `SqliteInfrastructureJsonPortService` exporta e importa la infraestructura con `SchemaVersion` (actual: 1). La importación tiene análisis previo y diálogo de vista previa (`JsonImportPreviewDialog`).
+- CSV y PDF: `SqliteCsvExportService`, `SqliteResourceExportService`, `PdfReportService`.
+- Regla de migraciones: P2-0 y P3-0 dejan `InitialCreate` y `P1SchemaUpdate` intactas y añaden cambios solo de forma incremental. No edites migraciones ya publicadas: crea una nueva.
+  P3-0 dice que "P3 no admite más migraciones"; `UxSiteCategory` es posterior a esa ola (suposición: pertenece a un trabajo de UX fuera de P3).
+- Un test comprueba que snapshot y modelo no difieren (`P2FoundationTests.Schema_ModelMatchesLatestMigration_NoP2MigrationNeeded`, citado en P2-0).
+
+## 5. Seguridad y datos sensibles (descripción, sin evaluar)
+
+- Contraseñas: `LocalPasswordHasher` usa PBKDF2-SHA256, 100 000 iteraciones, formato `PBKDF2-SHA256$iter$sal$hash`.
+- Datos demo: la semilla crea usuarios con contraseñas demo por rol, documentadas en el comentario de `LocalPasswordHasher`. También se aplican a usuarios sin contraseña de bases ya existentes.
+- Sesión local: `SqliteCurrentUserService`. Se abre por defecto con el administrador; hay `LoginDialog` para cambiar.
+- Permisos: `SqlitePermissionService` con ámbito en cascada. `PermissionGate` en comandos y `PageGate` / `PermissionUiHelper` en UI.
+- Invitaciones: `SqliteUserInvitationService`. Token único, caducidad de 7 días, reenviar rota el token, crear revoca la pendiente. Se aceptan con `rackpulse://invite?token=...` (`AcceptInvitationDialog`).
+- Auditoría: `ActivityRecorder` escribe la actividad de cada operación.
+- Red: `NominatimGeocodingService` consulta Nominatim/OSM para geocodificar. Los mosaicos del mapa dependen de la plantilla configurada (validada por `MapTileTemplateValidator`).
+- La base SQLite no está cifrada (no hay configuración de cifrado en el código leído).
+
+## 6. Decisiones
+
+| Fuente | Decide | Estado |
+|---|---|---|
+| [ADR-001](adr/ADR-001-arquitectura-ui-first.md) §5 | App sin empaquetar, autocontenida | Vigente |
+| ADR-001 §4, §6, §8 | Contratos asíncronos e inmutables; versiones; propiedad de archivos | Vigente (versiones: ver sección 1) |
+| ADR-001 §1 y §3 | Tres proyectos y `AddMockData()` como único punto de cambio | **Superado**: ahora hay cinco proyectos y `ConfigureServices()` registra `AddSqliteData()`. El punto único de cambio sigue siendo ese método. |
+| ADR-001 §2 | La UI solo conoce `IRackQueryService` e `IPortTraceTooltipService` | **Superado**: la UI usa decenas de contratos (comandos, ajustes, seguridad...). |
+| ADR-001 "Prohibido en la Fase 1" | Sin SQLite ni EF | **Superado** (Fase 2, ORC-194). |
+| ADR-001 §7 | Estructura de `RackPulse.App` | Parcial: hay más carpetas (`Dialogs/`, `Diagnostics/`, `Strings/`). |
+| [ADR-002](adr/ADR-002-render-y-hover.md) | Render de rack, tooltip único, trazas precalculadas, protocolo de medición | Vigente como diseño de render. Sus apartados de reparto de archivos son históricos. |
+| [P2-0](P2-0-foundation.md) | Auditoría de esquema, contratos y helpers de P2 | Referencia de la ola P2. |
+| [P3-0](P3-0-foundation.md) | `P3SchemaUpdate`, contratos, convenciones de P3 | Referencia de la ola P3. |
+| [M2-11](perf/M2-11-medicion.md) | Mediciones y Plan B del rack | Referencia de rendimiento. |
+
+## 7. Mantenimiento
+
+Actualiza este documento cuando cambie:
+
+- La lista de proyectos, sus `ProjectReference` o versiones de paquetes clave.
+- La composición de servicios en `App.ConfigureServices()` (por ejemplo, volver a admitir mock).
+- Una migración nueva, la ruta del archivo SQLite o el orden de los ajustes de datos al arrancar.
+- Variables de entorno o argumentos de diagnóstico.
+- El modelo de seguridad (hash, sesión, permisos, invitaciones).
+- Una decisión nueva (ADR) o la sustitución de una existente.

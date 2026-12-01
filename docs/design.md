@@ -1,0 +1,176 @@
+# Diseño y accesibilidad
+
+> Estado real a 2026-12-02. **[Hecho]** = comprobado en código o capturas. **[No verificado]** = no se encontró evidencia.
+> Producto: `PRODUCT.md`. Arquitectura: `docs/architecture.md`. Decisión de render: `docs/adr/ADR-002-render-y-hover.md`.
+
+## Dirección
+
+- Minimalismo técnico tipo Ubiquiti UniFi: superficies planas sin acrílico, bordes de 1 px, acento azul único, datos en mono.
+- **Dark por defecto** (`App.xaml` fija `RequestedTheme="Dark"`; `ThemeService.CurrentTheme` arranca en Dark). **Light soportado** y conmutable desde el pie del shell, desde Configuración y desde la paleta de comandos.
+- App de escritorio Windows, pensada para uso con ratón (el hover es el flujo central). No hay evidencia de diseño táctil.
+- Idiomas de la interfaz: es-ES y en-US (`Strings/`).
+
+## Sistema existente
+
+Fuente única de verdad: `src/RackPulse.App/Themes/UniFiTheme.xaml` (245 líneas). No se duplican valores aquí: si difieren, manda el XAML.
+
+### Tokens de color (`Rp*Color`; cada uno tiene su `Rp*Brush`)
+
+| Clave | Dark | Light | Uso |
+|---|---|---|---|
+| `RpCanvasColor` | `#13151A` | `#F4F5F7` | Fondo de página y panel de navegación |
+| `RpSurfaceColor` | `#1C1F26` | `#FFFFFF` | Tarjetas |
+| `RpSurfaceHoverColor` | `#232731` | `#EEF0F4` | Hover de superficie |
+| `RpElevatedColor` | `#252932` | `#FFFFFF` | Superficie elevada (uso no comprobado en detalle) |
+| `RpBorderColor` | `#2E333D` | `#DFE2E8` | Bordes |
+| `RpAccentColor` | `#006FFF` | `#006FFF` | Acento |
+| `RpAccentHoverColor` | `#005FDB` | `#005FDB` | Acento en hover |
+| `RpAccentPressedColor` | `#004FB8` | `#004FB8` | Acento pulsado |
+| `RpOnAccentColor` | `#FFFFFF` | `#FFFFFF` | Texto sobre acento |
+| `RpLinkUpColor` | `#00C853` | `#00A846` | Enlace activo |
+| `RpPoeColor` | `#FFAB00` | `#E09600` | PoE |
+| `RpPortFreeColor` | `#5C6470` | `#A0A7B2` | Puerto libre |
+| `RpLinkDownColor` | `#FF5C5C` | `#D93636` | Enlace caído, avisos |
+| `RpTextPrimaryColor` | `#F2F4F7` | `#13151A` | Texto principal |
+| `RpTextSecondaryColor` | `#9AA2AF` | `#5C6470` | Texto secundario |
+
+- **15 colores** por tema. Además `SystemAccentColor` y 6 variantes, y reasignaciones de `NavigationView*` y `AccentButton*` a estos tokens.
+- **Alto contraste:** el diccionario `HighContrast` redefine solo los pinceles con colores de sistema (`SystemColorWindowColor`, `…HighlightColor`, etc.). No tiene `Color` propios.
+- **[Hecho]** `RpLinkDownBrush` usa `StaticResource` sobre el color; el resto usa `ThemeResource`. En la práctica los diccionarios por tema lo resuelven igual (`M2-11-medicion.md §6`).
+- `design/source/RackPulse.variables.json` es la exportación de variables del diseño. **[No verificado]** que coincida hoy con el XAML (no se comparó).
+
+### Tipografía y métricas
+
+| Token | Valor |
+|---|---|
+| `RpFontFamily` | Segoe UI Variable |
+| `RpMonoFontFamily` | Cascadia Code, Consolas |
+| Estilos de texto | `RpTitleTextStyle` 20 SemiBold · `RpSubtitleTextStyle` 14 SemiBold · `RpBodyTextStyle` 13 · `RpCaptionTextStyle` 11 secundario · `RpMonoTextStyle` 12 |
+| `RpCornerRadius` | 6 |
+| `RpBorderThickness` | 1 |
+| `RpSpacingS / M / L` | 8 / 16 / 24 |
+| `RpPaddingS / M / L` | 8 / 16 / 24 |
+
+### Estilos
+
+| Estilo | Tipo | Notas |
+|---|---|---|
+| `RpCardStyle` | `Border` | Superficie, borde 1 px, radio 6, padding 16 |
+| `RpPrimaryButtonStyle` | `Button` | Base `AccentButtonStyle`; estados por `AccentButton*` |
+| `RpSubtleButtonStyle` | `Button` | Fondo transparente con borde |
+| `RpDialogScrollViewerStyle` | `ScrollViewer` | `Padding="0,0,16,0"` para que la barra no pise los campos (`ORC-230A`) |
+
+### Iconos (`Themes/Icons.xaml`, 81 líneas)
+
+- 21 geometrías `RpIcon*`: rack, switch, patch panel, router, roseta, PC, AP, cámara, impresora, PoE, aviso, dispositivos, pin y 8 tipos de hostelería (TPV, comandero, datáfono, KDS, altavoz, cartelería, VoIP…).
+- **Convención** (`P3-0 §4`): todo `PathIcon` menor de 20 px va dentro de `<Viewbox Width="N" Height="N">`, sin tamaño propio.
+- La navegación y algunos botones usan `FontIcon` con glifos de Segoe Fluent (`ShellPage.xaml`).
+
+### Regla «ningún color fuera del tema»
+
+Se buscaron `#RRGGBB` y `#AARRGGBB` en `.xaml`, `.cs`, `.html` y `.js` de `src/` (sin migraciones).
+
+- **XAML: cumple.** Ningún hex fuera de `UniFiTheme.xaml`. Tampoco hay colores con nombre en atributos XAML.
+- **Excepciones en C# (ninguna en XAML):**
+
+| Ruta | Qué es | Valoración |
+|---|---|---|
+| `Core/Connections/ConnectionVisualHelper.cs` | Paleta de colores de cable por nombre («azul», «rojo»…) y respaldos por estado/tipo, comentados con su token equivalente (`RpLinkDown`, `RpPortFree`, `RpLinkUp`, `RpAccent`…) | `Core` no ve el tema. Los respaldos duplican tokens; el color de cable es dato del usuario |
+| `Data/Reports/PdfReportTheme.cs` | Paleta propia del PDF impreso (claro, 30 hex) con el mismo acento `#006FFF` | Medio distinto (papel). No usa los tokens |
+| `App/Controls/FloorPlan/DevicePalettePanel.xaml.cs` (l. 382, 383, 567) | `Color.FromArgb(…, 0x00, 0x6F, 0xFF)` como respaldo del acento y del fantasma de arrastre | **Excepción real**: debería leer `RpAccentColor` |
+| `App/Controls/Ports/PortVisualFactory.cs` (l. 70) | Solo un comentario con `#1C1F26` | Inocua |
+| `App/Diagnostics/AutoVerifyRunner.cs` (l. 436-437) | Valores esperados `#D93636` / `#FF5C5C` para comprobar el recurso | Inocua (prueba) |
+| `App/Controls/Ports/PortVisualFactory.cs`, `PortAssignmentLayer.cs`, `CompositionPortPalette.cs`, `Services/ThemeService.cs` | `Colors.Gray` como respaldo si falta el recurso | Menor |
+| `App/Services/FloorPlanAssetImporter.cs` (l. 187) | `Colors.White` como fondo al rasterizar un PDF de plano | Menor |
+
+## Componentes propios
+
+Todos en `src/RackPulse.App/Controls/`.
+
+| Componente | Ruta | Qué es |
+|---|---|---|
+| `RackCanvas`, `RackFrame` | `Rack/` | Lienzo del rack: coloca chasis por U (1U = 44 px, frontal de 880 px), gestiona hover, resaltado de pareja y un único tooltip |
+| `ChassisBase` y `SwitchChassis`, `PatchPanelChassis`, `RouterChassis`, `ChassisFactory` | `Chassis/` | Chasis vectoriales 1U/2U. `ChassisBase` hereda de `Canvas`, hospeda la capa de composición y lanza `PortHoverStarted/Ended` y eventos de arrastre |
+| `PortVisualFactory`, `PortVisualState`, `CompositionPortPalette` | `Ports/` | Estados visuales de puerto (Up/Down/Free/Disabled, PoE, hover, pareja) y pinceles compartidos por chasis |
+| `PortTooltipHost`, `PortTraceTooltip`, `TraceHopPresenter`, `TooltipPlacement` | `Tooltip/` | Un solo `Popup` por rack; cuatro filas de salto y banda de aviso reutilizadas |
+| `RackFaceEditorCanvas`, `USlotDropTarget` | `RackEditor/` | Editor frontal/trasero con arrastrar plantillas y cablear puerto a puerto |
+| `InfiniteCanvasHost` y capas | `Canvas/` | Lienzo infinito con pan/zoom y rejilla mundial |
+| `FloorPlanCanvas`, capas de sala, cable, rack y asignación | `FloorPlan/` | Plano de planta por capas; `DevicePalettePanel` |
+| `MapLibreHost` | `Map/` | `WebView2` con MapLibre GL JS; comunicación solo por mensajes web |
+| `DeviceFaceEditorCanvas`, `DeviceTemplateEditorDialog` | `Library/` | Editor de caras de plantillas |
+| `OrganizationSwitcher`, `NamingSchemeSettingsPanel`, `ActivityFilterBar`, `CustomerCardPanel`, `ResourceTable`, diálogos de red/WLAN | `Shell/`, `Settings/`, `Activity/`, `Billing/`, `Resources/`, `Networks/` | Piezas de módulos |
+
+**Render y hover (resumen; el detalle manda en ADR-002):**
+
+- Cada chasis dibuja sus puertos como `SpriteVisual` de `Microsoft.UI.Composition` (Plan B, §7). El árbol de un rack de 42U pasa de unos 10.500 a unos 2.000 elementos XAML.
+- El hover es hit-testing matemático `O(1)` en el `PointerMoved` del chasis. Las trazas se precalculan al abrir el rack: durante el hover no hay `await` ni llamadas a servicios.
+- Un único `Popup` sin padre visual, con apertura a 0 ms y cierre diferido de 80 ms. Copia el tema del lienzo al abrirse.
+- El zoom usa `ScrollViewer` (0,25 a 4), no `Viewbox`. Medición: `docs/perf/M2-11-medicion.md`. Enlace: [ADR-002](adr/ADR-002-render-y-hover.md).
+
+## Interacción
+
+### Teclado y atajos (los que hay en el código)
+
+| Atajo | Dónde | Acción | Evidencia |
+|---|---|---|---|
+| Ctrl+K | Global | Enfoca la búsqueda y selecciona el texto | `MainWindow.xaml` |
+| Ctrl+Shift+P o `>` | Global | Lista de acciones (paleta de comandos) | `MainWindow.xaml.cs`, `Core/CommandPalette/` |
+| Esc | Búsqueda | Cierra el desplegable, luego limpia y devuelve el foco | `SearchEscape_Invoked` |
+| Esc | Detalle de rack, tooltip, editor | Libera el puerto fijado / cancela el cableado | `RackDetailPage.xaml.cs`, `PortTooltipHost.cs`, `RackEditorPage.xaml.cs` |
+| Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | Editor de planos | Deshacer / rehacer (pila transaccional) | `Core/Canvas/EditorShortcutMap.cs`, `PlanUndoRedoStack.cs` |
+| Ctrl+C, Ctrl+V, Ctrl+D | Editor de planos | Copiar, pegar y duplicar salas | ídem |
+| A, Espacio | Editor de planos | Herramienta Seleccionar, Mano (Espacio mantenido) | ídem |
+| R, Supr, Retroceso, Intro, Esc | Editor de planos | Rotar rack, borrar, deshacer vértice, cerrar polígono, cancelar | `FloorPlanEditorPage.Shortcuts.cs`, capas |
+| Alt | Editor de planos | Movimiento libre sin acople | `EditorShortcutMap` |
+
+- **No hay** deshacer/rehacer global: solo el editor de planos lo tiene. El editor de rack y los diálogos CRUD no.
+- `EditorKeyboardGuard` evita que los atajos actúen mientras se escribe en un campo.
+
+### Foco y accesibilidad
+
+| Aspecto | Estado |
+|---|---|
+| `AutomationProperties` | **Parcial.** Aparece en 58 archivos (los mayores: editor de planos, diálogos de dispositivo y sitio, asignación de puertos). El chip de usuario usa nombre fijo en español |
+| Puertos del rack | **No verificado / no implementado.** Son sprites de composición sin elemento por puerto; no hay `AutomationPeer` propio (0 resultados) |
+| Navegación por teclado a un puerto del rack | **No implementada.** El tooltip se abre con el puntero |
+| Alto contraste | **Parcial.** Hay diccionario `HighContrast` de pinceles; `PortVisualFactory` y `PortAssignmentLayer` eligen paleta de contraste. No hay captura ni prueba |
+| Foco visible | **No verificado.** Solo 21 referencias a `IsTabStop`/`FocusVisual`/`TabIndex`; se usa el foco por defecto de WinUI |
+| Contraste de color AA | **No verificado.** No hay medición |
+| Movimiento reducido | **No implementado / no verificado.** Sin referencias a `UISettings`/animaciones del sistema; el rack no anima el resaltado (ADR-002 §4) |
+| Estados no solo por color | **Parcial.** El tooltip lleva texto de estado («Completa», avisos) y el pie de leyenda incluye «Cadena incompleta» con icono |
+| Idioma | es-ES/en-US con `x:Uid`. `BillingPage` no está localizada |
+
+## Disposición y revisión
+
+- **Ventana inicial:** 1360×860 (`MainWindow.xaml.cs`). Barra de título alta con búsqueda integrada. Panel de navegación fijo de 276 px aprox., con pie de tema y usuario.
+- **Tamaños de referencia:** 1440×900 lógicos (AutoVerify por defecto) y 1280×800 (modo compacto con `RACKPULSE_WINDOW_SIZE=1280x800`, `ORC-206`). Las mediciones M2-11 usaron 1440×930 a escala 125 %.
+- **Detalle de rack:** 3 columnas enmarcadas con panel de traza lateral fijo (`ORC-206`); capturas `dark-rack-detail-3col*.png` y `light-rack-detail-3col*.png`.
+- **Estados vacíos:** diseñados para Rosetas y Equipos (`D12`, `D14`). **[No verificado]** que el resto de listados tenga vacío, error y carga uniformes.
+
+### Cómo se revisa visualmente
+
+| Mecanismo | Qué es | Dónde |
+|---|---|---|
+| Capturas reales | 32 PNG (Dark y Light) de las pantallas principales, la mayoría de 1800×1163, desde el `.exe` Release | `docs/perf/screenshots/` |
+| Galería de tooltips | 8 casos del mock («8 de 8 casos cargados») en Dark y Light. Sin entrada de navegación visible | `Views/Dev/TooltipGalleryPage` |
+| AutoVerify | Recorre las páginas, hace comprobaciones y captura. Solo con `RACKPULSE_PERF=1` y `RACKPULSE_AUTO_VERIFY=1`. En ese modo no se registra el protocolo | `Diagnostics/AutoVerifyRunner*.cs`, `docs/perf/M2-11-autoverify.log` |
+| Medición de rendimiento | `PerfProbe`, CSV por tema, informe | `docs/perf/M2-11-medicion.md` |
+
+- **[Hecho]** Las capturas de `docs/perf/screenshots/` son de la revisión M2-11 (2026-11-28). No se regeneraron tras los bloques posteriores (P1–P3, UX, perf): pueden estar desfasadas. En una captura del detalle de rack, el pie muestra «v0.2 · M2».
+- **[No verificado]** No hay pruebas de regresión visual automáticas (comparación de imágenes).
+
+## Fuente de diseño
+
+- `design/RackPulse.figcraft` (archivo de FigCraft, 904 KB): 64 pantallas aprobadas en GATE-00, 32 Dark (`D01`–`D32`) y 32 Light (`L01`–`L32`).
+- `design/previews/`: 69 PNG. Portada y flujos (`00`–`02`), catálogo del `PortTraceTooltip` (`03`), componentes y tokens (`04`) y una captura por pantalla `D*`/`L*`.
+- `design/source/`: scripts Python que generan el archivo (`gen.py`, `screens.py`, `mods.py`, `comp.py`…) y `RackPulse.variables.json`.
+- **Dirección visual de las previsualizaciones:** fondo casi negro, tarjetas gris azulado, acento azul `#006FFF`, verde para enlace activo, ámbar para PoE y rojo para caídas. Se revisó `01-flujo-principal-dark.png`: 11 filas de flujo, de Locales a Pagos.
+- **Relación con el código:** el diseño es la referencia de intención, no la fuente de valores. Los tokens viven en `UniFiTheme.xaml`. El código divergió del diseño en puntos conocidos: Billing y Pagos pasaron de maqueta a datos persistidos; el mapa solo usa teselas raster (`ORC-235`); se añadieron Organizaciones y editor de planos con undo/redo, que no están en las 64 pantallas. **[No verificado]** que el `.figcraft` se haya actualizado después de GATE-00.
+
+## Mantenimiento
+
+- Un cambio visual actualiza primero `UniFiTheme.xaml` (tokens, estilos) y, si cambia una regla, este documento.
+- Un color nuevo exige token en los tres diccionarios (`Default`, `Light`, `HighContrast`). No añadir hex fuera del tema. Resolver las excepciones de la tabla cuando se toque `DevicePalettePanel`.
+- Controles nuevos con muchos elementos repetidos: seguir ADR-002 (sin `UserControl` ni binding por elemento).
+- Regenerar capturas de `docs/perf/screenshots/` y actualizar la sección «Cómo se revisa» al cerrar un bloque.
+- Revisar las filas «no verificado» de accesibilidad cuando se haga una auditoría (por ejemplo con el skill `design:accessibility-review`).

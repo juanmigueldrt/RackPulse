@@ -1,6 +1,6 @@
 # ADR-001: Arquitectura UI-First de tres proyectos
 
-- **Estado:** Aceptado
+- **Estado:** Aceptado; superado en parte desde la Fase 2. Hoy hay cinco proyectos y la app registra solo `AddSqliteData()`. Siguen vigentes los principios (contratos asíncronos e inmutables, un único punto de composición, app sin empaquetar). El estado actual está en [docs/architecture.md](../architecture.md).
 - **Fecha:** 2026-11-28
 - **Issue:** ORC-154
 
