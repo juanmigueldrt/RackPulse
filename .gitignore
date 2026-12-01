@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Grafo de código generado por Graphify (se regenera con: graphify update .)
+graphify-out/

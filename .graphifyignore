@@ -1,0 +1,42 @@
+# Exclusiones del grafo de código (Graphify). Nunca indexar secretos ni contenido generado.
+.git/
+graphify-out/
+.agents/
+.claude/
+.vs/
+.idea/
+
+# Salida de compilación y paquetes de .NET
+bin/
+obj/
+packages/
+TestResults/
+artifacts/
+*.nupkg
+
+# Código generado por EF Core (migraciones y snapshot): mucho volumen, poco valor para navegar
+src/RackPulse.Data/Migrations/
+
+# Datos, bases locales y binarios
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.png
+*.ico
+*.figcraft
+design/
+docs/perf/
+
+# Secretos y credenciales
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+auth.json
+credentials.json
+
+# Registros
+*.log
