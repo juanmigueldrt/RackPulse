@@ -32,7 +32,7 @@
     var state = {
         sites: [],
         settings: null,
-        theme: "Dark",
+        theme: "Light",
         palette: null,
         selectedId: null,
         hoveredId: null,
@@ -169,8 +169,10 @@
 
     var PIN_SVG =
         '<svg viewBox="0 0 30 38" aria-hidden="true">' +
-        '<path class="pin" d="M15 1.5C7.8 1.5 2 7.2 2 14.3 2 23.6 15 36.5 15 36.5S28 23.6 28 14.3C28 7.2 22.2 1.5 15 1.5Z"/>' +
-        '<circle class="dot" cx="15" cy="14.3" r="5"/>' +
+        // Chincheta de línea fina (design/RackPulse-iconos.figcraft): sin círculo central ni anillo en la punta;
+        // dentro de la cabeza, el glifo de rack. La punta inferior es la coordenada del local.
+        '<path class="pin" d="M15 36.4C11.4 30.4 3 21.4 3 13.6A12 12 0 1 1 27 13.6C27 21.4 18.6 30.4 15 36.4Z"/>' +
+        '<path class="glyph" d="M10.5 7.6H19.5V19.6H10.5ZM10.5 11.6H19.5M10.5 15.6H19.5"/>' +
         "</svg>";
 
     function isOperational(site) {
@@ -937,7 +939,7 @@
     } else {
         // Abierto fuera de WebView2 (depuración): datos vacíos, mapa offline si no hay MapLibre.
         window.addEventListener("load", function () {
-            handle({ type: "init", sites: [], settings: null, theme: "Dark" });
+            handle({ type: "init", sites: [], settings: null, theme: "Light" });
         });
     }
 })();

@@ -69,16 +69,20 @@
 
         .rp-marker:hover, .rp-marker.is-selected { transform: scale(1.12); transform-origin: 50% 100%; }
         .rp-marker svg { display: block; width: 100%; height: 100%; }
-        .rp-marker .pin { fill: var(--rp-ok); stroke: var(--rp-canvas); stroke-width: 1.5; }
-        .rp-marker.is-warn .pin { fill: var(--rp-warn); }
-        .rp-marker.is-selected .pin { fill: var(--rp-accent); }
-        .rp-marker .dot { fill: var(--rp-canvas); }
+        /* Chincheta de línea fina: el color de estado va en el trazo; el relleno es el canvas para que se lea sobre el mapa. */
+        .rp-marker { color: var(--rp-ok); }
+        .rp-marker.is-warn { color: var(--rp-warn); }
+        .rp-marker.is-selected { color: var(--rp-accent); }
+        .rp-marker .pin { fill: var(--rp-canvas); stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+        .rp-marker.is-selected .pin { stroke-width: 2; }
+        .rp-marker .glyph { fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linejoin: round; }
         /* UX · ORC-235: modo «ajustar pin» (pin arrastrable con anillo de resalte y cursor de precisión). */
         body.rp-pin-adjusting #map .maplibregl-canvas-container,
         body.rp-pin-adjusting #map .maplibregl-canvas,
         body.rp-pin-adjusting #fallback { cursor: crosshair; }
         .rp-marker.is-adjusting { cursor: move; z-index: 5; transform: scale(1.2); transform-origin: 50% 100%; }
-        .rp-marker.is-adjusting .pin { fill: var(--rp-accent); stroke: var(--rp-on-accent); stroke-width: 2; }
+        .rp-marker.is-adjusting { color: var(--rp-accent); }
+        .rp-marker.is-adjusting .pin { stroke-width: 2; }
         .rp-marker.is-adjusting::after {
             content: ""; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px;
             border-radius: 50%; border: 2px solid var(--rp-accent); box-shadow: 0 0 0 4px var(--rp-canvas);

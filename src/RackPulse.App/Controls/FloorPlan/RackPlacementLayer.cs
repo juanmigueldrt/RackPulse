@@ -605,27 +605,28 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     private void DrawOutlet(OutletPlacementDto outlet, PortBrushPalette palette)
     {
         var highlighted = outlet.OutletId == _highlightedOutletId;
+        // Chincheta de línea fina: el icono va en la cabeza y la punta toca la posición de la roseta.
         const double size = 20;
-        var box = new Rectangle
+        var pinHeight = PinGeometry.HeightFor(size);
+        var headCenterY = outlet.Position.Y - PinGeometry.HeadCenterOffset(size);
+        var box = new Microsoft.UI.Xaml.Shapes.Path
         {
-            Width = size,
-            Height = size,
-            RadiusX = size / 2,
-            RadiusY = size / 2,
+            Data = PinGeometry.Create(size),
             Fill = palette.Elevated,
             Stroke = highlighted ? palette.Accent : palette.TextSecondary,
-            StrokeThickness = highlighted ? 2 : 1,
+            StrokeThickness = highlighted ? 2 : 1.25,
+            StrokeLineJoin = PenLineJoin.Round,
             IsHitTestVisible = false,
         };
         SetLeft(box, outlet.Position.X - (size / 2));
-        SetTop(box, outlet.Position.Y - (size / 2));
+        SetTop(box, outlet.Position.Y - pinHeight);
         Children.Add(box);
 
-        var icon = PlanIcons.Create("RpIconWallOutlet", 12, highlighted ? palette.Accent : palette.TextPrimary);
+        var icon = PlanIcons.Create("RpIconWallOutlet", 11, highlighted ? palette.Accent : palette.TextPrimary);
         if (icon is not null)
         {
-            SetLeft(icon, outlet.Position.X - 6);
-            SetTop(icon, outlet.Position.Y - 6);
+            SetLeft(icon, outlet.Position.X - 5.5);
+            SetTop(icon, headCenterY - 5.5);
             Children.Add(icon);
         }
 
@@ -639,7 +640,7 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         };
         code.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         SetLeft(code, outlet.Position.X - (code.DesiredSize.Width / 2));
-        SetTop(code, outlet.Position.Y + (size / 2) + 2);
+        SetTop(code, outlet.Position.Y + 2);
         Children.Add(code);
     }
 }

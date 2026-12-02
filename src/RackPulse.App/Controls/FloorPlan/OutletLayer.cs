@@ -20,10 +20,19 @@ namespace RackPulse.App.Controls.FloorPlan;
 /// </summary>
 public sealed partial class OutletLayer : FloorPlanLayer
 {
-    /// <summary>Diámetro del marcador.</summary>
-    public const double MarkerSize = 24;
+    /// <summary>Ancho de la chincheta (y diámetro de su cabeza).</summary>
+    public const double MarkerSize = 16;
 
-    private const double HitRadius = 14;
+    /// <summary>Alto de la chincheta: la punta inferior marca la posición de la roseta.</summary>
+    public static readonly double MarkerHeight = PinGeometry.HeightFor(MarkerSize);
+
+    /// <summary>Distancia de la punta al centro de la cabeza.</summary>
+    private static readonly double HeadOffset = PinGeometry.HeadCenterOffset(MarkerSize);
+
+    private const double HitRadius = 10;
+
+    /// <summary>La boca RJ45 está dibujada en una rejilla de 24: se escala al ancho de la chincheta.</summary>
+    private const double JackScale = MarkerSize / 24;
     private const double LabelGap = 2;
 
     private readonly List<OutletVisual> _outlets = new();
@@ -50,11 +59,12 @@ public sealed partial class OutletLayer : FloorPlanLayer
 
         foreach (var outlet in plan.Outlets)
         {
-            var ring = new Ellipse
+            // Chincheta de línea fina: la boca RJ45 va dentro de la cabeza y la punta toca la posición.
+            var ring = new Path
             {
-                Width = MarkerSize,
-                Height = MarkerSize,
-                StrokeThickness = 1.5,
+                Data = PinGeometry.Create(MarkerSize),
+                StrokeThickness = 1.1,
+                StrokeLineJoin = PenLineJoin.Round,
                 IsHitTestVisible = true,
             };
 
@@ -62,15 +72,16 @@ public sealed partial class OutletLayer : FloorPlanLayer
             var jack = new Path
             {
                 Data = BuildJackGeometry(),
-                StrokeThickness = 1.2,
+                StrokeThickness = 1.2 / JackScale,
+                RenderTransform = new ScaleTransform { ScaleX = JackScale, ScaleY = JackScale },
                 IsHitTestVisible = false,
             };
 
-            var marker = new Grid { Width = MarkerSize, Height = MarkerSize, IsHitTestVisible = true };
+            var marker = new Canvas { Width = MarkerSize, Height = MarkerHeight, IsHitTestVisible = true };
             marker.Children.Add(ring);
             marker.Children.Add(jack);
             SetLeft(marker, outlet.Position.X - MarkerSize / 2);
-            SetTop(marker, outlet.Position.Y - MarkerSize / 2);
+            SetTop(marker, outlet.Position.Y - MarkerHeight);
 
             var label = new TextBlock
             {
@@ -94,7 +105,7 @@ public sealed partial class OutletLayer : FloorPlanLayer
         {
             o.Label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             SetLeft(o.Label, o.Outlet.Position.X - o.Label.DesiredSize.Width / 2);
-            SetTop(o.Label, o.Outlet.Position.Y + MarkerSize / 2 + LabelGap);
+            SetTop(o.Label, o.Outlet.Position.Y + LabelGap);
         }
     }
 
@@ -118,8 +129,11 @@ public sealed partial class OutletLayer : FloorPlanLayer
         var bestDistance = HitRadius * HitRadius;
         foreach (var o in _outlets)
         {
+            // Zona sensible: toda la chincheta. Es la distancia al segmento vertical que va de la punta
+            // (la posición) al centro de la cabeza, así que acierta tanto quien apunta a la cabeza como a la punta.
             var dx = o.Outlet.Position.X - p.X;
-            var dy = o.Outlet.Position.Y - p.Y;
+            var along = Math.Clamp(o.Outlet.Position.Y - p.Y, 0, HeadOffset);
+            var dy = o.Outlet.Position.Y - along - p.Y;
             var d = dx * dx + dy * dy;
             if (d <= bestDistance)
             {
@@ -167,7 +181,7 @@ public sealed partial class OutletLayer : FloorPlanLayer
 
             o.Ring.Fill = palette.Elevated;
             o.Ring.Stroke = emphasised ? palette.Accent : state;
-            o.Ring.StrokeThickness = emphasised ? 2 : 1.5;
+            o.Ring.StrokeThickness = emphasised ? 1.8 : 1.1;
             o.Jack.Stroke = state;
             o.Label.Foreground = emphasised ? palette.Accent : palette.TextPrimary;
             o.Label.FontFamily = palette.MonoFont;
@@ -188,5 +202,5 @@ public sealed partial class OutletLayer : FloorPlanLayer
         return geometry;
     }
 
-    private sealed record OutletVisual(OutletPlacementDto Outlet, Ellipse Ring, Path Jack, TextBlock Label);
+    private sealed record OutletVisual(OutletPlacementDto Outlet, Path Ring, Path Jack, TextBlock Label);
 }
