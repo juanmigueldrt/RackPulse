@@ -162,12 +162,23 @@ public sealed partial class SitesMapPage : Page
 
     private void OnSitesChanged(object? sender, IReadOnlyList<SiteDto> sites)
     {
-        MapHost.SetSites(sites);
+        MapHost.SetSites(PinnedSites(sites));
         if (_tooltip?.CurrentSiteId is { } shown && sites.All(s => s.Id != shown))
         {
             _tooltip.CloseNow();
         }
     }
+
+    /// <summary>
+    /// ORC-251: solo los locales con ubicación pintan pin (MapLibre y modo fallback). Excepción: el local cuyo pin se está
+    /// ajustando aparece en el centro por defecto para poder colocarlo.
+    /// </summary>
+    internal IReadOnlyList<SiteDto> PinnedSites(IEnumerable<SiteDto> sites) => sites
+        .Where(s => s.HasLocation || s.Id == ViewModel.AdjustingSiteId)
+        .Select(s => s.HasLocation ? s : s with { Location = ViewModel.PinStart(s) })
+        .ToList();
+
+    private void RefreshMapSites() => MapHost.SetSites(PinnedSites(ViewModel.Sites.Select(c => c.Site)));
 
     private void OnMapSettingsChanged(object? sender, MapSettingsDto settings) => MapHost.SetMapSettings(settings);
 
@@ -350,15 +361,102 @@ public sealed partial class SitesMapPage : Page
         return ViewModel.IsAdjustingPin;
     }
 
+    // ===================== ORC-251: quitar el pin del local del mapa =====================
+
+    /// <summary>El botón «Quitar pin del mapa» se ve con un local seleccionado que tiene ubicación.</summary>
+    public Visibility ShowRemovePinButton(SiteCardItem? selected)
+        => selected is { HasLocation: true } ? Visibility.Visible : Visibility.Collapsed;
+
+    private async void RemovePinItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is { } item)
+        {
+            await RemoveSitePinAsync(item);
+        }
+    }
+
+    private async void RemoveSitePinButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedSite is { } item)
+        {
+            await RemoveSitePinAsync(item);
+        }
+    }
+
+    /// <summary>Cancela un ajuste en curso, comprueba <c>EditRacks</c>, confirma y quita el pin (el local se conserva).</summary>
+    internal async Task<bool> RemoveSitePinAsync(SiteCardItem item)
+    {
+        try
+        {
+            if (ViewModel.IsAdjustingPin)
+            {
+                ViewModel.CancelPinCommand.Execute(null);
+            }
+
+            _tooltip?.CloseNow();
+            if (!item.HasLocation
+                || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "quitar el pin de este local del mapa"))
+            {
+                return false;
+            }
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+                Title = Localized("SitesMap_RemovePinConfirmTitle", "Quitar pin del mapa"),
+                Content = new TextBlock
+                {
+                    Text = string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        Localized("SitesMap_RemovePinConfirmBody", "«{0}» dejará de aparecer en el mapa. El local y sus datos se conservan y podrás volver a ubicarlo con «Ajustar ubicación»."),
+                        item.Name),
+                    TextWrapping = TextWrapping.WrapWholeWords,
+                },
+                PrimaryButtonText = Localized("SitesMap_RemovePinConfirmPrimary", "Quitar pin"),
+                CloseButtonText = Localized("SitesMap_RemovePinConfirmClose", "Cancelar"),
+                DefaultButton = ContentDialogButton.Close,
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
+            };
+            if (await CommandFeedback.ShowSafeAsync(dialog) != ContentDialogResult.Primary)
+            {
+                return false;
+            }
+
+            var ok = await ViewModel.ClearLocationAsync(item.Id); // recarga y SitesChanged → SetSites sin el pin
+            await _gate.RefreshAsync();
+            _ = RefreshAdjustPinButtonAsync();
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"SitesMapPage.RemoveSitePin: {ex}");
+            CommandFeedback.Show(MapInfoBar, InfoBarSeverity.Error, Localized("SitesMap_RemovePinFailed", "No se pudo quitar el pin"), ex.Message);
+            return false;
+        }
+    }
+
     private async void SavePinButton_Click(object sender, RoutedEventArgs e)
         => await ViewModel.SavePinCommand.ExecuteAsync(null);
 
     private void CancelPinButton_Click(object sender, RoutedEventArgs e)
         => ViewModel.CancelPinCommand.Execute(null);
 
-    private void OnPinAdjustStarted(object? sender, SiteId siteId) => MapHost.BeginPinAdjust(siteId);
+    private void OnPinAdjustStarted(object? sender, SiteId siteId)
+    {
+        if (ViewModel.FindSite(siteId) is { HasLocation: false })
+        {
+            RefreshMapSites(); // ORC-251: muestra el pin provisional del local sin ubicación.
+        }
 
-    private void OnPinAdjustEnded(object? sender, bool revert) => MapHost.EndPinAdjust(revert);
+        MapHost.BeginPinAdjust(siteId);
+    }
+
+    private void OnPinAdjustEnded(object? sender, bool revert)
+    {
+        MapHost.EndPinAdjust(revert);
+        RefreshMapSites(); // ORC-251: un local sin ubicación cancelado deja de pintar su pin provisional.
+    }
 
     private void OnPinMoved(object? sender, PinMovedEventArgs e) => ViewModel.ApplyPinPreview(e.SiteId, e.Location);
 

@@ -1591,4 +1591,136 @@
   <data name="FloorPlan_RotatePinFailed" xml:space="preserve">
     <value>The pin could not be rotated</value>
   </data>
+  <data name="FloorPlanEditor_PinSelectionHeader.Text" xml:space="preserve">
+    <value>Selection</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Removes the selected pin from the plan; it stays in the inventory (Del)</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinText.Text" xml:space="preserve">
+    <value>Remove from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Permanently deletes the selected pin from the inventory (cannot be undone)</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete permanently</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinText.Text" xml:space="preserve">
+    <value>Delete permanently…</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RemoveRackFromPlan" xml:space="preserve">
+    <value>Remove rack "{0}" from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RemoveOutletFromPlan" xml:space="preserve">
+    <value>Remove outlet "{0}" from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinRemovedTitle" xml:space="preserve">
+    <value>Pin removed</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinRemoveFailedTitle" xml:space="preserve">
+    <value>Could not remove the pin</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmTitle" xml:space="preserve">
+    <value>Delete permanently</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmBody" xml:space="preserve">
+    <value>"{0}" will be deleted from the inventory and this cannot be undone. To keep it, use "Remove from plan".</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmPrimary" xml:space="preserve">
+    <value>Delete</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmClose" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuRemoveFromPlan" xml:space="preserve">
+    <value>Remove from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuDeletePermanently" xml:space="preserve">
+    <value>Delete permanently…</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindRack" xml:space="preserve">
+    <value>Rack</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindOutlet" xml:space="preserve">
+    <value>Outlet</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindEndpoint" xml:space="preserve">
+    <value>Endpoint</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePin.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Removes the selected outlet from the plan; it stays in the inventory</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePinText.Text" xml:space="preserve">
+    <value>Remove from plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePinFailed" xml:space="preserve">
+    <value>Could not remove the outlet from the plan</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinItem.Text" xml:space="preserve">
+    <value>Remove pin from map</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemoveSitePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove pin from map</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemoveSitePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove pin from map</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmTitle" xml:space="preserve">
+    <value>Remove pin from map</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmBody" xml:space="preserve">
+    <value>"{0}" will no longer appear on the map. The site and its data are kept and you can place it again with "Adjust location".</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmPrimary" xml:space="preserve">
+    <value>Remove pin</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmClose" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinDone" xml:space="preserve">
+    <value>Pin removed from map</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinFailed" xml:space="preserve">
+    <value>Could not remove the pin</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_NoLocationText" xml:space="preserve">
+    <value>No map location</value>
+    <comment>ORC-251</comment>
+  </data>
 </root>

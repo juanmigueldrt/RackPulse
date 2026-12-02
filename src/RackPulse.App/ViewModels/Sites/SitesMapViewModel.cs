@@ -25,7 +25,10 @@ public sealed class SiteCardItem
         OutletsText = site.OutletCount.ToString(CultureInfo.CurrentCulture);
         StatusText = string.IsNullOrWhiteSpace(site.Status) ? "Sin estado" : site.Status;
         IsOperational = Controls.Map.SiteLocationTooltip.IsOperational(site.Status);
-        CoordinatesText = Controls.Map.SiteLocationTooltip.FormatCoordinates(site.Location);
+        HasLocation = site.HasLocation;
+        CoordinatesText = site.HasLocation
+            ? Controls.Map.SiteLocationTooltip.FormatCoordinates(site.Location)
+            : UiText.Get("SitesMap_NoLocationText", "Sin ubicación en el mapa");
         HasFloors = site.FloorCount > 0;
 
         // P2 · ORC-216: notas visibles en la tarjeta y enlace directo rackpulse://site/{guid}.
@@ -67,6 +70,9 @@ public sealed class SiteCardItem
     public bool IsOperational { get; }
     public bool IsPending => !IsOperational;
     public string CoordinatesText { get; }
+
+    /// <summary>ORC-251: <c>false</c> = el local no tiene pin en el mapa.</summary>
+    public bool HasLocation { get; }
     public string FloorsText { get; }
     public string RacksText { get; }
     public string OutletsText { get; }
@@ -377,7 +383,10 @@ public sealed partial class SitesMapViewModel : ObservableObject
         }
 
         SelectedSite = item;
-        FocusRequested?.Invoke(this, item.Id);
+        if (item.HasLocation)
+        {
+            FocusRequested?.Invoke(this, item.Id);
+        }
     }
 
     [RelayCommand]
@@ -425,7 +434,8 @@ public sealed partial class SitesMapViewModel : ObservableObject
         AdjustingSiteId = item.Id;
         AdjustingSiteName = item.Name;
         PinDraft = null;
-        PinPreviewText = FormatPin(item.Site.Location);
+        // ORC-251: un local sin ubicación empieza el ajuste en el centro por defecto del mapa.
+        PinPreviewText = FormatPin(PinStart(item.Site));
         IsAdjustingPin = true;
         FocusRequested?.Invoke(this, item.Id);
         PinAdjustStarted?.Invoke(this, item.Id);
@@ -503,6 +513,45 @@ public sealed partial class SitesMapViewModel : ObservableObject
         {
             IsSavingPin = false;
         }
+    }
+
+    /// <summary>Posición inicial del pin al ajustarlo: la guardada, o el centro por defecto si el local no tiene ubicación (ORC-251).</summary>
+    public GeoPoint PinStart(SiteDto site) =>
+        site.HasLocation ? site.Location : MapSettings?.DefaultCenter ?? site.Location;
+
+    /// <summary>
+    /// ORC-251: quita el pin del local del mapa con <see cref="ISiteCommandService.ClearSiteLocationAsync"/> (el local y sus
+    /// coordenadas se conservan) y recarga la lista. La vista comprueba el permiso y confirma antes de llamar.
+    /// </summary>
+    /// <param name="siteId">Local.</param>
+    /// <returns>Verdadero si se quitó.</returns>
+    public async Task<bool> ClearLocationAsync(SiteId siteId)
+    {
+        if (IsAdjustingPin)
+        {
+            CancelPin();
+        }
+
+        if (_commands is null)
+        {
+            PinFeedback?.Invoke(this, new PinFeedbackEventArgs(false,
+                Text("SitesMap_RemovePinFailed", "No se pudo quitar el pin"),
+                Text("MapPin_Unavailable", "El servicio de locales no está disponible.")));
+            return false;
+        }
+
+        var result = await _commands.ClearSiteLocationAsync(siteId).ConfigureAwait(true);
+        if (result.Failed)
+        {
+            PinFeedback?.Invoke(this, new PinFeedbackEventArgs(false,
+                Text("SitesMap_RemovePinFailed", "No se pudo quitar el pin"), result.ErrorMessage ?? string.Empty));
+            return false;
+        }
+
+        var name = result.Value?.Name ?? string.Empty;
+        await LoadAsync().ConfigureAwait(true);
+        PinFeedback?.Invoke(this, new PinFeedbackEventArgs(true, Text("SitesMap_RemovePinDone", "Pin quitado del mapa"), name));
+        return true;
     }
 
     /// <summary>Cancela el ajuste: el pin vuelve a su posición guardada y no se escribe nada.</summary>

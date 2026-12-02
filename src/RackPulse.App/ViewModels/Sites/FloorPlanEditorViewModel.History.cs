@@ -57,6 +57,12 @@ public sealed partial class FloorPlanEditorViewModel
     /// <summary>Clave de historial: mover rack.</summary>
     public const string HistoryMoveRack = "FloorPlanEditor_History_MoveRack";
 
+    /// <summary>Clave de historial: quitar un rack del plano (ORC-251).</summary>
+    public const string HistoryRemoveRackFromPlan = "FloorPlanEditor_History_RemoveRackFromPlan";
+
+    /// <summary>Clave de historial: quitar una roseta / endpoint del plano (ORC-251).</summary>
+    public const string HistoryRemoveOutletFromPlan = "FloorPlanEditor_History_RemoveOutletFromPlan";
+
     private FloorId? _historyFloorId;
     private bool _historyBusy;
 
@@ -100,6 +106,8 @@ public sealed partial class FloorPlanEditorViewModel
         HistoryResizeRoom => "Redimensionar sala «{0}»",
         HistoryRotateRooms => "Girar {0} sala(s)",
         HistoryMoveRack => "Mover rack «{0}»",
+        HistoryRemoveRackFromPlan => "Quitar rack «{0}» del plano",
+        HistoryRemoveOutletFromPlan => "Quitar roseta «{0}» del plano",
         _ => "{0}",
     };
 

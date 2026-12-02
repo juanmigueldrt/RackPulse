@@ -25,6 +25,9 @@ internal sealed class SiteConfiguration : IEntityTypeConfiguration<SiteEntity>
         b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
         // ORC-236: categoría opcional (nula en los locales existentes); migración UxSiteCategory.
         b.Property(x => x.Category).HasMaxLength(RackPulse.Contracts.Catalogs.SiteCategoryCatalog.MaxLength).IsRequired(false);
+        // ORC-251: pin del mapa opcional; migración SiteLocationOptional (los locales existentes quedan en true).
+        // ValueGeneratedNever: sin él EF omitiría el INSERT de false y la BD aplicaría el valor por defecto (true).
+        b.Property(x => x.HasLocation).HasDefaultValue(true).ValueGeneratedNever();
     }
 }
 

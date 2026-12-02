@@ -154,7 +154,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     private static SiteDto ToSiteDto(SiteEntity s, int floorCount, int rackCount, int outletCount) => new(
         new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
         floorCount, rackCount, outletCount, s.Notes,
-        new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category);
+        new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category, s.HasLocation);
 
     /// <summary>Construye el plano de una planta en el contexto dado (cinco consultas, sin N+1).</summary>
     /// <param name="db">Contexto.</param>

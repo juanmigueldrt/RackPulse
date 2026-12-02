@@ -35,17 +35,48 @@ public sealed partial class SqliteWorkspaceCommandService
                 if (site is null || site.OrganizationId != scope.Id)
                     return CommandResult<SiteDto>.NotFound("El local no existe en la organización activa.", siteId.Value);
 
-                if (Math.Abs(site.Latitude - lat) < SiteLocationEpsilon && Math.Abs(site.Longitude - lon) < SiteLocationEpsilon)
+                if (site.HasLocation && Math.Abs(site.Latitude - lat) < SiteLocationEpsilon && Math.Abs(site.Longitude - lon) < SiteLocationEpsilon)
                     return CommandResult<SiteDto>.Ok(await SiteDtoAsync(db, site, token).ConfigureAwait(false));
 
-                var before = FormatCoordinates(site.Latitude, site.Longitude);
+                var before = site.HasLocation ? FormatCoordinates(site.Latitude, site.Longitude) : "sin ubicación";
                 site.Latitude = lat;
                 site.Longitude = lon;
+                site.HasLocation = true;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
                     $"Ubicación del local movida en el mapa: {before} → {FormatCoordinates(lat, lon)}", site.Name, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult<SiteDto>.Ok(await SiteDtoAsync(db, site, token).ConfigureAwait(false));
             }, ct).ConfigureAwait(false);
+        });
+
+    /// <inheritdoc />
+    public Task<CommandResult<SiteDto>> ClearSiteLocationAsync(SiteId siteId, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            if (await _gate.CheckAsync<SiteDto>(Permission.EditRacks, "quitar el pin de este local del mapa", ct, ResourceScopeTarget.Of(siteId)).ConfigureAwait(false) is { } denied)
+                return denied;
+
+            var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+            var changed = false;
+            var result = await _factory.WriteAsync(async (db, token) =>
+            {
+                var site = await db.Sites.FirstOrDefaultAsync(s => s.Id == siteId.Value, token).ConfigureAwait(false);
+                if (site is null || site.OrganizationId != scope.Id)
+                    return CommandResult<SiteDto>.NotFound("El local no existe en la organización activa.", siteId.Value);
+
+                // Idempotente: sin cambios ni actividad si ya estaba sin ubicación. Latitude/Longitude se conservan.
+                if (site.HasLocation)
+                {
+                    site.HasLocation = false;
+                    await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+                        "Ubicación del local eliminada del mapa", site.Name, ct: token).ConfigureAwait(false);
+                    await db.SaveChangesAsync(token).ConfigureAwait(false);
+                    changed = true;
+                }
+                return CommandResult<SiteDto>.Ok(await SiteDtoAsync(db, site, token).ConfigureAwait(false));
+            }, ct).ConfigureAwait(false);
+            if (result.Succeeded && changed) NotifyDataChanged();
+            return result;
         });
 
     private static string FormatCoordinates(double lat, double lon)

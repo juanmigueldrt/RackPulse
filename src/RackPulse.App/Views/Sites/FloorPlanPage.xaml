@@ -608,6 +608,16 @@
                                 IsEnabled="False"
                                 Style="{StaticResource RpSubtleButtonStyle}"
                                 ToolTipService.ToolTip="Deja que la aplicación gire esta chincheta para que no pise a las vecinas" />
+                            <Button x:Uid="FloorPlan_RemovePin"
+                                x:Name="RemovePinButton"
+                                Click="RemovePinButton_Click"
+                                IsEnabled="False"
+                                Style="{StaticResource RpSubtleButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <SymbolIcon Symbol="Delete" />
+                                    <TextBlock x:Uid="FloorPlan_RemovePinText" Text="Quitar del plano" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                         <ListView
                             x:Name="OutletsList"

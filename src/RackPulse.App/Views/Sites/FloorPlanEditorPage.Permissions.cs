@@ -74,12 +74,16 @@ public sealed partial class FloorPlanEditorPage
     private void ApplyPermissionState(bool canCable, bool canRacks)
     {
         ApplyCablePermission(canCable);
+        _pinCanCable = canCable;
+        _pinCanRacks = canRacks;
+        _backdrop.IsEditable = canCable; // ORC-251: Supr sobre rosetas requiere EditCabling.
         ApplyPalettePermission(canCable, canRacks);
         ApplyRackAndRoomPermissions(canRacks);
         UpdateHistoryUi();
         UpdateRoomSelectionTools();
         UpdateCloneUi();
         UpdateRoomPanel();
+        UpdatePinSelectionUi();
         ShowReadOnlyStatusIfNeeded(canCable, canRacks);
     }
 

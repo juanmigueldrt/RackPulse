@@ -613,6 +613,89 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         }
     }
 
+    /// <summary>ORC-251: retira un rack del plano (el rack sigue existiendo). Permiso y Actividad los aplica el comando.</summary>
+    public Task<bool> RemoveRackFromPlanAsync(RackId rackId, CancellationToken ct = default) =>
+        RunPinCommandAsync(c => c.RemoveRackFromPlanAsync(rackId, ct), "No se pudo quitar el rack del plano.", "Rack quitado del plano");
+
+    /// <summary>ORC-251: retira una roseta / endpoint del plano (sigue existiendo, con sus enlaces y trazabilidad).</summary>
+    public Task<bool> RemoveOutletFromPlanAsync(OutletId outletId, CancellationToken ct = default) =>
+        RunPinCommandAsync(c => c.RemoveOutletFromPlanAsync(outletId, ct), "No se pudo quitar la roseta del plano.", "Roseta quitada del plano");
+
+    /// <summary>ORC-251: elimina definitivamente el rack (no es deshacible: vacía el historial).</summary>
+    public async Task<bool> DeleteRackPermanentlyAsync(RackId rackId, CancellationToken ct = default)
+    {
+        if (_infra is null)
+        {
+            ErrorText = "No se pudo eliminar el rack.";
+            return false;
+        }
+
+        return await RunPermanentDeleteAsync(() => _infra.DeleteRackAsync(rackId, false, ct), "No se pudo eliminar el rack.", "Rack eliminado").ConfigureAwait(true);
+    }
+
+    /// <summary>ORC-251: elimina definitivamente la roseta (no es deshacible: vacía el historial).</summary>
+    public async Task<bool> DeleteOutletPermanentlyAsync(OutletId outletId, CancellationToken ct = default)
+    {
+        if (_infra is null)
+        {
+            ErrorText = "No se pudo eliminar la roseta.";
+            return false;
+        }
+
+        return await RunPermanentDeleteAsync(() => _infra.DeleteOutletAsync(outletId, ct), "No se pudo eliminar la roseta.", "Roseta eliminada").ConfigureAwait(true);
+    }
+
+    private async Task<bool> RunPinCommandAsync(Func<ISiteCommandService, Task<CommandResult>> call, string failure, string success)
+    {
+        if (_siteCommands is not { } commands)
+        {
+            ErrorText = failure;
+            return false;
+        }
+
+        try
+        {
+            var result = await call(commands).ConfigureAwait(true);
+            if (result.Failed)
+            {
+                ErrorText = result.ErrorMessage ?? failure;
+                return false;
+            }
+
+            StatusText = success;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.RunPinCommandAsync: {ex}");
+            ErrorText = failure;
+            return false;
+        }
+    }
+
+    private async Task<bool> RunPermanentDeleteAsync(Func<Task<CommandResult>> call, string failure, string success)
+    {
+        try
+        {
+            var result = await call().ConfigureAwait(true);
+            if (result.Failed)
+            {
+                ErrorText = result.ErrorMessage ?? failure;
+                return false;
+            }
+
+            ClearHistory(); // el borrado definitivo no se rastrea: las entradas previas quedarían obsoletas.
+            StatusText = success;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.RunPermanentDeleteAsync: {ex}");
+            ErrorText = failure;
+            return false;
+        }
+    }
+
     /// <summary>Selecciona en la lista el cable indicado (desde el plano).</summary>
     public void SelectCable(CableRunId? id) =>
         SelectedCable = id is CableRunId runId ? Cables.FirstOrDefault(c => c.Id == runId) : null;

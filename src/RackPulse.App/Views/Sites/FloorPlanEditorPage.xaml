@@ -761,6 +761,44 @@
                         Foreground="{ThemeResource RpPoeBrush}"
                         TextWrapping="WrapWholeWords"
                         Visibility="Collapsed" />
+                    <!--  ORC-251: selección de chincheta (rack o roseta / endpoint): quitar del plano o eliminar.  -->
+                    <StackPanel
+                        x:Name="PinSelectionPanel"
+                        Margin="{StaticResource DsMarginTopS}"
+                        Padding="10"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpBorderBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsCornerRadiusSmall}"
+                        Spacing="{StaticResource DsSpacingTight}"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Uid="FloorPlanEditor_PinSelectionHeader"
+                            Style="{StaticResource RpBodyTextStyle}"
+                            FontWeight="SemiBold"
+                            Text="Selección" />
+                        <TextBlock x:Name="PinSelectionNameText" Style="{StaticResource RpMonoTextStyle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="PinSelectionKindText" Style="{StaticResource RpCaptionTextStyle}" />
+                        <Button
+                            x:Name="RemovePinButton"
+                            x:Uid="FloorPlanEditor_RemovePinButton"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="RemovePinButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <SymbolIcon Symbol="Delete" />
+                                <TextBlock x:Uid="FloorPlanEditor_RemovePinText" Text="Quitar del plano" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="DeletePinButton"
+                            x:Uid="FloorPlanEditor_DeletePinButton"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Click="DeletePinButton_Click">
+                            <TextBlock x:Uid="FloorPlanEditor_DeletePinText" Text="Eliminar definitivamente…" />
+                        </Button>
+                    </StackPanel>
                     <!--  ORC-234: inspector «Girar selección» (1+ salas no DEFAULT seleccionadas en el lienzo o en la lista).  -->
                     <StackPanel
                         x:Name="RotateSelectionPanel"

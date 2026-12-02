@@ -44,6 +44,14 @@ public interface ISiteCommandService
     /// <returns>El local actualizado.</returns>
     Task<CommandResult<SiteDto>> UpdateSiteLocationAsync(SiteId siteId, GeoPoint location, CancellationToken ct = default);
 
+    /// <summary>
+    /// ORC-251: quita el pin del local del mapa (<c>HasLocation=false</c>) sin borrar el local ni sus coordenadas. Idempotente.
+    /// </summary>
+    /// <param name="siteId">Local.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El local actualizado.</returns>
+    Task<CommandResult<SiteDto>> ClearSiteLocationAsync(SiteId siteId, CancellationToken ct = default);
+
     /// <summary>Da de alta una planta.</summary>
     /// <param name="draft">Datos.</param>
     /// <param name="ct">Token de cancelación.</param>

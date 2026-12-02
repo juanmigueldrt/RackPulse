@@ -97,6 +97,8 @@ public sealed record SiteExportDto
     public double Latitude { get; init; }
     /// <summary>Longitud WGS84.</summary>
     public double Longitude { get; init; }
+    /// <summary>ORC-251: pin visible en el mapa. Nulo (paquetes antiguos) = <c>true</c>.</summary>
+    public bool? HasLocation { get; init; }
     /// <summary>Notas.</summary>
     public string? Notes { get; init; }
     /// <summary>Orden.</summary>

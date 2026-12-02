@@ -125,6 +125,12 @@ public sealed partial class FloorPlanEditorPage
 
     private void Racks_SelectedRackChanged(object? sender, RackPlacementDto? rack)
     {
+        if (rack is not null && _backdrop.SelectedOutletId is not null)
+        {
+            _backdrop.SelectedOutletId = null; // selección exclusiva (ORC-251)
+        }
+
+        UpdatePinSelectionUi();
         if (rack is not null && ViewModel.IsSelectTool)
         {
             ViewModel.StatusText = string.Create(

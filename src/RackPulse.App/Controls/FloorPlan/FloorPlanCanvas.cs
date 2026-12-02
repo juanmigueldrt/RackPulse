@@ -153,7 +153,8 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         ApplyTheme();
         _ = LoadPlanImageAsync(plan);
 
-        foreach (var layer in _layers)
+        // ORC-251: copia, una capa puede añadir/quitar capas desde su callback.
+        foreach (var layer in _layers.ToArray())
         {
             SizeLayer(layer);
             layer.OnPlanLoaded(plan);
@@ -246,9 +247,10 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     /// </summary>
     public bool RouteKeyDown(Windows.System.VirtualKey key)
     {
-        for (var i = _layers.Count - 1; i >= 0; i--)
+        var layers = _layers.ToArray();
+        for (var i = layers.Length - 1; i >= 0; i--)
         {
-            if (_layers[i].HandleKeyDown(key))
+            if (layers[i].HandleKeyDown(key))
             {
                 return true;
             }
@@ -373,7 +375,7 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         ApplyTheme();
-        foreach (var layer in _layers)
+        foreach (var layer in _layers.ToArray())
         {
             layer.OnThemeChanged();
         }
@@ -387,9 +389,10 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         }
 
         var p = ToPlan(e.GetCurrentPoint(this).Position);
-        for (var i = _layers.Count - 1; i >= 0; i--)
+        var layers = _layers.ToArray();
+        for (var i = layers.Length - 1; i >= 0; i--)
         {
-            if (handler(_layers[i], p, e))
+            if (handler(layers[i], p, e))
             {
                 e.Handled = true;
                 return;

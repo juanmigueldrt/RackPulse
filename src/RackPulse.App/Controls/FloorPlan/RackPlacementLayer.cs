@@ -75,6 +75,12 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
     /// <summary>Se lanza al soltar un rack movido o al girarlo (el ViewModel llama a <c>MoveRackAsync</c>).</summary>
     public event EventHandler<RackMoveRequestedEventArgs>? RackMoveRequested;
 
+    /// <summary>ORC-251: Supr / Retroceso / botón sobre el rack seleccionado: el llamador lo quita del plano.</summary>
+    public event EventHandler<RackPlacementDto>? RemoveRequested;
+
+    /// <summary>ORC-251: clic derecho sobre un rack (ya seleccionado); <c>Anchor</c> en coordenadas del lienzo.</summary>
+    public event EventHandler<(RackPlacementDto Rack, Point Anchor)>? ContextMenuRequested;
+
     /// <summary>Racks colocados (con la posición local más reciente).</summary>
     public IReadOnlyList<RackPlacementDto> Placements => _placements;
 
@@ -180,6 +186,18 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         }
     }
 
+    /// <summary>ORC-251: pide quitar del plano el rack seleccionado (no hace nada si se está moviendo o no es editable).</summary>
+    public bool RequestRemoveSelected()
+    {
+        if (!IsEditable || _movingRackId is not null || SelectedPlacement is not RackPlacementDto rack)
+        {
+            return false;
+        }
+
+        RemoveRequested?.Invoke(this, rack);
+        return true;
+    }
+
     /// <summary>Pide girar 90° el rack seleccionado.</summary>
     public bool RotateSelected()
     {
@@ -198,7 +216,30 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
     /// <inheritdoc />
     public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e)
     {
-        if (!_isInteractive || !e.GetCurrentPoint(null).Properties.IsLeftButtonPressed)
+        if (!_isInteractive)
+        {
+            return false;
+        }
+
+        var props = e.GetCurrentPoint(null).Properties;
+        if (props.IsRightButtonPressed && _movingRackId is null)
+        {
+            // ORC-251: clic derecho = seleccionar y pedir el menú contextual (sin levantar el rack).
+            if (HitTest(p) is not { } target)
+            {
+                return false;
+            }
+
+            SelectedRackId = target.RackId;
+            if (IsEditable)
+            {
+                ContextMenuRequested?.Invoke(this, (target, e.GetCurrentPoint(this).Position));
+            }
+
+            return true;
+        }
+
+        if (!props.IsLeftButtonPressed)
         {
             return false;
         }
@@ -273,6 +314,11 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         if (key == VirtualKey.R && IsEditable && _selectedRackId is not null)
         {
             return RotateSelected();
+        }
+
+        if (key is VirtualKey.Delete or VirtualKey.Back && IsEditable && _selectedRackId is not null && _movingRackId is null)
+        {
+            return RequestRemoveSelected();
         }
 
         return false;
@@ -446,11 +492,154 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     private PortBrushPalette? _palette;
     private FloorPlanDto? _plan;
     private OutletId? _highlightedOutletId;
+    private OutletId? _selectedOutletId;
+    private readonly Ellipse _selectionRing = new()
+    {
+        StrokeThickness = 2,
+        StrokeDashArray = new DoubleCollection { 3, 2 },
+        IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed,
+    };
 
     public RackPlanBackdropLayer()
     {
         IsHitTestVisible = false;
         Loaded += (_, _) => Render();
+    }
+
+    /// <summary>ORC-251: se lanza al cambiar la roseta / endpoint seleccionado (nulo = ninguno).</summary>
+    public event EventHandler<OutletPlacementDto?>? SelectedOutletChanged;
+
+    /// <summary>ORC-251: Supr / Retroceso / botón sobre la roseta seleccionada: el llamador la quita del plano.</summary>
+    public event EventHandler<OutletPlacementDto>? OutletRemoveRequested;
+
+    /// <summary>ORC-251: clic derecho sobre una roseta; <c>Anchor</c> en coordenadas del lienzo.</summary>
+    public event EventHandler<(OutletPlacementDto Outlet, Point Anchor)>? OutletContextMenuRequested;
+
+    /// <summary>ORC-251: permite quitar rosetas con Supr (según permisos de cableado).</summary>
+    public bool IsEditable { get; set; }
+
+    /// <summary>
+    /// ORC-251: permite seleccionar rosetas / endpoints con clic. Solo con la herramienta Selección: el llamador además
+    /// puede condicionarlo con <see cref="SelectionGate"/> (no con Cable, Mano o herramientas de sala).
+    /// </summary>
+    public bool IsSelectionEnabled { get; set; }
+
+    /// <summary>ORC-251: condición dinámica adicional de <see cref="IsSelectionEnabled"/> (nulo = sin condición).</summary>
+    public Func<bool>? SelectionGate { get; set; }
+
+    private bool SelectionActive => IsSelectionEnabled && (SelectionGate?.Invoke() ?? true);
+
+    /// <summary>Roseta seleccionada, o nula.</summary>
+    public OutletId? SelectedOutletId
+    {
+        get => _selectedOutletId;
+        set
+        {
+            if (_selectedOutletId == value)
+            {
+                return;
+            }
+
+            _selectedOutletId = value;
+            RenderSelection();
+            SelectedOutletChanged?.Invoke(this, SelectedOutlet);
+        }
+    }
+
+    /// <summary>Colocación de la roseta seleccionada, o nula.</summary>
+    public OutletPlacementDto? SelectedOutlet =>
+        _selectedOutletId is OutletId id ? _plan?.Outlets.FirstOrDefault(o => o.OutletId == id) : null;
+
+    /// <summary>ORC-251: pide quitar del plano la roseta seleccionada.</summary>
+    public bool RequestRemoveSelected()
+    {
+        if (!IsEditable || SelectedOutlet is not OutletPlacementDto outlet)
+        {
+            return false;
+        }
+
+        OutletRemoveRequested?.Invoke(this, outlet);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e)
+    {
+        // Solo se consume el clic sobre una chincheta: un clic vacío sigue hasta el marquee de salas.
+        if (!SelectionActive || HitOutlet(p) is not { } hit)
+        {
+            return false;
+        }
+
+        var props = e.GetCurrentPoint(null).Properties;
+        if (!props.IsLeftButtonPressed && !props.IsRightButtonPressed)
+        {
+            return false;
+        }
+
+        SelectedOutletId = hit.OutletId;
+        if (props.IsRightButtonPressed && IsEditable)
+        {
+            OutletContextMenuRequested?.Invoke(this, (hit, e.GetCurrentPoint(this).Position));
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    public override bool HandleKeyDown(VirtualKey key)
+    {
+        if (key is VirtualKey.Delete or VirtualKey.Back && SelectionActive && IsEditable && _selectedOutletId is not null)
+        {
+            return RequestRemoveSelected();
+        }
+
+        return false;
+    }
+
+    private OutletPlacementDto? HitOutlet(PlanPoint p)
+    {
+        if (_plan is null)
+        {
+            return null;
+        }
+
+        for (var i = _plan.Outlets.Count - 1; i >= 0; i--)
+        {
+            var outlet = _plan.Outlets[i];
+            if (DevicePin.Contains(outlet.Position, p, DevicePin.Width / 2, PlanPinLayout.For(_plan, outlet).AngleDeg))
+            {
+                return outlet;
+            }
+        }
+
+        return null;
+    }
+
+    private void RenderSelection()
+    {
+        if (_plan is null || SelectedOutlet is not OutletPlacementDto outlet)
+        {
+            _selectionRing.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var rad = PlanPinLayout.For(_plan, outlet).AngleDeg * Math.PI / 180;
+        var cx = outlet.Position.X + (DevicePin.HeadOffset * Math.Sin(rad));
+        var cy = outlet.Position.Y - (DevicePin.HeadOffset * Math.Cos(rad));
+        var d = DevicePin.Width + 8;
+        _selectionRing.Stroke = Palette.Accent;
+        _selectionRing.Width = d;
+        _selectionRing.Height = d;
+        SetLeft(_selectionRing, cx - (d / 2));
+        SetTop(_selectionRing, cy - (d / 2));
+        if (_selectionRing.Parent is null)
+        {
+            Children.Add(_selectionRing);
+        }
+
+        _selectionRing.Visibility = Visibility.Visible;
     }
 
     /// <summary>Roseta resaltada (p. ej. destino del cable seleccionado), o nula.</summary>
@@ -503,6 +692,12 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     public override void OnPlanLoaded(FloorPlanDto plan)
     {
         _plan = plan;
+        if (_selectedOutletId is OutletId id && !plan.Outlets.Any(o => o.OutletId == id))
+        {
+            _selectedOutletId = null;
+            SelectedOutletChanged?.Invoke(this, null);
+        }
+
         Render();
     }
 
@@ -559,6 +754,8 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         {
             DrawOutlet(outlet, palette);
         }
+
+        RenderSelection();
     }
 
     /// <summary>Contorno y nombre (en mayúsculas, esquina superior izquierda) de una sala.</summary>
@@ -630,6 +827,28 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         SetTop(code, labelBox.Y);
         Children.Add(code);
     }
+}
+
+/// <summary>
+/// ORC-251: puente de entrada de <see cref="RackPlanBackdropLayer"/>. El fondo va debajo de las salas (z) pero la selección de
+/// rosetas debe recibir el puntero antes que el marquee de <see cref="RoomSelectionLayer"/>: esta capa se coloca justo encima
+/// de ella, no pinta nada y solo consume clics sobre una chincheta.
+/// </summary>
+public sealed class OutletPinInputLayer : FloorPlanLayer
+{
+    private readonly RackPlanBackdropLayer _backdrop;
+
+    public OutletPinInputLayer(RackPlanBackdropLayer backdrop)
+    {
+        _backdrop = backdrop ?? throw new ArgumentNullException(nameof(backdrop));
+        IsHitTestVisible = false;
+    }
+
+    /// <inheritdoc />
+    public override bool HandlePointerPressed(PlanPoint p, PointerRoutedEventArgs e) => _backdrop.HandlePointerPressed(p, e);
+
+    /// <inheritdoc />
+    public override bool HandleKeyDown(VirtualKey key) => _backdrop.HandleKeyDown(key);
 }
 
 /// <summary>Iconos de <c>Themes/Icons.xaml</c> (cadenas de geometría 20×20) convertidos a <see cref="Microsoft.UI.Xaml.Shapes.Path"/>.</summary>

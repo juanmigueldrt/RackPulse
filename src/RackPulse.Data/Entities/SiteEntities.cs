@@ -28,6 +28,11 @@ public class SiteEntity
     /// <summary>Longitud WGS84.</summary>
     public double Longitude { get; set; }
 
+    /// <summary>
+    /// ORC-251: <c>false</c> = el local no tiene pin en el mapa (Latitude/Longitude se conservan para restaurarlo con «Ajustar pin»).
+    /// </summary>
+    public bool HasLocation { get; set; } = true;
+
     /// <summary>Notas, o nulo.</summary>
     public string? Notes { get; set; }
 

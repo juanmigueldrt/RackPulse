@@ -92,6 +92,11 @@ public sealed partial class FloorPlanEditorPage
             return false;
         }
 
+        if (key is VirtualKey.Delete or VirtualKey.Back)
+        {
+            return PlanCanvas.RouteKeyDown(key); // ORC-251: Supr sobre la chincheta seleccionada (misma ruta que el teclado real)
+        }
+
         var shortcut = EditorShortcutMap.Resolve((int)key, ctrl, shift, alt: false);
         if (shortcut == EditorShortcut.HandTool)
         {

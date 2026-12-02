@@ -713,7 +713,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
         var outlets = floors.Count == 0 ? 0 : await db.Outlets.CountAsync(o => floors.Contains(o.FloorId), ct).ConfigureAwait(false);
         return new SiteDto(new SiteId(site.Id), site.Name, site.Address, site.City, site.Status,
             new GeoPoint(site.Latitude, site.Longitude), floors.Count, racks, outlets, site.Notes,
-            new OrganizationId(site.OrganizationId), ResponsiblePersonResolver.Normalize(site.ResponsiblePerson), site.Category);
+            new OrganizationId(site.OrganizationId), ResponsiblePersonResolver.Normalize(site.ResponsiblePerson), site.Category, site.HasLocation);
     }
 
     private static FloorDto ToDto(FloorEntity f) => SqliteSiteQueryService.ToDto(f);

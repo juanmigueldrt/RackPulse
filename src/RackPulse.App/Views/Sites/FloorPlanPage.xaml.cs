@@ -198,6 +198,45 @@ public sealed partial class FloorPlanPage : Page
         _selectedOutletId = outletId;
         RotatePinButton.IsEnabled = outletId is not null;
         AutoPinButton.IsEnabled = outletId is not null;
+        RemovePinButton.IsEnabled = outletId is not null;
+    }
+
+    /// <summary>ORC-251: quita del plano la roseta seleccionada (EditCabling), limpia la selección y recarga la planta.</summary>
+    private async void RemovePinButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (_pinRotationBusy
+                || _selectedOutletId is not { } outletId
+                || PlanCanvas.CurrentPlan is not { } plan
+                || App.Services.GetService<RackPulse.Contracts.Commands.ISiteCommandService>() is not { } commands
+                || !await _gate.EnsureAsync(this, Permission.EditCabling, ResourceScopeTarget.Of(plan.FloorId), "quitar esta roseta del plano"))
+            {
+                return;
+            }
+
+            _pinRotationBusy = true;
+            SetSelectedOutlet(null);
+            var result = await commands.RemoveOutletFromPlanAsync(outletId);
+            if (!result.Succeeded)
+            {
+                PdfInfoBar.ActionButton = null;
+                Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, UiText.Get("FloorPlan_RemovePinFailed", "No se pudo quitar la roseta del plano"), result.ErrorMessage ?? string.Empty);
+                return;
+            }
+
+            await ViewModel.LoadAsync(plan.FloorId);
+        }
+        catch (Exception ex)
+        {
+            RackPulse.App.Diagnostics.ErrorLog.Write("FloorPlanPage.RemovePin", ex);
+            PdfInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, UiText.Get("FloorPlan_RemovePinFailed", "No se pudo quitar la roseta del plano"), ex.Message);
+        }
+        finally
+        {
+            _pinRotationBusy = false;
+        }
     }
 
     private static string PinRotationFailedTitle()

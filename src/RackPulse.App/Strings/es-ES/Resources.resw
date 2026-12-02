@@ -1591,4 +1591,136 @@
   <data name="FloorPlan_RotatePinFailed" xml:space="preserve">
     <value>No se pudo girar la chincheta</value>
   </data>
+  <data name="FloorPlanEditor_PinSelectionHeader.Text" xml:space="preserve">
+    <value>Selección</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Quita la chincheta seleccionada del plano; sigue en el inventario (Supr)</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Quitar del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePinText.Text" xml:space="preserve">
+    <value>Quitar del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Elimina definitivamente la chincheta seleccionada del inventario (no se puede deshacer)</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinText.Text" xml:space="preserve">
+    <value>Eliminar definitivamente…</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RemoveRackFromPlan" xml:space="preserve">
+    <value>Quitar rack «{0}» del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RemoveOutletFromPlan" xml:space="preserve">
+    <value>Quitar roseta «{0}» del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinRemovedTitle" xml:space="preserve">
+    <value>Chincheta retirada</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinRemoveFailedTitle" xml:space="preserve">
+    <value>No se pudo quitar la chincheta</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmTitle" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmBody" xml:space="preserve">
+    <value>«{0}» se eliminará del inventario y no se podrá deshacer. Para conservarlo, usa «Quitar del plano».</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmPrimary" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_DeletePinConfirmClose" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuRemoveFromPlan" xml:space="preserve">
+    <value>Quitar del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuDeletePermanently" xml:space="preserve">
+    <value>Eliminar definitivamente…</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindRack" xml:space="preserve">
+    <value>Rack</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindOutlet" xml:space="preserve">
+    <value>Roseta</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlanEditor_PinKindEndpoint" xml:space="preserve">
+    <value>Equipo final</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePin.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Quita del plano la roseta seleccionada; sigue en el inventario</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePinText.Text" xml:space="preserve">
+    <value>Quitar del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="FloorPlan_RemovePinFailed" xml:space="preserve">
+    <value>No se pudo quitar la roseta del plano</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinItem.Text" xml:space="preserve">
+    <value>Quitar pin del mapa</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemoveSitePinButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Quitar pin del mapa</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemoveSitePinButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Quitar pin del mapa</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmTitle" xml:space="preserve">
+    <value>Quitar pin del mapa</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmBody" xml:space="preserve">
+    <value>«{0}» dejará de aparecer en el mapa. El local y sus datos se conservan y podrás volver a ubicarlo con «Ajustar ubicación».</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmPrimary" xml:space="preserve">
+    <value>Quitar pin</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinConfirmClose" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinDone" xml:space="preserve">
+    <value>Pin quitado del mapa</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_RemovePinFailed" xml:space="preserve">
+    <value>No se pudo quitar el pin</value>
+    <comment>ORC-251</comment>
+  </data>
+  <data name="SitesMap_NoLocationText" xml:space="preserve">
+    <value>Sin ubicación en el mapa</value>
+    <comment>ORC-251</comment>
+  </data>
 </root>

@@ -77,6 +77,9 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomResize = new RoomResizeLayer(_roomSelectionModel);
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_roomSelection); // ORC-234: resaltado + marquee de salas, bajo cables y racks.
+        PlanCanvas.AddLayer(new OutletPinInputLayer(_backdrop)); // ORC-251: selección de rosetas antes que el marquee (solo clic sobre chincheta).
+        _backdrop.IsSelectionEnabled = true;
+        _backdrop.SelectionGate = () => _racks.IsInteractive;
         PlanCanvas.AddLayer(_cables);
         PlanCanvas.AddLayer(_racks);
         PlanCanvas.AddLayer(_roomResize);    // ORC-237: asas de redimensionado, por DEBAJO del asa de giro (el giro gana).
@@ -144,6 +147,12 @@ public sealed partial class FloorPlanEditorPage : Page
 
     /// <summary>ORC-234 · Capa de selección de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
     internal RoomSelectionLayer RoomSelection => _roomSelection;
+
+    /// <summary>ORC-251 · Capa de racks (AutoVerify).</summary>
+    internal RackPlacementLayer RackLayer => _racks;
+
+    /// <summary>ORC-251 · Capa de fondo con la selección de rosetas (AutoVerify).</summary>
+    internal RackPlanBackdropLayer BackdropLayer => _backdrop;
 
     /// <summary>ORC-234 · Capa de giro de salas (expuesta para <c>AutoVerifyRunner</c>).</summary>
     internal RoomRotationLayer RoomRotation => _roomRotation;
@@ -218,6 +227,11 @@ public sealed partial class FloorPlanEditorPage : Page
         _cables.DeleteRequested += Cables_DeleteRequested;
         _racks.RackMoveRequested += Racks_RackMoveRequested;
         _racks.SelectedRackChanged += Racks_SelectedRackChanged;
+        _racks.RemoveRequested += Racks_RemoveRequested;
+        _racks.ContextMenuRequested += Racks_ContextMenuRequested;
+        _backdrop.SelectedOutletChanged += Backdrop_SelectedOutletChanged;
+        _backdrop.OutletRemoveRequested += Backdrop_OutletRemoveRequested;
+        _backdrop.OutletContextMenuRequested += Backdrop_OutletContextMenuRequested;
         _calibration.PhaseChanged += Calibration_PhaseChanged;
         _calibration.Measured += Calibration_Measured;
         _calibration.TooClose += Calibration_TooClose;
@@ -256,6 +270,11 @@ public sealed partial class FloorPlanEditorPage : Page
         _cables.DeleteRequested -= Cables_DeleteRequested;
         _racks.RackMoveRequested -= Racks_RackMoveRequested;
         _racks.SelectedRackChanged -= Racks_SelectedRackChanged;
+        _racks.RemoveRequested -= Racks_RemoveRequested;
+        _racks.ContextMenuRequested -= Racks_ContextMenuRequested;
+        _backdrop.SelectedOutletChanged -= Backdrop_SelectedOutletChanged;
+        _backdrop.OutletRemoveRequested -= Backdrop_OutletRemoveRequested;
+        _backdrop.OutletContextMenuRequested -= Backdrop_OutletContextMenuRequested;
         _calibration.PhaseChanged -= Calibration_PhaseChanged;
         _calibration.Measured -= Calibration_Measured;
         _calibration.TooClose -= Calibration_TooClose;

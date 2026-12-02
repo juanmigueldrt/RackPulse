@@ -524,6 +524,8 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc237ChecksAsync((object?)cpd?.Id);
         // UX · ORC-238: atajos (A / Espacio / supresión en campos) y Deshacer/Rehacer (deja la BD demo intacta).
         await RunOrc238ChecksAsync((object?)cpd?.Id);
+        // ORC-251: quitar chinchetas del plano (Supr + Deshacer) y quitar pin de locales del mapa.
+        await RunOrc251ChecksAsync((object?)cpd?.Id);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);

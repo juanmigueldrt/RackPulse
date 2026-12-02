@@ -67,6 +67,12 @@
                     <FontIcon Glyph="&#xE707;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
+            <!--  ORC-251: quitar el pin del local del mapa sin borrar el local (EditRacks sobre el local).  -->
+            <MenuFlyoutItem x:Uid="SitesMap_RemovePinItem" x:Name="RemovePinItem" Click="RemovePinItem_Click" Tag="remove-pin" Text="Quitar pin del mapa">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE707;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <!--  P3 · ORC-223: mover a otro padre (EditRacks sobre el local; el local además ManageUsers).  -->
             <MenuFlyoutSeparator />
             <MenuFlyoutItem x:Uid="SitesMap_MoveSiteToAnother" Click="MoveSiteItem_Click" Tag="move-site" Text="Mover local a otra organización…">
@@ -472,6 +478,17 @@
                         ToolTipService.ToolTip="Ajustar ubicación del local seleccionado"
                         Visibility="{x:Bind ShowAdjustPinButton(ViewModel.HasSelectedSite, ViewModel.IsAdjustingPin), Mode=OneWay}">
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE707;" />
+                    </Button>
+                    <!--  ORC-251: quitar el pin del local seleccionado del mapa (EditRacks sobre el local).  -->
+                    <Button
+                        x:Name="RemoveSitePinButton"
+                        x:Uid="SitesMap_RemoveSitePinButton"
+                        AutomationProperties.Name="Quitar pin del mapa"
+                        Click="RemoveSitePinButton_Click"
+                        Style="{StaticResource MapFloatingButtonStyle}"
+                        ToolTipService.ToolTip="Quitar pin del mapa"
+                        Visibility="{x:Bind ShowRemovePinButton(ViewModel.SelectedSite), Mode=OneWay}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE711;" />
                     </Button>
                 </StackPanel>
             </Border>

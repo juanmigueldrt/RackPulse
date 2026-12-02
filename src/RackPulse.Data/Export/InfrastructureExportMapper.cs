@@ -13,6 +13,7 @@ internal static class InfrastructureExportMapper
         Id = e.Id, Name = e.Name, Address = e.Address, City = e.City, Status = e.Status,
         Latitude = e.Latitude, Longitude = e.Longitude, Notes = e.Notes, SortOrder = e.SortOrder,
         Category = e.Category, // ORC-236
+        HasLocation = e.HasLocation, // ORC-251
     };
 
     public static FloorExportDto ToDto(FloorEntity e) => new()
@@ -114,6 +115,7 @@ internal static class InfrastructureExportMapper
         Status = d.Status ?? string.Empty, Latitude = d.Latitude, Longitude = d.Longitude, Notes = d.Notes, SortOrder = d.SortOrder,
         // ORC-236: paquetes antiguos sin «category» → nula; valores conocidos se normalizan a la clave canónica.
         Category = RackPulse.Contracts.Catalogs.SiteCategoryCatalog.Normalize(d.Category),
+        HasLocation = d.HasLocation ?? true, // ORC-251: paquetes antiguos sin el campo
     };
 
     public static FloorEntity ToEntity(FloorExportDto d) => new()
