@@ -11,9 +11,33 @@
 - App de escritorio Windows, pensada para uso con ratón (el hover es el flujo central). No hay evidencia de diseño táctil.
 - Idiomas de la interfaz: es-ES y en-US (`Strings/`).
 
-## Sistema existente
+## Design System Fluent 2 (en transición, ORC-243 a ORC-250)
 
-Fuente única de verdad: `src/RackPulse.App/Themes/UniFiTheme.xaml` (245 líneas). No se duplican valores aquí: si difieren, manda el XAML.
+El diseño migra del estilo UniFi al kit «Windows UI kit» (Fluent 2, v3.1). La dirección de arriba describe el estado **anterior** a ORC-247; las decisiones del dueño son:
+
+1. **Opción C, reemplazo directo.** `Colors.xaml`, `Typography.xaml`, `Metrics.xaml` y `Controls.xaml` sustituirán a `UniFiTheme.xaml` en bloque, sin capa puente permanente.
+2. **Acento = acento del sistema Windows.** Prohibido sobrescribir `SystemAccentColor*` y `AccentButton*` con valores fijos.
+3. **Superficies translúcidas Fluent 2 y Mica** (Card Background, Layer, Smoke, Solid Background, Mica, Acrylic). Mica y su respaldo en Win10 se aplican en ORC-248.
+4. **Colores de dominio de red conservados:** `RpLinkUp`, `RpLinkDown`, `RpPoe` y `RpPortFree` (y sus pinceles) no cambian en ningún tema.
+5. **Regla de color:** ningún color fuera de los diccionarios de tema de `Themes/`.
+6. **Escala tipográfica Fluent 2** (Caption 12, Body 14, Subtitle 20, Title 28…) en ORC-245.
+
+**Convivencia transitoria:** `UniFiTheme.xaml` y `App.xaml` no cambian hasta ORC-247; las vistas se migran en ORC-249. Mientras tanto `Colors.xaml` existe pero no se fusiona en `App.xaml`.
+
+### `Themes/Colors.xaml` (ORC-244)
+
+Fuente de los tokens de color Fluent 2. Si este documento y el XAML difieren, manda el XAML. Temas: `Light`, `Dark`, `Default` (copia exacta de `Dark`) y `HighContrast`, con las mismas claves en los cuatro (validado por script). `HighContrast` usa solo recursos `SystemColor*`.
+
+- `Ds<Grupo><Nombre>Color|Brush`: catálogo del kit. Grupos: `Fill`, `Stroke`, `Bg` (Solid, Card, Layer, Smoke, Mica, Acrylic), `Shell`. `DsElevation*Brush` son degradados verticales (solo Brush).
+- `Rp<Nombre>Color|Brush`: tokens semánticos para la sustitución: `RpCanvas`, `RpSurface`, `RpSurfaceHover`, `RpElevated`, `RpBorder`, `RpTextPrimary`, `RpTextSecondary`, `RpOnAccent` y los de dominio.
+- Acento: `DsFillAccent*Brush`, `DsFillAccentText*Brush`, `RpAccentBrush`, `RpAccentHoverBrush`, `RpAccentPressedBrush` solo referencian `SystemAccentColor*`. Por eso `RpAccentColor`, `RpAccentHoverColor` y `RpAccentPressedColor` **ya no existen**; nada fuera de `Themes/` los usa.
+- Los `Rp*Color` de `Light`/`Dark` son literales: `ThemeService` lee `RpTextPrimaryColor`, `RpTextSecondaryColor`, `RpSurfaceHoverColor` y `RpElevatedColor` como `Color`, y `AutoVerifyRunner` lee `RpLinkDownColor`. Varios son translúcidos (kit): `AppWindow.TitleBar` ignora el alfa, así que ORC-247/248 debe revisar los botones de sistema.
+- `RpLinkDownBrush` conserva `StaticResource` sobre su color.
+- El kit no trae estilos de barra de título activa/inactiva. Accent Acrylic (azul fijo) no se incluye.
+
+## Sistema existente (UniFi, hasta ORC-247)
+
+Fuente de verdad del sistema que sigue activo en `App.xaml`: `src/RackPulse.App/Themes/UniFiTheme.xaml` (245 líneas). No se duplican valores aquí: si difieren, manda el XAML.
 
 ### Tokens de color (`Rp*Color`; cada uno tiene su `Rp*Brush`)
 
@@ -71,7 +95,7 @@ Fuente única de verdad: `src/RackPulse.App/Themes/UniFiTheme.xaml` (245 líneas
 
 Se buscaron `#RRGGBB` y `#AARRGGBB` en `.xaml`, `.cs`, `.html` y `.js` de `src/` (sin migraciones).
 
-- **XAML: cumple.** Ningún hex fuera de `UniFiTheme.xaml`. Tampoco hay colores con nombre en atributos XAML.
+- **XAML: cumple.** Ningún hex fuera de `Themes/` (`UniFiTheme.xaml`, `Colors.xaml`). Tampoco hay colores con nombre en atributos XAML.
 - **Excepciones en C# (ninguna en XAML):**
 
 | Ruta | Qué es | Valoración |
@@ -190,8 +214,8 @@ Todos en `src/RackPulse.App/Controls/`.
 
 ## Mantenimiento
 
-- Un cambio visual actualiza primero `UniFiTheme.xaml` (tokens, estilos) y, si cambia una regla, este documento.
-- Un color nuevo exige token en los tres diccionarios (`Default`, `Light`, `HighContrast`). No añadir hex fuera del tema. Resolver las excepciones de la tabla cuando se toque `DevicePalettePanel`.
+- Un cambio visual actualiza primero el diccionario de tema (`Colors.xaml` para color; `UniFiTheme.xaml` mientras siga activo) y, si cambia una regla, este documento.
+- Un color nuevo exige token en todos los diccionarios del tema (`Colors.xaml`: `Light`, `Dark`, `Default`, `HighContrast`; `UniFiTheme.xaml`: `Default`, `Light`, `HighContrast`). No añadir hex fuera de `Themes/`. Resolver las excepciones de la tabla cuando se toque `DevicePalettePanel`.
 - Controles nuevos con muchos elementos repetidos: seguir ADR-002 (sin `UserControl` ni binding por elemento).
 - Regenerar capturas de `docs/perf/screenshots/` y actualizar la sección «Cómo se revisa» al cerrar un bloque.
 - Revisar las filas «no verificado» de accesibilidad cuando se haga una auditoría (por ejemplo con el skill `design:accessibility-review`).

@@ -34,7 +34,7 @@ Shell: PowerShell 7 en Windows. Ejecuta desde la raíz del repositorio.
 - No abras, migres ni borres la base real del usuario (`%LocalAppData%\RackPulse\`). Los tests usan SQLite en memoria o archivos temporales.
 - No publiques, no hagas push ni añadas hooks de git, protecciones de rama o CI sin que se pida.
 - No debilites tests, validaciones ni permisos para que una comprobación pase.
-- Ningún color fuera de `src/RackPulse.App/Themes/UniFiTheme.xaml`. Excepciones conocidas en [docs/design.md](docs/design.md).
+- Ningún color fuera de los diccionarios de tema de `src/RackPulse.App/Themes/`. Los tokens de color del Design System Fluent 2 van en `Themes/Colors.xaml` (claves `Ds*` y `Rp*`); `Themes/UniFiTheme.xaml` convive solo hasta ORC-247 (sustitución en `App.xaml`) y ORC-249 (migración de vistas). No sobrescribas `SystemAccentColor*` ni `AccentButton*`: el acento es el del sistema Windows. Excepciones conocidas y decisiones del diseño en [docs/design.md](docs/design.md).
 - Los textos de interfaz nuevos van en `Strings/` (es-ES y en-US), no escritos en el XAML ni en el código. Hay texto antiguo sin localizar (por ejemplo Facturación e Invitaciones): no lo tomes como modelo.
 - Nada de secretos, rutas personales ni datos reales en código, documentos o tests.
 
