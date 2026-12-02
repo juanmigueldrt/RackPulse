@@ -60,8 +60,9 @@
         #fallback .rp-fallback-layer .rp-marker { pointer-events: auto; position: absolute; }
 
         .rp-marker {
-            width: 30px;
-            height: 38px;
+            /* Tamaño estándar de chincheta: el contorno (24 de 30 del viewBox) queda en 20 × 29 px, igual que en los planos (PinGeometry.StandardWidth). */
+            width: 25px;
+            height: 31.667px;
             cursor: pointer;
             filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
             transition: transform 80ms ease-out;

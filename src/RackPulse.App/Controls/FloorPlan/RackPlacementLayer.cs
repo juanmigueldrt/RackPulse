@@ -293,7 +293,7 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
     {
         for (var i = _placements.Count - 1; i >= 0; i--)
         {
-            if (FootprintContains(_placements[i], p, 2))
+            if (FootprintContains(_placements[i], p, 2) || DevicePin.Contains(_placements[i].Position, p, DevicePin.Width / 2, PlanPinLayout.RackAngle(_placements[i])))
             {
                 return _placements[i];
             }
@@ -324,6 +324,7 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         foreach (var visual in _visuals.Values)
         {
             Children.Remove(visual.Body);
+            Children.Remove(visual.Pin.Root);
             Children.Remove(visual.Label);
         }
 
@@ -338,6 +339,12 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
             Children.Add(visual.Body);
             Children.Add(visual.Label);
             PositionVisual(rack);
+        }
+
+        // Las chinchetas van encima de todas las huellas para que ninguna quede tapada por un rack vecino.
+        foreach (var visual in _visuals.Values)
+        {
+            Children.Add(visual.Pin.Root);
         }
 
         RenderSelection();
@@ -356,18 +363,9 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
             RadiusX = 3,
             RadiusY = 3,
             Fill = palette.Elevated,
-            Stroke = palette.Accent,
-            StrokeThickness = 1.5,
+            Stroke = palette.Border,
+            StrokeThickness = 1,
         });
-
-        // Unidades (líneas horizontales) para leerse como rack.
-        for (var y = 10.0; y < d - 12; y += 8)
-        {
-            var unit = new Rectangle { Width = w - 14, Height = 3, Fill = palette.Border };
-            Canvas.SetLeft(unit, 7);
-            Canvas.SetTop(unit, y);
-            body.Children.Add(unit);
-        }
 
         // Puerta frontal: barra de acento en el borde inferior (a 0°), gira con la huella.
         var door = new Rectangle { Width = w - 8, Height = 3, Fill = palette.Accent, RadiusX = 1, RadiusY = 1 };
@@ -375,13 +373,6 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         Canvas.SetTop(door, d - 6);
         body.Children.Add(door);
 
-        var icon = PlanIcons.Create("RpIconRack", Math.Min(18, w - 12), palette.TextPrimary);
-        if (icon is not null)
-        {
-            Canvas.SetLeft(icon, (w - icon.Width) / 2);
-            Canvas.SetTop(icon, Math.Max(2, (d - icon.Height) / 2) - 4);
-            body.Children.Add(icon);
-        }
 
         body.RenderTransform = new RotateTransform
         {
@@ -400,7 +391,11 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
             IsHitTestVisible = false,
         };
 
-        return new RackVisual(body, label);
+        // El rack se identifica con la chincheta estándar (punta en su centro); la huella solo da la escala real
+        // y la orientación de la puerta. La chincheta gira con el rack (tecla R), con el icono siempre derecho.
+        var pin = DevicePin.Create("RpIconRack", palette.Elevated, palette.Accent, palette.TextPrimary);
+
+        return new RackVisual(body, pin, label);
     }
 
     private void PositionVisual(RackPlacementDto rack)
@@ -417,7 +412,9 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         visual.Label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         SetLeft(visual.Label, rack.Position.X - (visual.Label.DesiredSize.Width / 2));
         SetTop(visual.Label, rack.Position.Y + (h / 2) + LabelGap);
+        visual.Pin.PlaceAt(rack.Position, PlanPinLayout.RackAngle(rack));
         visual.Body.Opacity = _movingRackId == rack.RackId ? 0.7 : 1;
+        visual.Pin.Root.Opacity = visual.Body.Opacity;
     }
 
     private void RenderSelection()
@@ -437,7 +434,7 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
         _selectionHalo.Visibility = Visibility.Visible;
     }
 
-    private sealed record RackVisual(Canvas Body, TextBlock Label);
+    private sealed record RackVisual(Canvas Body, DevicePin Pin, TextBlock Label);
 }
 
 /// <summary>
@@ -605,30 +602,20 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     private void DrawOutlet(OutletPlacementDto outlet, PortBrushPalette palette)
     {
         var highlighted = outlet.OutletId == _highlightedOutletId;
-        // Chincheta de línea fina: el icono va en la cabeza y la punta toca la posición de la roseta.
-        const double size = 20;
-        var pinHeight = PinGeometry.HeightFor(size);
-        var headCenterY = outlet.Position.Y - PinGeometry.HeadCenterOffset(size);
-        var box = new Microsoft.UI.Xaml.Shapes.Path
-        {
-            Data = PinGeometry.Create(size),
-            Fill = palette.Elevated,
-            Stroke = highlighted ? palette.Accent : palette.TextSecondary,
-            StrokeThickness = highlighted ? 2 : 1.25,
-            StrokeLineJoin = PenLineJoin.Round,
-            IsHitTestVisible = false,
-        };
-        SetLeft(box, outlet.Position.X - (size / 2));
-        SetTop(box, outlet.Position.Y - pinHeight);
-        Children.Add(box);
+        // Chincheta estándar: el icono va en la cabeza y la punta toca la posición de la roseta.
+        var placement = PlanPinLayout.For(_plan!, outlet);
+        var pin = DevicePin.Create(DevicePin.IconKeyFor(outlet), palette.Elevated, palette.TextSecondary, palette.TextPrimary);
+        pin.Paint(highlighted ? palette.Accent : palette.TextSecondary, highlighted ? palette.Accent : palette.TextPrimary, highlighted);
+        pin.PlaceAt(outlet.Position, placement.AngleDeg);
+        Children.Add(pin.Root);
 
-        var icon = PlanIcons.Create("RpIconWallOutlet", 11, highlighted ? palette.Accent : palette.TextPrimary);
-        if (icon is not null)
+        // La etiqueta que el encuadre oculta por falta de sitio solo se pinta en la roseta resaltada.
+        if (placement.Label is null && !highlighted)
         {
-            SetLeft(icon, outlet.Position.X - 5.5);
-            SetTop(icon, headCenterY - 5.5);
-            Children.Add(icon);
+            return;
         }
+
+        var labelBox = placement.Label ?? PlanPinLayout.FallbackLabel(outlet, placement.AngleDeg);
 
         var code = new TextBlock
         {
@@ -639,8 +626,8 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
             IsHitTestVisible = false,
         };
         code.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        SetLeft(code, outlet.Position.X - (code.DesiredSize.Width / 2));
-        SetTop(code, outlet.Position.Y + 2);
+        SetLeft(code, labelBox.CenterX - (code.DesiredSize.Width / 2));
+        SetTop(code, labelBox.Y);
         Children.Add(code);
     }
 }

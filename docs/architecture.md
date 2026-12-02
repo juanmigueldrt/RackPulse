@@ -136,7 +136,7 @@ Reglas observadas:
 
 - Navegación: `NavigationService` mantiene un `Frame` y una tabla `PageKeys` → tipo de página. Se inicializa en `ShellPage`.
 - Enlaces: `rackpulse://{tipo}/{guid}` y `rackpulse://invite?token=...`. `ProtocolRegistration` los registra en HKCU; `DeepLinkRouter` navega.
-- Tema: `ThemeService` alterna `Dark` (por defecto) y `Light` sobre el elemento raíz. Recursos en `Themes/`.
+- Tema: `ThemeService` aplica sobre el elemento raíz el modo elegido (claro por defecto, oscuro o automático según Windows) y lo guarda en `%LocalAppData%\RackPulse\ui-preferences.json`. Reglas en `Core/Appearance/ThemeModePolicy.cs`. Recursos en `Themes/`.
 - Localización: cadenas en `Strings/{es-ES,en-US}/Resources.resw`, enlazadas con `x:Uid` en XAML. `DefaultLanguage` es `es-ES`.
   Los `.resw` van al PRI y también incrustados en el ensamblado; `LocalizationService` los lee como respaldo si MRT Core no tiene PRI.
   El idioma sale de `Users.PreferredLanguage` (nulo = `es-ES`). Los informes PDF usan `ReportTextProvider` (Data).

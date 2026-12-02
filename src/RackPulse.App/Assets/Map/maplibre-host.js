@@ -598,8 +598,8 @@
                 return;
             }
             var p = toScreen(site.lon, site.lat);
-            m.el.style.left = (p.x - 15) + "px";
-            m.el.style.top = (p.y - 38) + "px";
+            m.el.style.left = (p.x - 12.5) + "px"; // .rp-marker mide 25 × 31,667 px
+            m.el.style.top = (p.y - 31.667) + "px";
         });
     }
 

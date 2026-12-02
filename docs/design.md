@@ -6,8 +6,8 @@
 ## Dirección
 
 - Minimalismo técnico tipo Ubiquiti UniFi: superficies planas sin acrílico, bordes de 1 px, acento azul único, datos en mono.
-- **Claro por defecto** (`App.xaml` fija `RequestedTheme="Light"`; `ThemeService.CurrentTheme` arranca en Light). **Oscuro soportado.** El selector vive solo en Configuración, como dos botones de icono (sol y luna), y en la paleta de comandos. El pie del shell ya no lo muestra.
-- El tema elegido no se guarda: cada arranque vuelve al claro. Guardarlo exige un ajuste nuevo en la base de datos y es una decisión pendiente (ver `PRODUCT.md`).
+- **Tres modos de tema:** claro (por defecto), oscuro y automático, que sigue el modo de aplicaciones de Windows y cambia en caliente (`ThemeMode` y `ThemeModePolicy` en `Core/Appearance`; `ThemeService` lo aplica). El selector vive solo en Configuración, como tres botones de icono (sol, luna y equipo); la paleta de comandos ofrece claro y oscuro. El pie del shell ya no lo muestra.
+- El modo elegido se guarda por máquina en `%LocalAppData%\RackPulse\ui-preferences.json` (clave `theme`), fuera de la base de datos: es una preferencia del equipo, no un dato del inventario. Si el archivo falta o no se entiende, se usa el claro. La verificación automática no lo lee ni lo escribe.
 - App de escritorio Windows, pensada para uso con ratón (el hover es el flujo central). No hay evidencia de diseño táctil.
 - Idiomas de la interfaz: es-ES y en-US (`Strings/`).
 
@@ -88,11 +88,16 @@ Se buscaron `#RRGGBB` y `#AARRGGBB` en `.xaml`, `.cs`, `.html` y `.js` de `src/`
 
 - Diseño en `design/RackPulse-iconos.figcraft` (previsualización `design/previews/I01-chincheta-dispositivo.png`): gota de línea fina con la cabeza circular arriba y la punta abajo, **sin círculo central ni anillo en la punta**. Rejilla 20×29, trazo de 1,25 aprox.
 - El glifo del dispositivo va dentro de la cabeza. **La punta es la coordenada real** del elemento.
+- **Cada chincheta lleva el icono de su dispositivo:** rack, o el equipo conectado a la roseta (PC, cámara, punto de acceso, impresora, TPV…, según `EndpointKindCatalog`); una roseta libre lleva el icono de roseta. El tipo llega en `OutletPlacementDto.EndpointKind`.
+- **Encuadre** (`Core/Canvas/PinLayoutEngine.cs`, compartido por las capas con `PlanPinLayout`): las chinchetas vecinas nunca se montan. La punta no se mueve; lo que gira es la cabeza alrededor de la punta, con el icono siempre derecho. Un grupo cercano conserva un giro común (queda en rejilla) y solo se giran una a una las que aún se pisan. Las etiquetas toman el primer hueco libre (debajo, encima, derecha, izquierda); la que no cabe se oculta y aparece al señalar o seleccionar su chincheta.
+- La chincheta de un rack gira con el rack (tecla `R` en «Rack en plano» y en el editor). El giro manual de una roseta no existe: exigiría guardar el ángulo en la base de datos.
 - Estados: normal (color de estado en el trazo), seleccionado o con el cursor encima (acento y trazo más grueso), aviso (ámbar). El relleno es el de la superficie para que se lea sobre el plano o el mapa.
 - Implementaciones:
-  - Plano de planta: `Controls/FloorPlan/PinGeometry.cs`, usado por `OutletLayer` (rosetas, 16 px de ancho) y `RackPlacementLayer.DrawOutlet` (20 px).
+  - Plano de planta: `DevicePin` en `Controls/FloorPlan/PinGeometry.cs`. Lo usan `OutletLayer` y `RackPlanBackdropLayer` (rosetas) y `RackPlacementLayer` y `PlanRackMarkerLayer` (racks).
   - Mapa de locales: SVG en `Assets/Map/maplibre-host.js` con estilos en `maplibre-host.html`; el glifo interior es el de rack.
-- Los marcadores de puertos de `PortAssignmentLayer` y los racks del plano no usan chincheta.
+- **Tamaño único: 20 × 29 px** (`PinGeometry.StandardWidth`; icono de 10 px) en planos y mapa, para que todo dispositivo se vea igual. En el mapa lo fija `.rp-marker` (25 × 31,667 px de caja para un contorno de 20 × 29). Cambiar el tamaño exige tocar los dos sitios.
+- Los racks conservan debajo su huella a escala (contorno fino y barra de la puerta) porque indica el espacio real; la chincheta tiene la punta en el centro del rack.
+- Los marcadores de puertos de `PortAssignmentLayer` no usan chincheta: representan puertos y SSID repartidos alrededor de un equipo, no dispositivos.
 
 ### Icono de la aplicación
 

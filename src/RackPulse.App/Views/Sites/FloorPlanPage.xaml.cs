@@ -544,11 +544,11 @@ public sealed partial class FloorPlanPage : Page
 
 /// <summary>
 /// Marcadores simples de los racks del plano (solo lectura, ORC-186). La capa completa de colocación es
-/// <c>RackPlacementLayer</c> (ORC-187); aquí solo se dibuja la huella girada con el nombre del rack.
+/// <c>RackPlacementLayer</c> (ORC-187); aquí se dibuja la huella girada, la chincheta estándar y el nombre del rack.
 /// </summary>
 internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
 {
-    private readonly List<(RackPlacementDto Rack, Rectangle Body, TextBlock Label, FontIcon Icon)> _racks = new();
+    private readonly List<(RackPlacementDto Rack, Rectangle Body, TextBlock Label, DevicePin Pin)> _racks = new();
     private PortBrushPalette? _palette;
 
     /// <summary>Clic sobre la huella de un rack.</summary>
@@ -564,22 +564,16 @@ internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
         {
             var quarterTurns = (int)Math.Round(rack.RotationDeg / 90) & 3;
             var swap = quarterTurns % 2 == 1;
-            var w = swap ? rack.DepthPx : rack.WidthPx;
-            var h = swap ? rack.WidthPx : rack.DepthPx;
+            var w = SafeFootprint(swap ? rack.DepthPx : rack.WidthPx);
+            var h = SafeFootprint(swap ? rack.WidthPx : rack.DepthPx);
 
-            var body = new Rectangle { Width = w, Height = h, RadiusX = 3, RadiusY = 3, StrokeThickness = 2 };
+            var body = new Rectangle { Width = w, Height = h, RadiusX = 3, RadiusY = 3, StrokeThickness = 1 };
             SetLeft(body, rack.Position.X - w / 2);
             SetTop(body, rack.Position.Y - h / 2);
 
-            var icon = new FontIcon
-            {
-                FontFamily = new FontFamily("Segoe Fluent Icons,Segoe MDL2 Assets"),
-                Glyph = "",
-                FontSize = 16,
-                IsHitTestVisible = false,
-            };
-            SetLeft(icon, rack.Position.X - 8);
-            SetTop(icon, rack.Position.Y - 8);
+            // Misma chincheta que el resto de dispositivos del plano, con la punta en el centro del rack y su mismo giro.
+            var pin = DevicePin.Create("RpIconRack", _palette.Elevated, _palette.Accent, _palette.TextPrimary);
+            pin.PlaceAt(rack.Position, PlanPinLayout.RackAngle(rack));
 
             var label = new TextBlock
             {
@@ -590,9 +584,14 @@ internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
             };
 
             Children.Add(body);
-            Children.Add(icon);
             Children.Add(label);
-            _racks.Add((rack, body, label, icon));
+            _racks.Add((rack, body, label, pin));
+        }
+
+        // Las chinchetas van encima de todas las huellas.
+        foreach (var (_, _, _, pin) in _racks)
+        {
+            Children.Add(pin.Root);
         }
 
         ApplyBrushes();
@@ -614,7 +613,8 @@ internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
     {
         foreach (var (rack, body, _, _) in _racks)
         {
-            if (Math.Abs(p.X - rack.Position.X) <= body.Width / 2 && Math.Abs(p.Y - rack.Position.Y) <= body.Height / 2)
+            if ((Math.Abs(p.X - rack.Position.X) <= body.Width / 2 && Math.Abs(p.Y - rack.Position.Y) <= body.Height / 2)
+                || DevicePin.Contains(rack.Position, p, DevicePin.Width / 2, PlanPinLayout.RackAngle(rack)))
             {
                 RackClicked?.Invoke(this, rack);
                 return true;
@@ -624,14 +624,18 @@ internal sealed partial class PlanRackMarkerLayer : FloorPlanLayer
         return false;
     }
 
+    /// <summary>Huella mínima de 8 px y siempre finita, como en <c>RackPlacementLayer</c>: un valor negativo cerraba la app al pintar.</summary>
+    private static double SafeFootprint(double value) => double.IsFinite(value) ? Math.Max(8, value) : 8;
+
     private void ApplyBrushes()
     {
         var palette = _palette ??= PortBrushPalette.Resolve(this);
-        foreach (var (_, body, label, icon) in _racks)
+        foreach (var (_, body, label, pin) in _racks)
         {
             body.Fill = palette.Elevated;
-            body.Stroke = palette.Accent;
-            icon.Foreground = palette.Accent;
+            body.Stroke = palette.Border;
+            pin.Outline.Fill = palette.Elevated;
+            pin.Paint(palette.Accent, palette.TextPrimary, emphasised: false);
             label.Foreground = palette.TextPrimary;
             label.FontFamily = palette.MonoFont;
         }

@@ -88,7 +88,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 | Usuarios y permisos | Alta, roles, ámbito, invitaciones, bloqueo de UI por permiso | impl. | `Views/Users/`, `Data/Security/` |
 | Organizaciones | CRUD y selector en el shell | impl. | `Views/Organizations/`, `Data/Organizations/` |
 | Esquema de nombres | Reglas por categoría y organización | impl. | `Core/Naming/`, `Data/Naming/` |
-| Configuración | Tema Dark/Light, idioma, mapa (plantilla de teselas), importar/exportar JSON | impl. | `Views/Settings/` |
+| Configuración | Tema claro/oscuro/automático, idioma, mapa (plantilla de teselas), importar/exportar JSON | impl. | `Views/Settings/` |
 | i18n | es-ES y en-US en UI, PDF y CSV (455 claves en cada `.resw`) | parcial | `Strings/`; `BillingPage.xaml` no usa `x:Uid` y `BillingText` fija textos en español |
 | Pagos y suscripciones | Clientes, suscripciones y facturas persistidos, con permiso `ManageBilling`. **Sin pasarela, sin tarjetas, sin cobro real** | parcial | `Views/Billing/`, `Data/Commands/SqliteWorkspaceCommandService.Billing.cs` |
 | Diagnóstico (`PerfProbe`, AutoVerify) | Solo con `RACKPULSE_PERF=1` / `RACKPULSE_AUTO_VERIFY=1` | impl. (interno) | `Diagnostics/` |
@@ -142,7 +142,7 @@ Además, `mailto:` (invitaciones) y los enlaces de atribución se abren con el s
 | 7 | Etiqueta de versión `v0.2 · M2` en el pie del shell | Dato fijo | Texto fijo en `ShellPage.xaml`; no se actualiza con releases |
 | 8 | `TooltipGalleryPage` corta la 4.ª columna a 1440 px | Pendiente menor | `M2-11-medicion.md §9`, punto 4 |
 
-- **Decisión pendiente:** guardar el tema elegido. Hoy la app arranca siempre en claro; recordar el oscuro exige un ajuste nuevo en la base de datos.
+- **Decidido (2026-12-02):** el modo de tema (claro, oscuro o automático) se guarda por máquina en un archivo de preferencias local, no en la base de datos.
 - **Decisión pendiente:** con un solo usuario, valorar si el inicio de sesión, los roles y las contraseñas de demostración deben simplificarse o retirarse.
 
 ## Criterios de aceptación generales (ya establecidos)

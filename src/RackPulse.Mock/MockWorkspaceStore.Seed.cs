@@ -117,7 +117,7 @@ public sealed partial class MockWorkspaceStore
             var maxY = room.Outline.Max(p => p.Y);
             var cols = Math.Max(1, (int)((maxX - minX - 40) / 32));
             var pos = new PlanPoint(minX + 24 + (i % cols) * 32, maxY - 24 - (i / cols) * 32);
-            ListFor(OutletPlacements, floorId).Add(new OutletPlacementDto(outlet.Id, outlet.Code, pos, room.Id, outlet.EndpointName));
+            ListFor(OutletPlacements, floorId).Add(new OutletPlacementDto(outlet.Id, outlet.Code, pos, room.Id, outlet.EndpointName, Endpoints.FirstOrDefault(e => e.Name == outlet.EndpointName)?.Kind));
         }
 
         // Cables UTP ortogonales en L (HorizontalFirst), carriles a 3 px (2 px de trazo + 1 px libre).

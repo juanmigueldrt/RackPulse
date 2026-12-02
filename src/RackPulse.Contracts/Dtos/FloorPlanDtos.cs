@@ -23,12 +23,14 @@ public sealed record RackPlacementDto(
 /// <param name="Position">Posición en el plano.</param>
 /// <param name="RoomId">Habitación que la contiene, o nulo.</param>
 /// <param name="EndpointName">Equipo final conectado, o nulo.</param>
+/// <param name="EndpointKind">Tipo del equipo final conectado (decide el icono de la chincheta), o nulo.</param>
 public sealed record OutletPlacementDto(
     OutletId OutletId,
     string Code,
     PlanPoint Position,
     RoomId? RoomId,
-    string? EndpointName = null);
+    string? EndpointName = null,
+    EndpointKind? EndpointKind = null);
 
 /// <summary>Tendido de cable UTP ortogonal (solo tramos horizontales y verticales).</summary>
 /// <param name="Id">Identificador del tendido.</param>
