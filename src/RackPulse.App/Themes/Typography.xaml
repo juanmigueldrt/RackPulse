@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fluent 2 (Windows UI kit): rampa tipográfica (familias, tamaños, pesos, interlineados).
+     Estructura base creada en ORC-243. Contenido pendiente de ORC-245.
+     Aún no se fusiona en App.xaml (ORC-247). -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+</ResourceDictionary>
