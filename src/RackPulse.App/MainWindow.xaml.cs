@@ -11,6 +11,7 @@ using RackPulse.App.ViewModels.Search;
 using RackPulse.Contracts.CommandPalette;
 using RackPulse.Contracts.Search;
 using RackPulse.Core.CommandPalette;
+using RackPulse.Core.Windowing;
 using Windows.Foundation;
 using Windows.Graphics;
 
@@ -39,7 +40,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         AppWindow.Title = "RackPulse";
         AppWindow.SetIcon("Assets/AppIcon.ico");
-        AppWindow.Resize(new SizeInt32(1360, 860));
+        ApplyInitialPlacement();
 
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
@@ -74,6 +75,51 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(GlobalSearchBox, localization.GetString("Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText"));
         ResetSearch();
     }
+
+    // ===================== Colocación inicial =====================
+
+    /// <summary>Tamaño lógico de la ventana cuando se abre centrada (se multiplica por la escala del monitor).</summary>
+    private static readonly SizeInt32 CenteredLogicalSize = new(1360, 860);
+
+    /// <summary>
+    /// Colocación al arrancar según la resolución física del monitor: mayor que Full HD (1920×1080) en alguna
+    /// dimensión y no menor en la otra → ventana centrada en el área de trabajo; Full HD o menor → maximizada.
+    /// El tamaño centrado se fija siempre primero: es el que recupera la ventana al dejar de estar maximizada.
+    /// La autoverificación (<c>RACKPULSE_AUTO_VERIFY=1</c>) fija después su propio tamaño y no puede hacerlo sobre
+    /// una ventana maximizada, así que en ese modo nunca se maximiza.
+    /// </summary>
+    private void ApplyInitialPlacement()
+    {
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var placement = WindowPlacementPolicy.Decide(area.OuterBounds.Width, area.OuterBounds.Height);
+        var autoVerify = Environment.GetEnvironmentVariable("RACKPULSE_AUTO_VERIFY") == "1";
+
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        if (scale <= 0)
+        {
+            scale = 1;
+        }
+
+        var work = area.WorkArea;
+        var size = WindowPlacementPolicy.FitCentered(
+            (int)Math.Round(CenteredLogicalSize.Width * scale),
+            (int)Math.Round(CenteredLogicalSize.Height * scale),
+            work.Width,
+            work.Height);
+        AppWindow.MoveAndResize(new RectInt32(
+            work.X + ((work.Width - size.Width) / 2),
+            work.Y + ((work.Height - size.Height) / 2),
+            size.Width,
+            size.Height));
+
+        if (placement == InitialWindowPlacement.Maximized && !autoVerify && AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.Maximize();
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     // ===================== Barra de título =====================
 
