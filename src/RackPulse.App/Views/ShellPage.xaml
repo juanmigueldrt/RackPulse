@@ -114,40 +114,19 @@
             </NavigationViewItem>
         </NavigationView.MenuItems>
 
-        <!--  Pie: conmutador de tema + ficha de perfil  -->
+        <!--  Pie: versión + ficha de perfil. El selector de tema vive en Configuración (iconos sol y luna).  -->
         <NavigationView.PaneFooter>
             <StackPanel
                 Width="204"
                 Margin="8,4,8,12"
                 Spacing="8">
-                <Button
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="1"
-                    Command="{x:Bind ViewModel.ToggleThemeCommand}"
-                    CornerRadius="6"
-                    Style="{StaticResource RpSubtleButtonStyle}">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon FontSize="14" Glyph="&#xE790;" />
-                        <TextBlock
-                            Grid.Column="1"
-                            Style="{StaticResource RpBodyTextStyle}"
-                            Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}" />
-                        <TextBlock
-                            Grid.Column="2"
-                            VerticalAlignment="Center"
-                            FontFamily="{StaticResource RpMonoFontFamily}"
-                            FontSize="11"
-                            Foreground="{ThemeResource RpTextSecondaryBrush}"
-                            Text="v0.2 · M2" />
-                    </Grid>
-                </Button>
+                <TextBlock
+                    Margin="6,0"
+                    HorizontalAlignment="Right"
+                    FontFamily="{StaticResource RpMonoFontFamily}"
+                    FontSize="11"
+                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    Text="v0.2 · M2" />
 
                 <!--  P1 · ORC-210: chip de usuario activo (abre LoginDialog; se repinta con CurrentUserChanged)  -->
                 <Button x:Uid="Shell_UserChip"

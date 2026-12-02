@@ -9,7 +9,8 @@ public sealed class ThemeService : IThemeService
     private Window? _window;
     private FrameworkElement? _root;
 
-    public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Dark;
+    /// <summary>Tema activo. El claro es el tema por defecto; el oscuro se elige en Configuración.</summary>
+    public ElementTheme CurrentTheme { get; private set; } = ElementTheme.Light;
 
     public event EventHandler<ElementTheme>? ThemeChanged;
 

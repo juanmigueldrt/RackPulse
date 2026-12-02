@@ -86,53 +86,30 @@
                                 TextWrapping="Wrap"
                                 Text="Cambia entre el tema Oscuro y Claro (tokens UniFiTheme). Se aplica a toda la aplicación al instante." />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="16">
-                            <!-- Vista previa Oscuro: el subárbol fuerza RequestedTheme para pintar con los tokens reales. -->
-                            <Border Style="{StaticResource RpCardStyle}" Padding="12" Width="260">
-                                <StackPanel Spacing="10">
-                                    <Grid RequestedTheme="Dark" Height="110" CornerRadius="4" Background="{ThemeResource RpCanvasBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" Padding="8" ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="50" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Spacing="6">
-                                            <Border Height="6" CornerRadius="3" Background="{ThemeResource RpAccentBrush}" />
-                                            <Border Height="4" CornerRadius="2" Background="{ThemeResource RpTextSecondaryBrush}" />
-                                            <Border Height="4" CornerRadius="2" Background="{ThemeResource RpTextSecondaryBrush}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="8">
-                                            <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" Padding="8">
-                                                <Border Height="6" Width="60" HorizontalAlignment="Left" CornerRadius="3" Background="{ThemeResource RpLinkUpBrush}" />
-                                            </Border>
-                                            <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <RadioButton x:Uid="Settings_Dark" GroupName="AppTheme" Content="Oscuro (Dark)" IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}" />
-                                </StackPanel>
-                            </Border>
-                            <!-- Vista previa Claro. -->
-                            <Border Style="{StaticResource RpCardStyle}" Padding="12" Width="260">
-                                <StackPanel Spacing="10">
-                                    <Grid RequestedTheme="Light" Height="110" CornerRadius="4" Background="{ThemeResource RpCanvasBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" Padding="8" ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="50" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Spacing="6">
-                                            <Border Height="6" CornerRadius="3" Background="{ThemeResource RpAccentBrush}" />
-                                            <Border Height="4" CornerRadius="2" Background="{ThemeResource RpTextSecondaryBrush}" />
-                                            <Border Height="4" CornerRadius="2" Background="{ThemeResource RpTextSecondaryBrush}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1" Spacing="8">
-                                            <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" Padding="8">
-                                                <Border Height="6" Width="60" HorizontalAlignment="Left" CornerRadius="3" Background="{ThemeResource RpLinkUpBrush}" />
-                                            </Border>
-                                            <Border Height="40" CornerRadius="4" Background="{ThemeResource RpSurfaceBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="1" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <RadioButton x:Uid="Settings_Light" GroupName="AppTheme" Content="Claro (Light)" IsChecked="{x:Bind ViewModel.IsLightTheme, Mode=TwoWay}" />
-                                </StackPanel>
-                            </Border>
+                        <!-- Selector de tema por iconos (sol = claro, luna = oscuro). El claro es el tema por defecto. -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ToggleButton x:Uid="Settings_ThemeLight"
+                                x:Name="ThemeLightButton"
+                                Width="44"
+                                Height="44"
+                                Padding="0"
+                                AutomationProperties.Name="Tema claro"
+                                Click="ThemeLightButton_Click"
+                                IsChecked="{x:Bind ViewModel.IsLightTheme, Mode=OneWay}"
+                                ToolTipService.ToolTip="Tema claro">
+                                <FontIcon FontSize="18" Glyph="&#xE706;" />
+                            </ToggleButton>
+                            <ToggleButton x:Uid="Settings_ThemeDark"
+                                x:Name="ThemeDarkButton"
+                                Width="44"
+                                Height="44"
+                                Padding="0"
+                                AutomationProperties.Name="Tema oscuro"
+                                Click="ThemeDarkButton_Click"
+                                IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=OneWay}"
+                                ToolTipService.ToolTip="Tema oscuro">
+                                <FontIcon FontSize="18" Glyph="&#xE708;" />
+                            </ToggleButton>
                         </StackPanel>
                     </StackPanel>
                 </Border>

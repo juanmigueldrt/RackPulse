@@ -1558,4 +1558,16 @@
     <value>Mano: arrastra para desplazar el lienzo · A vuelve a Seleccionar</value>
     <comment>ORC-238</comment>
   </data>
+  <data name="Settings_ThemeLight.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tema claro</value>
+  </data>
+  <data name="Settings_ThemeLight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Tema claro</value>
+  </data>
+  <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tema oscuro</value>
+  </data>
+  <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Tema oscuro</value>
+  </data>
 </root>
