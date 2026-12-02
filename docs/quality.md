@@ -6,8 +6,9 @@ Cómo se comprueba RackPulse, qué se mide y cómo se revisa. Última actualizac
 
 | Comprobación | Comando | Qué garantiza |
 |---|---|---|
-| Verificación completa | `pwsh scripts/verify.ps1` | Compila la solución con los avisos como errores y ejecuta todos los tests |
-| Solo compilación | `pwsh scripts/verify.ps1 -SkipTests` | 0 errores y 0 avisos |
+| Verificación completa | `pwsh scripts/verify.ps1` | Compila la solución (0 errores) y ejecuta todos los tests |
+| Solo compilación | `pwsh scripts/verify.ps1 -SkipTests` | 0 errores. No exige 0 avisos: hay avisos heredados |
+| Contar avisos | `dotnet build src/RackPulse.App/RackPulse.App.csproj -p:Platform=x64 --no-incremental` | Recompila la app entera; una compilación incremental no los muestra |
 | Subconjunto de tests | `pwsh scripts/verify.ps1 -Filter "<filtro>"` | Mismo filtro que `dotnet test --filter`; falla si el filtro no selecciona ningún test |
 | Paquetes vulnerables | `dotnet list RackPulse.sln package --vulnerable --include-transitive` | Consulta los avisos del origen NuGet configurado |
 | Paquetes desactualizados | `dotnet list RackPulse.sln package --outdated` | Informativo; no implica actualizar |
@@ -33,8 +34,8 @@ Cómo se comprueba RackPulse, qué se mide y cómo se revisa. Última actualizac
 
 | Medida | Resultado |
 |---|---|
-| Compilación | 0 errores, 0 avisos |
-| Tests | 1247 superados, 0 fallidos, 0 omitidos (unos 95 s) |
+| Compilación | 0 errores. 86 avisos heredados en `RackPulse.App` al recompilar entera: 84 `MVVMTK0045` y 2 `CS0618` |
+| Tests | 1247 superados, 0 fallidos, 0 omitidos (unos 95 s). Tras los cambios del 2026-12-02: 1261 |
 | Paquetes vulnerables | Ninguno según el origen NuGet, incluidos los transitivos |
 | Paquetes desactualizados | 9 con versión más reciente; no se ha actualizado ninguno |
 | Formato de espacios | `dotnet format whitespace` devuelve código 2: hay diferencias de formato sin corregir |
@@ -42,6 +43,15 @@ Cómo se comprueba RackPulse, qué se mide y cómo se revisa. Última actualizac
 | Archivos de más de 350 líneas | 106 de 532 (sin contar migraciones); 14 superan las 700 |
 
 Antes del setup, `dotnet test` no arrancaba en esta máquina por la falta del runtime de .NET 8. `scripts/verify.ps1` lo resuelve.
+
+### Avisos del compilador
+
+Una primera medición dio «0 avisos» por error: salía de compilaciones incrementales, que no vuelven a compilar la app y por eso no repiten sus avisos. La medición correcta, con `--no-incremental` sobre el commit `bb30606`, es de 86 avisos en `RackPulse.App`:
+
+- 84 `MVVMTK0045`: campos con `[ObservableProperty]` que el toolkit MVVM recomienda convertir en propiedades parciales para compatibilidad con AOT en WinUI.
+- 2 `CS0618`: uso de una API marcada como obsoleta.
+
+Plan: no añadir avisos nuevos; convertir los `[ObservableProperty]` por ViewModel cuando se toque cada uno; exigir 0 avisos (`-warnaserror`) solo cuando el recuento llegue a cero. Se probó `-warnaserror` en el script el 2026-12-02 y se retiró porque rompía la compilación con los avisos heredados.
 
 ### Tamaño de archivo
 
@@ -90,6 +100,7 @@ Se elige el alcance según el diff real. No hay un panel fijo ni un número obli
 - **Límites:** no instala nada, no corrige, no sondea servicios desplegados ni sube código. Que un área no tenga hallazgos no significa que sea segura.
 - **Adaptación a este proyecto:** es una app de escritorio. El foco está en sesión y permisos dentro de la app, importación y exportación, rutas de archivo, red saliente (mapa y geocodificación), puntos de entrada de diagnóstico y el protocolo `rackpulse://`.
 - **Última línea base:** 2026-12-01 (UTC), commit `bb30606`, análisis estático sin ejecución. Resultado: 2 hallazgos de gravedad alta, 3 de gravedad media y 7 de gravedad baja o de endurecimiento. Ninguno se ha corregido: los arreglos requieren una instrucción aparte. El detalle está en el informe privado.
+- **Lectura con la decisión de un solo usuario (2026-12-02):** el informe advertía de que sus gravedades suponían varios usuarios compartiendo la instalación. Con un solo usuario, los cuatro hallazgos sobre sesión, contraseñas de demostración, importación de copias con usuarios y roles, e invitaciones pasan a informativos. Siguen vigentes los que no dependen de eso: ruta de imagen de plano tomada de un JSON importado (puede apuntar a un recurso de red), MapLibre cargado desde un CDN sin comprobación de integridad, plantilla de teselas que admite `http://`, base de datos sin cifrar, punto de entrada de diagnóstico activo en compilaciones de publicación y protocolo `rackpulse://`.
 - **Cuándo repetirla:** antes de distribuir la app a terceros y tras cambios en usuarios, permisos, importación o red.
 
 ## Evaluación del harness

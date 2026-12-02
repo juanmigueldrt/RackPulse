@@ -21,6 +21,14 @@ RackPulse es una app de escritorio para Windows que documenta infraestructura de
 
 **[Suposición]** Público objetivo: técnicos y administradores de redes de pymes con varios locales (el seed incluye oficinas y hostelería: `ORC-236`). Ningún documento define personas ni mercado.
 
+### Decisión de producto: un solo usuario (2026-12-02)
+
+RackPulse es una aplicación de **un solo usuario**, instalable en varias máquinas. Cada instalación tiene su propia base de datos local.
+
+- Los usuarios, roles, organizaciones e invitaciones que existen en el código organizan el trabajo, pero **no son una frontera de seguridad entre personas**: quien usa la máquina tiene acceso a todo.
+- Consecuencia para la seguridad: los hallazgos sobre sesión, contraseñas de demostración y elevación de roles pasan a ser informativos. Siguen contando los que no dependen de varios usuarios: archivos importados, rutas de archivo, red saliente y puntos de entrada de diagnóstico. Detalle en `docs/quality.md`.
+- No hay sincronización entre máquinas. Para llevar los datos de una a otra se usa la exportación e importación.
+
 ## Flujos críticos implementados
 
 ### 1. Trazabilidad física al pasar el cursor por un puerto (flujo central)
@@ -133,6 +141,9 @@ Además, `mailto:` (invitaciones) y los enlaces de atribución se abren con el s
 | 6 | Futuro de Pagos | Pendiente | Sin pasarela prevista en documentos |
 | 7 | Etiqueta de versión `v0.2 · M2` en el pie del shell | Dato fijo | Texto fijo en `ShellPage.xaml`; no se actualiza con releases |
 | 8 | `TooltipGalleryPage` corta la 4.ª columna a 1440 px | Pendiente menor | `M2-11-medicion.md §9`, punto 4 |
+
+- **Decisión pendiente:** guardar el tema elegido. Hoy la app arranca siempre en claro; recordar el oscuro exige un ajuste nuevo en la base de datos.
+- **Decisión pendiente:** con un solo usuario, valorar si el inicio de sesión, los roles y las contraseñas de demostración deben simplificarse o retirarse.
 
 ## Criterios de aceptación generales (ya establecidos)
 

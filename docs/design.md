@@ -6,7 +6,8 @@
 ## Dirección
 
 - Minimalismo técnico tipo Ubiquiti UniFi: superficies planas sin acrílico, bordes de 1 px, acento azul único, datos en mono.
-- **Dark por defecto** (`App.xaml` fija `RequestedTheme="Dark"`; `ThemeService.CurrentTheme` arranca en Dark). **Light soportado** y conmutable desde el pie del shell, desde Configuración y desde la paleta de comandos.
+- **Claro por defecto** (`App.xaml` fija `RequestedTheme="Light"`; `ThemeService.CurrentTheme` arranca en Light). **Oscuro soportado.** El selector vive solo en Configuración, como dos botones de icono (sol y luna), y en la paleta de comandos. El pie del shell ya no lo muestra.
+- El tema elegido no se guarda: cada arranque vuelve al claro. Guardarlo exige un ajuste nuevo en la base de datos y es una decisión pendiente (ver `PRODUCT.md`).
 - App de escritorio Windows, pensada para uso con ratón (el hover es el flujo central). No hay evidencia de diseño táctil.
 - Idiomas de la interfaz: es-ES y en-US (`Strings/`).
 
@@ -83,6 +84,20 @@ Se buscaron `#RRGGBB` y `#AARRGGBB` en `.xaml`, `.cs`, `.html` y `.js` de `src/`
 | `App/Controls/Ports/PortVisualFactory.cs`, `PortAssignmentLayer.cs`, `CompositionPortPalette.cs`, `Services/ThemeService.cs` | `Colors.Gray` como respaldo si falta el recurso | Menor |
 | `App/Services/FloorPlanAssetImporter.cs` (l. 187) | `Colors.White` como fondo al rasterizar un PDF de plano | Menor |
 
+### Chincheta de dispositivo
+
+- Diseño en `design/RackPulse-iconos.figcraft` (previsualización `design/previews/I01-chincheta-dispositivo.png`): gota de línea fina con la cabeza circular arriba y la punta abajo, **sin círculo central ni anillo en la punta**. Rejilla 20×29, trazo de 1,25 aprox.
+- El glifo del dispositivo va dentro de la cabeza. **La punta es la coordenada real** del elemento.
+- Estados: normal (color de estado en el trazo), seleccionado o con el cursor encima (acento y trazo más grueso), aviso (ámbar). El relleno es el de la superficie para que se lea sobre el plano o el mapa.
+- Implementaciones:
+  - Plano de planta: `Controls/FloorPlan/PinGeometry.cs`, usado por `OutletLayer` (rosetas, 16 px de ancho) y `RackPlacementLayer.DrawOutlet` (20 px).
+  - Mapa de locales: SVG en `Assets/Map/maplibre-host.js` con estilos en `maplibre-host.html`; el glifo interior es el de rack.
+- Los marcadores de puertos de `PortAssignmentLayer` y los racks del plano no usan chincheta.
+
+### Icono de la aplicación
+
+`Assets/AppIcon.ico`: tres armarios rack de línea sobre fondo oscuro, con LED en el acento. Tamaños 16, 24, 32, 48, 64 y 256 px. Fuente en `design/RackPulse-iconos.figcraft` (previsualización `design/previews/I02-icono-aplicacion.png`).
+
 ## Componentes propios
 
 Todos en `src/RackPulse.App/Controls/`.
@@ -142,7 +157,7 @@ Todos en `src/RackPulse.App/Controls/`.
 
 ## Disposición y revisión
 
-- **Ventana inicial:** 1360×860 (`MainWindow.xaml.cs`). Barra de título alta con búsqueda integrada. Panel de navegación fijo de 276 px aprox., con pie de tema y usuario.
+- **Ventana inicial** (`MainWindow.ApplyInitialPlacement`, regla en `RackPulse.Core/Windowing/WindowPlacementPolicy.cs`): en un monitor mayor que Full HD (1920×1080) se abre centrada, con tamaño lógico 1360×860 escalado por los PPP y recortado al área de trabajo; en Full HD exacto o menor se abre maximizada. Barra de título alta con búsqueda integrada. Panel de navegación fijo de 276 px aprox., con pie de versión y usuario.
 - **Tamaños de referencia:** 1440×900 lógicos (AutoVerify por defecto) y 1280×800 (modo compacto con `RACKPULSE_WINDOW_SIZE=1280x800`, `ORC-206`). Las mediciones M2-11 usaron 1440×930 a escala 125 %.
 - **Detalle de rack:** 3 columnas enmarcadas con panel de traza lateral fijo (`ORC-206`); capturas `dark-rack-detail-3col*.png` y `light-rack-detail-3col*.png`.
 - **Estados vacíos:** diseñados para Rosetas y Equipos (`D12`, `D14`). **[No verificado]** que el resto de listados tenga vacío, error y carga uniformes.

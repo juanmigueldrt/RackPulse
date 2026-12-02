@@ -4,6 +4,7 @@ Instrucciones para agentes de IA que trabajan en este repositorio. Mantén este 
 
 ## Producto y stack
 
+- **Un solo usuario:** la app es de un solo usuario, instalable en varias máquinas. Los roles internos no son una frontera de seguridad.
 - **Qué es:** app de escritorio Windows para documentar infraestructura de red (racks, patch panels, rosetas, equipos, locales y planos) con trazabilidad física multi-salto. Detalle en [PRODUCT.md](PRODUCT.md).
 - **Stack:** C# 12, .NET 8, WinUI 3 (Windows App SDK), EF Core 8 + SQLite local, xUnit. Sin servicios propios en la nube ni cadena de herramientas de JavaScript; el único JavaScript es el anfitrión del mapa (`src/RackPulse.App/Assets/Map/`), que corre en WebView2.
 - **Proyectos:** `src/RackPulse.{App,Contracts,Core,Data,Mock}` y `tests/RackPulse.Tests`. Mapa y límites en [docs/architecture.md](docs/architecture.md).
@@ -23,7 +24,7 @@ Shell: PowerShell 7 en Windows. Ejecuta desde la raíz del repositorio.
 | Actualizar el grafo de código | `graphify update .` |
 
 - `dotnet test` directo falla en máquinas sin runtime de .NET 8. Usa el script, que activa `DOTNET_ROLL_FORWARD=Major` cuando hace falta.
-- El compilador es el control de tipos y de análisis. No hay un linter aparte. El script compila con los avisos tratados como errores.
+- El compilador es el control de tipos y de análisis. No hay un linter aparte. No añadas avisos nuevos: la app tiene 86 heredados, que solo aparecen al recompilarla entera (ver `docs/quality.md`).
 - Primera ejecución, base de datos y problemas conocidos: [docs/onboarding.md](docs/onboarding.md).
 
 ## Límites que no se cruzan sin una decisión explícita

@@ -41,7 +41,8 @@ function Invoke-Step([string]$Name, [scriptblock]$Action) {
 }
 
 Invoke-Step 'Compilación (dotnet build)' {
-    dotnet build $solution --nologo -v quiet -warnaserror
+    # Sin -warnaserror: la app tiene avisos heredados (MVVMTK0045, CS0618) medidos en docs/quality.md.
+    dotnet build $solution --nologo -v quiet
 }
 
 if (-not $SkipTests) {

@@ -34,7 +34,7 @@ Estados: **validado** (ejecutado y comprobado), **configurado** (instalado, sin 
 | Nueve documentos del manifiesto | Creados y adaptados a .NET/WinUI: `README.md`, `PRODUCT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/architecture.md`, `design.md`, `onboarding.md`, `quality.md`, `setup.md` | Proyecto | Validado: enlaces internos comprobados, sin marcadores de plantilla |
 | Memoria por capas | Índice `.claude/memory/MEMORY.md` y 5 fichas con origen, evidencia, fecha e invalidación | Proyecto | Configurado. La recuperación en una sesión limpia no se ha observado |
 | Plantilla de traspaso | `docs/templates/task-handoff.md`, copiada del toolkit | Proyecto | Configurado |
-| Verificación canónica | `scripts/verify.ps1`: compila y ejecuta los tests; resuelve el runtime ausente | Proyecto | Validado: 0 errores, 0 avisos, 1247 tests superados |
+| Verificación canónica | `scripts/verify.ps1`: compila y ejecuta los tests; resuelve el runtime ausente | Proyecto | Validado: 0 errores y 1247 tests superados (1261 tras los cambios del 2026-12-02). No exige 0 avisos |
 | Prompt de revisión de seguridad | Bloque copiado a `docs/prompts/security-review.md` con su revisión de origen | Proyecto | Validado: línea base ejecutada, informe privado fuera del repositorio |
 | Evaluación del harness | Tres casos del toolkit en copias desechables | Fuera del proyecto | Validado: 3 de 3 casos superados. Otros 4 casos no ejecutados |
 | Harness2, método nativo | Procedimiento documentado en [quality.md](quality.md) | Proyecto | Configurado. Sin fallo observado: no se probó ningún candidato ni se cambió nada |
@@ -92,7 +92,7 @@ No se registran tokens ni costes: el cliente no los expone por tarea.
 
 | Elemento | Antes | Después | Evidencia |
 |---|---|---|---|
-| Compilación | 0 errores, 0 avisos | 0 errores, 0 avisos | `pwsh scripts/verify.ps1` |
+| Compilación | 0 errores; 86 avisos heredados | 0 errores; 86 avisos heredados | `pwsh scripts/verify.ps1`; avisos contados con `--no-incremental`. El «0 avisos» anotado al principio era un error de medición (compilación incremental) |
 | Tests | `dotnet test` no arrancaba; con `DOTNET_ROLL_FORWARD=Major`, 1247 superados | 1247 superados con el comando canónico | `pwsh scripts/verify.ps1` |
 | Paquetes vulnerables | No medido | Ninguno | `dotnet list … --vulnerable --include-transitive` |
 | Documentación de harness | No existía | 9 documentos, memoria, prompt y plantilla | Enlaces comprobados |
