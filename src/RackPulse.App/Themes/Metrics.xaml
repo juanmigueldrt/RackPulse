@@ -1,9 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fluent 2 (Windows UI kit): métricas (radios, espaciados, tamaños de control, grosores de borde).
-     Estructura base creada en ORC-243. Contenido pendiente de ORC-245.
-     Aún no se fusiona en App.xaml (ORC-247). -->
+<!-- Fluent 2 (Windows UI kit): métricas. ORC-245.
+     Ds*: catálogo del kit .fig. Rp*: tokens semánticos que sustituirán a UniFiTheme.xaml (Opción C, ORC-247/249).
+     CRITERIO RpCornerRadius = 8 (= DsOverlayCornerRadius): en el proyecto se usa sobre todo en Border de
+     tarjetas/paneles/contenedores (RpCardStyle y ~12 Border); los controles estándar (Button, etc.) usan
+     DsControlCornerRadius = 4, así que RpCornerRadius deja de ser radio de control.
+     Solo namespaces WinUI 3. Sin colores hex: todo color es {ThemeResource}. Aún NO se fusiona en App.xaml (ORC-247). -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+
+    <!-- ===== Radios de esquina ===== -->
+    <CornerRadius x:Key="DsControlCornerRadius">4</CornerRadius>
+    <CornerRadius x:Key="DsOverlayCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="DsDialogCornerRadius">7</CornerRadius>
+    <CornerRadius x:Key="DsPillCornerRadius">999</CornerRadius>
+    <CornerRadius x:Key="DsCompactCornerRadius">3</CornerRadius>
+    <CornerRadius x:Key="DsSubtleCornerRadius">2</CornerRadius>
+
+    <!-- ===== Grosores de borde ===== -->
+    <Thickness x:Key="DsBorderThickness">1</Thickness>
+    <x:Double x:Key="DsBorderThicknessValue">1</x:Double>
+    <Thickness x:Key="DsFocusStrokeThickness">2</Thickness>
+    <x:Double x:Key="DsFocusStrokeThicknessValue">2</x:Double>
+    <Thickness x:Key="DsIndicatorStrokeThickness">3</Thickness>
+    <x:Double x:Key="DsIndicatorStrokeThicknessValue">3</x:Double>
+
+    <!-- ===== Espaciados (gaps) ===== -->
+    <x:Double x:Key="DsSpacingXXS">4</x:Double>
+    <x:Double x:Key="DsSpacingXS">8</x:Double>
+    <x:Double x:Key="DsSpacingCompact">10</x:Double>
+    <x:Double x:Key="DsSpacingS">12</x:Double>
+    <x:Double x:Key="DsSpacingM">16</x:Double>
+    <x:Double x:Key="DsSpacingL">24</x:Double>
+    <x:Double x:Key="DsSpacingXL">32</x:Double>
+    <x:Double x:Key="DsSpacingXXL">48</x:Double>
+
+    <!-- ===== Rellenos y márgenes ===== -->
+    <Thickness x:Key="DsPaddingHorizontalS">12,0</Thickness>
+    <Thickness x:Key="DsPaddingHorizontalL">24,0</Thickness>
+    <Thickness x:Key="DsButtonPadding">11,4,11,6</Thickness>
+    <Thickness x:Key="DsButtonCompactPadding">11,0,11,2</Thickness>
+    <Thickness x:Key="DsCardPadding">16</Thickness>
+    <Thickness x:Key="DsDialogPadding">24</Thickness>
+    <Thickness x:Key="DsPagePadding">24</Thickness>
+    <Thickness x:Key="DsPageCompactPadding">16</Thickness>
+    <Thickness x:Key="DsPageWideHorizontalMargin">56,0</Thickness>
+    <Thickness x:Key="DsPageTopMargin">0,48,0,0</Thickness>
+
+    <!-- ===== Alturas y dimensiones de control ===== -->
+    <x:Double x:Key="DsControlHeight">32</x:Double>
+    <x:Double x:Key="DsControlTouchHeight">40</x:Double>
+    <x:Double x:Key="DsListViewItemHeight">40</x:Double>
+    <x:Double x:Key="DsListViewItemTwoLineHeight">56</x:Double>
+    <x:Double x:Key="DsListViewItemThreeLineHeight">72</x:Double>
+    <x:Double x:Key="DsInfoBarMinHeight">50</x:Double>
+    <x:Double x:Key="DsExpanderHeaderHeight">64</x:Double>
+    <x:Double x:Key="DsTextBoxWithHeaderHeight">60</x:Double>
+    <x:Double x:Key="DsToggleSwitchHeight">32</x:Double>
+    <x:Double x:Key="DsButtonMinWidth">96</x:Double>
+    <x:Double x:Key="DsDialogMinWidth">320</x:Double>
+    <x:Double x:Key="DsDialogStandardWidth">448</x:Double>
+    <x:Double x:Key="DsDialogMaxWidth">520</x:Double>
+    <x:Double x:Key="DsIconSizeSmall">12</x:Double>
+    <x:Double x:Key="DsIconSizeStandard">16</x:Double>
+
+    <!-- ===== Elevación (Z de ThemeShadow/Translation, offset Y y blur del kit; sin colores) ===== -->
+    <x:Double x:Key="DsCardRestElevationZ">2</x:Double>
+    <x:Double x:Key="DsCardRestShadowOffsetY">2</x:Double>
+    <x:Double x:Key="DsCardRestShadowBlur">4</x:Double>
+    <x:Double x:Key="DsCardHoverElevationZ">8</x:Double>
+    <x:Double x:Key="DsCardHoverShadowOffsetY">2</x:Double>
+    <x:Double x:Key="DsCardHoverShadowBlur">4</x:Double>
+    <x:Double x:Key="DsTooltipElevationZ">16</x:Double>
+    <x:Double x:Key="DsTooltipShadowOffsetY">4</x:Double>
+    <x:Double x:Key="DsTooltipShadowBlur">8</x:Double>
+    <x:Double x:Key="DsFlyoutElevationZ">32</x:Double>
+    <x:Double x:Key="DsFlyoutShadowOffsetY">8</x:Double>
+    <x:Double x:Key="DsFlyoutShadowBlur">16</x:Double>
+    <x:Double x:Key="DsDialogElevationZ">128</x:Double>
+    <x:Double x:Key="DsDialogShadowOffsetY1">2</x:Double>
+    <x:Double x:Key="DsDialogShadowBlur1">21</x:Double>
+    <x:Double x:Key="DsDialogShadowOffsetY2">32</x:Double>
+    <x:Double x:Key="DsDialogShadowBlur2">64</x:Double>
+    <x:Double x:Key="DsActiveWindowElevationZ">128</x:Double>
+    <x:Double x:Key="DsActiveWindowShadowOffsetY1">2</x:Double>
+    <x:Double x:Key="DsActiveWindowShadowBlur1">21</x:Double>
+    <x:Double x:Key="DsActiveWindowShadowOffsetY2">32</x:Double>
+    <x:Double x:Key="DsActiveWindowShadowBlur2">64</x:Double>
+
+    <!-- ===== Desenfoque de materiales ===== -->
+    <x:Double x:Key="DsBlurAcrylicRadius">60</x:Double>
+    <x:Double x:Key="DsBlurMicaRadius">240</x:Double>
+
+    <!-- ===== Tokens semánticos Rp* (Opción C) ===== -->
+    <CornerRadius x:Key="RpCornerRadius">8</CornerRadius>
+    <Thickness x:Key="RpBorderThickness">1</Thickness>
+    <x:Double x:Key="RpSpacingS">8</x:Double>
+    <x:Double x:Key="RpSpacingM">16</x:Double>
+    <x:Double x:Key="RpSpacingL">24</x:Double>
+    <Thickness x:Key="RpPaddingS">8</Thickness>
+    <Thickness x:Key="RpPaddingM">16</Thickness>
+    <Thickness x:Key="RpPaddingL">24</Thickness>
 
 </ResourceDictionary>

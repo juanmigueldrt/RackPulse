@@ -1,9 +1,146 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fluent 2 (Windows UI kit): rampa tipográfica (familias, tamaños, pesos, interlineados).
-     Estructura base creada en ORC-243. Contenido pendiente de ORC-245.
-     Aún no se fusiona en App.xaml (ORC-247). -->
+<!-- Fluent 2 (Windows UI kit): rampa tipográfica. ORC-245.
+     Ds<Nombre>FontSize|LineHeight: tokens escalares de la rampa (cuerpo 14, pie 12).
+     Ds*TextStyle: heredan de los *TextBlockStyle nativos de XamlControlsResources (sin pisarlos).
+     Rp*TextStyle: roles semánticos con los mismos nombres de UniFiTheme.xaml (Opción C, ORC-247/249).
+     Requiere fusionarse DESPUÉS de XamlControlsResources y Colors.xaml.
+     Solo namespaces WinUI 3. Sin colores hex: todo color es {ThemeResource}. Aún NO se fusiona en App.xaml (ORC-247). -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Familias ===== -->
+    <FontFamily x:Key="DsFontFamily">Segoe UI Variable</FontFamily>
+    <FontFamily x:Key="DsMonoFontFamily">Cascadia Code, Consolas</FontFamily>
+    <FontFamily x:Key="RpFontFamily">Segoe UI Variable</FontFamily>
+    <FontFamily x:Key="RpMonoFontFamily">Cascadia Code, Consolas</FontFamily>
+
+    <!-- ===== Tokens escalares (FontSize / LineHeight) ===== -->
+    <x:Double x:Key="DsCaptionFontSize">12</x:Double>
+    <x:Double x:Key="DsCaptionLineHeight">16</x:Double>
+    <x:Double x:Key="DsBodyFontSize">14</x:Double>
+    <x:Double x:Key="DsBodyLineHeight">20</x:Double>
+    <x:Double x:Key="DsBodyStrongFontSize">14</x:Double>
+    <x:Double x:Key="DsBodyStrongLineHeight">20</x:Double>
+    <x:Double x:Key="DsBodyLargeFontSize">18</x:Double>
+    <x:Double x:Key="DsBodyLargeLineHeight">24</x:Double>
+    <x:Double x:Key="DsSubtitleFontSize">20</x:Double>
+    <x:Double x:Key="DsSubtitleLineHeight">28</x:Double>
+    <x:Double x:Key="DsTitleFontSize">28</x:Double>
+    <x:Double x:Key="DsTitleLineHeight">36</x:Double>
+    <x:Double x:Key="DsTitleLargeFontSize">40</x:Double>
+    <x:Double x:Key="DsTitleLargeLineHeight">52</x:Double>
+    <x:Double x:Key="DsDisplayFontSize">68</x:Double>
+    <x:Double x:Key="DsDisplayLineHeight">92</x:Double>
+    <x:Double x:Key="DsMonoFontSize">12</x:Double>
+    <x:Double x:Key="DsMonoLineHeight">16</x:Double>
+
+    <!-- ===== Rampa Fluent 2 ===== -->
+    <Style x:Key="DsCaptionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsCaptionLineHeight}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsBodyTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsBodyLineHeight}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsBodyStrongTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsBodyStrongFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsBodyStrongLineHeight}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsBodyLargeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyLargeTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsBodyLargeFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsBodyLargeLineHeight}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsSubtitleFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsSubtitleLineHeight}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsTitleFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsTitleLineHeight}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsTitleLargeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsTitleLargeFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsTitleLargeLineHeight}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsDisplayTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DisplayTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsDisplayFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsDisplayLineHeight}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="DsMonoTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource DsMonoFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsMonoFontSize}" />
+        <Setter Property="LineHeight" Value="{StaticResource DsMonoLineHeight}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="CharacterSpacing" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- ===== Roles semánticos Rp* (Opción C) ===== -->
+    <Style x:Key="RpTitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsSubtitleTextStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
+        <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="RpSubtitleTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsBodyStrongTextStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
+        <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="RpBodyTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsBodyTextStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
+        <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
+    </Style>
+
+    <Style x:Key="RpCaptionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsCaptionTextStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
+        <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
+    </Style>
+
+    <Style x:Key="RpMonoTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsMonoTextStyle}">
+        <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
+        <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
+    </Style>
 
 </ResourceDictionary>
