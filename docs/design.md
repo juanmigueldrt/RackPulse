@@ -15,14 +15,14 @@
 
 El diseño migra del estilo UniFi al kit «Windows UI kit» (Fluent 2, v3.1). La dirección de arriba describe el estado **anterior** a ORC-247; las decisiones del dueño son:
 
-1. **Opción C, reemplazo directo.** `Colors.xaml`, `Typography.xaml`, `Metrics.xaml` y `Controls.xaml` sustituirán a `UniFiTheme.xaml` en bloque, sin capa puente permanente.
+1. **Opción C, reemplazo directo.** `Colors.xaml`, `Typography.xaml`, `Metrics.xaml` y `Controls.xaml` sustituyen a `UniFiTheme.xaml` en bloque (hecho en ORC-247), sin capa puente permanente.
 2. **Acento = acento del sistema Windows.** Prohibido sobrescribir `SystemAccentColor*` y `AccentButton*` con valores fijos.
 3. **Superficies translúcidas Fluent 2 y Mica** (Card Background, Layer, Smoke, Solid Background, Mica, Acrylic). Mica y su respaldo en Win10 se aplican en ORC-248.
 4. **Colores de dominio de red conservados:** `RpLinkUp`, `RpLinkDown`, `RpPoe` y `RpPortFree` (y sus pinceles) no cambian en ningún tema.
 5. **Regla de color:** ningún color fuera de los diccionarios de tema de `Themes/`.
 6. **Escala tipográfica Fluent 2** (Caption 12, Body 14, Subtitle 20, Title 28…) en ORC-245.
 
-**Convivencia transitoria:** `UniFiTheme.xaml` y `App.xaml` no cambian hasta ORC-247; las vistas se migran en ORC-249. Mientras tanto `Colors.xaml` existe pero no se fusiona en `App.xaml`.
+**Estado tras ORC-247:** `App.xaml` fusiona, en este orden, `XamlControlsResources`, `Colors.xaml`, `Typography.xaml`, `Metrics.xaml`, `Controls.xaml` e `Icons.xaml`. `UniFiTheme.xaml` fue eliminado; las vistas se migran en ORC-249.
 
 ### `Themes/Colors.xaml` (ORC-244)
 
@@ -35,9 +35,9 @@ Fuente de los tokens de color Fluent 2. Si este documento y el XAML difieren, ma
 - `RpLinkDownBrush` conserva `StaticResource` sobre su color.
 - El kit no trae estilos de barra de título activa/inactiva. Accent Acrylic (azul fijo) no se incluye.
 
-## Sistema existente (UniFi, hasta ORC-247)
+## Sistema anterior (UniFi, retirado en ORC-247)
 
-Fuente de verdad del sistema que sigue activo en `App.xaml`: `src/RackPulse.App/Themes/UniFiTheme.xaml` (245 líneas). No se duplican valores aquí: si difieren, manda el XAML.
+Histórico: `Themes/UniFiTheme.xaml` ya no existe (ver git, commit anterior a ORC-247). Los valores vigentes están en `Themes/*.xaml`; los de la tabla siguiente son solo referencia del diseño previo.
 
 ### Tokens de color (`Rp*Color`; cada uno tiene su `Rp*Brush`)
 
@@ -95,7 +95,7 @@ Fuente de verdad del sistema que sigue activo en `App.xaml`: `src/RackPulse.App/
 
 Se buscaron `#RRGGBB` y `#AARRGGBB` en `.xaml`, `.cs`, `.html` y `.js` de `src/` (sin migraciones).
 
-- **XAML: cumple.** Ningún hex fuera de `Themes/` (`UniFiTheme.xaml`, `Colors.xaml`). Tampoco hay colores con nombre en atributos XAML.
+- **XAML: cumple.** Ningún hex fuera de `Themes/` (`Colors.xaml`). Tampoco hay colores con nombre en atributos XAML.
 - **Excepciones en C# (ninguna en XAML):**
 
 | Ruta | Qué es | Valoración |
@@ -210,12 +210,12 @@ Todos en `src/RackPulse.App/Controls/`.
 - `design/previews/`: 69 PNG. Portada y flujos (`00`–`02`), catálogo del `PortTraceTooltip` (`03`), componentes y tokens (`04`) y una captura por pantalla `D*`/`L*`.
 - `design/source/`: scripts Python que generan el archivo (`gen.py`, `screens.py`, `mods.py`, `comp.py`…) y `RackPulse.variables.json`.
 - **Dirección visual de las previsualizaciones:** fondo casi negro, tarjetas gris azulado, acento azul `#006FFF`, verde para enlace activo, ámbar para PoE y rojo para caídas. Se revisó `01-flujo-principal-dark.png`: 11 filas de flujo, de Locales a Pagos.
-- **Relación con el código:** el diseño es la referencia de intención, no la fuente de valores. Los tokens viven en `UniFiTheme.xaml`. El código divergió del diseño en puntos conocidos: Billing y Pagos pasaron de maqueta a datos persistidos; el mapa solo usa teselas raster (`ORC-235`); se añadieron Organizaciones y editor de planos con undo/redo, que no están en las 64 pantallas. **[No verificado]** que el `.figcraft` se haya actualizado después de GATE-00.
+- **Relación con el código:** el diseño es la referencia de intención, no la fuente de valores. Los tokens viven en `Themes/*.xaml`. El código divergió del diseño en puntos conocidos: Billing y Pagos pasaron de maqueta a datos persistidos; el mapa solo usa teselas raster (`ORC-235`); se añadieron Organizaciones y editor de planos con undo/redo, que no están en las 64 pantallas. **[No verificado]** que el `.figcraft` se haya actualizado después de GATE-00.
 
 ## Mantenimiento
 
-- Un cambio visual actualiza primero el diccionario de tema (`Colors.xaml` para color; `UniFiTheme.xaml` mientras siga activo) y, si cambia una regla, este documento.
-- Un color nuevo exige token en todos los diccionarios del tema (`Colors.xaml`: `Light`, `Dark`, `Default`, `HighContrast`; `UniFiTheme.xaml`: `Default`, `Light`, `HighContrast`). No añadir hex fuera de `Themes/`. Resolver las excepciones de la tabla cuando se toque `DevicePalettePanel`.
+- Un cambio visual actualiza primero el diccionario de tema (`Colors.xaml` para color) y, si cambia una regla, este documento.
+- Un color nuevo exige token en todos los diccionarios del tema (`Colors.xaml`: `Light`, `Dark`, `Default`, `HighContrast`). No añadir hex fuera de `Themes/`. Resolver las excepciones de la tabla cuando se toque `DevicePalettePanel`.
 - Controles nuevos con muchos elementos repetidos: seguir ADR-002 (sin `UserControl` ni binding por elemento).
 - Regenerar capturas de `docs/perf/screenshots/` y actualizar la sección «Cómo se revisa» al cerrar un bloque.
 - Revisar las filas «no verificado» de accesibilidad cuando se haga una auditoría (por ejemplo con el skill `design:accessibility-review`).
