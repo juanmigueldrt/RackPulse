@@ -14,30 +14,27 @@
     PrimaryButtonClick="OnPrimaryButtonClick">
 
     <ContentDialog.Resources>
-        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
     </ContentDialog.Resources>
 
-    <StackPanel Width="400" Spacing="14">
+    <StackPanel Width="400" Spacing="{StaticResource DsSpacing14}">
         <TextBlock
             x:Name="SubtitleText"
             Style="{StaticResource RpMonoTextStyle}"
             Foreground="{ThemeResource RpTextSecondaryBrush}"
             TextWrapping="WrapWholeWords" />
 
-        <StackPanel Spacing="6">
-            <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Etiqueta" />
+        <StackPanel Spacing="{StaticResource DsSpacingTight}">
+            <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Etiqueta" />
             <TextBox x:Name="LabelBox" MaxLength="64" PlaceholderText="Uplink AP planta 1" AutomationProperties.Name="Etiqueta del puerto" />
         </StackPanel>
 
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="VLAN" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="VLAN" />
                 <TextBox
                     x:Name="VlanBox"
                     MaxLength="32"
@@ -45,8 +42,8 @@
                     PlaceholderText="VLAN 20"
                     AutomationProperties.Name="VLAN" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Velocidad" />
+            <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Velocidad" />
                 <ComboBox
                     x:Name="SpeedCombo"
                     HorizontalAlignment="Stretch"
@@ -60,14 +57,14 @@
             </StackPanel>
         </Grid>
 
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <ToggleSwitch x:Name="PoeToggle" Header="PoE" OnContent="Activado" OffContent="Desactivado" />
-            <StackPanel Grid.Column="1" Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Estado" />
+            <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Estado" />
                 <ComboBox x:Name="StateCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Estado del puerto" />
             </StackPanel>
         </Grid>

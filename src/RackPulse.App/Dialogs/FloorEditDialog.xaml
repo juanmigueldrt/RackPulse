@@ -14,25 +14,17 @@
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     PrimaryButtonText="Crear planta">
 
-    <ContentDialog.Resources>
-        <Style
-            x:Key="FieldLabelStyle"
-            BasedOn="{StaticResource RpBodyTextStyle}"
-            TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-    </ContentDialog.Resources>
 
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="460" Spacing="16">
+        <StackPanel Width="460" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="La planta nace con su sala DEFAULT (zona sin asignar) y un plano vacío del tamaño indicado."
                 TextWrapping="WrapWholeWords" />
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Local *" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Local *" />
                 <ComboBox
                     x:Name="SiteCombo"
                     HorizontalAlignment="Stretch"
@@ -41,21 +33,21 @@
                     SelectionChanged="SiteCombo_SelectionChanged" />
             </StackPanel>
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="120" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nombre *" />
                     <TextBox
                         x:Name="NameBox"
                         AutomationProperties.Name="Nombre de la planta"
                         MaxLength="64"
                         PlaceholderText="Planta 2" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nivel *" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nivel *" />
                     <NumberBox
                         x:Name="LevelBox"
                         AutomationProperties.Name="Nivel de la planta"
@@ -69,19 +61,19 @@
             <TextBlock
                 x:Name="LevelHintText"
                 Margin="0,-10,0,0"
-                FontSize="11"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="0 = planta baja · negativos = sótanos. El nivel es único en cada local."
                 TextWrapping="WrapWholeWords" />
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ancho (m) *" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Ancho (m) *" />
                     <NumberBox
                         x:Name="WidthBox"
                         AutomationProperties.Name="Ancho del plano en metros"
@@ -90,8 +82,8 @@
                         SpinButtonPlacementMode="Compact"
                         ValueChanged="Size_ValueChanged" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Fondo (m) *" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Fondo (m) *" />
                     <NumberBox
                         x:Name="HeightBox"
                         AutomationProperties.Name="Fondo del plano en metros"
@@ -100,8 +92,8 @@
                         SpinButtonPlacementMode="Compact"
                         ValueChanged="Size_ValueChanged" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Escala (px/m) *" />
+                <StackPanel Grid.Column="2" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Escala (px/m) *" />
                     <NumberBox
                         x:Name="ScaleBox"
                         AutomationProperties.Name="Escala en píxeles por metro"
@@ -115,12 +107,12 @@
                 x:Name="SizeHintText"
                 Margin="0,-10,0,0"
                 FontFamily="{StaticResource RpMonoFontFamily}"
-                FontSize="11"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}" />
 
             <!--  P3 · ORC-228: la planta es la raíz de la herencia del responsable (salas y equipos de sus racks).  -->
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Persona responsable" />
                 <TextBox
                     x:Name="ResponsibleBox"
                     AutomationProperties.Name="Persona responsable de la planta"
@@ -129,7 +121,7 @@
             </StackPanel>
             <TextBlock
                 Margin="0,-10,0,0"
-                FontSize="11"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="Las salas y los equipos de los racks de esta planta heredan este responsable si no tienen uno propio."
                 TextWrapping="WrapWholeWords" />

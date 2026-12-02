@@ -18,14 +18,14 @@
     </ContentDialog.Resources>
 
     <!-- Editor de WLAN (D17 / L17): SSID vinculado a una red LAN/VLAN existente. -->
-    <StackPanel Width="500" Spacing="16">
+    <StackPanel Width="500" Spacing="{StaticResource DsSpacingM}">
         <TextBlock
             x:Name="SubtitleText"
             Style="{StaticResource RpCaptionTextStyle}"
-            FontSize="12"
+            FontSize="{StaticResource DsCaptionFontSize}"
             Text="Emite un SSID desde los puntos de acceso y lo vincula a una red cableada." />
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource DsSpacingTight}">
             <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="SSID *" />
             <TextBox
                 x:Name="SsidBox"
@@ -35,19 +35,19 @@
                 AutomationProperties.Name="SSID" />
         </StackPanel>
 
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Seguridad *" />
                 <ComboBox
                     x:Name="SecurityCombo"
                     HorizontalAlignment="Stretch"
                     AutomationProperties.Name="Seguridad" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="6">
+            <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Banda *" />
                 <ComboBox
                     x:Name="BandCombo"
@@ -56,7 +56,7 @@
             </StackPanel>
         </Grid>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource DsSpacingTight}">
             <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Red / VLAN vinculada *" />
             <ComboBox
                 x:Name="NetworkCombo"
@@ -65,7 +65,7 @@
                 AutomationProperties.Name="Red o VLAN vinculada" />
         </StackPanel>
 
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="{StaticResource DsSpacingTight}">
             <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Visibilidad" />
             <ToggleSwitch
                 x:Name="HiddenSwitch"
@@ -77,11 +77,11 @@
         <Border
             x:Name="ErrorPanel"
             Visibility="Collapsed"
-            Padding="12,8"
+            Padding="{StaticResource DsPaddingCardS}"
             BorderBrush="{ThemeResource RpLinkDownBrush}"
             BorderThickness="{StaticResource RpBorderThickness}"
             CornerRadius="{StaticResource RpCornerRadius}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                 <Viewbox Width="14" Height="14" VerticalAlignment="Center">
                     <PathIcon
                         Data="{StaticResource RpIconWarning}"

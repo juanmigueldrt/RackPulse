@@ -9,10 +9,10 @@
 
     <Page.Resources>
         <!-- Fila UniFi: 56 px (miniatura de 2U), separador inferior de 1 px, hover en RpElevatedBrush (sin DataGrid). -->
-        <Style x:Key="LibraryRowContainerStyle" TargetType="ListViewItem">
+        <Style x:Key="LibraryRowContainerStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="MinHeight" Value="56" />
             <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Margin" Value="0" />
+            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -23,7 +23,7 @@
                             x:Name="Root"
                             Background="Transparent"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="0,0,0,1">
+                            BorderThickness="{StaticResource DsBorderThicknessBottom}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
@@ -65,31 +65,8 @@
             </Setter>
         </Style>
 
-        <Style x:Key="LibraryHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-
-        <Style x:Key="LibraryIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
-        </Style>
-
-        <Style x:Key="LibraryPillStyle" TargetType="Border">
-            <Setter Property="Padding" Value="8,1,8,2" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
-
         <DataTemplate x:Key="TemplateRowTemplate" x:DataType="vm:DeviceTemplateRowItem">
-            <Grid ColumnSpacing="16" AutomationProperties.Name="{x:Bind AutomationName}">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}" AutomationProperties.Name="{x:Bind AutomationName}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="132" />
                     <ColumnDefinition Width="110" />
@@ -114,14 +91,14 @@
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind Vendor}" />
 
-                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock
                         Style="{StaticResource RpMonoTextStyle}"
                         FontFamily="{StaticResource RpMonoFontFamily}"
-                        FontSize="13"
+                        FontSize="{StaticResource DsBodyFontSize}"
                         TextTrimming="CharacterEllipsis"
                         Text="{x:Bind Model}" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
                             MaxWidth="260"
@@ -129,17 +106,17 @@
                             Text="{x:Bind NotesText}"
                             ToolTipService.ToolTip="{x:Bind NotesText}"
                             Visibility="{x:Bind HasNotes}" />
-                        <Border Style="{StaticResource LibraryPillStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Visibility="{x:Bind HasPoe}">
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="11" Foreground="{ThemeResource RpPoeBrush}" Text="PoE+" />
+                        <Border Style="{StaticResource DsPillBorderStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Visibility="{x:Bind HasPoe}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpPoeBrush}" Text="PoE+" />
                         </Border>
-                        <Border Style="{StaticResource LibraryPillStyle}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind HasSfp}">
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="11" Foreground="{ThemeResource RpAccentBrush}" Text="10G" />
+                        <Border Style="{StaticResource DsPillBorderStyle}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind HasSfp}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpAccentBrush}" Text="10G" />
                         </Border>
                     </StackPanel>
                 </StackPanel>
 
                 <!-- Pill de tipo -->
-                <Border Grid.Column="3" Style="{StaticResource LibraryPillStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
+                <Border Grid.Column="3" Style="{StaticResource DsPillBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="{x:Bind KindText}" />
                 </Border>
 
@@ -149,48 +126,48 @@
 
                 <StackPanel Grid.Column="7" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" FontFamily="{StaticResource RpMonoFontFamily}" Text="{x:Bind FrontTotalText}" />
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{x:Bind FrontDetailText}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextTrimming="CharacterEllipsis" Text="{x:Bind FrontDetailText}" />
                 </StackPanel>
                 <StackPanel Grid.Column="8" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" FontFamily="{StaticResource RpMonoFontFamily}" Text="{x:Bind BackTotalText}" />
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="11" TextTrimming="CharacterEllipsis" Text="{x:Bind BackDetailText}" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextTrimming="CharacterEllipsis" Text="{x:Bind BackDetailText}" />
                 </StackPanel>
 
                 <!-- Acciones -->
-                <StackPanel Grid.Column="9" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="9" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <Button
-                        Style="{StaticResource LibraryIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         AutomationProperties.Name="Editar plantilla"
                         ToolTipService.ToolTip="Editar"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnEditClick">
-                        <FontIcon FontSize="14" Glyph="&#xE70F;" />
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE70F;" />
                     </Button>
                     <Button
-                        Style="{StaticResource LibraryIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         AutomationProperties.Name="Duplicar plantilla"
                         ToolTipService.ToolTip="Duplicar"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnDuplicateClick">
-                        <FontIcon FontSize="14" Glyph="&#xE8C8;" />
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE8C8;" />
                     </Button>
                     <Button
-                        Style="{StaticResource LibraryIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         AutomationProperties.Name="Eliminar plantilla"
                         ToolTipService.ToolTip="Eliminar"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnDeleteClick">
-                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE74D;" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Padding="{StaticResource RpPaddingL}" RowSpacing="16">
+    <Grid Padding="{StaticResource RpPaddingL}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -199,17 +176,17 @@
         </Grid.RowDefinitions>
 
         <!-- Cabecera: título + contador -->
-        <StackPanel Orientation="Horizontal" Spacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
             <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="Librería de dispositivos" />
             <TextBlock
                 Style="{StaticResource RpCaptionTextStyle}"
                 VerticalAlignment="Bottom"
-                Margin="0,0,0,4"
+                Margin="{StaticResource DsMarginBottomXS}"
                 Text="{x:Bind ViewModel.HeaderCountText, Mode=OneWay}" />
         </StackPanel>
 
         <!-- Barra: búsqueda, filtro por tipo y «Nueva plantilla» -->
-        <Grid Grid.Row="1" ColumnSpacing="12">
+        <Grid Grid.Row="1" ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="320" />
                 <ColumnDefinition Width="180" />
@@ -231,8 +208,8 @@
                 Style="{StaticResource RpPrimaryButtonStyle}"
                 x:Name="NewTemplateButton"
                 Click="OnNewTemplateClick">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xE710;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
                     <TextBlock Text="Nueva plantilla" />
                 </StackPanel>
             </Button>
@@ -245,7 +222,7 @@
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
 
         <!-- Tabla -->
-        <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="0">
+        <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="40" />
@@ -254,8 +231,8 @@
                 </Grid.RowDefinitions>
 
                 <!-- Cabecera de columnas -->
-                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1" Padding="16,0">
-                    <Grid ColumnSpacing="16">
+                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}" Padding="{StaticResource DsPaddingHorizontalM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="132" />
                             <ColumnDefinition Width="110" />
@@ -268,16 +245,16 @@
                             <ColumnDefinition Width="96" />
                             <ColumnDefinition Width="100" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource LibraryHeaderTextStyle}" Text="Chasis" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource LibraryHeaderTextStyle}" Text="Fabricante" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource LibraryHeaderTextStyle}" Text="Modelo" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource LibraryHeaderTextStyle}" Text="Tipo" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource LibraryHeaderTextStyle}" Text="U" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource LibraryHeaderTextStyle}" Text="Fondo" />
-                        <TextBlock Grid.Column="6" Style="{StaticResource LibraryHeaderTextStyle}" Text="Consumo" />
-                        <TextBlock Grid.Column="7" Style="{StaticResource LibraryHeaderTextStyle}" Text="Puertos Front" />
-                        <TextBlock Grid.Column="8" Style="{StaticResource LibraryHeaderTextStyle}" Text="Puertos Back" />
-                        <TextBlock Grid.Column="9" Style="{StaticResource LibraryHeaderTextStyle}" HorizontalAlignment="Right" Text="Acciones" />
+                        <TextBlock Style="{StaticResource DsTableHeaderTextStyle}" Text="Chasis" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource DsTableHeaderTextStyle}" Text="Fabricante" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource DsTableHeaderTextStyle}" Text="Modelo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource DsTableHeaderTextStyle}" Text="Tipo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource DsTableHeaderTextStyle}" Text="U" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource DsTableHeaderTextStyle}" Text="Fondo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource DsTableHeaderTextStyle}" Text="Consumo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource DsTableHeaderTextStyle}" Text="Puertos Front" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="8" Style="{StaticResource DsTableHeaderTextStyle}" Text="Puertos Back" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="9" Style="{StaticResource DsTableHeaderTextStyle}" HorizontalAlignment="Right" Text="Acciones" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
@@ -300,11 +277,11 @@
                     Grid.Row="1"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Spacing="8"
+                    Spacing="{StaticResource DsSpacingXS}"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
                     <FontIcon
                         HorizontalAlignment="Center"
-                        FontSize="28"
+                        FontSize="{StaticResource DsTitleFontSize}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         Glyph="&#xE7F8;" />
                     <TextBlock
@@ -314,7 +291,7 @@
                 </StackPanel>
 
                 <!-- Pie -->
-                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0" Padding="16,0">
+                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}" Padding="{StaticResource DsPaddingHorizontalM}">
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
                         VerticalAlignment="Center"

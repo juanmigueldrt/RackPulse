@@ -9,10 +9,10 @@
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
-        <Style x:Key="ToolButtonStyle" TargetType="ToggleButton">
+        <Style x:Key="ToolButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
             <Setter Property="CornerRadius" Value="{StaticResource RpCornerRadius}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -20,28 +20,15 @@
         <Style x:Key="BarButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <Style x:Key="ZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="MinWidth" Value="32" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style x:Key="SectionLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,12,0,4" />
-        </Style>
     </Page.Resources>
 
     <Grid
         x:Name="RootGrid"
-        Margin="24"
+        Margin="{StaticResource DsPagePadding}"
         ColumnSpacing="{StaticResource RpSpacingM}"
         PreviewKeyDown="RootGrid_PreviewKeyDown"
         PreviewKeyUp="RootGrid_PreviewKeyUp">
@@ -51,7 +38,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- ===================== Columna izquierda ===================== -->
-        <Grid RowSpacing="10">
+        <Grid RowSpacing="{StaticResource DsSpacingCompact}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -61,7 +48,7 @@
             </Grid.RowDefinitions>
 
             <!-- Cabecera: migas · título · planta -->
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -70,10 +57,10 @@
 
                 <Button
                     Style="{StaticResource RpSubtleButtonStyle}"
-                    BorderThickness="0"
+                    BorderThickness="{StaticResource DsZeroThickness}"
                     Width="36"
                     Height="36"
-                    Padding="0"
+                    Padding="{StaticResource DsZeroThickness}"
                     VerticalAlignment="Center"
                     Click="BackButton_Click"
                     ToolTipService.ToolTip="Volver"
@@ -81,7 +68,7 @@
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}">
                         <Run Text="Locales" />
                         <Run Text="  ›  " Foreground="{ThemeResource RpTextSecondaryBrush}" />
@@ -96,7 +83,7 @@
                         Text="{x:Bind ViewModel.TitleText, Mode=OneWay}" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
                         VerticalAlignment="Center"
@@ -115,8 +102,8 @@
                         Click="NewFloorButton_Click"
                         ToolTipService.ToolTip="Crear una planta en este local"
                         AutomationProperties.Name="Nueva planta">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
                             <TextBlock Text="Planta" />
                         </StackPanel>
                     </Button>
@@ -127,8 +114,8 @@
                         Click="EditFloorButton_Click"
                         ToolTipService.ToolTip="Editar la planta activa (nombre, nivel y responsable)"
                         AutomationProperties.Name="Editar planta">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE70F;" />
                             <TextBlock Text="Editar planta" />
                         </StackPanel>
                     </Button>
@@ -138,8 +125,8 @@
                         Click="NewRoomButton_Click"
                         ToolTipService.ToolTip="Crear una sala en esta planta"
                         AutomationProperties.Name="Nueva sala">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
                             <TextBlock Text="Sala" />
                         </StackPanel>
                     </Button>
@@ -147,8 +134,8 @@
             </Grid>
 
             <!-- Barra de herramientas -->
-            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="8,6">
-                <Grid ColumnSpacing="6">
+            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsPaddingRowCompact}">
+                <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -161,7 +148,7 @@
                         HorizontalScrollMode="Auto"
                         VerticalScrollBarVisibility="Disabled"
                         VerticalScrollMode="Disabled">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                         <ToggleButton
                             x:Name="SelectToolButton"
                             x:Uid="FloorPlanEditor_SelectToolButton"
@@ -169,7 +156,7 @@
                             Click="SelectToolButton_Click"
                             ToolTipService.ToolTip="Seleccionar y mover racks (clic en el rack seleccionado para levantarlo, clic para soltarlo; R gira 90°)"
                             AutomationProperties.Name="Seleccionar o mover rack">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="TouchPointer" />
                                 <TextBlock Text="Mover rack" />
                             </StackPanel>
@@ -182,8 +169,8 @@
                             Click="HandToolButton_Click"
                             ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
                             AutomationProperties.Name="Mano: desplazar lienzo">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7C2;" />
                                 <TextBlock Text="Mano" />
                             </StackPanel>
                         </ToggleButton>
@@ -195,7 +182,7 @@
                             Click="CableToolButton_Click"
                             ToolTipService.ToolTip="Clic en origen, mueve el ratón sin pulsar, clic para fijar codo o conectar destino"
                             AutomationProperties.Name="Trazar cable UTP">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Share" />
                                 <TextBlock Text="Cable UTP (L 90°)" />
                             </StackPanel>
@@ -209,7 +196,7 @@
                             x:Uid="FloorPlanEditor_UndoButton"
                             Style="{StaticResource BarButtonStyle}"
                             Width="36"
-                            Padding="0"
+                            Padding="{StaticResource DsZeroThickness}"
                             IsEnabled="False"
                             Click="UndoButton_Click"
                             ToolTipService.ToolTip="Deshacer (Ctrl+Z)"
@@ -221,7 +208,7 @@
                             x:Uid="FloorPlanEditor_RedoButton"
                             Style="{StaticResource BarButtonStyle}"
                             Width="36"
-                            Padding="0"
+                            Padding="{StaticResource DsZeroThickness}"
                             IsEnabled="False"
                             Click="RedoButton_Click"
                             ToolTipService.ToolTip="Rehacer (Ctrl+Shift+Z / Ctrl+Y)"
@@ -234,34 +221,34 @@
                         <Button
                             Style="{StaticResource BarButtonStyle}"
                             Width="36"
-                            Padding="0"
+                            Padding="{StaticResource DsZeroThickness}"
                             Click="FlipButton_Click"
                             ToolTipService.ToolTip="Invertir el tramo vivo H→V / V→H (Espacio)"
                             AutomationProperties.Name="Invertir orientación">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Switch" />
                             </StackPanel>
                         </Button>
                         <Button
                             Style="{StaticResource BarButtonStyle}"
                             Width="36"
-                            Padding="0"
+                            Padding="{StaticResource DsZeroThickness}"
                             Click="UndoVertexButton_Click"
                             ToolTipService.ToolTip="Quitar el último vértice (Retroceso)"
                             AutomationProperties.Name="Quitar último vértice">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <!--  ORC-238: glifo «Retroceso» para no confundirlo con el Deshacer global.  -->
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE750;" />
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE750;" />
                             </StackPanel>
                         </Button>
                         <Button
                             Style="{StaticResource BarButtonStyle}"
                             Width="36"
-                            Padding="0"
+                            Padding="{StaticResource DsZeroThickness}"
                             Click="CancelRouteButton_Click"
                             ToolTipService.ToolTip="Cancelar la ruta viva (Esc)"
                             AutomationProperties.Name="Cancelar trazado">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Cancel" />
                             </StackPanel>
                         </Button>
@@ -269,39 +256,39 @@
                     </ScrollViewer>
 
                     <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                         <!--  ORC-237: paso de ajuste a la rejilla activo (sutil) y pista de Alt.  -->
                         <TextBlock
                             x:Name="SnapStepText"
                             x:Uid="FloorPlanEditor_SnapStepText"
-                            Margin="0,0,8,0"
+                            Margin="{StaticResource DsMarginRightS}"
                             VerticalAlignment="Center"
                             Style="{StaticResource RpCaptionTextStyle}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             ToolTipService.ToolTip="Las salas se ajustan a la rejilla visible. Mantén Alt para trazo libre." />
                         <Button
-                            Style="{StaticResource ZoomButtonStyle}"
+                            Style="{StaticResource DsZoomButtonStyle}"
                             Content="−"
                             Click="ZoomOutButton_Click"
                             ToolTipService.ToolTip="Alejar"
                             AutomationProperties.Name="Alejar" />
                         <Button
                             x:Name="ZoomResetButton"
-                            Style="{StaticResource ZoomButtonStyle}"
+                            Style="{StaticResource DsZoomButtonStyle}"
                             MinWidth="64"
                             Content="100 %"
                             Click="ZoomResetButton_Click"
                             ToolTipService.ToolTip="Zoom al 100 %"
                             AutomationProperties.Name="Zoom al 100 por ciento" />
                         <Button
-                            Style="{StaticResource ZoomButtonStyle}"
+                            Style="{StaticResource DsZoomButtonStyle}"
                             FontFamily="{StaticResource RpFontFamily}"
                             Content="Ajustar"
                             Click="ZoomFitButton_Click"
                             ToolTipService.ToolTip="Ajustar el plano al área visible"
                             AutomationProperties.Name="Ajustar" />
                         <Button
-                            Style="{StaticResource ZoomButtonStyle}"
+                            Style="{StaticResource DsZoomButtonStyle}"
                             Content="+"
                             Click="ZoomInButton_Click"
                             ToolTipService.ToolTip="Acercar"
@@ -313,13 +300,13 @@
             <!-- Indicador de reglas activas -->
             <Border
                 Grid.Row="2"
-                Padding="12,6"
+                Padding="{StaticResource DsPaddingButtonMedium}"
                 HorizontalAlignment="Stretch"
                 CornerRadius="16"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpAccentBrush}"
-                BorderThickness="1">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                BorderThickness="{StaticResource DsBorderThickness}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <Ellipse Width="8" Height="8" Fill="{ThemeResource RpAccentBrush}" VerticalAlignment="Center" />
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
@@ -336,7 +323,7 @@
             </Border>
 
             <!-- Lienzo del plano -->
-            <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -344,7 +331,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!--  P3 · ORC-224: paleta de dispositivos (colapsable). Clic → clic en el plano, o arrastrar al plano.  -->
-                    <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,1,0">
+                    <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessRight}">
                         <fp:DevicePalettePanel x:Name="DevicePalette" />
                     </Border>
 
@@ -377,18 +364,18 @@
                     <!--  P1 · ORC-208: pista de la herramienta «Calibrar escala».  -->
                     <Border
                         x:Name="CalibrationBanner"
-                        Margin="12"
-                        Padding="12,6"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingButtonMedium}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
                         Background="{ThemeResource RpElevatedBrush}"
                         BorderBrush="{ThemeResource RpPoeBrush}"
-                        BorderThickness="1"
+                        BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         IsHitTestVisible="False"
                         Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
                             <TextBlock
                                 x:Name="CalibrationBannerText"
                                 Style="{StaticResource RpCaptionTextStyle}"
@@ -400,20 +387,20 @@
                     <!--  P1 · ORC-212: pista de las herramientas de salas (dibujo y vértices).  -->
                     <Border
                         x:Name="RoomToolBanner"
-                        Margin="12"
-                        Padding="12,6"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingButtonMedium}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
                         Background="{ThemeResource RpElevatedBrush}"
                         BorderBrush="{ThemeResource RpAccentBrush}"
-                        BorderThickness="1"
+                        BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <FontIcon
                                 VerticalAlignment="Center"
                                 FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                                FontSize="14"
+                                FontSize="{StaticResource DsBodyFontSize}"
                                 Foreground="{ThemeResource RpAccentBrush}"
                                 Glyph="&#xE70F;" />
                             <TextBlock
@@ -455,14 +442,14 @@
                 x:Name="StructureInfoBar"
                 Grid.Row="3"
                 MaxWidth="560"
-                Margin="0,12,0,0"
+                Margin="{StaticResource DsMarginTopM}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Canvas.ZIndex="10"
                 IsClosable="True"
                 IsOpen="False" />
 
-            <Grid Grid.Row="4" ColumnSpacing="12">
+            <Grid Grid.Row="4" ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -486,19 +473,19 @@
         <!-- ===================== Panel lateral ===================== -->
         <Border Grid.Column="1" Style="{StaticResource RpCardStyle}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="4">
+                <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Text="TRAZADO DE CABLE UTP" />
 
                     <!-- Estado vivo -->
                     <Border
-                        Margin="0,8,0,0"
+                        Margin="{StaticResource DsMarginTopS}"
                         Padding="10,8"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         Background="{ThemeResource RpElevatedBrush}"
                         BorderBrush="{ThemeResource RpPoeBrush}"
-                        BorderThickness="1">
-                        <StackPanel Spacing="4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                        BorderThickness="{StaticResource DsBorderThickness}">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                 <Ellipse Width="8" Height="8" Fill="{ThemeResource RpPoeBrush}" VerticalAlignment="Center" />
                                 <TextBlock
                                     Style="{StaticResource RpBodyTextStyle}"
@@ -515,26 +502,26 @@
                     </Border>
 
                     <TextBlock
-                        Margin="0,6,0,0"
+                        Margin="{StaticResource DsMarginTopTightS}"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Foreground="{ThemeResource RpLinkDownBrush}"
                         TextWrapping="Wrap"
                         Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
                         Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" />
 
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Modo de enrutado" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="Modo de enrutado" />
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="Ortogonal 90° — líneas rectas y curvas en «L»" />
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Separación paralela" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="Separación paralela" />
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="1 px · cero solapamiento (paso 3 px)" />
 
                     <!-- Cómo trazar -->
                     <Border
-                        Margin="0,12,0,0"
-                        Padding="12,10"
+                        Margin="{StaticResource DsMarginTopM}"
+                        Padding="{StaticResource DsPaddingKpiCard}"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         BorderBrush="{ThemeResource RpAccentBrush}"
-                        BorderThickness="1">
-                        <StackPanel Spacing="4">
+                        BorderThickness="{StaticResource DsBorderThickness}">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                             <TextBlock
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 Foreground="{ThemeResource RpAccentBrush}"
@@ -548,13 +535,13 @@
                     </Border>
 
                     <!--  P1 · ORC-208: plano de fondo (imagen / PDF) y calibración de escala.  -->
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,4" Text="PLANO DE FONDO Y ESCALA" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Margin="0,16,0,4" Text="PLANO DE FONDO Y ESCALA" />
                     <TextBlock
                         x:Name="PlanImageInfoText"
                         Style="{StaticResource RpCaptionTextStyle}"
                         TextTrimming="CharacterEllipsis"
                         Text="Sin plano de fondo" />
-                    <Grid Margin="0,6,0,0" ColumnSpacing="8">
+                    <Grid Margin="{StaticResource DsMarginTopTightS}" ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -566,8 +553,8 @@
                             Click="UploadPlanButton_Click"
                             ToolTipService.ToolTip="Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)"
                             AutomationProperties.Name="Subir plano">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE898;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE898;" />
                                 <TextBlock Text="Subir plano" />
                             </StackPanel>
                         </Button>
@@ -580,26 +567,26 @@
                             Visibility="Collapsed"
                             ToolTipService.ToolTip="Quitar el plano de fondo de esta planta"
                             AutomationProperties.Name="Quitar plano">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE74D;" />
                                 <TextBlock Text="Quitar plano" />
                             </StackPanel>
                         </Button>
                     </Grid>
                     <ToggleButton
                         x:Name="CalibrateScaleButton"
-                        Margin="0,6,0,0"
+                        Margin="{StaticResource DsMarginTopTightS}"
                         HorizontalAlignment="Stretch"
                         Style="{StaticResource ToolButtonStyle}"
                         Click="CalibrateScaleButton_Click"
                         ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales"
                         AutomationProperties.Name="Calibrar escala">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xECC6;" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xECC6;" />
                             <TextBlock Text="Calibrar escala" />
                         </StackPanel>
                     </ToggleButton>
-                    <Grid x:Name="OpacityRow" Margin="0,4,0,0" ColumnSpacing="8" Visibility="Collapsed">
+                    <Grid x:Name="OpacityRow" Margin="{StaticResource DsMarginTopXS}" ColumnSpacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -617,9 +604,9 @@
                     </Grid>
 
                     <!--  P1 · ORC-212: dibujo y edición de salas, sala DEFAULT y reasignación.  -->
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Margin="0,16,0,4" Text="SALAS DEL PLANO" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Margin="0,16,0,4" Text="SALAS DEL PLANO" />
                     <!--  UI-B2: padding/fuente compactos para que «Rectángulo», «Polígono» y «Vértices» quepan completos.  -->
-                    <Grid ColumnSpacing="4">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -628,14 +615,14 @@
                         <ToggleButton
                             x:Name="RoomRectToolButton"
                             HorizontalAlignment="Stretch"
-                            Padding="6,0"
-                            FontSize="12"
+                            Padding="{StaticResource DsPaddingHorizontalTight}"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomRectToolButton_Click"
                             ToolTipService.ToolTip="Sala rectángulo: clic en una esquina y clic en la opuesta"
                             AutomationProperties.Name="Dibujar sala rectangular">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE739;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE739;" />
                                 <TextBlock Text="Rectángulo" />
                             </StackPanel>
                         </ToggleButton>
@@ -643,14 +630,14 @@
                             x:Name="RoomPolygonToolButton"
                             Grid.Column="1"
                             HorizontalAlignment="Stretch"
-                            Padding="6,0"
-                            FontSize="12"
+                            Padding="{StaticResource DsPaddingHorizontalTight}"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomPolygonToolButton_Click"
                             ToolTipService.ToolTip="Sala polígono: clic por vértice; cierra en el primer vértice, doble clic, Enter o «Cerrar polígono»"
                             AutomationProperties.Name="Dibujar sala poligonal">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE879;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE879;" />
                                 <TextBlock Text="Polígono" />
                             </StackPanel>
                         </ToggleButton>
@@ -658,21 +645,21 @@
                             x:Name="RoomEditToolButton"
                             Grid.Column="2"
                             HorizontalAlignment="Stretch"
-                            Padding="6,0"
-                            FontSize="12"
+                            Padding="{StaticResource DsPaddingHorizontalTight}"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Style="{StaticResource ToolButtonStyle}"
                             Click="RoomEditToolButton_Click"
                             ToolTipService.ToolTip="Editar salas: arrastra vértices o el interior, (+) inserta vértice, clic derecho / Supr lo borra"
                             AutomationProperties.Name="Editar salas y vértices">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE70F;" />
                                 <TextBlock Text="Vértices" />
                             </StackPanel>
                         </ToggleButton>
                     </Grid>
                     <ToggleSwitch
                         x:Name="AutoReassignToggle"
-                        Margin="0,4,0,0"
+                        Margin="{StaticResource DsMarginTopXS}"
                         Header="Auto-reasignar elementos"
                         OffContent="Preguntar tras cada cambio"
                         OnContent="Reasignar al guardar salas"
@@ -680,7 +667,7 @@
                         ToolTipService.ToolTip="Tras crear, editar, mover o borrar una sala, reasigna racks y rosetas desfasados a la sala que los contiene (o a DEFAULT)"
                         AutomationProperties.Name="Auto-reasignar elementos" />
                     <!--  P1 · ORC-231: «Reasignar» arriba; «Editar sala» y «Borrar sala» debajo, sobre la sala seleccionada.  -->
-                    <Grid ColumnSpacing="8" RowSpacing="8">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -699,8 +686,8 @@
                             Click="ReassignRoomsButton_Click"
                             ToolTipService.ToolTip="Recalcula la sala de todos los racks y rosetas de la planta según su posición"
                             AutomationProperties.Name="Reasignar elementos">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE895;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE895;" />
                                 <TextBlock Text="Reasignar elementos" />
                             </StackPanel>
                         </Button>
@@ -713,7 +700,7 @@
                             IsEnabled="False"
                             ToolTipService.ToolTip="Edita el nombre y la categoría de la sala seleccionada (la sala DEFAULT no se puede editar)"
                             AutomationProperties.Name="Editar sala">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Edit" />
                                 <TextBlock Text="Editar sala" />
                             </StackPanel>
@@ -727,7 +714,7 @@
                             Click="DeleteRoomButton_Click"
                             ToolTipService.ToolTip="Borra la sala seleccionada con «Vértices» (la sala DEFAULT no se puede borrar)"
                             AutomationProperties.Name="Borrar sala">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Delete" />
                                 <TextBlock Text="Borrar sala" />
                             </StackPanel>
@@ -742,8 +729,8 @@
                             IsEnabled="False"
                             ToolTipService.ToolTip="Mueve la sala seleccionada (con sus racks y rosetas) a otra planta (la sala DEFAULT no se puede mover)"
                             AutomationProperties.Name="Mover sala a otra planta">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE8DE;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE8DE;" />
                                 <TextBlock Text="Mover sala a otra planta…" />
                             </StackPanel>
                         </Button>
@@ -759,7 +746,7 @@
                             IsEnabled="False"
                             ToolTipService.ToolTip="Duplica las salas seleccionadas junto a las originales (Ctrl+D · la sala DEFAULT no se duplica)"
                             AutomationProperties.Name="Duplicar salas seleccionadas">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <Viewbox Width="12" Height="12" VerticalAlignment="Center">
                                     <PathIcon Data="M4,0 L16,0 L16,12 L14,12 L14,2 L4,2 Z M0,4 L12,4 L12,16 L0,16 Z M2,6 L2,14 L10,14 L10,6 Z" />
                                 </Viewbox>
@@ -769,7 +756,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="StaleRoomsText"
-                        Margin="0,4,0,0"
+                        Margin="{StaticResource DsMarginTopXS}"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Foreground="{ThemeResource RpPoeBrush}"
                         TextWrapping="WrapWholeWords"
@@ -777,13 +764,13 @@
                     <!--  ORC-234: inspector «Girar selección» (1+ salas no DEFAULT seleccionadas en el lienzo o en la lista).  -->
                     <StackPanel
                         x:Name="RotateSelectionPanel"
-                        Margin="0,8,0,0"
+                        Margin="{StaticResource DsMarginTopS}"
                         Padding="10"
                         Background="{ThemeResource RpElevatedBrush}"
                         BorderBrush="{ThemeResource RpBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Spacing="6"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsCornerRadiusSmall}"
+                        Spacing="{StaticResource DsSpacingTight}"
                         Visibility="Collapsed">
                         <TextBlock
                             x:Uid="FloorPlanEditor_RotateHeader"
@@ -794,8 +781,8 @@
                             x:Name="RotateSelectionSummaryText"
                             Style="{StaticResource RpCaptionTextStyle}"
                             TextWrapping="WrapWholeWords" />
-                        <StackPanel x:Name="RotateControlsPanel" Spacing="6">
-                            <Grid ColumnSpacing="4" RowSpacing="4">
+                        <StackPanel x:Name="RotateControlsPanel" Spacing="{StaticResource DsSpacingTight}">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingXXS}" RowSpacing="{StaticResource DsSpacingXXS}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -810,7 +797,7 @@
                                     x:Uid="FloorPlanEditor_RotateMinus90Button"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="-90°"
                                     Tag="-90"
@@ -823,7 +810,7 @@
                                     Grid.Column="1"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="-45°"
                                     Tag="-45"
@@ -836,7 +823,7 @@
                                     Grid.Column="2"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="-15°"
                                     Tag="-15"
@@ -849,7 +836,7 @@
                                     Grid.Row="1"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="+15°"
                                     Tag="15"
@@ -863,7 +850,7 @@
                                     Grid.Column="1"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="+45°"
                                     Tag="45"
@@ -877,7 +864,7 @@
                                     Grid.Column="2"
                                     HorizontalAlignment="Stretch"
                                     Padding="4,4"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     Style="{StaticResource RpSubtleButtonStyle}"
                                     Content="+90°"
                                     Tag="90"
@@ -885,7 +872,7 @@
                                     ToolTipService.ToolTip="Girar 90° en sentido horario"
                                     AutomationProperties.Name="Girar +90°" />
                             </Grid>
-                            <Grid ColumnSpacing="6">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -926,7 +913,7 @@
                     <ListView
                         x:Name="RoomList"
                         MaxHeight="240"
-                        Margin="0,4,0,0"
+                        Margin="{StaticResource DsMarginTopXS}"
                         SelectionMode="Extended"
                         ItemsSource="{x:Bind ViewModel.RoomItems}"
                         SelectionChanged="RoomList_SelectionChanged"
@@ -934,28 +921,28 @@
                         AutomationProperties.Name="Salas de la planta">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomListItem">
-                                <Grid Padding="0,4" ColumnSpacing="8">
+                                <Grid Padding="{StaticResource DsPaddingVerticalXS}" ColumnSpacing="{StaticResource DsSpacingXS}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="2">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                             <TextBlock
                                                 Style="{StaticResource RpBodyTextStyle}"
                                                 FontWeight="SemiBold"
                                                 TextTrimming="CharacterEllipsis"
                                                 Text="{x:Bind Name}" />
                                             <Border
-                                                Padding="6,0"
+                                                Padding="{StaticResource DsPaddingHorizontalTight}"
                                                 VerticalAlignment="Center"
                                                 Background="{ThemeResource RpElevatedBrush}"
                                                 BorderBrush="{ThemeResource RpPoeBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="8"
+                                                BorderThickness="{StaticResource DsBorderThickness}"
+                                                CornerRadius="{StaticResource DsOverlayCornerRadius}"
                                                 Visibility="{x:Bind DefaultBadgeVisibility}">
                                                 <TextBlock
-                                                    FontSize="10"
+                                                    FontSize="{StaticResource DsCaptionFontSize}"
                                                     FontWeight="SemiBold"
                                                     Foreground="{ThemeResource RpPoeBrush}"
                                                     Text="Predeterminada" />
@@ -978,7 +965,7 @@
                     </ListView>
 
                     <!-- Cables trazados -->
-                    <Grid Margin="0,12,0,0">
+                    <Grid Margin="{StaticResource DsMarginTopM}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Text="CABLES UTP TRAZADOS" />
                         <Button
                             HorizontalAlignment="Right"
@@ -987,7 +974,7 @@
                             Click="DeleteCableButton_Click"
                             ToolTipService.ToolTip="Borrar el cable seleccionado (Supr)"
                             AutomationProperties.Name="Borrar cable">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Delete" />
                                 <TextBlock Text="Borrar" />
                             </StackPanel>
@@ -1001,7 +988,7 @@
                         SelectionChanged="CableList_SelectionChanged">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:CableRunItem">
-                                <StackPanel Padding="0,4" Spacing="2">
+                                <StackPanel Padding="{StaticResource DsPaddingVerticalXS}" Spacing="{StaticResource DsSpacingXXXS}">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind Label}" />
                                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind DetailText}" />
                                 </StackPanel>
@@ -1010,14 +997,14 @@
                     </ListView>
 
                     <!-- Equipos disponibles -->
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="RACKS Y ROSETAS" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="RACKS Y ROSETAS" />
                     <ListView
                         MaxHeight="220"
                         SelectionMode="None"
                         ItemsSource="{x:Bind ViewModel.Equipment}">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:PlanEquipmentItem">
-                                <Grid Padding="0,2" ColumnSpacing="8">
+                                <Grid Padding="0,2" ColumnSpacing="{StaticResource DsSpacingXS}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
@@ -1034,7 +1021,7 @@
                         </ListView.ItemTemplate>
                     </ListView>
 
-                    <Grid Margin="0,16,0,0" ColumnSpacing="8">
+                    <Grid Margin="{StaticResource DsMarginTopL}" ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />

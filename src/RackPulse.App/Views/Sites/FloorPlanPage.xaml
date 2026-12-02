@@ -16,24 +16,19 @@
 
     <Page.Resources>
         <Style x:Key="MetricValueStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyLargeFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
         </Style>
         <Style x:Key="MetricLabelStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
         </Style>
         <Style x:Key="SectionHeaderStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="CharacterSpacing" Value="40" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
-        </Style>
-        <Style x:Key="ZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="MinWidth" Value="36" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Padding" Value="8,0" />
         </Style>
     </Page.Resources>
 
@@ -49,8 +44,8 @@
             Padding="16,12,16,12"
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
-            BorderThickness="0,0,0,1"
-            ColumnSpacing="8">
+            BorderThickness="{StaticResource DsBorderThicknessBottom}"
+            ColumnSpacing="{StaticResource DsSpacingXS}">
             <!--  UI-B2: espaciado compacto + selector de local acotado para que «Editar plano» quepa a 1280×800.  -->
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -65,8 +60,8 @@
                 Command="{x:Bind ViewModel.BackToSitesCommand}"
                 Style="{StaticResource RpSubtleButtonStyle}"
                 ToolTipService.ToolTip="Volver a Locales">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE72B;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE72B;" />
                     <TextBlock Text="Locales" />
                 </StackPanel>
             </Button>
@@ -77,9 +72,9 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 SizeChanged="HeaderTitlePanel_SizeChanged"
-                Spacing="2">
+                Spacing="{StaticResource DsSpacingXXXS}">
                 <TextBlock
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     Text="{x:Bind ViewModel.Breadcrumb, Mode=OneWay}"
                     TextTrimming="CharacterEllipsis" />
@@ -106,12 +101,12 @@
             <!-- Pills de plantas P0 / P1 / P2. -->
             <Border
                 Grid.Column="3"
-                Padding="3"
+                Padding="{StaticResource DsPaddingXXS}"
                 VerticalAlignment="Center"
                 Background="{ThemeResource RpCanvasBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="6">
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsCornerRadiusSmall}">
                 <ListView
                     x:Name="FloorPills"
                     ItemsSource="{x:Bind ViewModel.Floors}"
@@ -121,22 +116,22 @@
                     SelectionMode="Single">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="2" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}" />
                         </ItemsPanelTemplate>
                     </ListView.ItemsPanel>
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="MinWidth" Value="40" />
                             <Setter Property="MinHeight" Value="28" />
-                            <Setter Property="Padding" Value="12,0" />
-                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalS}" />
+                            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
                             <Setter Property="HorizontalContentAlignment" Value="Center" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:FloorTabItem">
                             <TextBlock
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 FontWeight="SemiBold"
                                 Text="{x:Bind ShortLabel}"
                                 ToolTipService.ToolTip="{x:Bind Name}" />
@@ -150,7 +145,7 @@
                 Grid.Column="4"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="6">
+                Spacing="{StaticResource DsSpacingTight}">
                 <!--  P1 · ORC-207: altas rápidas (gateadas con EditRacks sobre el local / la planta activa).  -->
                 <Button
                     x:Name="NewFloorButton"
@@ -158,8 +153,8 @@
                     Click="NewFloorButton_Click"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     ToolTipService.ToolTip="Crear una planta en este local">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" />
                         <TextBlock Text="Planta" />
                     </StackPanel>
                 </Button>
@@ -169,8 +164,8 @@
                     Click="NewRoomButton_Click"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     ToolTipService.ToolTip="Crear una sala en la planta activa">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" />
                         <TextBlock Text="Sala" />
                     </StackPanel>
                 </Button>
@@ -180,8 +175,8 @@
                     AutomationProperties.Name="Exportar PDF"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
                     ToolTipService.ToolTip="Exportar informe PDF de la planta o de la sala seleccionada">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpAccentBrush}" Glyph="&#xEA90;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpAccentBrush}" Glyph="&#xEA90;" />
                         <TextBlock Text="Exportar PDF" />
                     </StackPanel>
                     <DropDownButton.Flyout>
@@ -206,8 +201,8 @@
                     Command="{x:Bind ViewModel.OpenRackOnPlanCommand}"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
                     Style="{StaticResource RpSubtleButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7F4;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7F4;" />
                         <TextBlock Text="Rack en plano" />
                     </StackPanel>
                 </Button>
@@ -216,8 +211,8 @@
                     Click="EditPlanButton_Click"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
                     Style="{StaticResource RpPrimaryButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE70F;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE70F;" />
                         <TextBlock Text="Editar plano" />
                     </StackPanel>
                 </Button>
@@ -229,8 +224,8 @@
             Grid.Row="1"
             Padding="24,10"
             BorderBrush="{ThemeResource RpBorderBrush}"
-            BorderThickness="0,0,0,1"
-            ColumnSpacing="24">
+            BorderThickness="{StaticResource DsBorderThicknessBottom}"
+            ColumnSpacing="{StaticResource DsSpacingL}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -263,7 +258,7 @@
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="8">
+                Spacing="{StaticResource DsSpacingXS}">
                 <Slider
                     x:Name="PlanOpacitySlider"
                     Width="96"
@@ -281,11 +276,11 @@
                     AutomationProperties.Name="Subir plano"
                     Click="UploadPlanButton_Click"
                     IsEnabled="{x:Bind ViewModel.HasPlan, Mode=OneWay}"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     FontFamily="{StaticResource RpFontFamily}"
                     ToolTipService.ToolTip="Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE898;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE898;" />
                         <TextBlock Text="Subir plano" />
                     </StackPanel>
                 </Button>
@@ -293,23 +288,23 @@
                     x:Name="RemovePlanButton"
                     AutomationProperties.Name="Quitar plano"
                     Click="RemovePlanButton_Click"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     Visibility="Collapsed"
                     ToolTipService.ToolTip="Quitar el plano de fondo de esta planta">
-                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE74D;" />
                 </Button>
                 <ToggleButton
                     x:Name="CalibrateScaleButton"
                     Height="30"
-                    Padding="8,0"
+                    Padding="{StaticResource DsPaddingHorizontalXS}"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Calibrar escala"
                     Click="CalibrateScaleButton_Click"
                     CornerRadius="{StaticResource RpCornerRadius}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xECC6;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xECC6;" />
                         <TextBlock Text="Calibrar escala" />
                     </StackPanel>
                 </ToggleButton>
@@ -319,46 +314,46 @@
                 Grid.Column="5"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="4">
+                Spacing="{StaticResource DsSpacingXXS}">
                 <ToggleButton
                     x:Name="HandToolButton"
                     Height="30"
-                    Padding="8,0"
+                    Padding="{StaticResource DsPaddingHorizontalXS}"
                     VerticalAlignment="Center"
                     CornerRadius="{StaticResource RpCornerRadius}"
                     Click="HandToolButton_Click"
                     ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
                     AutomationProperties.Name="Mano: desplazar lienzo">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
-                        <TextBlock FontSize="12" Text="Mano" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7C2;" />
+                        <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Mano" />
                     </StackPanel>
                 </ToggleButton>
                 <Button
                     Click="ZoomOut_Click"
                     Content="−"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     ToolTipService.ToolTip="Alejar" />
                 <Button
                     MinWidth="64"
                     Click="ZoomReset_Click"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     ToolTipService.ToolTip="Zoom al 100 %">
                     <TextBlock
                         x:Name="ZoomText"
                         FontFamily="{StaticResource RpMonoFontFamily}"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         Text="100 %" />
                 </Button>
                 <Button
                     Click="ZoomFit_Click"
                     Content="Ajustar"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     ToolTipService.ToolTip="Ajustar el plano a la ventana" />
                 <Button
                     Click="ZoomIn_Click"
                     Content="+"
-                    Style="{StaticResource ZoomButtonStyle}"
+                    Style="{StaticResource DsZoomButtonStyle}"
                     ToolTipService.ToolTip="Acercar" />
             </StackPanel>
         </Grid>
@@ -396,7 +391,7 @@
                 Padding="16,6"
                 Background="{ThemeResource RpSurfaceBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="0,1,0,0">
+                BorderThickness="{StaticResource DsBorderThicknessTop}">
                 <floor:PlanScaleBar x:Name="ScaleBar" HorizontalAlignment="Right" />
             </Border>
 
@@ -408,18 +403,18 @@
             <!--  P1 · ORC-208: pista de la herramienta «Calibrar escala».  -->
             <Border
                 x:Name="CalibrationBanner"
-                Margin="16"
-                Padding="12,6"
+                Margin="{StaticResource DsCardPadding}"
+                Padding="{StaticResource DsPaddingButtonMedium}"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Bottom"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpPoeBrush}"
-                BorderThickness="1"
+                BorderThickness="{StaticResource DsBorderThickness}"
                 CornerRadius="{StaticResource RpCornerRadius}"
                 IsHitTestVisible="False"
                 Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
                     <TextBlock
                         x:Name="CalibrationBannerText"
                         VerticalAlignment="Center"
@@ -430,11 +425,11 @@
             <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Spacing="8"
+                Spacing="{StaticResource DsSpacingXS}"
                 Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
                 <FontIcon
                     FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                    FontSize="32"
+                    FontSize="{StaticResource DsTitleFontSize}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     Glyph="&#xE8A1;" />
                 <TextBlock
@@ -449,11 +444,11 @@
                 Grid.RowSpan="2"
                 Background="{ThemeResource RpSurfaceBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1,0,0,0">
-                <ScrollViewer Padding="16" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="12">
+                BorderThickness="{StaticResource DsBorderThicknessLeft}">
+                <ScrollViewer Padding="{StaticResource DsCardPadding}" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="{StaticResource DsSpacingS}">
                         <!--  P1 · ORC-231: «Editar sala» / «Borrar sala» sobre la sala seleccionada (nunca DEFAULT).  -->
-                        <Grid ColumnSpacing="8" RowSpacing="8">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -477,9 +472,9 @@
                                 IsEnabled="False"
                                 Style="{StaticResource RpSubtleButtonStyle}"
                                 ToolTipService.ToolTip="Editar el nombre y la categoría de la sala seleccionada">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE70F;" />
-                                    <TextBlock FontSize="12" Text="Editar sala" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE70F;" />
+                                    <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Editar sala" />
                                 </StackPanel>
                             </Button>
                             <Button
@@ -493,9 +488,9 @@
                                 IsEnabled="False"
                                 Style="{StaticResource RpSubtleButtonStyle}"
                                 ToolTipService.ToolTip="Borrar la sala seleccionada (sus racks y rosetas pasan a DEFAULT)">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE74D;" />
-                                    <TextBlock FontSize="12" Text="Borrar sala" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE74D;" />
+                                    <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Borrar sala" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -516,7 +511,7 @@
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RoomSummaryItem">
-                                    <Grid Background="Transparent" ColumnSpacing="8">
+                                    <Grid Background="Transparent" ColumnSpacing="{StaticResource DsSpacingXS}">
                                         <!--  P1 · ORC-231: menú contextual de cada sala (deshabilitado en DEFAULT).  -->
                                         <Grid.ContextFlyout>
                                             <MenuFlyout>
@@ -546,28 +541,28 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="1">
                                             <TextBlock
-                                                FontSize="13"
+                                                FontSize="{StaticResource DsBodyFontSize}"
                                                 Foreground="{ThemeResource RpTextPrimaryBrush}"
                                                 Text="{x:Bind Name}"
                                                 TextTrimming="CharacterEllipsis"
                                                 ToolTipService.ToolTip="{x:Bind Name}" />
                                             <TextBlock
-                                                FontSize="11"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind Category}"
                                                 TextTrimming="CharacterEllipsis" />
                                             <!--  P1 · ORC-212 / UI-B2: badge DEFAULT en su propia línea (nunca invade la columna derecha).  -->
                                             <Border
-                                                Margin="0,3,0,0"
-                                                Padding="6,0"
+                                                Margin="{StaticResource DsMarginTopTight}"
+                                                Padding="{StaticResource DsPaddingHorizontalTight}"
                                                 HorizontalAlignment="Left"
                                                 Background="{ThemeResource RpElevatedBrush}"
                                                 BorderBrush="{ThemeResource RpPoeBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="8"
+                                                BorderThickness="{StaticResource DsBorderThickness}"
+                                                CornerRadius="{StaticResource DsOverlayCornerRadius}"
                                                 Visibility="{x:Bind DefaultBadgeVisibility}">
                                                 <TextBlock
-                                                    FontSize="10"
+                                                    FontSize="{StaticResource DsCaptionFontSize}"
                                                     FontWeight="SemiBold"
                                                     Foreground="{ThemeResource RpPoeBrush}"
                                                     Text="Predeterminada" />
@@ -577,12 +572,12 @@
                                             <TextBlock
                                                 HorizontalAlignment="Right"
                                                 FontFamily="{StaticResource RpMonoFontFamily}"
-                                                FontSize="12"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextPrimaryBrush}"
                                                 Text="{x:Bind AreaText}" />
                                             <TextBlock
                                                 HorizontalAlignment="Right"
-                                                FontSize="11"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind CountsText}" />
                                         </StackPanel>
@@ -593,12 +588,12 @@
 
                         <Border Height="1" Margin="0,4" Background="{ThemeResource RpBorderBrush}" />
 
-                        <StackPanel Spacing="2">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                             <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="ROSETAS" />
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind ViewModel.OutletsDetailText, Mode=OneWay}" />
                         </StackPanel>
                         <!-- Giro de la chincheta de la roseta seleccionada: 45° por pulsación (tecla R) o vuelta al encuadre automático. -->
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <Button x:Uid="FloorPlan_RotatePin"
                                 x:Name="RotatePinButton"
                                 Click="RotatePinButton_Click"
@@ -630,7 +625,7 @@
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:OutletSummaryItem">
-                                    <Grid ColumnSpacing="10">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
@@ -642,12 +637,12 @@
                                         <StackPanel Grid.Column="1" Spacing="1">
                                             <TextBlock
                                                 FontFamily="{StaticResource RpMonoFontFamily}"
-                                                FontSize="12"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 FontWeight="SemiBold"
                                                 Foreground="{ThemeResource RpTextPrimaryBrush}"
                                                 Text="{x:Bind Code}" />
                                             <TextBlock
-                                                FontSize="11"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 TextTrimming="CharacterEllipsis">
                                                 <Run Text="{x:Bind RoomName}" />

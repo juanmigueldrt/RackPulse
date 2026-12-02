@@ -11,7 +11,7 @@
         <!-- Pestaña UniFi: texto plano, contador en pill y subrayado de acento en la activa. -->
         <Style x:Key="ResourceTabButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderThickness" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="Padding" Value="12,6,12,0" />
             <Setter Property="CornerRadius" Value="4,4,0,0" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
@@ -24,15 +24,15 @@
                 Tag="{x:Bind}"
                 Click="OnTabClick"
                 AutomationProperties.Name="{x:Bind Title}">
-                <Grid RowSpacing="8">
+                <Grid RowSpacing="{StaticResource DsSpacingXS}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="2" />
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <TextBlock
                             Style="{StaticResource RpBodyTextStyle}"
-                            FontSize="14"
+                            FontSize="{StaticResource DsBodyFontSize}"
                             FontWeight="SemiBold"
                             VerticalAlignment="Center"
                             Opacity="{x:Bind TitleOpacity, Mode=OneWay}"
@@ -43,12 +43,12 @@
                             VerticalAlignment="Center"
                             Background="{ThemeResource RpElevatedBrush}"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="1"
+                            BorderThickness="{StaticResource DsBorderThickness}"
                             CornerRadius="9"
                             Visibility="{x:Bind HasCount, Mode=OneWay}">
                             <TextBlock
                                 Style="{StaticResource RpMonoTextStyle}"
-                                FontSize="11"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 HorizontalAlignment="Center"
                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                 Text="{x:Bind CountText, Mode=OneWay}" />
@@ -66,7 +66,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="24" RowSpacing="16">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -76,13 +76,13 @@
         </Grid.RowDefinitions>
 
         <!-- Cabecera -->
-        <StackPanel Spacing="4">
-            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind ViewModel.BreadcrumbText, Mode=OneWay}" />
-            <TextBlock x:Uid="Resources_Resources" Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Recursos" />
+        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="{x:Bind ViewModel.BreadcrumbText, Mode=OneWay}" />
+            <TextBlock x:Uid="Resources_Resources" Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="Recursos" />
         </StackPanel>
 
         <!-- Tab strip de 6 pestañas con contadores (D19/D20) -->
-        <Border Grid.Row="1" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
             <ItemsControl x:Uid="Resources_ResourceTabs"
                 ItemsSource="{x:Bind ViewModel.Tabs}"
                 ItemTemplate="{StaticResource ResourceTabTemplate}"
@@ -90,29 +90,29 @@
                 AutomationProperties.Name="Pestañas de recursos">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="4" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </Border>
 
         <!-- Búsqueda instantánea sobre la pestaña activa -->
-        <Grid Grid.Row="2" ColumnSpacing="12">
+        <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="360" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Grid>
                 <TextBox x:Uid="Resources_SearchTheActiveTab"
-                    Padding="34,6,6,6"
+                    Padding="{StaticResource DsPaddingSearchBox}"
                     PlaceholderText="{x:Bind ViewModel.SearchPlaceholder, Mode=OneWay}"
                     AutomationProperties.Name="Buscar en la pestaña activa"
                     Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <FontIcon
-                    Margin="12,0,0,0"
+                    Margin="{StaticResource DsMarginLeftM}"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    FontSize="14"
+                    FontSize="{StaticResource DsBodyFontSize}"
                     Glyph="&#xE721;"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     IsHitTestVisible="False" />
@@ -123,15 +123,15 @@
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="8">
+                Spacing="{StaticResource DsSpacingXS}">
                 <Button
                     x:Name="CreateButton"
                     Style="{StaticResource RpPrimaryButtonStyle}"
                     Click="OnCreateClick"
                     Visibility="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
                     AutomationProperties.Name="{x:Bind ViewModel.CreateLabel, Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xE710;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
                         <TextBlock Text="{x:Bind ViewModel.CreateLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
@@ -141,8 +141,8 @@
                     Click="OnExportCsvClick"
                     ToolTipService.ToolTip="Exportar a CSV (Excel) la pestaña activa con la búsqueda aplicada"
                     AutomationProperties.Name="Exportar CSV">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
                         <TextBlock x:Uid="Resources_ExportCSV" Text="Exportar CSV" />
                     </StackPanel>
                 </Button>
@@ -152,15 +152,15 @@
                     Click="OnExportPdfClick"
                     ToolTipService.ToolTip="Exportar a PDF la pestaña activa con la búsqueda aplicada"
                     AutomationProperties.Name="Exportar PDF">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xEA90;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEA90;" />
                         <TextBlock x:Uid="Resources_ExportPDF" Text="Exportar PDF" />
                     </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
 
-        <StackPanel Grid.Row="3" Spacing="8">
+        <StackPanel Grid.Row="3" Spacing="{StaticResource DsSpacingXS}">
             <InfoBar x:Uid="Resources_ResourcesCouldNotBe"
                 Severity="Error"
                 Title="No se pudieron cargar los recursos"
@@ -214,13 +214,13 @@
                     VerticalAlignment="Center" />
 
                 <StackPanel
-                    Spacing="10"
+                    Spacing="{StaticResource DsSpacingCompact}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
                     <FontIcon
                         HorizontalAlignment="Center"
-                        FontSize="24"
+                        FontSize="{StaticResource DsPageTitleFontSize}"
                         Glyph="&#xE721;"
                         Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     <TextBlock
@@ -231,10 +231,10 @@
                 </StackPanel>
 
                 <!-- Pie: contador -->
-                <Border Grid.Row="1" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0" Padding="16,0">
+                <Border Grid.Row="1" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}" Padding="{StaticResource DsPaddingHorizontalM}">
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         VerticalAlignment="Center"
                         Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
                 </Border>

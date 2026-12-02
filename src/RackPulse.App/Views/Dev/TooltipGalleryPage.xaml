@@ -13,18 +13,18 @@
     mc:Ignorable="d"
     Background="{ThemeResource RpCanvasBrush}">
 
-    <Grid Padding="{StaticResource RpPaddingL}" RowSpacing="16">
+    <Grid Padding="{StaticResource RpPaddingL}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid ColumnSpacing="16">
+        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                 <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="PortTraceTooltip · catálogo de estados" />
                 <TextBlock x:Name="StatusText" Style="{StaticResource RpCaptionTextStyle}"
                            Text="Cargando trazas del rack…" />
@@ -36,9 +36,9 @@
 
         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto"
                       VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="24" Padding="0,0,24,24">
-                <StackPanel x:Name="RowA" Orientation="Horizontal" Spacing="24" />
-                <StackPanel x:Name="RowB" Orientation="Horizontal" Spacing="24" />
+            <StackPanel Spacing="{StaticResource DsSpacingL}" Padding="0,0,24,24">
+                <StackPanel x:Name="RowA" Orientation="Horizontal" Spacing="{StaticResource DsSpacingL}" />
+                <StackPanel x:Name="RowB" Orientation="Horizontal" Spacing="{StaticResource DsSpacingL}" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

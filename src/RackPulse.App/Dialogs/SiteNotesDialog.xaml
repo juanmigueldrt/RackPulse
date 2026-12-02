@@ -14,10 +14,10 @@
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     PrimaryButtonText="Guardar notas">
 
-    <StackPanel Width="460" Spacing="12">
+    <StackPanel Width="460" Spacing="{StaticResource DsSpacingS}">
         <TextBlock
             x:Name="SiteNameText"
-            FontSize="12"
+            FontSize="{StaticResource DsCaptionFontSize}"
             Style="{StaticResource RpCaptionTextStyle}"
             TextTrimming="CharacterEllipsis"
             TextWrapping="NoWrap" />
@@ -36,7 +36,7 @@
         <TextBlock
             x:Name="CounterText"
             HorizontalAlignment="Right"
-            FontSize="11"
+            FontSize="{StaticResource DsCaptionFontSize}"
             Style="{StaticResource RpCaptionTextStyle}" />
 
         <InfoBar

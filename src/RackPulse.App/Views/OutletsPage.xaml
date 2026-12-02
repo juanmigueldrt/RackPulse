@@ -11,8 +11,8 @@
         <Style x:Key="OutletRowContainerStyle" TargetType="ListViewItem">
             <Setter Property="Height" Value="40" />
             <Setter Property="MinHeight" Value="40" />
-            <Setter Property="Padding" Value="16,0" />
-            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalM}" />
+            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -23,7 +23,7 @@
                             x:Name="Root"
                             Background="Transparent"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="0,0,0,1">
+                            BorderThickness="{StaticResource DsBorderThicknessBottom}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
@@ -65,22 +65,14 @@
             </Setter>
         </Style>
 
-        <Style x:Key="RowActionButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="BorderThickness" Value="0" />
-        </Style>
-
         <Style x:Key="OutletHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
         <DataTemplate x:Key="OutletRowTemplate" x:DataType="vm:OutletRowItem">
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="*" />
@@ -121,25 +113,25 @@
                     Visibility="{x:Bind HasNoEndpoint}"
                     Text="{x:Bind EndpointText}" />
                 <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="WireButton_Click"
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}" VerticalAlignment="Center">
+                    <Button Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="WireButton_Click"
                             ToolTipService.ToolTip="Cablear (patch panel o equipo final)" AutomationProperties.Name="Cablear roseta">
-                        <FontIcon FontSize="12" Glyph="&#xE71B;" />
+                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE71B;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click"
+                    <Button Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click"
                             ToolTipService.ToolTip="Editar roseta" AutomationProperties.Name="Editar roseta">
-                        <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE70F;" />
                     </Button>
-                    <Button Style="{StaticResource RowActionButtonStyle}" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click"
+                    <Button Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click"
                             ToolTipService.ToolTip="Eliminar roseta" AutomationProperties.Name="Eliminar roseta">
-                        <FontIcon FontSize="12" Glyph="&#xE74D;" />
+                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE74D;" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="24" RowSpacing="16">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -155,14 +147,14 @@
             x:Name="NewOutletButton"
             Click="NewButton_Click"
             AutomationProperties.Name="Nueva roseta">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <FontIcon FontSize="12" Glyph="&#xE710;" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" />
                 <TextBlock Text="Nueva roseta" />
             </StackPanel>
         </Button>
 
         <!-- Cabecera: título y contador -->
-        <StackPanel Orientation="Horizontal" Spacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
             <TextBlock
                 Style="{StaticResource RpTitleTextStyle}"
                 VerticalAlignment="Bottom"
@@ -179,15 +171,15 @@
         <!-- Búsqueda con icono de lupa -->
         <Grid Grid.Row="2" Width="340" HorizontalAlignment="Left">
             <TextBox
-                Padding="34,6,6,6"
+                Padding="{StaticResource DsPaddingSearchBox}"
                 PlaceholderText="Buscar por código, ubicación, panel o equipo"
                 AutomationProperties.Name="Buscar rosetas"
                 Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <FontIcon
-                Margin="12,0,0,0"
+                Margin="{StaticResource DsMarginLeftM}"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
-                FontSize="14"
+                FontSize="{StaticResource DsBodyFontSize}"
                 Glyph="&#xE721;"
                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                 IsHitTestVisible="False" />
@@ -206,8 +198,8 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1" Padding="16,0">
-                    <Grid ColumnSpacing="16">
+                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}" Padding="{StaticResource DsPaddingHorizontalM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
@@ -245,7 +237,7 @@
 
                 <StackPanel
                     Grid.Row="1"
-                    Spacing="10"
+                    Spacing="{StaticResource DsSpacingCompact}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">

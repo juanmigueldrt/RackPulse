@@ -8,12 +8,16 @@
        Con x:Key nombrado: DefaultButtonStyle, AccentButtonStyle, SubtleButtonStyle, DefaultTextBoxStyle,
          DefaultComboBoxStyle, DefaultPasswordBoxStyle, DefaultAutoSuggestBoxStyle, DefaultExpanderStyle,
          DefaultListViewItemStyle, DefaultScrollViewerStyle.
-       Estilo implícito SIN x:Key nombrado (solo TargetType): NumberBox, InfoBar, NavigationView, NavigationViewItem,
-         ListView. TreeViewItem solo expone MUX_TreeViewItemStyle (interno, implícito vía BasedOn). No existe {x:Type}
-         en WinUI 3, así que estos estilos NO llevan BasedOn: al no definir Template, el control conserva la plantilla
-         y los estados del estilo por defecto de generic.xaml.
-       Border es FrameworkElement sin Style nativo: DsCardBorderStyle, DsTableHeaderBorderStyle y DsTableRowBorderStyle
-         no llevan BasedOn.
+       REGLA ORC-248 (0xC000027B): NO crear estilos explícitos sin BasedOn ni Template sobre controles WinUI cuyo
+         estilo por defecto es implícito y sin x:Key en generic.xaml: NumberBox, InfoBar, NavigationView,
+         NavigationViewItem, ListView, TreeViewItem (solo MUX_TreeViewItemStyle, interno). Un Style con x:Key sobre ellos
+         pierde la plantilla por defecto y dispara 0xC000027B al cargar. Retirados de este diccionario (sin usos):
+         DsNavigationViewStyle, DsNavigationViewItemStyle, DsNumberBoxStyle, DsInfoBarStyle, DsListViewStyle,
+         DsTreeViewItemStyle. Para ajustar esos controles, usar setters locales o un Style implícito (sin x:Key) en la
+         vista; para ListView usar ItemContainerStyle="{StaticResource DsListViewItemStyle}".
+       Invariante: todo estilo de este fichero es TargetType Border/TextBlock (sin ControlTemplate) o lleva un
+         BasedOn="{StaticResource ...}" con clave verificada en generic.xaml.
+       Border es FrameworkElement sin Style nativo: los estilos Border no llevan BasedOn a un estilo nativo.
      Orden: cada estilo se declara después de aquel del que depende (StaticResource). -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -93,12 +97,6 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
 
-    <!-- InfoBar: estilo implícito sin clave en generic.xaml; no se fijan Background/severidades. -->
-    <Style x:Key="DsInfoBarStyle" TargetType="InfoBar">
-        <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
-        <Setter Property="MinHeight" Value="{StaticResource DsInfoBarMinHeight}" />
-    </Style>
-
     <!-- ===== Entradas ===== -->
     <Style x:Key="DsTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
         <Setter Property="MinHeight" Value="{StaticResource DsControlHeight}" />
@@ -108,14 +106,6 @@
     </Style>
 
     <Style x:Key="DsComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
-        <Setter Property="MinHeight" Value="{StaticResource DsControlHeight}" />
-        <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
-        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
-        <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
-    </Style>
-
-    <!-- NumberBox: estilo implícito sin clave en generic.xaml. -->
-    <Style x:Key="DsNumberBoxStyle" TargetType="NumberBox">
         <Setter Property="MinHeight" Value="{StaticResource DsControlHeight}" />
         <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
         <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
@@ -136,31 +126,11 @@
         <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
     </Style>
 
-    <!-- ===== NavigationView: estilos implícitos sin clave en generic.xaml; sin Template, fondos ni indicador. ===== -->
-    <Style x:Key="DsNavigationViewStyle" TargetType="NavigationView" />
-
-    <Style x:Key="DsNavigationViewItemStyle" TargetType="NavigationViewItem">
-        <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
-        <Setter Property="FontFamily" Value="{StaticResource DsFontFamily}" />
-        <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
-    </Style>
-
     <!-- ===== Listas y tablas (sin DataGrid) ===== -->
     <Style x:Key="DsListViewItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
         <Setter Property="MinHeight" Value="{StaticResource DsListViewItemHeight}" />
         <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
-
-    <!-- ListView: estilo implícito sin clave en generic.xaml; solo se fija el contenedor de ítem. -->
-    <Style x:Key="DsListViewStyle" TargetType="ListView">
-        <Setter Property="ItemContainerStyle" Value="{StaticResource DsListViewItemStyle}" />
-    </Style>
-
-    <!-- TreeViewItem: generic.xaml solo ofrece MUX_TreeViewItemStyle (interno); sin BasedOn. -->
-    <Style x:Key="DsTreeViewItemStyle" TargetType="TreeViewItem">
-        <Setter Property="MinHeight" Value="{StaticResource DsControlHeight}" />
-        <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
     </Style>
 
     <Style x:Key="DsTableHeaderBorderStyle" TargetType="Border">
@@ -184,6 +154,73 @@
     <Style x:Key="DsTableHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsCaptionTextStyle}">
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource DsFillTextSecondaryBrush}" />
+    </Style>
+
+    <!-- ===== ORC-249 Ola 1: estilos promovidos desde las vistas (Ds*; solo Button con BasedOn, Border, TextBlock) ===== -->
+    <!-- Etiqueta de campo de formularios/diálogos (antes FieldLabelStyle, 12 archivos). -->
+    <Style x:Key="DsFieldLabelTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsCaptionTextStyle}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="{StaticResource DsFieldLabelMargin}" />
+    </Style>
+
+    <!-- Etiqueta de sección dentro de paneles laterales (antes SectionLabelStyle). -->
+    <Style x:Key="DsSectionLabelTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsCaptionTextStyle}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="{StaticResource DsSectionLabelMargin}" />
+    </Style>
+
+    <!-- Cabecera de columna en rejillas de formulario (antes HeaderCellStyle). -->
+    <Style x:Key="DsHeaderCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource DsCaptionTextStyle}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+    </Style>
+
+    <!-- Botón de zoom mono de los lienzos (antes ZoomButtonStyle, 5 archivos). -->
+    <Style x:Key="DsZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource DsSubtleButtonStyle}">
+        <Setter Property="MinWidth" Value="{StaticResource DsZoomButtonMinWidth}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="{StaticResource DsZoomButtonHeight}" />
+        <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalXS}" />
+        <Setter Property="FontFamily" Value="{StaticResource DsMonoFontFamily}" />
+        <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Botón de icono de fila/acción (antes Library/Network/Wlan/PaIconButtonStyle y RowActionButtonStyle). -->
+    <Style x:Key="DsIconButtonStyle" TargetType="Button" BasedOn="{StaticResource DsSubtleButtonStyle}">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Width" Value="{StaticResource DsIconButtonWidth}" />
+        <Setter Property="Height" Value="{StaticResource DsIconButtonHeight}" />
+        <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
+        <Setter Property="BorderThickness" Value="{StaticResource DsZeroThickness}" />
+        <Setter Property="Foreground" Value="{ThemeResource DsFillTextSecondaryBrush}" />
+    </Style>
+
+    <!-- Píldora redondeada (antes PillBorderStyle/SeverityPillStyle/LibraryPillStyle...). Colores: locales. -->
+    <Style x:Key="DsPillBorderStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{StaticResource DsChipCornerRadius}" />
+        <Setter Property="Padding" Value="{StaticResource DsPaddingPill}" />
+        <Setter Property="BorderThickness" Value="{StaticResource DsBorderThickness}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Insignia rectangular pequeña (antes PillStyle de Billing, BadgeBorderStyle, TracePillStyle). -->
+    <Style x:Key="DsBadgeBorderStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
+        <Setter Property="Padding" Value="{StaticResource DsPaddingBadge}" />
+        <Setter Property="BorderThickness" Value="{StaticResource DsBorderThickness}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Tarjeta KPI y tarjeta de sección (antes KpiCardStyle / SectionCardStyle). -->
+    <Style x:Key="DsKpiCardBorderStyle" TargetType="Border" BasedOn="{StaticResource DsCardBorderStyle}">
+        <Setter Property="Background" Value="{ThemeResource DsBgLayerDefaultBrush}" />
+        <Setter Property="Padding" Value="{StaticResource DsPaddingKpiCard}" />
+    </Style>
+
+    <Style x:Key="DsSectionCardBorderStyle" TargetType="Border" BasedOn="{StaticResource DsCardBorderStyle}">
+        <Setter Property="Padding" Value="{StaticResource DsPaddingSectionCard}" />
     </Style>
 
 </ResourceDictionary>

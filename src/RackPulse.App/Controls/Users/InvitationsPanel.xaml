@@ -8,7 +8,7 @@
     <!-- P3 · ORC-225: invitaciones reales (caducan a los 7 días; copiar enlace, reenviar y revocar). -->
     <UserControl.Resources>
         <DataTemplate x:Key="InvitationRowTemplate" x:DataType="vm:InvitationRowItem">
-            <Grid Padding="16,10" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="200" />
                     <ColumnDefinition Width="130" />
@@ -18,7 +18,7 @@
                     <ColumnDefinition Width="132" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel VerticalAlignment="Center" Spacing="2">
+                <StackPanel VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind Email}" ToolTipService.ToolTip="{x:Bind Email}" />
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind InvitedByText}" />
                 </StackPanel>
@@ -27,9 +27,9 @@
                     Grid.Column="1"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    CornerRadius="10"
-                    Padding="8,2"
-                    BorderThickness="1"
+                    CornerRadius="{StaticResource DsChipCornerRadius}"
+                    Padding="{StaticResource DsPaddingPill}"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
                     Background="{ThemeResource RpElevatedBrush}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind RoleText}" />
@@ -37,21 +37,21 @@
 
                 <!-- Estado: Pendiente (acento) · Caducada (aviso) · Aceptada (verde) · Revocada (gris). -->
                 <Grid Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsPending}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsPending}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpPoeBrush}" Visibility="{x:Bind IsExpired}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpPoeBrush}" Visibility="{x:Bind IsExpired}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpPoeBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsAccepted}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsAccepted}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpBorderBrush}" Background="{ThemeResource RpElevatedBrush}" Visibility="{x:Bind IsRevoked}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpBorderBrush}" Background="{ThemeResource RpElevatedBrush}" Visibility="{x:Bind IsRevoked}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind StatusText}" />
                     </Border>
                 </Grid>
 
-                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ExpiresText}" />
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind RemainingText}" />
                 </StackPanel>
@@ -63,53 +63,53 @@
                     Text="{x:Bind ResentText}"
                     ToolTipService.ToolTip="{x:Bind LastSentText}" />
 
-                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                     <Button
-                        Padding="8"
+                        Padding="{StaticResource DsPaddingS}"
                         Background="Transparent"
-                        BorderThickness="0"
+                        BorderThickness="{StaticResource DsZeroThickness}"
                         Tag="{x:Bind}"
                         IsEnabled="{x:Bind CanCopy}"
                         Click="CopyLink_Click"
                         ToolTipService.ToolTip="{x:Bind CopyTip}"
                         AutomationProperties.Name="Copiar enlace">
-                        <FontIcon Glyph="&#xE8C8;" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                     <Button
-                        Padding="8"
+                        Padding="{StaticResource DsPaddingS}"
                         Background="Transparent"
-                        BorderThickness="0"
+                        BorderThickness="{StaticResource DsZeroThickness}"
                         Tag="{x:Bind}"
                         IsEnabled="{x:Bind CanResend}"
                         Click="Resend_Click"
                         ToolTipService.ToolTip="{x:Bind ResendTip}"
                         AutomationProperties.Name="Reenviar invitación">
-                        <FontIcon Glyph="&#xE72C;" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                     <Button
-                        Padding="8"
+                        Padding="{StaticResource DsPaddingS}"
                         Background="Transparent"
-                        BorderThickness="0"
+                        BorderThickness="{StaticResource DsZeroThickness}"
                         Tag="{x:Bind}"
                         IsEnabled="{x:Bind CanRevoke}"
                         Click="Revoke_Click"
                         ToolTipService.ToolTip="{x:Bind RevokeTip}"
                         AutomationProperties.Name="Revocar invitación">
-                        <FontIcon Glyph="&#xE711;" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
-    <StackPanel Spacing="12">
+    <StackPanel Spacing="{StaticResource DsSpacingS}">
         <TextBlock
             Style="{StaticResource RpCaptionTextStyle}"
-            FontSize="12"
+            FontSize="{StaticResource DsCaptionFontSize}"
             TextWrapping="Wrap"
             Text="Cada invitación genera un enlace rackpulse://invite?token=… que caduca a los 7 días. Reenviar renueva la caducidad y genera un enlace nuevo (el anterior deja de funcionar)." />
 
-        <Grid ColumnSpacing="12">
+        <Grid ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -126,8 +126,8 @@
                 Click="Refresh_Click"
                 ToolTipService.ToolTip="Recargar invitaciones (recalcula las caducadas)"
                 AutomationProperties.Name="Recargar invitaciones">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource DsBodyFontSize}" />
                     <TextBlock Text="Actualizar" />
                 </StackPanel>
             </Button>
@@ -135,9 +135,9 @@
 
         <InfoBar x:Name="FeedbackInfoBar" IsClosable="True" IsOpen="False" />
 
-        <Border Style="{StaticResource RpCardStyle}" Padding="0">
+        <Border Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
             <StackPanel>
-                <Grid Padding="16,10" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+                <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="200" />
                         <ColumnDefinition Width="130" />
@@ -146,17 +146,17 @@
                         <ColumnDefinition Width="110" />
                         <ColumnDefinition Width="132" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Email" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Rol" />
-                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Estado" />
-                    <TextBlock Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Caduca" />
-                    <TextBlock Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Reenviada" />
-                    <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Acciones" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Email" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Rol" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Estado" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Caduca" />
+                    <TextBlock Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Reenviada" />
+                    <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Acciones" />
                 </Grid>
 
                 <ItemsRepeater x:Name="InvitationsRepeater" ItemTemplate="{StaticResource InvitationRowTemplate}" />
 
-                <Grid Padding="16,12" MinHeight="44">
+                <Grid Padding="{StaticResource DsPaddingCardCompact}" MinHeight="44">
                     <ProgressRing x:Name="LoadingRing" Width="20" Height="20" HorizontalAlignment="Center" IsActive="False" Visibility="Collapsed" />
                     <TextBlock
                         x:Name="EmptyText"
@@ -165,7 +165,7 @@
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         TextWrapping="Wrap"
                         Visibility="Collapsed" />
-                    <TextBlock x:Name="FooterText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+                    <TextBlock x:Name="FooterText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" />
                 </Grid>
             </StackPanel>
         </Border>

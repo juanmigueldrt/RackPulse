@@ -12,19 +12,19 @@
     -->
     <Button
         x:Name="RootButton"
-        Padding="8"
+        Padding="{StaticResource DsPaddingS}"
         HorizontalAlignment="Stretch"
         HorizontalContentAlignment="Stretch"
         AutomationProperties.Name="Organización activa"
         BorderBrush="{ThemeResource RpBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="6"
+        BorderThickness="{StaticResource DsBorderThickness}"
+        CornerRadius="{StaticResource DsCornerRadiusSmall}"
         Style="{StaticResource RpSubtleButtonStyle}"
         ToolTipService.ToolTip="Cambiar de organización">
         <Button.Flyout>
             <MenuFlyout x:Name="Menu" Placement="BottomEdgeAlignedLeft" Opening="Menu_Opening" />
         </Button.Flyout>
-        <Grid ColumnSpacing="8">
+        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -34,12 +34,12 @@
                 Width="28"
                 Height="28"
                 Background="{ThemeResource RpAccentBrush}"
-                CornerRadius="6">
+                CornerRadius="{StaticResource DsCornerRadiusSmall}">
                 <TextBlock
                     x:Name="InitialsText"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     FontWeight="Bold"
                     Foreground="{ThemeResource RpOnAccentBrush}"
                     Text="AI" />
@@ -47,14 +47,14 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock
                     x:Name="NameText"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource RpTextPrimaryBrush}"
                     Text="Acme Industrial S.L."
                     TextTrimming="CharacterEllipsis" />
                 <TextBlock
                     x:Name="SubtitleText"
-                    FontSize="11"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     Text="Organización activa"
                     TextTrimming="CharacterEllipsis" />
@@ -62,7 +62,7 @@
             <FontIcon
                 Grid.Column="2"
                 VerticalAlignment="Center"
-                FontSize="10"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                 Glyph="&#xE70D;" />
         </Grid>

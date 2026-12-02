@@ -14,27 +14,24 @@
     PrimaryButtonClick="OnPrimaryButtonClick">
 
     <ContentDialog.Resources>
-        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
     </ContentDialog.Resources>
 
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="440" Spacing="16">
+        <StackPanel Width="440" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 TextWrapping="WrapWholeWords"
                 Text="Documenta un bastidor nuevo: código, altura y ubicación física." />
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="120" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre / código *" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nombre / código *" />
                     <TextBox
                         x:Name="NameBox"
                         MaxLength="64"
@@ -42,8 +39,8 @@
                         PlaceholderText="RACK-01"
                         AutomationProperties.Name="Nombre o código del rack" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Altura *" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Altura *" />
                     <ComboBox
                         x:Name="HeightCombo"
                         HorizontalAlignment="Stretch"
@@ -51,8 +48,8 @@
                 </StackPanel>
             </Grid>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Local / edificio *" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Local / edificio *" />
                 <TextBox
                     x:Name="SiteBox"
                     MaxLength="96"
@@ -60,17 +57,17 @@
                     AutomationProperties.Name="Local o edificio" />
             </StackPanel>
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Planta" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Planta" />
                     <TextBox x:Name="FloorBox" MaxLength="48" PlaceholderText="Planta 1" AutomationProperties.Name="Planta" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Sala" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Sala" />
                     <TextBox x:Name="RoomBox" MaxLength="48" PlaceholderText="CPD" AutomationProperties.Name="Sala" />
                 </StackPanel>
             </Grid>

@@ -17,45 +17,38 @@
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">860</x:Double>
         <x:Double x:Key="ContentDialogMaxHeight">860</x:Double>
-        <Style x:Key="KpiCardStyle" TargetType="Border" BasedOn="{StaticResource RpCardStyle}">
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-            <Setter Property="Padding" Value="12,10" />
-        </Style>
         <Style x:Key="KpiValueStyle" TargetType="TextBlock" BasedOn="{StaticResource RpMonoTextStyle}">
-            <Setter Property="FontSize" Value="20" />
+            <Setter Property="FontSize" Value="{StaticResource DsSubtitleFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
         </Style>
         <Style x:Key="KpiLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="HeaderCellStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
         </Style>
         <Style x:Key="NumberCellStyle" TargetType="TextBlock" BasedOn="{StaticResource RpMonoTextStyle}">
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource RpSubtitleTextStyle}">
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
         </Style>
     </ContentDialog.Resources>
 
     <!-- ORC-214: BOM del rack (KPIs, materiales agrupados, cableado por medio y categoría) + exportación CSV. -->
     <ScrollViewer Width="780" MaxHeight="640" Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Spacing="16">
-            <StackPanel Spacing="2">
+        <StackPanel Spacing="{StaticResource DsSpacingM}">
+            <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                 <TextBlock x:Name="RackNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" IsTextSelectionEnabled="True" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE707;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                    <TextBlock x:Name="LocationText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                    <FontIcon Glyph="&#xE707;" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                    <TextBlock x:Name="LocationText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                 </StackPanel>
-                <TextBlock x:Name="GeneratedText" Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                <TextBlock x:Name="GeneratedText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
             </StackPanel>
 
             <!-- KPIs -->
-            <Grid ColumnSpacing="10">
+            <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -63,36 +56,36 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource KpiCardStyle}">
-                    <StackPanel Spacing="2">
+                <Border Style="{StaticResource DsKpiCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="Equipos" />
                         <TextBlock x:Name="DevicesKpi" Style="{StaticResource KpiValueStyle}" />
                         <TextBlock x:Name="GroupsKpi" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="1" Style="{StaticResource KpiCardStyle}">
-                    <StackPanel Spacing="2">
+                <Border Grid.Column="1" Style="{StaticResource DsKpiCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="U ocupadas / totales" />
                         <TextBlock x:Name="UnitsKpi" Style="{StaticResource KpiValueStyle}" />
                         <TextBlock x:Name="FreeUnitsKpi" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="2" Style="{StaticResource KpiCardStyle}">
-                    <StackPanel Spacing="2">
+                <Border Grid.Column="2" Style="{StaticResource DsKpiCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="Puertos usados / totales" />
                         <TextBlock x:Name="PortsKpi" Style="{StaticResource KpiValueStyle}" />
                         <TextBlock x:Name="FreePortsKpi" Style="{StaticResource KpiLabelStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="3" Style="{StaticResource KpiCardStyle}">
-                    <StackPanel Spacing="2">
+                <Border Grid.Column="3" Style="{StaticResource DsKpiCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="Latiguillos" />
                         <TextBlock x:Name="PatchKpi" Style="{StaticResource KpiValueStyle}" Foreground="{ThemeResource RpAccentBrush}" />
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="puerto ↔ puerto" />
                     </StackPanel>
                 </Border>
-                <Border Grid.Column="4" Style="{StaticResource KpiCardStyle}">
-                    <StackPanel Spacing="2">
+                <Border Grid.Column="4" Style="{StaticResource DsKpiCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="Cableado estructurado" />
                         <TextBlock x:Name="StructuredKpi" Style="{StaticResource KpiValueStyle}" Foreground="{ThemeResource RpLinkUpBrush}" />
                         <TextBlock Style="{StaticResource KpiLabelStyle}" Text="panel → roseta" />
@@ -101,20 +94,20 @@
             </Grid>
 
             <!-- Ocupación -->
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                 <Grid>
                     <TextBlock Style="{StaticResource KpiLabelStyle}" Text="Ocupación del rack" />
-                    <TextBlock x:Name="OccupancyText" Style="{StaticResource RpMonoTextStyle}" FontSize="12" HorizontalAlignment="Right" />
+                    <TextBlock x:Name="OccupancyText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" HorizontalAlignment="Right" />
                 </Grid>
                 <ProgressBar x:Name="OccupancyBar" Minimum="0" Maximum="100" Height="6" Foreground="{ThemeResource RpAccentBrush}" />
             </StackPanel>
 
             <!-- Materiales -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Materiales" />
-                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
-                    <StackPanel Spacing="6">
-                        <Grid ColumnSpacing="12">
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingRow}">
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="140" />
                                 <ColumnDefinition Width="*" />
@@ -123,18 +116,18 @@
                                 <ColumnDefinition Width="52" />
                                 <ColumnDefinition Width="64" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource HeaderCellStyle}" Text="Fabricante" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource HeaderCellStyle}" Text="Modelo" />
-                            <TextBlock Grid.Column="2" Style="{StaticResource HeaderCellStyle}" Text="Categoría" />
-                            <TextBlock Grid.Column="3" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Cantidad" />
-                            <TextBlock Grid.Column="4" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="U/ud" />
-                            <TextBlock Grid.Column="5" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="U totales" />
+                            <TextBlock Style="{StaticResource DsHeaderCellTextStyle}" Text="Fabricante" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource DsHeaderCellTextStyle}" Text="Modelo" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource DsHeaderCellTextStyle}" Text="Categoría" />
+                            <TextBlock Grid.Column="3" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Cantidad" />
+                            <TextBlock Grid.Column="4" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="U/ud" />
+                            <TextBlock Grid.Column="5" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="U totales" />
                         </Grid>
                         <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
                         <ItemsControl x:Name="GroupsList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="local:RackBomGroupRow">
-                                    <Grid ColumnSpacing="12" Padding="0,4">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingS}" Padding="{StaticResource DsPaddingVerticalXS}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="140" />
                                             <ColumnDefinition Width="*" />
@@ -146,9 +139,9 @@
                                         <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind Manufacturer}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" Spacing="1">
                                             <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="{x:Bind Model}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="11" Text="{x:Bind DeviceNames}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind DeviceNames}" />
+                                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="{x:Bind DeviceNames}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind DeviceNames}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind Category}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="{x:Bind Category}" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="3" Style="{StaticResource NumberCellStyle}" FontWeight="SemiBold" Text="{x:Bind Quantity}" />
                                         <TextBlock Grid.Column="4" Style="{StaticResource NumberCellStyle}" Text="{x:Bind UnitsPerDevice}" />
                                         <TextBlock Grid.Column="5" Style="{StaticResource NumberCellStyle}" Text="{x:Bind TotalUnits}" />
@@ -156,9 +149,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock x:Name="GroupsEmptyText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="El rack no tiene equipos montados." Visibility="Collapsed" />
+                        <TextBlock x:Name="GroupsEmptyText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="El rack no tiene equipos montados." Visibility="Collapsed" />
                         <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
-                        <Grid ColumnSpacing="12">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="64" />
@@ -174,11 +167,11 @@
             </StackPanel>
 
             <!-- Conexiones por medio -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Puertos y cableado por medio" />
-                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
-                    <StackPanel Spacing="6">
-                        <Grid ColumnSpacing="12">
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingRow}">
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="70" />
@@ -187,18 +180,18 @@
                                 <ColumnDefinition Width="86" />
                                 <ColumnDefinition Width="96" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource HeaderCellStyle}" Text="Medio" />
-                            <TextBlock Grid.Column="1" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Puertos" />
-                            <TextBlock Grid.Column="2" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Usados" />
-                            <TextBlock Grid.Column="3" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Libres" />
-                            <TextBlock Grid.Column="4" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Latiguillos" />
-                            <TextBlock Grid.Column="5" Style="{StaticResource HeaderCellStyle}" HorizontalAlignment="Right" Text="Estructurado" />
+                            <TextBlock Style="{StaticResource DsHeaderCellTextStyle}" Text="Medio" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Puertos" />
+                            <TextBlock Grid.Column="2" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Usados" />
+                            <TextBlock Grid.Column="3" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Libres" />
+                            <TextBlock Grid.Column="4" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Latiguillos" />
+                            <TextBlock Grid.Column="5" Style="{StaticResource DsHeaderCellTextStyle}" HorizontalAlignment="Right" Text="Estructurado" />
                         </Grid>
                         <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
                         <ItemsControl x:Name="MediumList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="local:RackBomMediumRow">
-                                    <Grid ColumnSpacing="12" Padding="0,3">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingS}" Padding="{StaticResource DsPaddingVerticalXXS}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="70" />
@@ -217,19 +210,19 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock x:Name="MediumEmptyText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Los equipos del rack no tienen puertos." Visibility="Collapsed" />
+                        <TextBlock x:Name="MediumEmptyText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Los equipos del rack no tienen puertos." Visibility="Collapsed" />
                     </StackPanel>
                 </Border>
             </StackPanel>
 
             <!-- Cables por categoría -->
-            <StackPanel x:Name="CategoryPanel" Spacing="8">
+            <StackPanel x:Name="CategoryPanel" Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Cables por categoría" />
-                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingRow}">
                     <ItemsControl x:Name="CategoryList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:RackBomCategoryRow">
-                                <Grid ColumnSpacing="12" Padding="0,3">
+                                <Grid ColumnSpacing="{StaticResource DsSpacingS}" Padding="{StaticResource DsPaddingVerticalXXS}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="70" />

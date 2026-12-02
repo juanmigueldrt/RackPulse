@@ -9,20 +9,14 @@
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
-        <Style x:Key="PaIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="0" />
-        </Style>
-
         <Style x:Key="PaSectionHeaderStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="CharacterSpacing" Value="60" />
         </Style>
 
         <!-- Fila de la paleta: 36 px, separador de 1 px -->
-        <Style x:Key="PaletteItemStyle" TargetType="ListViewItem">
+        <Style x:Key="PaletteItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="MinHeight" Value="36" />
             <Setter Property="Height" Value="36" />
             <Setter Property="Padding" Value="10,0" />
@@ -32,17 +26,17 @@
         </Style>
 
         <!-- Fila de puerto / roseta: 48 px, separador inferior de 1 px -->
-        <Style x:Key="TargetItemStyle" TargetType="ListViewItem">
+        <Style x:Key="TargetItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="MinHeight" Value="48" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalXS}" />
+            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BorderThickness" Value="{StaticResource DsBorderThicknessBottom}" />
         </Style>
 
         <DataTemplate x:Key="PaletteItemTemplate" x:DataType="vm:PaletteNetworkItem">
-            <Grid ColumnSpacing="10">
+            <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="*" />
@@ -65,7 +59,7 @@
                     CornerRadius="9">
                     <TextBlock
                         Style="{StaticResource RpMonoTextStyle}"
-                        FontSize="11"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         Text="{x:Bind CountText, Mode=OneWay}" />
@@ -74,7 +68,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="TargetItemTemplate" x:DataType="vm:AssignmentTargetItem">
-            <Grid ColumnSpacing="10" Padding="0,6">
+            <Grid ColumnSpacing="{StaticResource DsSpacingCompact}" Padding="{StaticResource DsPaddingVerticalS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="18" />
                     <ColumnDefinition Width="*" />
@@ -82,19 +76,19 @@
                 </Grid.ColumnDefinitions>
 
                 <FontIcon
-                    FontSize="14"
+                    FontSize="{StaticResource DsBodyFontSize}"
                     VerticalAlignment="Center"
                     Glyph="{x:Bind KindGlyph}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}" />
 
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingXXXS}" VerticalAlignment="Center">
                     <TextBlock
                         Style="{StaticResource RpMonoTextStyle}"
                         FontWeight="SemiBold"
                         TextTrimming="CharacterEllipsis"
                         Text="{x:Bind Label}"
                         ToolTipService.ToolTip="{x:Bind Label}" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                         <Ellipse
                             Width="8"
                             Height="8"
@@ -111,39 +105,39 @@
                             Visibility="{x:Bind IsUnassigned, Mode=OneWay}" />
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis"
                             Text="{x:Bind NetworkText, Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                     <Button
-                        Style="{StaticResource PaIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnAssignClick"
                         ToolTipService.ToolTip="Asignar a la red activa"
                         AutomationProperties.Name="Asignar a la red activa">
-                        <FontIcon FontSize="12" Glyph="&#xE710;" />
+                        <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
                     </Button>
                     <Button
-                        Style="{StaticResource PaIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnUnassignClick"
                         IsEnabled="{x:Bind IsAssigned, Mode=OneWay}"
                         ToolTipService.ToolTip="Quitar asignación"
                         AutomationProperties.Name="Quitar asignación">
-                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                        <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE711;" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Padding="24,16,24,24" RowSpacing="16">
+    <Grid Padding="24,16,24,24" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -156,13 +150,13 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Redes  ›  Asignación de puertos" />
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="{x:Bind ViewModel.PlanTitle, Mode=OneWay}" />
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Redes  ›  Asignación de puertos" />
+                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="{x:Bind ViewModel.PlanTitle, Mode=OneWay}" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
                 <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-                <FontIcon FontSize="12" Glyph="&#xE73E;" Foreground="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}" />
+                <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE73E;" Foreground="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}" />
                 <TextBlock
                     MaxWidth="420"
                     Style="{StaticResource RpBodyTextStyle}"
@@ -179,20 +173,20 @@
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
 
-        <Grid Grid.Row="2" ColumnSpacing="16">
+        <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="340" />
             </Grid.ColumnDefinitions>
 
             <!-- Izquierda: selector local/planta, filtro y plano con zoom -->
-            <Grid RowSpacing="12">
+            <Grid RowSpacing="{StaticResource DsSpacingS}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
@@ -221,41 +215,41 @@
                         ItemsSource="{x:Bind ViewModel.ScopeFilters}"
                         SelectedIndex="{x:Bind ViewModel.ScopeFilterIndex, Mode=TwoWay}"
                         AutomationProperties.Name="Filtrar cableado o inalámbrico" />
-                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4">
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
                         <ToggleButton
                             x:Name="HandToolButton"
                             Height="28"
-                            Padding="8,0"
+                            Padding="{StaticResource DsPaddingHorizontalXS}"
                             VerticalAlignment="Center"
                             CornerRadius="{StaticResource RpCornerRadius}"
                             Click="HandToolButton_Click"
                             ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
                             AutomationProperties.Name="Mano: desplazar lienzo">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
-                                <TextBlock FontSize="12" Text="Mano" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7C2;" />
+                                <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Mano" />
                             </StackPanel>
                         </ToggleButton>
-                        <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomOutClick" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar">
-                            <FontIcon FontSize="14" Glyph="&#xE71F;" />
+                        <Button Style="{StaticResource DsIconButtonStyle}" Click="OnZoomOutClick" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar">
+                            <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE71F;" />
                         </Button>
                         <Button
                             x:Name="ZoomResetButton"
                             Height="28"
                             MinWidth="56"
-                            Padding="6,0"
+                            Padding="{StaticResource DsPaddingHorizontalTight}"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             FontFamily="{StaticResource RpMonoFontFamily}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Content="100 %"
                             Click="OnZoomResetClick"
                             ToolTipService.ToolTip="Zoom al 100 %"
                             AutomationProperties.Name="Zoom al 100 por ciento" />
-                        <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomInClick" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar">
-                            <FontIcon FontSize="14" Glyph="&#xE8A3;" />
+                        <Button Style="{StaticResource DsIconButtonStyle}" Click="OnZoomInClick" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar">
+                            <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE8A3;" />
                         </Button>
-                        <Button Style="{StaticResource PaIconButtonStyle}" Click="OnZoomFitClick" ToolTipService.ToolTip="Ajustar a la vista" AutomationProperties.Name="Ajustar a la vista">
-                            <FontIcon FontSize="14" Glyph="&#xE9A6;" />
+                        <Button Style="{StaticResource DsIconButtonStyle}" Click="OnZoomFitClick" ToolTipService.ToolTip="Ajustar a la vista" AutomationProperties.Name="Ajustar a la vista">
+                            <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE9A6;" />
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -293,7 +287,7 @@
                             VerticalAlignment="Center" />
 
                         <StackPanel
-                            Spacing="10"
+                            Spacing="{StaticResource DsSpacingCompact}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Visibility="{x:Bind ViewModel.IsPlanEmpty, Mode=OneWay}">
@@ -312,7 +306,7 @@
             </Grid>
 
             <!-- Derecha: paleta de redes y lista de puertos / rosetas -->
-            <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -323,11 +317,11 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Padding="16,14,16,6" Spacing="2">
+                    <StackPanel Padding="16,14,16,6" Spacing="{StaticResource DsSpacingXXXS}">
                         <TextBlock Style="{StaticResource PaSectionHeaderStyle}" Text="REDES / VLANS" />
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             TextWrapping="Wrap"
                             Text="{x:Bind ViewModel.ActiveNetworkText, Mode=OneWay}" />
                     </StackPanel>
@@ -335,7 +329,7 @@
                     <ListView
                         Grid.Row="1"
                         MaxHeight="232"
-                        Padding="6,0"
+                        Padding="{StaticResource DsPaddingHorizontalTight}"
                         SelectionMode="Single"
                         IsItemClickEnabled="True"
                         ItemClick="OnPaletteItemClick"
@@ -345,7 +339,7 @@
                         ItemContainerStyle="{StaticResource PaletteItemStyle}"
                         AutomationProperties.Name="Paleta de redes" />
 
-                    <Border Grid.Row="2" Margin="0,8,0,0" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0" />
+                    <Border Grid.Row="2" Margin="{StaticResource DsMarginTopS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}" />
 
                     <Grid Grid.Row="3" Padding="16,12,16,8">
                         <Grid.ColumnDefinitions>
@@ -356,7 +350,7 @@
                         <TextBlock
                             Grid.Column="1"
                             Style="{StaticResource RpMonoTextStyle}"
-                            FontSize="11"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             VerticalAlignment="Center"
                             Text="{x:Bind ViewModel.AssignedCountText, Mode=OneWay}" />
@@ -364,15 +358,15 @@
 
                     <Grid Grid.Row="4" Margin="16,0,16,8">
                         <TextBox
-                            Padding="34,6,6,6"
+                            Padding="{StaticResource DsPaddingSearchBox}"
                             PlaceholderText="Buscar puerto, roseta o red"
                             AutomationProperties.Name="Buscar puertos"
                             Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <FontIcon
-                            Margin="12,0,0,0"
+                            Margin="{StaticResource DsMarginLeftM}"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
-                            FontSize="14"
+                            FontSize="{StaticResource DsBodyFontSize}"
                             Glyph="&#xE721;"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             IsHitTestVisible="False" />
@@ -395,7 +389,7 @@
 
                     <TextBlock
                         Grid.Row="5"
-                        Margin="16"
+                        Margin="{StaticResource DsCardPadding}"
                         Style="{StaticResource RpBodyTextStyle}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         HorizontalAlignment="Center"

@@ -20,13 +20,13 @@
 
     <!-- Modal invitar / editar usuario (D27 / L27). ORC-191. -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="500" Spacing="16">
-            <StackPanel x:Name="FormPanel" Spacing="16">
+        <StackPanel Width="500" Spacing="{StaticResource DsSpacingM}">
+            <StackPanel x:Name="FormPanel" Spacing="{StaticResource DsSpacingM}">
             <TextBlock x:Uid="AddUser_TheUserIsCreated"
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
-                Margin="0,0,0,4"
+                FontSize="{StaticResource DsCaptionFontSize}"
+                Margin="{StaticResource DsMarginBottomXS}"
                 TextWrapping="Wrap"
                 Text="El usuario se da de alta con este rol; los permisos por defecto del rol se pueden ajustar antes de guardar." />
 
@@ -51,14 +51,14 @@
                 Header="Idioma preferido" />
 
             <!-- P1 · ORC-210: ámbito estructurado (ScopeLevel + ScopeResourceId) con permisos en cascada. -->
-            <StackPanel x:Name="ScopeSection" Spacing="8">
+            <StackPanel x:Name="ScopeSection" Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock x:Uid="AddUser_Scope" Style="{StaticResource RpSubtitleTextStyle}" Text="Ámbito (alcance)" />
                 <TextBlock x:Uid="AddUser_PermissionsApplyToThe"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Los permisos se aplican al recurso elegido y a todo lo que cuelga de él (local → plantas → habitaciones → racks → equipos), nunca a sus padres ni a recursos hermanos." />
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="170" />
                         <ColumnDefinition Width="*" />
@@ -95,9 +95,9 @@
             </StackPanel>
 
             <!-- P1 · ORC-210: contraseña local (ICurrentUserService.SetPasswordAsync). -->
-            <StackPanel x:Name="PasswordSection" Spacing="8">
+            <StackPanel x:Name="PasswordSection" Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock x:Uid="AddUser_Password" x:Name="PasswordTitle" Style="{StaticResource RpSubtitleTextStyle}" Text="Contraseña" />
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -108,12 +108,12 @@
                 <TextBlock x:Uid="AddUser_AtLeast4Characters"
                     x:Name="PasswordHelpText"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Mínimo 4 caracteres. Déjala vacía para conservar la contraseña actual." />
             </StackPanel>
 
-            <StackPanel x:Name="PermissionsSection" Spacing="8">
+            <StackPanel x:Name="PermissionsSection" Spacing="{StaticResource DsSpacingXS}">
                 <Grid>
                     <TextBlock x:Uid="AddUser_GranularPermissions" Style="{StaticResource RpSubtitleTextStyle}" Text="Permisos granulares" />
                     <TextBlock x:Uid="AddUser_CustomizedFromTheRole"
@@ -124,8 +124,8 @@
                         Visibility="Collapsed"
                         Text="Personalizado respecto al rol" />
                 </Grid>
-                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="12">
-                    <Grid ColumnSpacing="16" RowSpacing="4">
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}" RowSpacing="{StaticResource DsSpacingXXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
@@ -152,19 +152,19 @@
                 x:Name="InviteInfoCard"
                 Style="{StaticResource RpCardStyle}"
                 Background="{ThemeResource RpElevatedBrush}"
-                Padding="12"
+                Padding="{StaticResource DsPaddingM}"
                 Visibility="Collapsed">
-                <Grid ColumnSpacing="10">
+                <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <FontIcon Glyph="&#xE823;" FontSize="16" VerticalAlignment="Top" Foreground="{ThemeResource RpAccentBrush}" />
+                    <FontIcon Glyph="&#xE823;" FontSize="{StaticResource DsBodyLargeFontSize}" VerticalAlignment="Top" Foreground="{ThemeResource RpAccentBrush}" />
                     <TextBlock x:Uid="AddUser_ASecureRackpulseInvite"
                         x:Name="InviteInfoText"
                         Grid.Column="1"
                         Style="{StaticResource RpCaptionTextStyle}"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         TextWrapping="Wrap"
                         Text="Se generará un enlace seguro rackpulse://invite?token=… que caduca a los 7 días. El invitado elegirá su nombre y contraseña al aceptarlo; recibirá los permisos por defecto del rol." />
                 </Grid>
@@ -172,7 +172,7 @@
             </StackPanel>
 
             <!-- P3 · ORC-225: resultado de la invitación (enlace generado + copiar / correo). -->
-            <StackPanel x:Name="InviteResultPanel" Spacing="12" Visibility="Collapsed">
+            <StackPanel x:Name="InviteResultPanel" Spacing="{StaticResource DsSpacingS}" Visibility="Collapsed">
                 <InfoBar x:Uid="AddUser_InvitationCreated"
                     x:Name="InviteResultInfoBar"
                     IsOpen="True"
@@ -189,25 +189,25 @@
                 <TextBlock
                     x:Name="InviteExpiresText"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <Button x:Uid="AddUser_CopyLink" x:Name="CopyInviteLinkButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="OnCopyInviteLinkClick" AutomationProperties.Name="Copiar enlace">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon x:Name="CopyInviteLinkIcon" Glyph="&#xE8C8;" FontSize="13" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <FontIcon x:Name="CopyInviteLinkIcon" Glyph="&#xE8C8;" FontSize="{StaticResource DsBodyFontSize}" />
                             <TextBlock x:Uid="AddUser_CopyLink2" x:Name="CopyInviteLinkText" Text="Copiar enlace" />
                         </StackPanel>
                     </Button>
                     <Button x:Uid="AddUser_OpenEmail" Style="{StaticResource RpSubtleButtonStyle}" Click="OnOpenMailClick" AutomationProperties.Name="Abrir correo">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE715;" FontSize="13" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <FontIcon Glyph="&#xE715;" FontSize="{StaticResource DsBodyFontSize}" />
                             <TextBlock x:Uid="AddUser_OpenEmailMailto" Text="Abrir correo (mailto:)" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
                 <TextBlock x:Uid="AddUser_YouCanCopyThe"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Puedes volver a copiar el enlace o reenviarlo (renovando la caducidad) desde la pestaña «Invitaciones»." />
             </StackPanel>
@@ -215,7 +215,7 @@
             <TextBlock
                 x:Name="ErrorText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Foreground="{ThemeResource RpLinkDownBrush}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />

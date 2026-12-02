@@ -16,13 +16,6 @@
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">760</x:Double>
         <x:Double x:Key="ContentDialogMaxHeight">820</x:Double>
-        <Style x:Key="ChipBorderStyle" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="10,3" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-        </Style>
         <Style x:Key="CellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpMonoTextStyle}">
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -31,7 +24,7 @@
 
     <!-- ORC-202: resumen previo de la importación JSON (alcance, versión, modo, crear/sobrescribir/eliminar, errores y avisos). -->
     <ScrollViewer Width="680" MaxHeight="620" Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Spacing="16">
+        <StackPanel Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="FileText"
                 Style="{StaticResource RpMonoTextStyle}"
@@ -40,53 +33,53 @@
                 IsTextSelectionEnabled="True" />
 
             <!-- Chips: alcance · esquema · formato · fecha -->
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Border Style="{StaticResource ChipBorderStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon x:Name="ScopeIcon" Glyph="&#xE7C4;" FontSize="12" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock x:Name="ScopeText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon x:Name="ScopeIcon" Glyph="&#xE7C4;" FontSize="{StaticResource DsIconSizeSmall}" Foreground="{ThemeResource RpAccentBrush}" />
+                        <TextBlock x:Name="ScopeText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource ChipBorderStyle}">
-                    <TextBlock x:Name="SchemaText" Style="{StaticResource RpMonoTextStyle}" FontSize="12" />
+                <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                    <TextBlock x:Name="SchemaText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" />
                 </Border>
-                <Border Style="{StaticResource ChipBorderStyle}">
-                    <TextBlock x:Name="ExportedText" Style="{StaticResource RpMonoTextStyle}" FontSize="12" />
+                <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                    <TextBlock x:Name="ExportedText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" />
                 </Border>
             </StackPanel>
 
             <!-- Modo -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Modo de importación" />
                 <RadioButtons x:Name="ModeRadios" MaxColumns="2" SelectionChanged="ModeRadios_SelectionChanged">
                     <RadioButton x:Name="MergeRadio" Content="Combinar y sobrescribir" />
                     <RadioButton x:Name="ReplaceRadio" Content="Reemplazar toda la infraestructura" />
                 </RadioButtons>
-                <TextBlock x:Name="ModeHintText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" />
+                <TextBlock x:Name="ModeHintText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="Wrap" />
             </StackPanel>
 
             <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Visibility="Collapsed" />
 
             <!-- Tabla resumen -->
-            <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
-                <StackPanel Spacing="6">
-                    <Grid ColumnSpacing="12">
+            <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingRow}">
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="90" />
                             <ColumnDefinition Width="110" />
                             <ColumnDefinition x:Name="DeleteHeaderColumn" Width="90" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Elemento" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" HorizontalAlignment="Right" Text="Crear" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" HorizontalAlignment="Right" Text="Sobrescribir" />
-                        <TextBlock x:Name="DeleteHeaderText" Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" HorizontalAlignment="Right" Text="Eliminar" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Elemento" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" HorizontalAlignment="Right" Text="Crear" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" HorizontalAlignment="Right" Text="Sobrescribir" />
+                        <TextBlock x:Name="DeleteHeaderText" Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" HorizontalAlignment="Right" Text="Eliminar" />
                     </Grid>
                     <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
                     <ItemsControl x:Name="ChangesList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:JsonImportChangeRow">
-                                <Grid ColumnSpacing="12" Padding="0,3">
+                                <Grid ColumnSpacing="{StaticResource DsSpacingS}" Padding="{StaticResource DsPaddingVerticalXXS}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="90" />
@@ -105,24 +98,24 @@
             </Border>
 
             <!-- Estado global -->
-            <Border x:Name="OkBanner" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Padding="14,10">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource RpLinkUpBrush}" />
+            <Border x:Name="OkBanner" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Padding="{StaticResource DsPaddingRow}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                    <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpLinkUpBrush}" />
                     <TextBlock x:Name="OkText" Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
             <!-- Errores bloqueantes (RpLinkDown) -->
-            <Border x:Name="ErrorsPanel" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Padding="14,10">
-                <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon Glyph="&#xEA39;" FontSize="14" Foreground="{ThemeResource RpLinkDownBrush}" />
-                        <TextBlock x:Name="ErrorsTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="14" Foreground="{ThemeResource RpLinkDownBrush}" />
+            <Border x:Name="ErrorsPanel" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Padding="{StaticResource DsPaddingRow}">
+                <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                        <FontIcon Glyph="&#xEA39;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpLinkDownBrush}" />
+                        <TextBlock x:Name="ErrorsTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpLinkDownBrush}" />
                     </StackPanel>
                     <ItemsControl x:Name="ErrorsList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,2" Text="{x:Bind}" />
+                                <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="{StaticResource DsMarginVerticalXXS}" Text="{x:Bind}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -130,16 +123,16 @@
             </Border>
 
             <!-- Avisos no bloqueantes PoE / IP / MAC (ámbar) -->
-            <Border x:Name="WarningsPanel" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Padding="14,10">
-                <StackPanel Spacing="8">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" />
-                        <TextBlock x:Name="WarningsTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="14" Foreground="{ThemeResource RpPoeBrush}" />
+            <Border x:Name="WarningsPanel" Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Padding="{StaticResource DsPaddingRow}">
+                <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                        <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
+                        <TextBlock x:Name="WarningsTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
                     </StackPanel>
                     <ItemsControl x:Name="WarningsList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpPoeBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="0,2" Text="{x:Bind}" />
+                                <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpPoeBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Margin="{StaticResource DsMarginVerticalXXS}" Text="{x:Bind}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

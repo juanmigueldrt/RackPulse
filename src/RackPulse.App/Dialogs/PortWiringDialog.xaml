@@ -18,24 +18,12 @@
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
-        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
         <Style x:Key="SectionTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
         </Style>
-        <Style x:Key="BadgeBorderStyle" TargetType="Border">
-            <Setter Property="Padding" Value="6,1" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="CornerRadius" Value="3" />
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
-            <Setter Property="BorderThickness" Value="{StaticResource RpBorderThickness}" />
-        </Style>
-
         <!-- Fila del selector de destino: 40 px, título mono, subtítulo, tipo y ocupación (tokens Rp*). -->
         <DataTemplate x:Key="TargetRowTemplate" x:DataType="dlg:WiringTarget">
-            <Grid Height="40" ColumnSpacing="10">
+            <Grid Height="40" ColumnSpacing="{StaticResource DsSpacingCompact}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -52,13 +40,13 @@
                         TextTrimming="CharacterEllipsis"
                         Text="{x:Bind Subtitle}" />
                 </StackPanel>
-                <Border Grid.Column="1" Style="{StaticResource BadgeBorderStyle}">
+                <Border Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Badge}" />
                 </Border>
                 <StackPanel
                     Grid.Column="2"
                     Orientation="Horizontal"
-                    Spacing="6"
+                    Spacing="{StaticResource DsSpacingTight}"
                     VerticalAlignment="Center">
                     <Grid Width="8" Height="8" VerticalAlignment="Center">
                         <Ellipse
@@ -79,23 +67,23 @@
     </ContentDialog.Resources>
 
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="640" Spacing="14">
+        <StackPanel Width="640" Spacing="{StaticResource DsSpacing14}">
 
             <!-- Origen y conexiones actuales -->
             <Border
-                Padding="12"
+                Padding="{StaticResource DsPaddingM}"
                 Background="{ThemeResource RpCanvasBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
                 BorderThickness="{StaticResource RpBorderThickness}"
                 CornerRadius="{StaticResource RpCornerRadius}">
-                <StackPanel Spacing="8">
-                    <Grid ColumnSpacing="8">
+                <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                             <!-- ORC-220: migas «Sitio › Planta › Sala» del origen; oculta si no está ubicado. -->
                             <Grid x:Name="SourceLocationPanel" ColumnSpacing="5" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
@@ -104,7 +92,7 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon
                                     Glyph="&#xE707;"
-                                    FontSize="10"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     VerticalAlignment="Center"
                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                                     AutomationProperties.AccessibilityView="Raw" />
@@ -112,7 +100,7 @@
                                     x:Name="SourceLocationBreadcrumbText"
                                     Grid.Column="1"
                                     Style="{StaticResource RpCaptionTextStyle}"
-                                    FontSize="11"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     VerticalAlignment="Center"
                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                                     TextTrimming="CharacterEllipsis"
@@ -122,7 +110,7 @@
                             <TextBlock
                                 x:Name="SourceTitleText"
                                 Style="{StaticResource RpMonoTextStyle}"
-                                FontSize="15"
+                                FontSize="{StaticResource DsBodyFontSize}"
                                 FontWeight="SemiBold"
                                 TextTrimming="CharacterEllipsis" />
                             <TextBlock
@@ -130,10 +118,10 @@
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Border x:Name="MediumBadge" Grid.Column="1" Style="{StaticResource BadgeBorderStyle}">
+                        <Border x:Name="MediumBadge" Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="MediumText" Style="{StaticResource RpCaptionTextStyle}" />
                         </Border>
-                        <Border x:Name="StateBadge" Grid.Column="2" Style="{StaticResource BadgeBorderStyle}">
+                        <Border x:Name="StateBadge" Grid.Column="2" Style="{StaticResource DsBadgeBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="StateText" Style="{StaticResource RpCaptionTextStyle}" />
                         </Border>
                     </Grid>
@@ -145,7 +133,7 @@
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         TextWrapping="Wrap" />
 
-                    <StackPanel x:Name="DisconnectPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                    <StackPanel x:Name="DisconnectPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
                         <Button
                             x:Name="DisconnectFrontButton"
                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -163,9 +151,9 @@
             </Border>
 
             <!-- Tipo de enlace -->
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Tipo de enlace" />
-                <StackPanel Orientation="Horizontal" Spacing="16">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Tipo de enlace" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
                     <RadioButton
                         x:Name="PatchCableRadio"
                         GroupName="LinkKind"
@@ -192,8 +180,8 @@
             </StackPanel>
 
             <!-- Destino -->
-            <StackPanel Spacing="6">
-                <Grid ColumnSpacing="12">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -241,7 +229,7 @@
             </StackPanel>
 
             <!-- Metadatos del cable -->
-            <Grid ColumnSpacing="16" RowSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}" RowSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="150" />
@@ -251,8 +239,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Etiqueta del cable" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Etiqueta del cable" />
                     <TextBox
                         x:Name="CableLabelBox"
                         MaxLength="64"
@@ -260,8 +248,8 @@
                         PlaceholderText="Automática"
                         AutomationProperties.Name="Etiqueta del cable" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Categoría" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Categoría" />
                     <ComboBox x:Name="CategoryCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Categoría del cable">
                         <x:String>Cat5e</x:String>
                         <x:String>Cat6</x:String>
@@ -270,8 +258,8 @@
                         <x:String>Fibra OS2</x:String>
                     </ComboBox>
                 </StackPanel>
-                <StackPanel Grid.Column="2" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Longitud (m)" />
+                <StackPanel Grid.Column="2" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Longitud (m)" />
                     <NumberBox
                         x:Name="LengthBox"
                         Minimum="0"
@@ -281,12 +269,12 @@
                         FontFamily="{StaticResource RpMonoFontFamily}"
                         AutomationProperties.Name="Longitud en metros" />
                 </StackPanel>
-                <StackPanel Grid.Row="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Estado" />
+                <StackPanel Grid.Row="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Estado" />
                     <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Estado del enlace" />
                 </StackPanel>
-                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Color" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Color" />
                     <ComboBox x:Name="ColorCombo" HorizontalAlignment="Stretch" IsEditable="True" AutomationProperties.Name="Color del cable">
                         <x:String>Azul</x:String>
                         <x:String>Amarillo</x:String>

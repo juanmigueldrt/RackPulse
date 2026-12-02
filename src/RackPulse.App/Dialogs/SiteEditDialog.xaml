@@ -15,38 +15,30 @@
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     PrimaryButtonText="Crear local">
 
-    <ContentDialog.Resources>
-        <Style
-            x:Key="FieldLabelStyle"
-            BasedOn="{StaticResource RpBodyTextStyle}"
-            TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-    </ContentDialog.Resources>
 
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="460" Spacing="16">
+        <StackPanel Width="460" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="Da de alta un local (sede, edificio o CPD). Después podrás añadirle plantas y salas."
                 TextWrapping="WrapWholeWords" />
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="150" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nombre *" />
                     <TextBox
                         x:Name="NameBox"
                         AutomationProperties.Name="Nombre del local"
                         MaxLength="96"
                         PlaceholderText="Oficina central" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Estado" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Estado" />
                     <ComboBox
                         x:Name="StatusCombo"
                         HorizontalAlignment="Stretch"
@@ -56,10 +48,10 @@
             </Grid>
 
             <!--  ORC-236: categoría del local (Restaurante, Bar / Cafetería, Oficina…); «Sin categoría» = nula.  -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock
                     x:Uid="SiteEdit_CategoryLabel"
-                    Style="{StaticResource FieldLabelStyle}"
+                    Style="{StaticResource DsFieldLabelTextStyle}"
                     Text="Categoría del local" />
                 <ComboBox
                     x:Name="CategoryCombo"
@@ -68,8 +60,8 @@
                     AutomationProperties.Name="Categoría del local" />
             </StackPanel>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Dirección" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Dirección" />
                 <TextBox
                     x:Name="AddressBox"
                     AutomationProperties.Name="Dirección"
@@ -77,8 +69,8 @@
                     PlaceholderText="Calle Mayor 1" />
             </StackPanel>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ciudad / país" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Ciudad / país" />
                 <TextBox
                     x:Name="CityBox"
                     AutomationProperties.Name="Ciudad"
@@ -87,8 +79,8 @@
             </StackPanel>
 
             <!--  P3 · ORC-228: persona responsable del local (no se hereda hacia plantas, salas ni equipos).  -->
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Persona responsable" />
                 <TextBox
                     x:Name="ResponsibleBox"
                     AutomationProperties.Name="Persona responsable del local"
@@ -98,13 +90,13 @@
 
             <!--  P2 · ORC-217: búsqueda de dirección con Nominatim / OpenStreetMap; al elegir rellena latitud y longitud.  -->
             <Border
-                Padding="12"
+                Padding="{StaticResource DsPaddingM}"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="6">
-                <StackPanel Spacing="8">
-                    <Grid ColumnSpacing="8">
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsCornerRadiusSmall}">
+                <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -112,13 +104,13 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon
                             VerticalAlignment="Center"
-                            FontSize="14"
+                            FontSize="{StaticResource DsBodyFontSize}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             Glyph="&#xE707;" />
                         <TextBlock
                             Grid.Column="1"
                             VerticalAlignment="Center"
-                            Style="{StaticResource FieldLabelStyle}"
+                            Style="{StaticResource DsFieldLabelTextStyle}"
                             Text="Buscar dirección (OpenStreetMap)" />
                         <ProgressRing
                             x:Name="GeoProgress"
@@ -127,7 +119,7 @@
                             Height="16"
                             IsActive="False" />
                     </Grid>
-                    <Grid ColumnSpacing="8">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -156,7 +148,7 @@
                         Visibility="Collapsed">
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="local:GeocodingResultItem">
-                                <StackPanel Padding="0,4" Spacing="2">
+                                <StackPanel Padding="{StaticResource DsPaddingVerticalXS}" Spacing="{StaticResource DsSpacingXXXS}">
                                     <TextBlock
                                         MaxLines="1"
                                         Style="{StaticResource RpBodyTextStyle}"
@@ -164,7 +156,7 @@
                                         TextTrimming="CharacterEllipsis"
                                         ToolTipService.ToolTip="{x:Bind Result.DisplayName}" />
                                     <TextBlock
-                                        FontSize="11"
+                                        FontSize="{StaticResource DsCaptionFontSize}"
                                         MaxLines="1"
                                         Style="{StaticResource RpCaptionTextStyle}"
                                         Text="{x:Bind Coordinates}"
@@ -180,13 +172,13 @@
                 </StackPanel>
             </Border>
 
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Latitud" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Latitud" />
                     <NumberBox
                         x:Name="LatBox"
                         AutomationProperties.Name="Latitud"
@@ -196,8 +188,8 @@
                         SpinButtonPlacementMode="Hidden"
                         ValidationMode="Disabled" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Longitud" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Longitud" />
                     <NumberBox
                         x:Name="LonBox"
                         AutomationProperties.Name="Longitud"
@@ -210,13 +202,13 @@
             </Grid>
             <TextBlock
                 Margin="0,-10,0,0"
-                FontSize="11"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 Text="Opcionales. Búscalas arriba o escríbelas a mano. Sin coordenadas el local se sitúa en el centro por defecto del mapa (Madrid)."
                 TextWrapping="WrapWholeWords" />
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Notas" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Notas" />
                 <TextBox
                     x:Name="NotesBox"
                     MinHeight="64"

@@ -18,28 +18,20 @@
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     PrimaryButtonText="Mover">
 
-    <ContentDialog.Resources>
-        <Style
-            x:Key="FieldLabelStyle"
-            BasedOn="{StaticResource RpBodyTextStyle}"
-            TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-    </ContentDialog.Resources>
 
     <ScrollViewer Padding="0,0,16,0" Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="460" Spacing="16">
+        <StackPanel Width="460" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="IntroText"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 TextWrapping="WrapWholeWords" />
 
             <!--  Elemento a mover: fijo (texto) o a elegir (combo) cuando se abre desde el local.  -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock
                     x:Name="SourceLabel"
-                    Style="{StaticResource FieldLabelStyle}"
+                    Style="{StaticResource DsFieldLabelTextStyle}"
                     Text="Elemento" />
                 <TextBlock
                     x:Name="SourceText"
@@ -54,12 +46,12 @@
                     Visibility="Collapsed" />
             </StackPanel>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ubicación actual" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Ubicación actual" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <FontIcon
                         FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                        FontSize="14"
+                        FontSize="{StaticResource DsBodyFontSize}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         Glyph="&#xE81D;" />
                     <TextBlock
@@ -69,10 +61,10 @@
                 </StackPanel>
             </StackPanel>
 
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock
                     x:Name="TargetLabel"
-                    Style="{StaticResource FieldLabelStyle}"
+                    Style="{StaticResource DsFieldLabelTextStyle}"
                     Text="Destino *" />
                 <ComboBox
                     x:Name="TargetCombo"
@@ -83,7 +75,7 @@
                     SelectionChanged="TargetCombo_SelectionChanged" />
                 <TextBlock
                     x:Name="NoTargetsText"
-                    FontSize="11"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     Style="{StaticResource RpCaptionTextStyle}"
                     TextWrapping="WrapWholeWords"
                     Visibility="Collapsed" />
@@ -92,9 +84,9 @@
             <!--  Solo al mover una sala: qué hacer con racks, rosetas y tendidos en el plano destino.  -->
             <StackPanel
                 x:Name="PolicyPanel"
-                Spacing="6"
+                Spacing="{StaticResource DsSpacingTight}"
                 Visibility="Collapsed">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Elementos del plano" />
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Elementos del plano" />
                 <RadioButtons x:Name="PolicyRadios" SelectionChanged="PolicyRadios_SelectionChanged">
                     <RadioButton Content="Conservar coordenadas (recortadas al plano destino)" Tag="KeepCoordinates" />
                     <RadioButton Content="Escalar al tamaño del plano destino" Tag="ScaleToTargetPlan" />
@@ -103,13 +95,13 @@
             </StackPanel>
 
             <!--  Resolución de colisiones en el destino (opcional).  -->
-            <Grid x:Name="ConflictGrid" ColumnSpacing="16">
+            <Grid x:Name="ConflictGrid" ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="LevelColumn" Width="120" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nuevo nombre" />
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nuevo nombre" />
                     <TextBox
                         x:Name="RenameBox"
                         AutomationProperties.Name="Nuevo nombre en el destino"
@@ -120,8 +112,8 @@
                 <StackPanel
                     x:Name="LevelPanel"
                     Grid.Column="1"
-                    Spacing="6">
-                    <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nuevo nivel" />
+                    Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nuevo nivel" />
                     <NumberBox
                         x:Name="LevelBox"
                         AutomationProperties.Name="Nuevo nivel en el local destino"
@@ -136,7 +128,7 @@
             <TextBlock
                 x:Name="ConflictHintText"
                 Margin="0,-10,0,0"
-                FontSize="11"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Style="{StaticResource RpCaptionTextStyle}"
                 TextWrapping="WrapWholeWords" />
 

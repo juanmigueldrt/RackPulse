@@ -15,9 +15,6 @@
 
     <!-- P3 · ORC-229: alta / edición de organización (tenant). -->
     <ContentDialog.Resources>
-        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
         <Style x:Key="FieldErrorStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
             <Setter Property="Foreground" Value="{ThemeResource RpLinkDownBrush}" />
             <Setter Property="TextWrapping" Value="WrapWholeWords" />
@@ -26,16 +23,16 @@
     </ContentDialog.Resources>
 
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="440" Spacing="16">
+        <StackPanel Width="440" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 TextWrapping="WrapWholeWords"
                 Text="Cada organización agrupa sus propios locales, racks y proyectos. Usuarios, redes y librería son compartidos." />
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Nombre *" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Nombre *" />
                 <TextBox
                     x:Name="NameBox"
                     MaxLength="128"
@@ -45,8 +42,8 @@
                 <TextBlock x:Name="NameError" Style="{StaticResource FieldErrorStyle}" />
             </StackPanel>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Identificador (slug)" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Identificador (slug)" />
                 <TextBox
                     x:Name="SlugBox"
                     MaxLength="64"
@@ -61,8 +58,8 @@
                     Text="Minúsculas, números y guiones. Se genera a partir del nombre si lo dejas vacío." />
             </StackPanel>
 
-            <StackPanel Spacing="6">
-                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Descripción" />
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Descripción" />
                 <TextBox
                     x:Name="DescriptionBox"
                     MaxLength="512"
@@ -73,7 +70,7 @@
                     AutomationProperties.Name="Descripción de la organización" />
             </StackPanel>
 
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                 <CheckBox x:Name="DefaultCheck" Content="Usar como organización por defecto" />
                 <TextBlock
                     x:Name="DefaultHint"

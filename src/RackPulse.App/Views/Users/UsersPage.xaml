@@ -14,18 +14,18 @@
 
         <DataTemplate x:Key="PermissionPillTemplate" x:DataType="x:String">
             <Border
-                CornerRadius="10"
-                Padding="8,1"
+                CornerRadius="{StaticResource DsChipCornerRadius}"
+                Padding="{StaticResource DsPaddingTag}"
                 Margin="0,2,6,2"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1">
+                BorderThickness="{StaticResource DsBorderThickness}">
                 <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="{x:Bind}" />
             </Border>
         </DataTemplate>
 
         <DataTemplate x:Key="UserRowTemplate" x:DataType="vm:UserRowItem">
-            <Grid Padding="16,10" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="240" />
                     <ColumnDefinition Width="*" />
@@ -36,12 +36,12 @@
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}" VerticalAlignment="Center">
                     <Border Width="30" Height="30" CornerRadius="15" Background="{ThemeResource RpAccentBrush}">
                         <TextBlock
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            FontSize="11"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource RpOnAccentBrush}"
                             Text="{x:Bind Initials}" />
@@ -65,10 +65,10 @@
                 </StackPanel>
 
                 <Grid Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsPrivileged}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsPrivileged}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind RoleText}" />
                     </Border>
-                    <Border CornerRadius="10" Padding="8,2" BorderThickness="1" BorderBrush="{ThemeResource RpBorderBrush}" Background="{ThemeResource RpElevatedBrush}" Visibility="{x:Bind IsStandard}">
+                    <Border CornerRadius="{StaticResource DsChipCornerRadius}" Padding="{StaticResource DsPaddingPill}" BorderThickness="{StaticResource DsBorderThickness}" BorderBrush="{ThemeResource RpBorderBrush}" Background="{ThemeResource RpElevatedBrush}" Visibility="{x:Bind IsStandard}">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind RoleText}" />
                     </Border>
                 </Grid>
@@ -79,11 +79,11 @@
                     ItemsSource="{x:Bind PermissionLabels}"
                     ItemTemplate="{StaticResource PermissionPillTemplate}">
                     <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Horizontal" Spacing="4" />
+                        <StackLayout Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" />
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}" VerticalAlignment="Center">
                     <Grid Width="8" Height="8" VerticalAlignment="Center">
                         <Ellipse Fill="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsActive}" />
                         <Ellipse Fill="{ThemeResource RpPortFreeBrush}" Visibility="{x:Bind IsInactive}" />
@@ -98,28 +98,28 @@
                     VerticalAlignment="Center"
                     Text="{x:Bind LastSeenText}" />
 
-                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                     <Button x:Uid="Users_EditRoleAndPermissions"
                         x:Name="EditButton"
-                        Padding="8"
+                        Padding="{StaticResource DsPaddingS}"
                         Background="Transparent"
-                        BorderThickness="0"
+                        BorderThickness="{StaticResource DsZeroThickness}"
                         Tag="{x:Bind}"
                         Click="EditUser_Click"
                         ToolTipService.ToolTip="Editar rol y permisos"
                         AutomationProperties.Name="Editar rol y permisos">
-                        <FontIcon Glyph="&#xE70F;" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <FontIcon Glyph="&#xE70F;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                     <Button
                         x:Name="ToggleButton"
-                        Padding="8"
+                        Padding="{StaticResource DsPaddingS}"
                         Background="Transparent"
-                        BorderThickness="0"
+                        BorderThickness="{StaticResource DsZeroThickness}"
                         Tag="{x:Bind}"
                         Click="ToggleActive_Click"
                         ToolTipService.ToolTip="{x:Bind ToggleActiveLabel}"
                         AutomationProperties.Name="{x:Bind ToggleActiveLabel}">
-                        <FontIcon Glyph="{x:Bind ToggleActiveGlyph}" FontSize="14" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                        <FontIcon Glyph="{x:Bind ToggleActiveGlyph}" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -136,7 +136,7 @@
 
         <DataTemplate x:Key="MatrixCellTemplate" x:DataType="vm:PermissionCell">
             <Grid Width="{StaticResource MatrixCellWidth}" Height="24" AutomationProperties.Name="{x:Bind Label}">
-                <FontIcon Glyph="&#xE73E;" FontSize="13" Foreground="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind Granted}" />
+                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind Granted}" />
                 <TextBlock
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
@@ -147,14 +147,14 @@
         </DataTemplate>
 
         <DataTemplate x:Key="RoleRowTemplate" x:DataType="vm:RoleItem">
-            <Grid Padding="16,8" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0">
+            <Grid Padding="{StaticResource DsPaddingBar}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="240" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="{x:Bind DisplayName}" />
-                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind RoleText}" />
+                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind RoleText}" />
                 </StackPanel>
                 <ItemsRepeater Grid.Column="1" ItemsSource="{x:Bind Cells}" ItemTemplate="{StaticResource MatrixCellTemplate}">
                     <ItemsRepeater.Layout>
@@ -166,20 +166,20 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24" Spacing="16">
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <TextBlock x:Uid="Users_UsersAndPermissions" Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Usuarios y permisos" />
+        <StackPanel Margin="{StaticResource DsPagePadding}" Spacing="{StaticResource DsSpacingM}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
+                <TextBlock x:Uid="Users_UsersAndPermissions" Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" VerticalAlignment="Bottom" Text="Usuarios y permisos" />
                 <TextBlock
                     Style="{StaticResource RpBodyTextStyle}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     VerticalAlignment="Bottom"
-                    Margin="0,0,0,3"
+                    Margin="{StaticResource DsMarginBottomTight}"
                     Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
             </StackPanel>
 
             <!-- P1 · ORC-210: sesión activa, cambio de usuario y cierre de sesión. -->
-            <Border Style="{StaticResource RpCardStyle}" Padding="16,12">
-                <Grid ColumnSpacing="14">
+            <Border Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsPaddingCardCompact}">
+                <Grid ColumnSpacing="{StaticResource DsSpacing14}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -190,19 +190,19 @@
                             x:Name="SessionInitialsText"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            FontSize="14"
+                            FontSize="{StaticResource DsBodyFontSize}"
                             FontWeight="SemiBold"
                             Foreground="{ThemeResource RpOnAccentBrush}"
                             Text="?" />
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <TextBlock x:Uid="Users_ActiveSession" Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Sesión activa" />
                             <Border
                                 x:Name="SessionRoleBadge"
-                                CornerRadius="10"
-                                Padding="8,1"
-                                BorderThickness="1"
+                                CornerRadius="{StaticResource DsChipCornerRadius}"
+                                Padding="{StaticResource DsPaddingTag}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
                                 BorderBrush="{ThemeResource RpAccentBrush}"
                                 Visibility="Collapsed">
                                 <TextBlock x:Name="SessionRoleText" Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" />
@@ -211,16 +211,16 @@
                         <TextBlock x:Uid="Users_NotSignedIn" x:Name="SessionNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Sin sesión" />
                         <TextBlock x:Name="SessionDetailText" Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
                         <Button x:Uid="Users_SwitchUserOrSign" Style="{StaticResource RpPrimaryButtonStyle}" Click="SwitchUser_Click" AutomationProperties.Name="Cambiar usuario o iniciar sesión">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE748;" FontSize="13" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                <FontIcon Glyph="&#xE748;" FontSize="{StaticResource DsBodyFontSize}" />
                                 <TextBlock x:Uid="Users_SwitchUserSignIn" Text="Cambiar usuario / Login" />
                             </StackPanel>
                         </Button>
                         <Button x:Uid="Users_SignOut" x:Name="SignOutButton" Style="{StaticResource RpSubtleButtonStyle}" Click="SignOut_Click" AutomationProperties.Name="Cerrar sesión">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xF3B1;" FontSize="13" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                <FontIcon Glyph="&#xF3B1;" FontSize="{StaticResource DsBodyFontSize}" />
                                 <TextBlock x:Uid="Users_SignOut2" Text="Cerrar sesión" />
                             </StackPanel>
                         </Button>
@@ -244,7 +244,7 @@
                 Title="No se pudo completar la operación" />
 
             <!-- P3 · ORC-225: pestañas Usuarios / Invitaciones y acciones de invitación. -->
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -262,8 +262,8 @@
                     Click="AcceptInvitation_Click"
                     ToolTipService.ToolTip="Pegar un enlace rackpulse://invite?token=… y crear la cuenta"
                     AutomationProperties.Name="Aceptar invitación">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8FB;" FontSize="13" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon Glyph="&#xE8FB;" FontSize="{StaticResource DsBodyFontSize}" />
                         <TextBlock x:Uid="Users_AcceptInvitation" Text="Aceptar invitación…" />
                     </StackPanel>
                 </Button>
@@ -275,8 +275,8 @@
                     Click="InviteUser_Click"
                     ToolTipService.ToolTip="Crear una invitación por email con enlace que caduca a los 7 días"
                     AutomationProperties.Name="Invitar usuario">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE715;" FontSize="13" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon Glyph="&#xE715;" FontSize="{StaticResource DsBodyFontSize}" />
                         <TextBlock x:Uid="Users_InviteUser" Text="Invitar usuario" />
                     </StackPanel>
                 </Button>
@@ -289,8 +289,8 @@
                 Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
 
             <!-- ===== Pestaña Usuarios ===== -->
-            <StackPanel x:Name="UsersTabPanel" Spacing="16">
-            <Grid ColumnSpacing="12">
+            <StackPanel x:Name="UsersTabPanel" Spacing="{StaticResource DsSpacingM}">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="320" />
                     <ColumnDefinition Width="Auto" />
@@ -315,23 +315,23 @@
                     Click="OnExportCsvClick"
                     ToolTipService.ToolTip="Exportar todos los usuarios a CSV (sin contraseñas)"
                     AutomationProperties.Name="Exportar CSV">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
                         <TextBlock x:Uid="Users_ExportCSV" Text="Exportar CSV" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="AddUserButton" Grid.Column="3" Style="{StaticResource RpPrimaryButtonStyle}" Click="AddUser_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon Glyph="&#xE710;" FontSize="{StaticResource DsBodyFontSize}" />
                         <TextBlock x:Uid="Users_AddUser" Text="Añadir usuario" />
                     </StackPanel>
                 </Button>
             </Grid>
 
             <!-- Tabla de usuarios -->
-            <Border Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <StackPanel>
-                    <Grid Padding="16,10" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+                    <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="240" />
                             <ColumnDefinition Width="*" />
@@ -341,13 +341,13 @@
                             <ColumnDefinition Width="140" />
                             <ColumnDefinition Width="96" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Uid="Users_Name" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Nombre" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Email" />
-                        <TextBlock x:Uid="Users_Role" Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Rol" />
-                        <TextBlock x:Uid="Users_Permissions" Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Permisos" />
-                        <TextBlock x:Uid="Users_Status" Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Estado" />
-                        <TextBlock x:Uid="Users_LastAccess" Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Último acceso" />
-                        <TextBlock x:Uid="Users_Actions" Grid.Column="6" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Acciones" />
+                        <TextBlock x:Uid="Users_Name" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Nombre" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Email" />
+                        <TextBlock x:Uid="Users_Role" Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Rol" />
+                        <TextBlock x:Uid="Users_Permissions" Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Permisos" />
+                        <TextBlock x:Uid="Users_Status" Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Estado" />
+                        <TextBlock x:Uid="Users_LastAccess" Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Último acceso" />
+                        <TextBlock x:Uid="Users_Actions" Grid.Column="6" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Acciones" />
                     </Grid>
 
                     <ItemsRepeater
@@ -356,7 +356,7 @@
                         ItemTemplate="{StaticResource UserRowTemplate}"
                         ElementPrepared="OnUserRowPrepared" />
 
-                    <Grid Padding="16,12" MinHeight="44">
+                    <Grid Padding="{StaticResource DsPaddingCardCompact}" MinHeight="44">
                         <ProgressRing
                             Width="20"
                             Height="20"
@@ -369,29 +369,29 @@
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                             Text="No hay usuarios que coincidan con la búsqueda" />
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" Text="{x:Bind ViewModel.FooterText, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" Text="{x:Bind ViewModel.FooterText, Mode=OneWay}" />
                     </Grid>
                 </StackPanel>
             </Border>
 
             <!-- Roles y plantilla de permisos por defecto -->
-            <StackPanel Spacing="4" Margin="0,8,0,0">
-                <TextBlock x:Uid="Users_DefaultRolesAndPermissions" Style="{StaticResource RpSubtitleTextStyle}" FontSize="16" Text="Roles y permisos por defecto" />
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopS}">
+                <TextBlock x:Uid="Users_DefaultRolesAndPermissions" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyLargeFontSize}" Text="Roles y permisos por defecto" />
                 <TextBlock x:Uid="Users_EachRoleDefinesThe"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Cada rol define la plantilla de permisos con la que se invita a un usuario. Después se puede ajustar de forma granular por usuario." />
             </StackPanel>
 
-            <Border Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <StackPanel>
-                    <Grid Padding="16,10" ColumnSpacing="12">
+                    <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="240" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Uid="Users_Role2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Bottom" Text="Rol" />
+                        <TextBlock x:Uid="Users_Role2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Bottom" Text="Rol" />
                         <ItemsRepeater
                             Grid.Column="1"
                             ItemsSource="{x:Bind ViewModel.PermissionHeaders}"

@@ -20,32 +20,32 @@
         <x:Double x:Key="ContentDialogMaxHeight">900</x:Double>
 
         <Style x:Key="EditorFieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpBodyTextStyle}">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Margin" Value="{StaticResource DsMarginBottomXS}" />
         </Style>
 
         <Style x:Key="EditorToolButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
             <Setter Property="Height" Value="30" />
             <Setter Property="Padding" Value="10,0" />
             <Setter Property="CornerRadius" Value="15" />
-            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderThickness" Value="{StaticResource DsBorderThickness}" />
             <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
         </Style>
 
         <Style x:Key="FaceToggleStyle" TargetType="ToggleButton">
             <Setter Property="Height" Value="30" />
             <Setter Property="MinWidth" Value="128" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalS}" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
+            <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
         </Style>
     </ContentDialog.Resources>
 
     <!-- Modal crear / editar plantilla (D23 / L23). El ancho de EditorRoot se ajusta a la ventana
          en el code-behind (FitToWindow) para no recortar controles en pantallas de 1280 × 800 o menores. -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <Grid x:Name="EditorRoot" Width="1080" ColumnSpacing="24">
+        <Grid x:Name="EditorRoot" Width="1080" ColumnSpacing="{StaticResource DsSpacingL}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="1" />
@@ -53,10 +53,10 @@
             </Grid.ColumnDefinitions>
 
             <!-- ===================== Ficha técnica ===================== -->
-            <StackPanel Spacing="12">
+            <StackPanel Spacing="{StaticResource DsSpacingS}">
                 <TextBlock
                     Style="{StaticResource RpCaptionTextStyle}"
-                    Margin="0,0,0,4"
+                    Margin="{StaticResource DsMarginBottomXS}"
                     TextWrapping="Wrap"
                     Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" />
 
@@ -76,7 +76,7 @@
                         Text="{x:Bind ViewModel.Model, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
 
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="110" />
@@ -99,7 +99,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -155,14 +155,14 @@
             <Rectangle Grid.Column="1" Width="1" Fill="{ThemeResource RpBorderBrush}" />
 
             <!-- ===================== Distribución de puertos ===================== -->
-            <StackPanel Grid.Column="2" Spacing="12">
-                <Grid ColumnSpacing="12">
+            <StackPanel Grid.Column="2" Spacing="{StaticResource DsSpacingS}">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="2">
-                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Distribución de puertos" />
+                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Distribución de puertos" />
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
                             TextWrapping="Wrap"
@@ -173,12 +173,12 @@
                     <Border
                         Grid.Column="1"
                         VerticalAlignment="Top"
-                        Padding="3"
+                        Padding="{StaticResource DsPaddingXXS}"
                         Background="{ThemeResource RpCanvasBrush}"
                         BorderBrush="{ThemeResource RpBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="6">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsCornerRadiusSmall}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}">
                             <ToggleButton
                                 x:Name="FrontToggle"
                                 Style="{StaticResource FaceToggleStyle}"
@@ -196,46 +196,46 @@
                 </Grid>
 
                 <!-- Barra de herramientas de puertos -->
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.AddRj45Command}" ToolTipService.ToolTip="Añadir un puerto RJ45 en la primera celda libre">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
-                            <TextBlock FontSize="12" Text="Copper / RJ45" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
+                            <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Copper / RJ45" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.AddSfpCommand}" ToolTipService.ToolTip="Añadir un puerto SFP+">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
-                            <TextBlock FontSize="12" Text="SFP+" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
+                            <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="SFP+" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.TogglePoeCommand}" ToolTipService.ToolTip="Activar o desactivar PoE en el puerto seleccionado">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE945;" Foreground="{ThemeResource RpPoeBrush}" />
-                            <TextBlock FontSize="12" Text="PoE" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE945;" Foreground="{ThemeResource RpPoeBrush}" />
+                            <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="PoE" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.RemoveSelectedCommand}" ToolTipService.ToolTip="Quitar el puerto seleccionado (Supr)">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontSize="12" Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
-                            <TextBlock FontSize="12" Text="Quitar" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
+                            <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Quitar" />
                         </StackPanel>
                     </Button>
                     <Rectangle Width="1" Height="20" VerticalAlignment="Center" Fill="{ThemeResource RpBorderBrush}" />
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.AddTwelveRj45Command}" ToolTipService.ToolTip="Preset: añadir 12 puertos RJ45">
-                        <TextBlock FontSize="12" FontFamily="{StaticResource RpMonoFontFamily}" Text="+12 RJ45" />
+                        <TextBlock FontSize="{StaticResource DsCaptionFontSize}" FontFamily="{StaticResource RpMonoFontFamily}" Text="+12 RJ45" />
                     </Button>
                     <Button Style="{StaticResource EditorToolButtonStyle}" Command="{x:Bind ViewModel.AddTwoSfpCommand}" ToolTipService.ToolTip="Preset: añadir 2 puertos SFP+">
-                        <TextBlock FontSize="12" FontFamily="{StaticResource RpMonoFontFamily}" Text="+2 SFP+" />
+                        <TextBlock FontSize="{StaticResource DsCaptionFontSize}" FontFamily="{StaticResource RpMonoFontFamily}" Text="+2 SFP+" />
                     </Button>
                 </StackPanel>
 
                 <!-- Rejilla de chasis con puertos arrastrables -->
                 <Border
-                    Padding="12"
+                    Padding="{StaticResource DsPaddingM}"
                     Background="{ThemeResource RpElevatedBrush}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="1"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     CornerRadius="{StaticResource RpCornerRadius}">
                     <ScrollViewer
                         HorizontalScrollBarVisibility="Auto"
@@ -251,17 +251,17 @@
 
                 <!-- Propiedades del puerto seleccionado -->
                 <Border
-                    Padding="16,12"
+                    Padding="{StaticResource DsPaddingCardCompact}"
                     Background="{ThemeResource RpCanvasBrush}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="1"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     CornerRadius="{StaticResource RpCornerRadius}">
-                    <StackPanel Spacing="10">
+                    <StackPanel Spacing="{StaticResource DsSpacingCompact}">
                         <TextBlock
                             Style="{StaticResource RpBodyTextStyle}"
                             FontWeight="SemiBold"
                             Text="{x:Bind ViewModel.SelectedTitle, Mode=OneWay}" />
-                        <Grid ColumnSpacing="12" IsHitTestVisible="{x:Bind ViewModel.HasSelection, Mode=OneWay}" Opacity="{x:Bind SelectionOpacity(ViewModel.HasSelection), Mode=OneWay}">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingS}" IsHitTestVisible="{x:Bind ViewModel.HasSelection, Mode=OneWay}" Opacity="{x:Bind SelectionOpacity(ViewModel.HasSelection), Mode=OneWay}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="110" />
                                 <ColumnDefinition Width="170" />

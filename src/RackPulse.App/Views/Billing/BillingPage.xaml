@@ -10,18 +10,10 @@
     <!-- Pagos y suscripciones 24x7 (D30 / L30) con ficha de cliente (D31 / L31). ORC-191.
          Maqueta Fase 1: sin pasarela, sin captura ni almacenamiento de tarjetas. -->
     <Page.Resources>
-        <Style x:Key="PillStyle" TargetType="Border">
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="6,1" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-        </Style>
-
         <DataTemplate x:Key="FeatureTemplate" x:DataType="x:String">
-            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
-                <FontIcon Glyph="&#xE73E;" FontSize="11" Foreground="{ThemeResource RpLinkUpBrush}" />
-                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontSize="12" TextWrapping="Wrap" Text="{x:Bind}" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" Margin="{StaticResource DsMarginVerticalXXS}">
+                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource DsIconSizeSmall}" Foreground="{ThemeResource RpLinkUpBrush}" />
+                <TextBlock Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="Wrap" Text="{x:Bind}" />
             </StackPanel>
         </DataTemplate>
 
@@ -29,11 +21,11 @@
             <Grid>
                 <!-- Plan normal -->
                 <Border Style="{StaticResource RpCardStyle}" Visibility="{x:Bind IsRegular}">
-                    <StackPanel Spacing="8">
-                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="{x:Bind Name}" />
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="20" FontWeight="SemiBold" Text="{x:Bind PriceText}" />
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="/ mes" />
+                    <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                        <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="{x:Bind Name}" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind PriceText}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Bottom" Margin="{StaticResource DsMarginBottomTight}" Text="/ mes" />
                         </StackPanel>
                         <ItemsRepeater ItemsSource="{x:Bind Features}" ItemTemplate="{StaticResource FeatureTemplate}" />
                     </StackPanel>
@@ -42,24 +34,24 @@
                 <Border
                     Style="{StaticResource RpCardStyle}"
                     BorderBrush="{ThemeResource RpAccentBrush}"
-                    BorderThickness="2"
+                    BorderThickness="{StaticResource DsFocusStrokeThickness}"
                     Background="{ThemeResource RpElevatedBrush}"
                     Visibility="{x:Bind IsFeatured}">
-                    <StackPanel Spacing="8">
+                    <StackPanel Spacing="{StaticResource DsSpacingXS}">
                         <Grid>
-                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="{x:Bind Name}" />
+                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="{x:Bind Name}" />
                             <Border
                                 HorizontalAlignment="Right"
-                                Style="{StaticResource PillStyle}"
+                                Style="{StaticResource DsBadgeBorderStyle}"
                                 Background="{ThemeResource RpAccentBrush}"
                                 BorderBrush="{ThemeResource RpAccentBrush}"
                                 Visibility="{x:Bind HasSlaBadge}">
                                 <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource RpOnAccentBrush}" Text="{x:Bind SlaBadge}" />
                             </Border>
                         </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind PriceText}" />
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="/ mes" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind PriceText}" />
+                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Bottom" Margin="{StaticResource DsMarginBottomTight}" Text="/ mes" />
                         </StackPanel>
                         <ItemsRepeater ItemsSource="{x:Bind Features}" ItemTemplate="{StaticResource FeatureTemplate}" />
                     </StackPanel>
@@ -68,7 +60,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="CustomerRowTemplate" x:DataType="vm:CustomerRowItem">
-            <Grid Padding="4,8" ColumnSpacing="12">
+            <Grid Padding="4,8" ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="120" />
@@ -78,11 +70,11 @@
                     <ColumnDefinition Width="1.6*" />
                 </Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                         <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{x:Bind Name}" />
                         <FontIcon
                             Glyph="&#xE734;"
-                            FontSize="11"
+                            FontSize="{StaticResource DsIconSizeSmall}"
                             Foreground="{ThemeResource RpPoeBrush}"
                             Visibility="{x:Bind HasSpecialCare}"
                             ToolTipService.ToolTip="Trato especial" />
@@ -91,38 +83,38 @@
                 </StackPanel>
                 <TextBlock Grid.Column="1" Style="{StaticResource RpBodyTextStyle}" VerticalAlignment="Center" Text="{x:Bind PlanText}" />
                 <Grid Grid.Column="2" VerticalAlignment="Center">
-                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsActiveStatus}">
+                    <Border Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsActiveStatus}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsTrialStatus}">
+                    <Border Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpAccentBrush}" Visibility="{x:Bind IsTrialStatus}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsPastDueStatus}">
+                    <Border Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsPastDueStatus}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind StatusText}" />
                     </Border>
-                    <Border Style="{StaticResource PillStyle}" BorderBrush="{ThemeResource RpBorderBrush}" Visibility="{x:Bind IsCancelledStatus}">
+                    <Border Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" Visibility="{x:Bind IsCancelledStatus}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind StatusText}" />
                     </Border>
                 </Grid>
                 <TextBlock Grid.Column="3" Style="{StaticResource RpMonoTextStyle}" VerticalAlignment="Center" Text="{x:Bind RenewsText}" />
                 <Grid Grid.Column="4" VerticalAlignment="Center">
-                    <Border Style="{StaticResource PillStyle}" Background="{ThemeResource RpLinkDownBrush}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind Has24x7}">
+                    <Border Style="{StaticResource DsBadgeBorderStyle}" Background="{ThemeResource RpLinkDownBrush}" BorderBrush="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind Has24x7}" HorizontalAlignment="Left">
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource RpOnAccentBrush}" Text="24x7" />
                     </Border>
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Visibility="{x:Bind HasNo24x7}" Text="{x:Bind CoverageText}" />
                 </Grid>
-                <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Bind SiteText}" />
+                <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{x:Bind SiteText}" />
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="24" ColumnSpacing="16">
+    <Grid Margin="{StaticResource DsPagePadding}" ColumnSpacing="{StaticResource DsSpacingM}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <Grid RowSpacing="16">
+        <Grid RowSpacing="{StaticResource DsSpacingM}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -132,18 +124,18 @@
             </Grid.RowDefinitions>
 
             <!-- Cabecera -->
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" VerticalAlignment="Bottom" Text="Pagos y suscripciones" />
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
+                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" VerticalAlignment="Bottom" Text="Pagos y suscripciones" />
                 <TextBlock
                     Style="{StaticResource RpBodyTextStyle}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     VerticalAlignment="Bottom"
-                    Margin="0,0,0,3"
+                    Margin="{StaticResource DsMarginBottomTight}"
                     Text="Asistencia 24x7 · maqueta sin pasarela de pago" />
             </StackPanel>
 
             <!-- Indicadores -->
-            <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid Grid.Row="1" ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -151,20 +143,20 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource RpCardStyle}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="MRR (activas y vencidas)" />
-                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind ViewModel.MrrText, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="MRR (activas y vencidas)" />
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind ViewModel.MrrText, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource RpCardStyle}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Clientes 24x7" />
-                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind ViewModel.Clients24x7Text, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Clientes 24x7" />
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind ViewModel.Clients24x7Text, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource RpCardStyle}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Renovaciones próximas (30 días)" />
-                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Foreground="{ThemeResource RpPoeBrush}" Text="{x:Bind ViewModel.RenewalsText, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Renovaciones próximas (30 días)" />
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Foreground="{ThemeResource RpPoeBrush}" Text="{x:Bind ViewModel.RenewalsText, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -177,7 +169,7 @@
             </ItemsRepeater>
 
             <!-- Filtros -->
-            <Grid Grid.Row="3" ColumnSpacing="12">
+            <Grid Grid.Row="3" ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MaxWidth="320" />
                     <ColumnDefinition Width="Auto" />
@@ -196,14 +188,14 @@
             </Grid>
 
             <!-- Tabla de clientes / suscripciones -->
-            <Border Grid.Row="4" Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Grid.Row="4" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Padding="16,10" ColumnSpacing="12" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1">
+                    <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
                             <ColumnDefinition Width="120" />
@@ -212,18 +204,18 @@
                             <ColumnDefinition Width="90" />
                             <ColumnDefinition Width="1.6*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Cliente" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Plan" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Estado" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Renovación" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Cobertura" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Local" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Cliente" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Plan" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Estado" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Renovación" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Cobertura" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Local" />
                     </Grid>
 
                     <ListView
                         x:Name="CustomersList"
                         Grid.Row="1"
-                        Padding="0,4"
+                        Padding="{StaticResource DsPaddingVerticalXS}"
                         SelectionMode="Single"
                         ItemsSource="{x:Bind ViewModel.Customers}"
                         ItemTemplate="{StaticResource CustomerRowTemplate}"
@@ -232,7 +224,7 @@
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Padding" Value="12,0" />
+                                <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalS}" />
                             </Style>
                         </ListView.ItemContainerStyle>
                     </ListView>
@@ -252,8 +244,8 @@
                         Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                         Text="No hay clientes que coincidan con el filtro" />
 
-                    <Grid Grid.Row="2" Padding="16,10" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0">
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="{x:Bind ViewModel.FooterText, Mode=OneWay}" />
+                    <Grid Grid.Row="2" Padding="{StaticResource DsPaddingRowWide}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}">
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="{x:Bind ViewModel.FooterText, Mode=OneWay}" />
                     </Grid>
                 </Grid>
             </Border>

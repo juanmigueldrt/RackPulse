@@ -9,11 +9,11 @@
 
     <Page.Resources>
         <!-- Fila UniFi: 40 px, separador inferior de 1 px, hover en RpElevatedBrush (sin DataGrid). -->
-        <Style x:Key="ActivityRowContainerStyle" TargetType="ListViewItem">
+        <Style x:Key="ActivityRowContainerStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="Height" Value="40" />
             <Setter Property="MinHeight" Value="40" />
-            <Setter Property="Padding" Value="16,0" />
-            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalM}" />
+            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -24,7 +24,7 @@
                             x:Name="Root"
                             Background="Transparent"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="0,0,0,1">
+                            BorderThickness="{StaticResource DsBorderThicknessBottom}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
@@ -66,27 +66,12 @@
             </Setter>
         </Style>
 
-        <Style x:Key="ActivityHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-
-        <Style x:Key="SeverityPillStyle" TargetType="Border">
-            <Setter Property="Padding" Value="8,1,8,2" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
-        </Style>
-
         <Style x:Key="SeverityPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <DataTemplate x:Key="ActivityRowTemplate" x:DataType="vm:ActivityRowItem">
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="128" />
                     <ColumnDefinition Width="88" />
@@ -104,23 +89,23 @@
                 <!-- Pill de severidad con color semántico -->
                 <Border
                     Grid.Column="1"
-                    Style="{StaticResource SeverityPillStyle}"
+                    Style="{StaticResource DsPillBorderStyle}"
                     BorderBrush="{ThemeResource RpAccentBrush}"
-                    Visibility="{x:Bind IsInfo}">
+                    Visibility="{x:Bind IsInfo}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource SeverityPillTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind SeverityText}" />
                 </Border>
                 <Border
                     Grid.Column="1"
-                    Style="{StaticResource SeverityPillStyle}"
+                    Style="{StaticResource DsPillBorderStyle}"
                     BorderBrush="{ThemeResource RpPoeBrush}"
-                    Visibility="{x:Bind IsWarning}">
+                    Visibility="{x:Bind IsWarning}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource SeverityPillTextStyle}" Foreground="{ThemeResource RpPoeBrush}" Text="{x:Bind SeverityText}" />
                 </Border>
                 <Border
                     Grid.Column="1"
-                    Style="{StaticResource SeverityPillStyle}"
+                    Style="{StaticResource DsPillBorderStyle}"
                     BorderBrush="{ThemeResource RpLinkDownBrush}"
-                    Visibility="{x:Bind IsError}">
+                    Visibility="{x:Bind IsError}" Background="{ThemeResource RpElevatedBrush}" HorizontalAlignment="Left">
                     <TextBlock Style="{StaticResource SeverityPillTextStyle}" Foreground="{ThemeResource RpLinkDownBrush}" Text="{x:Bind SeverityText}" />
                 </Border>
 
@@ -155,7 +140,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="24" RowSpacing="16">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -164,16 +149,16 @@
         </Grid.RowDefinitions>
 
         <!-- Cabecera: título, subtítulo, «Exportar CSV» y contador total -->
-        <Grid ColumnSpacing="12">
+        <Grid ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Actividad / Logs" />
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                    <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Actividad / Logs" />
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Actividad / Logs" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
+                    <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="Actividad / Logs" />
                     <TextBlock
                         Style="{StaticResource RpBodyTextStyle}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -189,17 +174,17 @@
                 Click="OnExportCsvClick"
                 ToolTipService.ToolTip="Exportar el registro de actividad completo a CSV (máx. 10.000 filas)"
                 AutomationProperties.Name="Exportar CSV">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
                     <TextBlock Text="Exportar CSV" />
                 </StackPanel>
             </Button>
             <Border
                 Grid.Column="2"
-                Padding="16,8"
+                Padding="{StaticResource DsPaddingBar}"
                 VerticalAlignment="Bottom"
                 Style="{StaticResource RpCardStyle}">
-                <StackPanel Spacing="2">
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="EVENTOS" CharacterSpacing="40" />
                     <TextBlock
                         Style="{StaticResource RpTitleTextStyle}"
@@ -232,8 +217,8 @@
                     <RowDefinition Height="48" />
                 </Grid.RowDefinitions>
 
-                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1" Padding="16,0">
-                    <Grid ColumnSpacing="16">
+                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}" Padding="{StaticResource DsPaddingHorizontalM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="128" />
                             <ColumnDefinition Width="88" />
@@ -242,12 +227,12 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="200" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource ActivityHeaderTextStyle}" Text="Fecha / Hora" />
-                        <TextBlock Grid.Column="1" Style="{StaticResource ActivityHeaderTextStyle}" Text="Severidad" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource ActivityHeaderTextStyle}" Text="Categoría" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource ActivityHeaderTextStyle}" Text="Usuario" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource ActivityHeaderTextStyle}" Text="Mensaje" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource ActivityHeaderTextStyle}" Text="Objetivo" />
+                        <TextBlock Style="{StaticResource DsTableHeaderTextStyle}" Text="Fecha / Hora" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource DsTableHeaderTextStyle}" Text="Severidad" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource DsTableHeaderTextStyle}" Text="Categoría" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource DsTableHeaderTextStyle}" Text="Usuario" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource DsTableHeaderTextStyle}" Text="Mensaje" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource DsTableHeaderTextStyle}" Text="Objetivo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
@@ -273,13 +258,13 @@
 
                 <StackPanel
                     Grid.Row="1"
-                    Spacing="10"
+                    Spacing="{StaticResource DsSpacingCompact}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
                     <FontIcon
                         HorizontalAlignment="Center"
-                        FontSize="24"
+                        FontSize="{StaticResource DsPageTitleFontSize}"
                         Glyph="&#xE81C;"
                         Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     <TextBlock
@@ -290,8 +275,8 @@
                 </StackPanel>
 
                 <!-- Pie: rango, filas por página y paginación -->
-                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0" Padding="16,0">
-                    <Grid ColumnSpacing="12">
+                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}" Padding="{StaticResource DsPaddingHorizontalM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -302,13 +287,13 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             VerticalAlignment="Center"
                             Text="{x:Bind ViewModel.RangeText, Mode=OneWay}" />
                         <TextBlock
                             Grid.Column="1"
                             Style="{StaticResource RpCaptionTextStyle}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             VerticalAlignment="Center"
                             Text="Filas por página" />
                         <ComboBox
@@ -325,8 +310,8 @@
                             IsEnabled="{x:Bind ViewModel.CanGoPrevious, Mode=OneWay}"
                             Click="OnPreviousClick"
                             AutomationProperties.Name="Página anterior">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontSize="12" Glyph="&#xE76B;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE76B;" />
                                 <TextBlock Text="Anterior" />
                             </StackPanel>
                         </Button>
@@ -342,9 +327,9 @@
                             IsEnabled="{x:Bind ViewModel.CanGoNext, Mode=OneWay}"
                             Click="OnNextClick"
                             AutomationProperties.Name="Página siguiente">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <TextBlock Text="Siguiente" />
-                                <FontIcon FontSize="12" Glyph="&#xE76C;" />
+                                <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE76C;" />
                             </StackPanel>
                         </Button>
                     </Grid>

@@ -9,7 +9,7 @@
     <UserControl.Resources>
         <!-- Fila de puerto: 28 px, solo lectura. Sin colores hex: todo sale de los tokens Rp*. -->
         <DataTemplate x:Key="DevicePortRowTemplate" x:DataType="vm:DevicePortItem">
-            <Grid Height="28" ColumnSpacing="10">
+            <Grid Height="28" ColumnSpacing="{StaticResource DsSpacingCompact}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="32" />
                     <ColumnDefinition Width="48" />
@@ -33,7 +33,7 @@
                 <StackPanel
                     Grid.Column="2"
                     Orientation="Horizontal"
-                    Spacing="6"
+                    Spacing="{StaticResource DsSpacingTight}"
                     VerticalAlignment="Center">
                     <Grid Width="8" Height="8" VerticalAlignment="Center">
                         <Ellipse Fill="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsUp}" />
@@ -62,8 +62,8 @@
                     Grid.Column="4"
                     Padding="5,1"
                     VerticalAlignment="Center"
-                    CornerRadius="3"
-                    BorderThickness="1"
+                    CornerRadius="{StaticResource DsCompactCornerRadius}"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     BorderBrush="{ThemeResource RpPoeBrush}"
                     Visibility="{x:Bind IsPoe}">
                     <TextBlock
@@ -80,13 +80,13 @@
         </Style>
 
         <Style x:Key="StatValueStyle" TargetType="TextBlock" BasedOn="{StaticResource RpMonoTextStyle}">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Resources>
 
-    <Grid RowSpacing="12">
+    <Grid RowSpacing="{StaticResource DsSpacingS}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -94,9 +94,9 @@
 
         <!-- ===== Resumen del rack ===== -->
         <Border Style="{StaticResource RpCardStyle}">
-            <StackPanel Spacing="12">
+            <StackPanel Spacing="{StaticResource DsSpacingS}">
                 <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Resumen del rack" />
-                <Grid RowSpacing="8" ColumnSpacing="12">
+                <Grid RowSpacing="{StaticResource DsSpacingXS}" ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -112,19 +112,19 @@
                     <TextBlock Style="{StaticResource StatLabelStyle}" Text="Total puertos" />
                     <TextBlock Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.TotalPorts, Mode=OneWay}" />
 
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
                         <TextBlock Style="{StaticResource StatLabelStyle}" Text="En uso" />
                     </StackPanel>
                     <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.UsedPorts, Mode=OneWay}" />
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Ellipse Width="8" Height="8" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
                         <TextBlock Style="{StaticResource StatLabelStyle}" Text="Libres" />
                     </StackPanel>
                     <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource StatValueStyle}" Text="{x:Bind ViewModel.FreePorts, Mode=OneWay}" />
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource RpPoeBrush}" />
                         <TextBlock Style="{StaticResource StatLabelStyle}" Text="PoE" />
                     </StackPanel>
@@ -142,8 +142,8 @@
             Style="{StaticResource RpCardStyle}"
             VerticalAlignment="Top"
             Visibility="{x:Bind ViewModel.HasNoSelectedDevice, Mode=OneWay}">
-            <StackPanel Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="10">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
                     <Viewbox Width="18" Height="18" VerticalAlignment="Center">
                         <PathIcon
                             Data="{StaticResource RpIconDevices}"
@@ -166,7 +166,7 @@
         <Border
             Grid.Row="1"
             Style="{StaticResource RpCardStyle}"
-            Padding="0"
+            Padding="{StaticResource DsZeroThickness}"
             Visibility="{x:Bind ViewModel.HasSelectedDevice, Mode=OneWay}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -175,22 +175,22 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Padding="{StaticResource RpPaddingM}" Spacing="10">
-                    <Grid ColumnSpacing="8">
+                <StackPanel Padding="{StaticResource RpPaddingM}" Spacing="{StaticResource DsSpacingCompact}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
                             Style="{StaticResource RpMonoTextStyle}"
-                            FontSize="15"
+                            FontSize="{StaticResource DsBodyFontSize}"
                             FontWeight="SemiBold"
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis"
                             Text="{x:Bind ViewModel.SelectedDeviceName, Mode=OneWay}" />
                         <Border
                             Grid.Column="1"
-                            Padding="8,2"
+                            Padding="{StaticResource DsPaddingPill}"
                             VerticalAlignment="Center"
                             CornerRadius="{StaticResource RpCornerRadius}"
                             Background="{ThemeResource RpElevatedBrush}"
@@ -203,7 +203,7 @@
                         </Border>
                     </Grid>
 
-                    <Grid RowSpacing="6" ColumnSpacing="12">
+                    <Grid RowSpacing="{StaticResource DsSpacingTight}" ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -236,24 +236,24 @@
                             AutomationProperties.Name="{x:Bind parts:DeviceInfoPanel.ResponsibleToolTip(ViewModel.SelectedDevice), Mode=OneWay}">
                             <Run Text="{x:Bind parts:DeviceInfoPanel.ResponsibleText(ViewModel.SelectedDevice), Mode=OneWay}" />
                             <Run
-                                FontSize="11"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                 Text="{x:Bind parts:DeviceInfoPanel.ResponsibleInheritedMark(ViewModel.SelectedDevice), Mode=OneWay}" />
                         </TextBlock>
                     </Grid>
 
                     <!-- Acciones del equipo (ORC-198): UpdateDeviceAsync / MoveDeviceAsync / DeleteDeviceAsync. -->
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Button
                             x:Name="EditDeviceButton"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Height="30"
-                            Padding="10,0"
+                            Padding="{StaticResource DsPaddingInputHorizontal}"
                             Click="EditDeviceButton_Click"
                             ToolTipService.ToolTip="Editar nombre, modelo, posición U o rack"
                             AutomationProperties.Name="Editar o mover equipo">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE70F;" />
                                 <TextBlock Text="Editar / mover" />
                             </StackPanel>
                         </Button>
@@ -261,12 +261,12 @@
                             x:Name="DeleteDeviceButton"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Height="30"
-                            Padding="10,0"
+                            Padding="{StaticResource DsPaddingInputHorizontal}"
                             Click="DeleteDeviceButton_Click"
                             ToolTipService.ToolTip="Eliminar el equipo y sus conexiones"
                             AutomationProperties.Name="Eliminar equipo">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontSize="12" Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
                                 <TextBlock Text="Eliminar" />
                             </StackPanel>
                         </Button>
@@ -275,9 +275,9 @@
 
                 <Border
                     Grid.Row="1"
-                    Padding="16,8"
+                    Padding="{StaticResource DsPaddingBar}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="0,1,0,1">
+                    BorderThickness="{StaticResource DsBorderThicknessVertical}">
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
                         Text="{x:Bind ViewModel.SelectedDevicePortsTitle, Mode=OneWay}" />

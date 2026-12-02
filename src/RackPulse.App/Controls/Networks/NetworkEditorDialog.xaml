@@ -20,15 +20,15 @@
 
     <!-- Modal crear / editar LAN-VLAN (D16 / L16). -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="540" Spacing="16">
+        <StackPanel Width="540" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Text="Define una red cableada sin etiquetar (LAN) o etiquetada 802.1Q (VLAN)." />
 
             <!-- Nombre -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Nombre *" />
                 <TextBox
                     x:Name="NameBox"
@@ -38,14 +38,14 @@
             </StackPanel>
 
             <!-- Tipo · VLAN ID · CIDR -->
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Tipo *" />
                     <Border
                         Padding="2"
@@ -53,26 +53,26 @@
                         BorderBrush="{ThemeResource RpBorderBrush}"
                         BorderThickness="{StaticResource RpBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}">
                             <ToggleButton
                                 x:Name="LanToggle"
                                 MinWidth="56"
                                 Content="LAN"
-                                BorderThickness="0"
+                                BorderThickness="{StaticResource DsZeroThickness}"
                                 Click="OnKindToggleClick"
                                 AutomationProperties.Name="Tipo LAN" />
                             <ToggleButton
                                 x:Name="VlanToggle"
                                 MinWidth="56"
                                 Content="VLAN"
-                                BorderThickness="0"
+                                BorderThickness="{StaticResource DsZeroThickness}"
                                 Click="OnKindToggleClick"
                                 AutomationProperties.Name="Tipo VLAN" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Spacing="6">
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
                     <TextBlock x:Name="VlanLabel" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Número VLAN ID *" />
                     <NumberBox
                         x:Name="VlanIdBox"
@@ -86,7 +86,7 @@
                         AutomationProperties.Name="VLAN ID" />
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Spacing="6">
+                <StackPanel Grid.Column="2" Spacing="{StaticResource DsSpacingTight}">
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Subred CIDR *" />
                     <TextBox
                         x:Name="CidrBox"
@@ -98,7 +98,7 @@
             </Grid>
 
             <!-- Gateway -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Gateway" />
                 <TextBox
                     x:Name="GatewayBox"
@@ -111,13 +111,13 @@
             </StackPanel>
 
             <!-- Color identificador (tokens Rp*Brush del tema) -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Color identificador" />
-                <StackPanel x:Name="ColorPanel" Orientation="Horizontal" Spacing="8" />
+                <StackPanel x:Name="ColorPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" />
             </StackPanel>
 
             <!-- Notas -->
-            <StackPanel Spacing="6">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Notas" />
                 <TextBox
                     x:Name="DescriptionBox"
@@ -133,11 +133,11 @@
             <Border
                 x:Name="ErrorPanel"
                 Visibility="Collapsed"
-                Padding="12,8"
+                Padding="{StaticResource DsPaddingCardS}"
                 BorderBrush="{ThemeResource RpLinkDownBrush}"
                 BorderThickness="{StaticResource RpBorderThickness}"
                 CornerRadius="{StaticResource RpCornerRadius}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <Viewbox Width="14" Height="14" VerticalAlignment="Center">
                         <PathIcon
                             Data="{StaticResource RpIconWarning}"

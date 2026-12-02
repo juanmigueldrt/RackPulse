@@ -17,26 +17,20 @@
     Width="320">
 
     <UserControl.Resources>
-        <Style x:Key="TracePillStyle" TargetType="Border">
-            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="3" />
-            <Setter Property="Padding" Value="5,1" />
-        </Style>
         <Style x:Key="TracePillTextStyle" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
         </Style>
         <!-- Botón compacto de acción rápida: no toma el foco de teclado (el foco sigue en la página). -->
         <Style x:Key="TraceActionButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
             <Setter Property="FontFamily" Value="{StaticResource RpFontFamily}" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Padding" Value="10,3" />
             <Setter Property="MinHeight" Value="24" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
             <Setter Property="IsTabStop" Value="False" />
             <Setter Property="AllowFocusOnInteraction" Value="False" />
         </Style>
@@ -47,9 +41,9 @@
         Width="320"
         Background="{ThemeResource RpElevatedBrush}"
         BorderBrush="{ThemeResource RpBorderBrush}"
-        BorderThickness="1"
-        CornerRadius="8"
-        Padding="12"
+        BorderThickness="{StaticResource DsBorderThickness}"
+        CornerRadius="{StaticResource DsOverlayCornerRadius}"
+        Padding="{StaticResource DsPaddingM}"
         Translation="0,0,16">
         <Border.Shadow>
             <ThemeShadow />
@@ -57,39 +51,39 @@
 
         <StackPanel>
             <!-- Cabecera: TRAZA FÍSICA + puerto consultado + insignia de estado -->
-            <Grid ColumnSpacing="8">
+            <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="2">
-                    <TextBlock x:Name="HeaderCaption" Style="{StaticResource RpCaptionTextStyle}" FontSize="9"
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                    <TextBlock x:Name="HeaderCaption" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                FontWeight="SemiBold" CharacterSpacing="60" Text="TRAZA FÍSICA" />
                     <TextBlock x:Name="HeaderTitle" Style="{StaticResource RpMonoTextStyle}"
-                               FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                               FontSize="{StaticResource DsBodyFontSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <Grid Grid.Column="1" VerticalAlignment="Top">
                 <Grid x:Name="BadgeComplete" Visibility="Collapsed">
                     <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpLinkUpBrush}" />
-                    <TextBlock x:Name="BadgeCompleteText" Margin="8,2" FontSize="10" FontWeight="SemiBold"
+                    <TextBlock x:Name="BadgeCompleteText" Margin="{StaticResource DsMarginPill}" FontSize="{StaticResource DsCaptionFontSize}" FontWeight="SemiBold"
                                Style="{StaticResource RpCaptionTextStyle}"
                                Foreground="{ThemeResource RpLinkUpBrush}" Text="Completa" />
                 </Grid>
                 <Grid x:Name="BadgeUplink" Visibility="Collapsed">
                     <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpAccentBrush}" />
-                    <TextBlock x:Name="BadgeUplinkText" Margin="8,2" FontSize="10" FontWeight="SemiBold"
+                    <TextBlock x:Name="BadgeUplinkText" Margin="{StaticResource DsMarginPill}" FontSize="{StaticResource DsCaptionFontSize}" FontWeight="SemiBold"
                                Style="{StaticResource RpCaptionTextStyle}"
                                Foreground="{ThemeResource RpAccentBrush}" Text="Uplink SFP+" />
                 </Grid>
                 <Grid x:Name="BadgeIncomplete" Visibility="Collapsed">
                     <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpLinkDownBrush}" />
-                    <TextBlock x:Name="BadgeIncompleteText" Margin="8,2" FontSize="10" FontWeight="SemiBold"
+                    <TextBlock x:Name="BadgeIncompleteText" Margin="{StaticResource DsMarginPill}" FontSize="{StaticResource DsCaptionFontSize}" FontWeight="SemiBold"
                                Style="{StaticResource RpCaptionTextStyle}"
                                Foreground="{ThemeResource RpLinkDownBrush}" Text="" />
                 </Grid>
                 <Grid x:Name="BadgeFree" Visibility="Collapsed">
                     <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpPortFreeBrush}" />
-                    <TextBlock x:Name="BadgeFreeText" Margin="8,2" FontSize="10" FontWeight="SemiBold"
+                    <TextBlock x:Name="BadgeFreeText" Margin="{StaticResource DsMarginPill}" FontSize="{StaticResource DsCaptionFontSize}" FontWeight="SemiBold"
                                Style="{StaticResource RpCaptionTextStyle}"
                                Foreground="{ThemeResource RpPortFreeBrush}" Text="Puerto libre" />
                 </Grid>
@@ -99,7 +93,7 @@
             <Rectangle Height="1" Margin="0,8,0,10" Fill="{ThemeResource RpBorderBrush}" />
 
             <!-- Fila 0 · Origen (RackDevice) -->
-            <Grid x:Name="S0Root" ColumnSpacing="10" Visibility="Collapsed">
+            <Grid x:Name="S0Root" ColumnSpacing="{StaticResource DsSpacingCompact}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
@@ -125,7 +119,7 @@
                 </Grid>
 
                 <!-- Conector vertical hacia el salto siguiente (cable) -->
-                <Grid x:Name="S0ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
+                <Grid x:Name="S0ConnHost" Grid.Row="1" Margin="{StaticResource DsMarginTopTight}" Visibility="Collapsed">
                     <Rectangle x:Name="S0ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
                     <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
@@ -140,25 +134,25 @@
                     <Rectangle x:Name="S0CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
-                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
+                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="{StaticResource DsSpacingXXXS}" Padding="0,1,0,12">
                     <TextBlock x:Name="S0Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="S0MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="12"
+                    <TextBlock x:Name="S0MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S0Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S0Pills" Orientation="Horizontal" Spacing="4" Margin="0,3,0,0">
-                        <Border x:Name="S0Pill1" Style="{StaticResource TracePillStyle}">
+                    <StackPanel x:Name="S0Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                        <Border x:Name="S0Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S0Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S0Pill2" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S0Pill2" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S0Pill2Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S0Pill3" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S0Pill3" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S0Pill3Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S0Poe" Style="{StaticResource TracePillStyle}"
+                        <Border x:Name="S0Poe" Style="{StaticResource DsBadgeBorderStyle}"
                                 BorderBrush="{ThemeResource RpPoeBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="3">
                                 <Viewbox Width="10" Height="10" VerticalAlignment="Center">
@@ -169,26 +163,26 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <Border x:Name="S0Note" Style="{StaticResource TracePillStyle}" HorizontalAlignment="Left"
-                            Margin="0,3,0,0">
-                        <TextBlock x:Name="S0NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                    <Border x:Name="S0Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
+                            Margin="{StaticResource DsMarginTopTight}">
+                        <TextBlock x:Name="S0NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
                     <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
-                    <StackPanel x:Name="S0Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                    <StackPanel x:Name="S0Cable" Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}" Margin="{StaticResource DsMarginTopXS}" Visibility="Collapsed">
                         <Grid Width="18" Height="6" VerticalAlignment="Center">
                             <Rectangle x:Name="S0CableChipSolid" Height="2" VerticalAlignment="Center" />
                             <Line x:Name="S0CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
                                   StrokeDashArray="2,1" Visibility="Collapsed" />
                         </Grid>
-                        <TextBlock x:Name="S0CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                        <TextBlock x:Name="S0CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
 
             <!-- Fila 1 · Patch panel -->
-            <Grid x:Name="S1Root" ColumnSpacing="10" Visibility="Collapsed">
+            <Grid x:Name="S1Root" ColumnSpacing="{StaticResource DsSpacingCompact}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
@@ -214,7 +208,7 @@
                 </Grid>
 
                 <!-- Conector vertical hacia el salto siguiente (cable) -->
-                <Grid x:Name="S1ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
+                <Grid x:Name="S1ConnHost" Grid.Row="1" Margin="{StaticResource DsMarginTopTight}" Visibility="Collapsed">
                     <Rectangle x:Name="S1ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
                     <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
@@ -229,25 +223,25 @@
                     <Rectangle x:Name="S1CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
-                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
+                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="{StaticResource DsSpacingXXXS}" Padding="0,1,0,12">
                     <TextBlock x:Name="S1Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="S1MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="12"
+                    <TextBlock x:Name="S1MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S1Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S1Pills" Orientation="Horizontal" Spacing="4" Margin="0,3,0,0">
-                        <Border x:Name="S1Pill1" Style="{StaticResource TracePillStyle}">
+                    <StackPanel x:Name="S1Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                        <Border x:Name="S1Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S1Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S1Pill2" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S1Pill2" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S1Pill2Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S1Pill3" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S1Pill3" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S1Pill3Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S1Poe" Style="{StaticResource TracePillStyle}"
+                        <Border x:Name="S1Poe" Style="{StaticResource DsBadgeBorderStyle}"
                                 BorderBrush="{ThemeResource RpPoeBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="3">
                                 <Viewbox Width="10" Height="10" VerticalAlignment="Center">
@@ -258,26 +252,26 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <Border x:Name="S1Note" Style="{StaticResource TracePillStyle}" HorizontalAlignment="Left"
-                            Margin="0,3,0,0">
-                        <TextBlock x:Name="S1NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                    <Border x:Name="S1Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
+                            Margin="{StaticResource DsMarginTopTight}">
+                        <TextBlock x:Name="S1NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
                     <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
-                    <StackPanel x:Name="S1Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                    <StackPanel x:Name="S1Cable" Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}" Margin="{StaticResource DsMarginTopXS}" Visibility="Collapsed">
                         <Grid Width="18" Height="6" VerticalAlignment="Center">
                             <Rectangle x:Name="S1CableChipSolid" Height="2" VerticalAlignment="Center" />
                             <Line x:Name="S1CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
                                   StrokeDashArray="2,1" Visibility="Collapsed" />
                         </Grid>
-                        <TextBlock x:Name="S1CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                        <TextBlock x:Name="S1CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
 
             <!-- Fila 2 · Roseta -->
-            <Grid x:Name="S2Root" ColumnSpacing="10" Visibility="Collapsed">
+            <Grid x:Name="S2Root" ColumnSpacing="{StaticResource DsSpacingCompact}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
@@ -303,7 +297,7 @@
                 </Grid>
 
                 <!-- Conector vertical hacia el salto siguiente (cable) -->
-                <Grid x:Name="S2ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
+                <Grid x:Name="S2ConnHost" Grid.Row="1" Margin="{StaticResource DsMarginTopTight}" Visibility="Collapsed">
                     <Rectangle x:Name="S2ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
                     <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
@@ -318,25 +312,25 @@
                     <Rectangle x:Name="S2CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
-                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
+                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="{StaticResource DsSpacingXXXS}" Padding="0,1,0,12">
                     <TextBlock x:Name="S2Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="S2MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="12"
+                    <TextBlock x:Name="S2MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S2Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S2Pills" Orientation="Horizontal" Spacing="4" Margin="0,3,0,0">
-                        <Border x:Name="S2Pill1" Style="{StaticResource TracePillStyle}">
+                    <StackPanel x:Name="S2Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                        <Border x:Name="S2Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S2Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S2Pill2" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S2Pill2" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S2Pill2Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S2Pill3" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S2Pill3" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S2Pill3Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S2Poe" Style="{StaticResource TracePillStyle}"
+                        <Border x:Name="S2Poe" Style="{StaticResource DsBadgeBorderStyle}"
                                 BorderBrush="{ThemeResource RpPoeBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="3">
                                 <Viewbox Width="10" Height="10" VerticalAlignment="Center">
@@ -347,26 +341,26 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <Border x:Name="S2Note" Style="{StaticResource TracePillStyle}" HorizontalAlignment="Left"
-                            Margin="0,3,0,0">
-                        <TextBlock x:Name="S2NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                    <Border x:Name="S2Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
+                            Margin="{StaticResource DsMarginTopTight}">
+                        <TextBlock x:Name="S2NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
                     <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
-                    <StackPanel x:Name="S2Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                    <StackPanel x:Name="S2Cable" Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}" Margin="{StaticResource DsMarginTopXS}" Visibility="Collapsed">
                         <Grid Width="18" Height="6" VerticalAlignment="Center">
                             <Rectangle x:Name="S2CableChipSolid" Height="2" VerticalAlignment="Center" />
                             <Line x:Name="S2CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
                                   StrokeDashArray="2,1" Visibility="Collapsed" />
                         </Grid>
-                        <TextBlock x:Name="S2CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                        <TextBlock x:Name="S2CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
 
             <!-- Fila 3 · Equipo final o remoto -->
-            <Grid x:Name="S3Root" ColumnSpacing="10" Visibility="Collapsed">
+            <Grid x:Name="S3Root" ColumnSpacing="{StaticResource DsSpacingCompact}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="*" />
@@ -392,7 +386,7 @@
                 </Grid>
 
                 <!-- Conector vertical hacia el salto siguiente (cable) -->
-                <Grid x:Name="S3ConnHost" Grid.Row="1" Margin="0,3,0,0" Visibility="Collapsed">
+                <Grid x:Name="S3ConnHost" Grid.Row="1" Margin="{StaticResource DsMarginTopTight}" Visibility="Collapsed">
                     <Rectangle x:Name="S3ConnSolid" Width="1" HorizontalAlignment="Center"
                                Fill="{ThemeResource RpLinkUpBrush}" />
                     <!-- Canvas: la línea no aporta tamaño al layout (evita LayoutCycleException, M2-11). -->
@@ -407,25 +401,25 @@
                     <Rectangle x:Name="S3CableSolid" Width="2" HorizontalAlignment="Center" Visibility="Collapsed" />
                 </Grid>
 
-                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="2" Padding="0,1,0,12">
+                <StackPanel Grid.Column="1" Grid.RowSpan="2" Spacing="{StaticResource DsSpacingXXXS}" Padding="0,1,0,12">
                     <TextBlock x:Name="S3Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="S3MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="12"
+                    <TextBlock x:Name="S3MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S3Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S3Pills" Orientation="Horizontal" Spacing="4" Margin="0,3,0,0">
-                        <Border x:Name="S3Pill1" Style="{StaticResource TracePillStyle}">
+                    <StackPanel x:Name="S3Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                        <Border x:Name="S3Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S3Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S3Pill2" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S3Pill2" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S3Pill2Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S3Pill3" Style="{StaticResource TracePillStyle}">
+                        <Border x:Name="S3Pill3" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S3Pill3Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
-                        <Border x:Name="S3Poe" Style="{StaticResource TracePillStyle}"
+                        <Border x:Name="S3Poe" Style="{StaticResource DsBadgeBorderStyle}"
                                 BorderBrush="{ThemeResource RpPoeBrush}">
                             <StackPanel Orientation="Horizontal" Spacing="3">
                                 <Viewbox Width="10" Height="10" VerticalAlignment="Center">
@@ -436,19 +430,19 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                    <Border x:Name="S3Note" Style="{StaticResource TracePillStyle}" HorizontalAlignment="Left"
-                            Margin="0,3,0,0">
-                        <TextBlock x:Name="S3NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                    <Border x:Name="S3Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
+                            Margin="{StaticResource DsMarginTopTight}">
+                        <TextBlock x:Name="S3NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </Border>
                     <!-- ORC-218: muestra del cable hacia el salto siguiente (color real + continuo/discontinuo) -->
-                    <StackPanel x:Name="S3Cable" Orientation="Horizontal" Spacing="6" Margin="0,4,0,0" Visibility="Collapsed">
+                    <StackPanel x:Name="S3Cable" Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}" Margin="{StaticResource DsMarginTopXS}" Visibility="Collapsed">
                         <Grid Width="18" Height="6" VerticalAlignment="Center">
                             <Rectangle x:Name="S3CableChipSolid" Height="2" VerticalAlignment="Center" />
                             <Line x:Name="S3CableChipDash" X1="0" X2="18" Y1="3" Y2="3" StrokeThickness="2"
                                   StrokeDashArray="2,1" Visibility="Collapsed" />
                         </Grid>
-                        <TextBlock x:Name="S3CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="10"
+                        <TextBlock x:Name="S3CableText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </StackPanel>
@@ -459,14 +453,14 @@
                        TextWrapping="Wrap" Margin="0,-4,0,0" />
 
             <!-- Banda de aviso: cadena incompleta (WarningMessage literal) -->
-            <Grid x:Name="WarningBand" Margin="0,2,0,0" Visibility="Collapsed">
-                <Border CornerRadius="4" Opacity="0.16" Background="{ThemeResource RpLinkDownBrush}" />
-                <Border CornerRadius="4" BorderThickness="1" Opacity="0.45" BorderBrush="{ThemeResource RpLinkDownBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="8" Padding="10,7">
+            <Grid x:Name="WarningBand" Margin="{StaticResource DsMarginTopXXS}" Visibility="Collapsed">
+                <Border CornerRadius="{StaticResource DsControlCornerRadius}" Opacity="0.16" Background="{ThemeResource RpLinkDownBrush}" />
+                <Border CornerRadius="{StaticResource DsControlCornerRadius}" BorderThickness="{StaticResource DsBorderThickness}" Opacity="0.45" BorderBrush="{ThemeResource RpLinkDownBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" Padding="10,7">
                     <Viewbox Width="14" Height="14" VerticalAlignment="Center">
                         <PathIcon Data="{StaticResource RpIconWarning}" Foreground="{ThemeResource RpLinkDownBrush}" />
                     </Viewbox>
-                    <TextBlock x:Name="WarningText" Style="{StaticResource RpBodyTextStyle}" FontSize="12"
+                    <TextBlock x:Name="WarningText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="260"
                                Foreground="{ThemeResource RpLinkDownBrush}" />
                 </StackPanel>
@@ -475,8 +469,8 @@
             <!-- Acciones rápidas de cableado (M3-06b / ORC-203). Colapsada salvo ShowQuickActions = true;
                  el margen superior lo fija el código según lo que quede justo encima. -->
             <StackPanel x:Name="QuickActions" Visibility="Collapsed">
-                <Rectangle Height="1" Margin="0,0,0,8" Fill="{ThemeResource RpBorderBrush}" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <Rectangle Height="1" Margin="{StaticResource DsMarginBottomS}" Fill="{ThemeResource RpBorderBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                     <Button x:Name="WireButton" Style="{StaticResource TraceActionButtonStyle}"
                             Content="Cablear" Click="OnWireButtonClick" />
                     <Button x:Name="FreeButton" Style="{StaticResource TraceActionButtonStyle}"

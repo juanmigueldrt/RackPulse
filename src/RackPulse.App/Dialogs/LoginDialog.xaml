@@ -19,17 +19,17 @@
         <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
 
         <DataTemplate x:Key="DemoAccountTemplate" x:DataType="local:LoginAccountItem">
-            <Grid Padding="4,6" ColumnSpacing="10">
+            <Grid Padding="4,6" ColumnSpacing="{StaticResource DsSpacingCompact}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="28" Height="28" CornerRadius="14" Background="{ThemeResource RpAccentBrush}" VerticalAlignment="Center">
+                <Border Width="28" Height="28" CornerRadius="{StaticResource DsCornerRadiusLarge}" Background="{ThemeResource RpAccentBrush}" VerticalAlignment="Center">
                     <TextBlock
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
-                        FontSize="11"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         FontWeight="SemiBold"
                         Foreground="{ThemeResource RpOnAccentBrush}"
                         Text="{x:Bind Initials}" />
@@ -41,9 +41,9 @@
                 <Border
                     Grid.Column="2"
                     VerticalAlignment="Center"
-                    CornerRadius="10"
-                    Padding="8,1"
-                    BorderThickness="1"
+                    CornerRadius="{StaticResource DsChipCornerRadius}"
+                    Padding="{StaticResource DsPaddingTag}"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
                     Background="{ThemeResource RpElevatedBrush}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="{x:Bind RoleText}" />
@@ -54,13 +54,13 @@
 
     <!-- P1 · ORC-210: sesión local, inicio de sesión y selector rápido de cuentas demo. -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="540" Spacing="16">
+        <StackPanel Width="540" Spacing="{StaticResource DsSpacingM}">
 
             <!-- Sesión actual -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock x:Uid="Login_CurrentSession" Style="{StaticResource RpSubtitleTextStyle}" Text="Sesión actual" />
-                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="12">
-                    <Grid ColumnSpacing="12">
+                <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -71,15 +71,15 @@
                                 x:Name="CurrentInitialsText"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                FontSize="14"
+                                FontSize="{StaticResource DsBodyFontSize}"
                                 FontWeight="SemiBold"
                                 Foreground="{ThemeResource RpOnAccentBrush}"
                                 Text="?" />
                         </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                             <TextBlock x:Uid="Login_NotSignedIn" x:Name="CurrentNameText" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Sin sesión" />
                             <TextBlock x:Name="CurrentRoleText" Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="CurrentEmailText" Style="{StaticResource RpMonoTextStyle}" FontSize="11" Foreground="{ThemeResource RpTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="CurrentEmailText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <Button x:Uid="Login_SignOut"
                             x:Name="SignOutButton"
@@ -88,8 +88,8 @@
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Click="OnSignOutClick"
                             AutomationProperties.Name="Cerrar sesión">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xF3B1;" FontSize="13" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                <FontIcon Glyph="&#xF3B1;" FontSize="{StaticResource DsBodyFontSize}" />
                                 <TextBlock x:Uid="Login_SignOut2" Text="Cerrar sesión" />
                             </StackPanel>
                         </Button>
@@ -98,14 +98,14 @@
                 <TextBlock x:Uid="Login_ThereIsNoOpen"
                     x:Name="NoSessionHint"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Visibility="Collapsed"
                     Text="No hay ninguna sesión abierta: las operaciones de escritura se rechazarán hasta que inicies sesión." />
             </StackPanel>
 
             <!-- Iniciar sesión -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock x:Uid="Login_SignIn" Style="{StaticResource RpSubtitleTextStyle}" Text="Iniciar sesión" />
                 <TextBox x:Uid="Login_UserEmailNameOr"
                     x:Name="LoginBox"
@@ -135,17 +135,17 @@
             </StackPanel>
 
             <!-- Selector rápido -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <Grid>
                     <TextBlock x:Uid="Login_DemoAccountsSwitchUser" Style="{StaticResource RpSubtitleTextStyle}" Text="Cuentas demo / Cambio de usuario" />
                     <ProgressRing x:Name="AccountsProgress" Width="16" Height="16" HorizontalAlignment="Right" IsActive="False" />
                 </Grid>
                 <TextBlock x:Uid="Login_ChooseAnAccountTo"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Elige una cuenta para rellenar el usuario; después escribe su contraseña. Cada cuenta muestra su rol y su ámbito." />
-                <Border Style="{StaticResource RpCardStyle}" Padding="4">
+                <Border Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsPaddingXS}">
                     <ListView x:Uid="Login_AvailableAccounts"
                         x:Name="AccountsList"
                         MaxHeight="240"
@@ -156,13 +156,13 @@
                         AutomationProperties.Name="Cuentas disponibles" />
                 </Border>
                 <Border
-                    CornerRadius="4"
-                    Padding="10,6"
-                    BorderThickness="1"
+                    CornerRadius="{StaticResource DsControlCornerRadius}"
+                    Padding="{StaticResource DsPaddingInputM}"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
                     Background="{ThemeResource RpElevatedBrush}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE8D7;" FontSize="12" Foreground="{ThemeResource RpTextSecondaryBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon Glyph="&#xE8D7;" FontSize="{StaticResource DsIconSizeSmall}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap">
                             <Run x:Uid="Login_DemoPasswords" Text="Contraseñas demo:" />
                             <Run x:Uid="Login_OwnerAdministrator" Text="Propietario / Administrador" />

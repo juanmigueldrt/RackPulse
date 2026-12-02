@@ -8,11 +8,11 @@
 
     <Page.Resources>
         <!-- Fila UniFi: 40 px, separador inferior de 1 px, hover en RpElevatedBrush (sin DataGrid). -->
-        <Style x:Key="NetworkRowContainerStyle" TargetType="ListViewItem">
+        <Style x:Key="NetworkRowContainerStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="Height" Value="40" />
             <Setter Property="MinHeight" Value="40" />
-            <Setter Property="Padding" Value="16,0" />
-            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalM}" />
+            <Setter Property="Margin" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -23,7 +23,7 @@
                             x:Name="Root"
                             Background="Transparent"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="0,0,0,1">
+                            BorderThickness="{StaticResource DsBorderThicknessBottom}">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal" />
@@ -65,27 +65,8 @@
             </Setter>
         </Style>
 
-        <Style x:Key="NetworkHeaderTextStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-
-        <Style x:Key="NetworkIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
-        </Style>
-
-        <Style x:Key="NetworkKpiCardStyle" TargetType="Border" BasedOn="{StaticResource RpCardStyle}">
-            <Setter Property="MinWidth" Value="170" />
-            <Setter Property="Padding" Value="16,10" />
-        </Style>
-
         <DataTemplate x:Key="NetworkRowTemplate" x:DataType="vm:NetworkRowItem">
-            <Grid ColumnSpacing="16">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="12" />
                     <ColumnDefinition Width="*" />
@@ -120,8 +101,8 @@
                     VerticalAlignment="Center"
                     Background="{ThemeResource RpElevatedBrush}"
                     BorderBrush="{ThemeResource RpAccentBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
+                    BorderThickness="{StaticResource DsBorderThickness}"
+                    CornerRadius="{StaticResource DsControlCornerRadius}"
                     Visibility="{x:Bind IsVlan}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind KindText}" />
                 </Border>
@@ -132,8 +113,8 @@
                     VerticalAlignment="Center"
                     Background="{ThemeResource RpElevatedBrush}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
+                    BorderThickness="{StaticResource DsBorderThickness}"
+                    CornerRadius="{StaticResource DsControlCornerRadius}"
                     Visibility="{x:Bind IsLan}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind KindText}" />
                 </Border>
@@ -162,31 +143,31 @@
                     VerticalAlignment="Center"
                     Text="{x:Bind AssignedText}" />
 
-                <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                     <Button
-                        Style="{StaticResource NetworkIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnEditClick"
                         ToolTipService.ToolTip="Editar"
                         AutomationProperties.Name="Editar red">
-                        <FontIcon FontSize="14" Glyph="&#xE70F;" />
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE70F;" />
                     </Button>
                     <Button
-                        Style="{StaticResource NetworkIconButtonStyle}"
+                        Style="{StaticResource DsIconButtonStyle}"
                         Tag="{x:Bind}"
                         Loaded="GatedRow_Loaded"
                         Click="OnDeleteClick"
                         ToolTipService.ToolTip="Eliminar"
                         AutomationProperties.Name="Eliminar red">
-                        <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE74D;" />
                     </Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="24" RowSpacing="16">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -201,17 +182,17 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="4">
-                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Redes  ›  LAN / VLAN" />
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Redes LAN / VLAN" />
+            <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Redes  ›  LAN / VLAN" />
+                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="Redes LAN / VLAN" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
                 <Button
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Command="{x:Bind ViewModel.OpenWlanCommand}"
                     AutomationProperties.Name="Ir a WLAN (Wi-Fi)">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontSize="14" Glyph="&#xE701;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE701;" />
                         <TextBlock Text="WLAN (Wi-Fi)" />
                     </StackPanel>
                 </Button>
@@ -219,7 +200,7 @@
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Command="{x:Bind ViewModel.OpenPortAssignmentCommand}"
                     AutomationProperties.Name="Ir a Asignación de puertos">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Viewbox Width="14" Height="14" VerticalAlignment="Center">
                             <PathIcon Data="{StaticResource RpIconWallOutlet}" />
                         </Viewbox>
@@ -230,21 +211,21 @@
         </Grid>
 
         <!-- KPIs compactos -->
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
-            <Border Style="{StaticResource NetworkKpiCardStyle}">
-                <StackPanel Spacing="2">
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
+            <Border Style="{StaticResource DsKpiCardBorderStyle}" MinWidth="170">
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="TOTAL REDES" CharacterSpacing="40" />
                     <TextBlock Style="{StaticResource RpTitleTextStyle}" Text="{x:Bind ViewModel.TotalNetworksText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource NetworkKpiCardStyle}">
-                <StackPanel Spacing="2">
+            <Border Style="{StaticResource DsKpiCardBorderStyle}" MinWidth="170">
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="VLANS ACTIVAS" CharacterSpacing="40" />
                     <TextBlock Style="{StaticResource RpTitleTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind ViewModel.ActiveVlansText, Mode=OneWay}" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource NetworkKpiCardStyle}">
-                <StackPanel Spacing="2">
+            <Border Style="{StaticResource DsKpiCardBorderStyle}" MinWidth="170">
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="PUERTOS ASIGNADOS" CharacterSpacing="40" />
                     <TextBlock Style="{StaticResource RpTitleTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind ViewModel.AssignedPortsText, Mode=OneWay}" />
                 </StackPanel>
@@ -252,7 +233,7 @@
         </StackPanel>
 
         <!-- Barra de herramientas: búsqueda, filtro por tipo y «Nueva red» -->
-        <Grid Grid.Row="2" ColumnSpacing="12">
+        <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="320" />
                 <ColumnDefinition Width="Auto" />
@@ -261,15 +242,15 @@
             </Grid.ColumnDefinitions>
             <Grid>
                 <TextBox
-                    Padding="34,6,6,6"
+                    Padding="{StaticResource DsPaddingSearchBox}"
                     PlaceholderText="Buscar por nombre, VLAN ID o subred"
                     AutomationProperties.Name="Buscar redes"
                     Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 <FontIcon
-                    Margin="12,0,0,0"
+                    Margin="{StaticResource DsMarginLeftM}"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    FontSize="14"
+                    FontSize="{StaticResource DsBodyFontSize}"
                     Glyph="&#xE721;"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                     IsHitTestVisible="False" />
@@ -287,8 +268,8 @@
                 Click="OnExportCsvClick"
                 ToolTipService.ToolTip="Exportar el listado completo a CSV (Excel)"
                 AutomationProperties.Name="Exportar CSV">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xEDE1;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
                     <TextBlock Text="Exportar CSV" />
                 </StackPanel>
             </Button>
@@ -298,8 +279,8 @@
                 x:Name="NewNetworkButton"
                 Click="OnNewNetworkClick"
                 AutomationProperties.Name="Nueva red">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xE710;" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
                     <TextBlock Text="Nueva red" />
                 </StackPanel>
             </Button>
@@ -326,8 +307,8 @@
                     <RowDefinition Height="40" />
                 </Grid.RowDefinitions>
 
-                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,0,0,1" Padding="16,0">
-                    <Grid ColumnSpacing="16">
+                <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}" Padding="{StaticResource DsPaddingHorizontalM}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
@@ -338,13 +319,13 @@
                             <ColumnDefinition Width="80" />
                             <ColumnDefinition Width="68" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="1" Style="{StaticResource NetworkHeaderTextStyle}" Text="Nombre" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource NetworkHeaderTextStyle}" Text="Tipo" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource NetworkHeaderTextStyle}" Text="VLAN Tag" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource NetworkHeaderTextStyle}" Text="Subred / CIDR" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource NetworkHeaderTextStyle}" Text="Gateway" />
-                        <TextBlock Grid.Column="6" Style="{StaticResource NetworkHeaderTextStyle}" Text="Puertos" />
-                        <TextBlock Grid.Column="7" Style="{StaticResource NetworkHeaderTextStyle}" Text="Acciones" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource DsTableHeaderTextStyle}" Text="Nombre" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource DsTableHeaderTextStyle}" Text="Tipo" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource DsTableHeaderTextStyle}" Text="VLAN Tag" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource DsTableHeaderTextStyle}" Text="Subred / CIDR" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource DsTableHeaderTextStyle}" Text="Gateway" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource DsTableHeaderTextStyle}" Text="Puertos" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource DsTableHeaderTextStyle}" Text="Acciones" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
                 </Border>
 
@@ -370,13 +351,13 @@
 
                 <StackPanel
                     Grid.Row="1"
-                    Spacing="10"
+                    Spacing="{StaticResource DsSpacingCompact}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
                     <FontIcon
                         HorizontalAlignment="Center"
-                        FontSize="24"
+                        FontSize="{StaticResource DsPageTitleFontSize}"
                         Glyph="&#xE968;"
                         Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     <TextBlock
@@ -387,10 +368,10 @@
                 </StackPanel>
 
                 <!-- Pie: contador -->
-                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="0,1,0,0" Padding="16,0">
+                <Border Grid.Row="2" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessTop}" Padding="{StaticResource DsPaddingHorizontalM}">
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         VerticalAlignment="Center"
                         Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
                 </Border>

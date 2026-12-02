@@ -15,7 +15,7 @@
             x:Name="ExpandedRoot"
             Width="224"
             Padding="10,10,6,10"
-            RowSpacing="8">
+            RowSpacing="{StaticResource DsSpacingXS}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -24,7 +24,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid ColumnSpacing="6">
+            <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -45,12 +45,12 @@
                     Grid.Column="2"
                     Width="28"
                     Height="28"
-                    Padding="0"
+                    Padding="{StaticResource DsZeroThickness}"
                     AutomationProperties.Name="Contraer la paleta"
                     Click="CollapseButton_Click"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     ToolTipService.ToolTip="Contraer la paleta">
-                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE76B;" />
+                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE76B;" />
                 </Button>
             </Grid>
 
@@ -65,13 +65,13 @@
             <Border
                 x:Name="PlacementBanner"
                 Grid.Row="2"
-                Padding="8,6"
+                Padding="{StaticResource DsPaddingRowCompact}"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpAccentBrush}"
-                BorderThickness="1"
+                BorderThickness="{StaticResource DsBorderThickness}"
                 CornerRadius="{StaticResource RpCornerRadius}"
                 Visibility="Collapsed">
-                <Grid ColumnSpacing="6">
+                <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -85,7 +85,7 @@
                     <Button
                         x:Name="CancelPlacementButton"
                         Grid.Column="1"
-                        Padding="8,2"
+                        Padding="{StaticResource DsPaddingPill}"
                         VerticalAlignment="Center"
                         AutomationProperties.Name="Cancelar la colocación"
                         Click="CancelPlacementButton_Click"
@@ -101,7 +101,7 @@
                 Padding="0,0,6,0"
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="ItemsHost" Spacing="2" />
+                <StackPanel x:Name="ItemsHost" Spacing="{StaticResource DsSpacingXXXS}" />
             </ScrollViewer>
 
             <TextBlock
@@ -118,13 +118,13 @@
             Width="44"
             Padding="0,10"
             HorizontalAlignment="Center"
-            Spacing="8"
+            Spacing="{StaticResource DsSpacingXS}"
             Visibility="Collapsed">
             <Button
                 x:Name="ExpandButton"
                 Width="32"
                 Height="32"
-                Padding="0"
+                Padding="{StaticResource DsZeroThickness}"
                 HorizontalAlignment="Center"
                 AutomationProperties.Name="Mostrar la paleta de dispositivos"
                 Click="ExpandButton_Click"

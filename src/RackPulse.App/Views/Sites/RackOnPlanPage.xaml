@@ -8,19 +8,6 @@
     Background="{ThemeResource RpCanvasBrush}">
 
     <Page.Resources>
-        <Style x:Key="ZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="MinWidth" Value="32" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style x:Key="FieldLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="Margin" Value="0,10,0,4" />
-        </Style>
-
         <Style x:Key="FieldBoxStyle" TargetType="Border">
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="CornerRadius" Value="{StaticResource RpCornerRadius}" />
@@ -30,14 +17,14 @@
         </Style>
     </Page.Resources>
 
-    <Grid Margin="24" ColumnSpacing="{StaticResource RpSpacingM}">
+    <Grid Margin="{StaticResource DsPagePadding}" ColumnSpacing="{StaticResource RpSpacingM}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="320" />
         </Grid.ColumnDefinitions>
 
         <!-- ===================== Columna izquierda ===================== -->
-        <Grid RowSpacing="12">
+        <Grid RowSpacing="{StaticResource DsSpacingS}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -45,7 +32,7 @@
             </Grid.RowDefinitions>
 
             <!-- Cabecera -->
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -54,10 +41,10 @@
 
                 <Button
                     Style="{StaticResource RpSubtleButtonStyle}"
-                    BorderThickness="0"
+                    BorderThickness="{StaticResource DsZeroThickness}"
                     Width="36"
                     Height="36"
-                    Padding="0"
+                    Padding="{StaticResource DsZeroThickness}"
                     VerticalAlignment="Center"
                     Click="BackButton_Click"
                     ToolTipService.ToolTip="Volver"
@@ -65,7 +52,7 @@
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}">
                         <Run Text="Locales" />
                         <Run Text="  ›  " Foreground="{ThemeResource RpTextSecondaryBrush}" />
@@ -80,43 +67,43 @@
                 </StackPanel>
 
                 <!-- Zoom -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
                     <ToggleButton
                         x:Name="HandToolButton"
                         Height="30"
-                        Padding="8,0"
+                        Padding="{StaticResource DsPaddingHorizontalXS}"
                         VerticalAlignment="Center"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         Click="HandToolButton_Click"
                         ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
                         AutomationProperties.Name="Mano: desplazar lienzo">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE7C2;" />
-                            <TextBlock FontSize="12" Text="Mano" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7C2;" />
+                            <TextBlock FontSize="{StaticResource DsCaptionFontSize}" Text="Mano" />
                         </StackPanel>
                     </ToggleButton>
-                    <Button Style="{StaticResource ZoomButtonStyle}" Content="−" Click="ZoomOutButton_Click" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar" />
+                    <Button Style="{StaticResource DsZoomButtonStyle}" Content="−" Click="ZoomOutButton_Click" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar" />
                     <Button
                         x:Name="ZoomResetButton"
-                        Style="{StaticResource ZoomButtonStyle}"
+                        Style="{StaticResource DsZoomButtonStyle}"
                         MinWidth="64"
                         Content="100 %"
                         Click="ZoomResetButton_Click"
                         ToolTipService.ToolTip="Zoom al 100 %"
                         AutomationProperties.Name="Zoom al 100 por ciento" />
                     <Button
-                        Style="{StaticResource ZoomButtonStyle}"
+                        Style="{StaticResource DsZoomButtonStyle}"
                         FontFamily="{StaticResource RpFontFamily}"
                         Content="Ajustar"
                         Click="ZoomFitButton_Click"
                         ToolTipService.ToolTip="Ajustar el plano al área visible"
                         AutomationProperties.Name="Ajustar" />
-                    <Button Style="{StaticResource ZoomButtonStyle}" Content="+" Click="ZoomInButton_Click" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar" />
+                    <Button Style="{StaticResource DsZoomButtonStyle}" Content="+" Click="ZoomInButton_Click" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar" />
                 </StackPanel>
             </Grid>
 
             <!-- Plano -->
-            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <Grid>
                     <!--  ORC-230B: lienzo infinito (rueda = zoom al cursor; pan con Mano / botón central / Espacio).  -->
                     <ContentControl
@@ -138,8 +125,8 @@
 
                     <!-- Burbuja del rack seleccionado: «MDF / RACK-CPD-01 · Editar Rack» -->
                     <Border
-                        Margin="16"
-                        Padding="10,6"
+                        Margin="{StaticResource DsCardPadding}"
+                        Padding="{StaticResource DsPaddingInputM}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
                         CornerRadius="{StaticResource RpCornerRadius}"
@@ -147,7 +134,7 @@
                         BorderBrush="{ThemeResource RpBorderBrush}"
                         BorderThickness="{StaticResource RpBorderThickness}"
                         Visibility="{x:Bind ViewModel.HasSelectedRack, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
                             <Viewbox Width="16" Height="16" VerticalAlignment="Center">
                                 <PathIcon Foreground="{ThemeResource RpAccentBrush}" Data="{StaticResource RpIconRack}" />
                             </Viewbox>
@@ -166,7 +153,7 @@
             </Border>
 
             <!-- Pie -->
-            <Grid Grid.Row="2" ColumnSpacing="12">
+            <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -191,7 +178,7 @@
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Text="CONFIGURACIÓN DE DISPOSITIVO" />
 
                     <TextBlock
-                        Margin="0,12,0,0"
+                        Margin="{StaticResource DsMarginTopM}"
                         Style="{StaticResource RpBodyTextStyle}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
                         TextWrapping="Wrap"
@@ -199,7 +186,7 @@
                         Text="Selecciona un rack en el plano para ver su ficha." />
 
                     <TextBlock
-                        Margin="0,6,0,0"
+                        Margin="{StaticResource DsMarginTopTightS}"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Foreground="{ThemeResource RpLinkDownBrush}"
                         TextWrapping="Wrap"
@@ -210,7 +197,7 @@
                         <TextBlock
                             Margin="0,4,0,12"
                             Style="{StaticResource RpMonoTextStyle}"
-                            FontSize="16"
+                            FontSize="{StaticResource DsBodyLargeFontSize}"
                             FontWeight="SemiBold"
                             Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
 
@@ -219,43 +206,43 @@
                             Style="{StaticResource RpPrimaryButtonStyle}"
                             Click="RackDetailButton_Click"
                             AutomationProperties.Name="Abrir detalle de rack">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                 <SymbolIcon Symbol="OpenPane" />
                                 <TextBlock Text="Abrir detalle de rack" />
                             </StackPanel>
                         </Button>
 
-                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Ubicación" />
+                        <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Ubicación" />
                         <Border Style="{StaticResource FieldBoxStyle}">
                             <TextBlock Style="{StaticResource RpBodyTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind ViewModel.LocationText, Mode=OneWay}" />
                         </Border>
 
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="X" />
+                                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="X" />
                                 <Border Style="{StaticResource FieldBoxStyle}">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.XText, Mode=OneWay}" />
                                 </Border>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Y" />
+                                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Y" />
                                 <Border Style="{StaticResource FieldBoxStyle}">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.YText, Mode=OneWay}" />
                                 </Border>
                             </StackPanel>
                         </Grid>
 
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Orientación" />
+                                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Orientación" />
                                 <Border Style="{StaticResource FieldBoxStyle}">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.RotationText, Mode=OneWay}" />
                                 </Border>
@@ -268,49 +255,49 @@
                                 Click="RotateButton_Click"
                                 ToolTipService.ToolTip="Girar 90° en el plano"
                                 AutomationProperties.Name="Girar 90 grados">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                     <SymbolIcon Symbol="Rotate" />
                                     <TextBlock Text="90°" />
                                 </StackPanel>
                             </Button>
                         </Grid>
 
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Unidades U" />
+                                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Unidades U" />
                                 <Border Style="{StaticResource FieldBoxStyle}" MinWidth="80">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.HeightText, Mode=OneWay}" />
                                 </Border>
                             </StackPanel>
                             <StackPanel Grid.Column="1">
-                                <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Huella" />
+                                <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Huella" />
                                 <Border Style="{StaticResource FieldBoxStyle}">
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.FootprintText, Mode=OneWay}" />
                                 </Border>
                             </StackPanel>
                         </Grid>
 
-                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Equipos" />
+                        <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Equipos" />
                         <Border Style="{StaticResource FieldBoxStyle}">
                             <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind ViewModel.DevicesText, Mode=OneWay}" />
                         </Border>
 
-                        <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Cableado" />
+                        <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Cableado" />
                         <Border Style="{StaticResource FieldBoxStyle}">
                             <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.CablesText, Mode=OneWay}" />
                         </Border>
 
-                        <StackPanel Margin="0,16,0,0" Spacing="8">
+                        <StackPanel Margin="{StaticResource DsMarginTopL}" Spacing="{StaticResource DsSpacingXS}">
                             <Button
                                 HorizontalAlignment="Stretch"
                                 Style="{StaticResource RpSubtleButtonStyle}"
                                 Click="RackEditorButton_Click"
                                 AutomationProperties.Name="Editor Front/Back">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                     <SymbolIcon Symbol="Edit" />
                                     <TextBlock Text="Editor Front/Back" />
                                 </StackPanel>
@@ -320,7 +307,7 @@
                                 Style="{StaticResource RpSubtleButtonStyle}"
                                 Click="FloorPlanEditorButton_Click"
                                 AutomationProperties.Name="Editar trazado UTP">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                     <SymbolIcon Symbol="Share" />
                                     <TextBlock Text="Editar trazado UTP" />
                                 </StackPanel>

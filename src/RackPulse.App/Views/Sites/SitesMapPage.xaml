@@ -16,18 +16,18 @@
 
     <Page.Resources>
         <Style x:Key="SiteMetricValueStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyLargeFontSize}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextPrimaryBrush}" />
         </Style>
         <Style x:Key="SiteMetricLabelStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
             <Setter Property="Foreground" Value="{ThemeResource RpTextSecondaryBrush}" />
         </Style>
         <Style x:Key="MapFloatingButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
             <Setter Property="Width" Value="36" />
             <Setter Property="Height" Value="36" />
-            <Setter Property="Padding" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
             <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
         </Style>
@@ -102,8 +102,8 @@
         <Grid
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
-            BorderThickness="0,0,1,0"
-            RowSpacing="12"
+            BorderThickness="{StaticResource DsBorderThicknessRight}"
+            RowSpacing="{StaticResource DsSpacingS}"
             Padding="16,20,16,16">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -121,16 +121,16 @@
                 IsOpen="False" />
 
             <!-- Cabecera: título, contador y alta de local (P1 · ORC-207). -->
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
                     <TextBlock x:Uid="SitesMap_Sites" Style="{StaticResource RpTitleTextStyle}" Text="Locales" />
                     <TextBlock
                         VerticalAlignment="Bottom"
-                        Margin="0,0,0,4"
+                        Margin="{StaticResource DsMarginBottomXS}"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
                 </StackPanel>
@@ -142,8 +142,8 @@
                     Click="NewSiteButton_Click"
                     Style="{StaticResource RpPrimaryButtonStyle}"
                     ToolTipService.ToolTip="Dar de alta un local (sitio)">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="12" Glyph="&#xE710;" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
                         <TextBlock x:Uid="SitesMap_NewSite2" Text="Nuevo local" />
                     </StackPanel>
                 </Button>
@@ -161,30 +161,30 @@
             <Grid Grid.Row="3">
                 <ListView
                     x:Name="SitesList"
-                    Padding="0"
+                    Padding="{StaticResource DsZeroThickness}"
                     IsItemClickEnabled="True"
                     ItemClick="SitesList_ItemClick"
                     ItemsSource="{x:Bind ViewModel.Sites}"
                     SelectedItem="{x:Bind ViewModel.SelectedSite, Mode=OneWay}"
                     SelectionMode="Single">
                     <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="Padding" Value="0" />
-                            <Setter Property="Margin" Value="0,0,0,8" />
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
+                            <Setter Property="Margin" Value="{StaticResource DsMarginBottomS}" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:SiteCardItem">
                             <Border
-                                Padding="12"
+                                Padding="{StaticResource DsPaddingM}"
                                 Background="{ThemeResource RpElevatedBrush}"
                                 BorderBrush="{ThemeResource RpBorderBrush}"
-                                BorderThickness="1"
+                                BorderThickness="{StaticResource DsBorderThickness}"
                                 ContextFlyout="{StaticResource SiteCardActionsFlyout}"
-                                CornerRadius="8">
-                                <StackPanel Spacing="10">
-                                    <Grid ColumnSpacing="10">
+                                CornerRadius="{StaticResource DsOverlayCornerRadius}">
+                                <StackPanel Spacing="{StaticResource DsSpacingCompact}">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
@@ -195,73 +195,73 @@
                                             Grid.Column="2"
                                             Width="32"
                                             Height="32"
-                                            Padding="0"
+                                            Padding="{StaticResource DsZeroThickness}"
                                             VerticalAlignment="Top"
                                             AutomationProperties.Name="Más acciones del local"
                                             Flyout="{StaticResource SiteCardActionsFlyout}"
                                             Style="{StaticResource RpSubtleButtonStyle}"
                                             ToolTipService.ToolTip="Más acciones">
-                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE712;" />
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE712;" />
                                         </Button>
                                         <Border
                                             Width="32"
                                             Height="32"
                                             VerticalAlignment="Top"
                                             Background="{ThemeResource RpSurfaceBrush}"
-                                            CornerRadius="6">
+                                            CornerRadius="{StaticResource DsCornerRadiusSmall}">
                                             <FontIcon
                                                 FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                                                FontSize="16"
+                                                FontSize="{StaticResource DsIconSizeStandard}"
                                                 Foreground="{ThemeResource RpAccentBrush}"
                                                 Glyph="&#xE707;" />
                                         </Border>
-                                        <StackPanel Grid.Column="1" Spacing="2">
+                                        <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingXXXS}">
                                             <TextBlock
-                                                FontSize="14"
+                                                FontSize="{StaticResource DsBodyFontSize}"
                                                 FontWeight="SemiBold"
                                                 Foreground="{ThemeResource RpTextPrimaryBrush}"
                                                 Text="{x:Bind Name}"
                                                 TextTrimming="CharacterEllipsis" />
                                             <TextBlock
-                                                FontSize="12"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind City}" />
                                             <!--  ORC-236: insignia de categoría del local (solo claves conocidas de SiteCategoryCatalog).  -->
                                             <Border
-                                                Margin="0,2,0,0"
+                                                Margin="{StaticResource DsMarginTopXXS}"
                                                 Padding="8,1,8,2"
                                                 HorizontalAlignment="Left"
                                                 AutomationProperties.Name="{x:Bind CategoryText}"
                                                 Background="{ThemeResource RpSurfaceBrush}"
                                                 BorderBrush="{ThemeResource RpBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="10"
+                                                BorderThickness="{StaticResource DsBorderThickness}"
+                                                CornerRadius="{StaticResource DsChipCornerRadius}"
                                                 Visibility="{x:Bind HasCategory}">
                                                 <TextBlock
-                                                    FontSize="11"
+                                                    FontSize="{StaticResource DsCaptionFontSize}"
                                                     Foreground="{ThemeResource RpAccentBrush}"
                                                     Text="{x:Bind CategoryText}" />
                                             </Border>
                                             <TextBlock
-                                                FontSize="12"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                 Text="{x:Bind Address}"
                                                 TextTrimming="CharacterEllipsis" />
                                             <!--  P2 · ORC-216: notas del local (una línea; completas en el tooltip).  -->
                                             <StackPanel
-                                                Margin="0,2,0,0"
+                                                Margin="{StaticResource DsMarginTopXXS}"
                                                 Orientation="Horizontal"
-                                                Spacing="6"
+                                                Spacing="{StaticResource DsSpacingTight}"
                                                 ToolTipService.ToolTip="{x:Bind NotesPreview}"
                                                 Visibility="{x:Bind HasNotes}">
                                                 <FontIcon
                                                     FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                                                    FontSize="11"
+                                                    FontSize="{StaticResource DsIconSizeSmall}"
                                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                     Glyph="&#xE70B;" />
                                                 <TextBlock
                                                     MaxWidth="220"
-                                                    FontSize="11"
+                                                    FontSize="{StaticResource DsCaptionFontSize}"
                                                     FontStyle="Italic"
                                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
                                                     Text="{x:Bind NotesPreview}"
@@ -271,21 +271,21 @@
                                     </Grid>
 
                                     <!-- Estado. -->
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                         <Grid Visibility="{x:Bind IsOperational}">
-                                            <Border Background="{ThemeResource RpLinkUpBrush}" CornerRadius="10" Opacity="0.16" />
+                                            <Border Background="{ThemeResource RpLinkUpBrush}" CornerRadius="{StaticResource DsChipCornerRadius}" Opacity="0.16" />
                                             <TextBlock
-                                                Margin="10,2"
-                                                FontSize="11"
+                                                Margin="{StaticResource DsMarginChip}"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 FontWeight="SemiBold"
                                                 Foreground="{ThemeResource RpLinkUpBrush}"
                                                 Text="{x:Bind StatusText}" />
                                         </Grid>
                                         <Grid Visibility="{x:Bind IsPending}">
-                                            <Border Background="{ThemeResource RpPoeBrush}" CornerRadius="10" Opacity="0.16" />
+                                            <Border Background="{ThemeResource RpPoeBrush}" CornerRadius="{StaticResource DsChipCornerRadius}" Opacity="0.16" />
                                             <TextBlock
-                                                Margin="10,2"
-                                                FontSize="11"
+                                                Margin="{StaticResource DsMarginChip}"
+                                                FontSize="{StaticResource DsCaptionFontSize}"
                                                 FontWeight="SemiBold"
                                                 Foreground="{ThemeResource RpPoeBrush}"
                                                 Text="{x:Bind StatusText}" />
@@ -293,13 +293,13 @@
                                         <TextBlock
                                             VerticalAlignment="Center"
                                             FontFamily="{StaticResource RpMonoFontFamily}"
-                                            FontSize="11"
+                                            FontSize="{StaticResource DsCaptionFontSize}"
                                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                                             Text="{x:Bind CoordinatesText}" />
                                     </StackPanel>
 
                                     <!-- Badges de plantas / racks / rosetas. -->
-                                    <Grid ColumnSpacing="8">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
@@ -319,7 +319,7 @@
                                         </StackPanel>
                                     </Grid>
 
-                                    <Grid ColumnSpacing="8">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -331,8 +331,8 @@
                                             Click="OpenPlanButton_Click"
                                             IsEnabled="{x:Bind HasFloors}"
                                             Style="{StaticResource RpPrimaryButtonStyle}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE8A1;" />
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE8A1;" />
                                                 <TextBlock x:Uid="SitesMap_ViewPlan" Text="Ver plano" />
                                             </StackPanel>
                                         </Button>
@@ -341,7 +341,7 @@
                                             Click="FocusButton_Click"
                                             Style="{StaticResource RpSubtleButtonStyle}"
                                             ToolTipService.ToolTip="Centrar en el mapa">
-                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE81D;" />
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE81D;" />
                                         </Button>
                                         <!--  P1 · ORC-209: informe PDF del local  -->
                                         <Button x:Uid="SitesMap_ExportSitePDF"
@@ -350,7 +350,7 @@
                                             Click="ExportSitePdfButton_Click"
                                             Style="{StaticResource RpSubtleButtonStyle}"
                                             ToolTipService.ToolTip="Exportar PDF del local">
-                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xEA90;" />
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEA90;" />
                                         </Button>
                                         <!--  P1 · ORC-207: alta de planta / sala en este local (gateado con EditRacks sobre el local).  -->
                                         <DropDownButton x:Uid="SitesMap_AddFloorOrRoom"
@@ -359,7 +359,7 @@
                                             Loaded="AddStructureButton_Loaded"
                                             Tag="{x:Bind}"
                                             ToolTipService.ToolTip="Añadir planta o sala a este local">
-                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
                                             <DropDownButton.Flyout>
                                                 <MenuFlyout Opening="AddStructureFlyout_Opening" Placement="BottomEdgeAlignedRight">
                                                     <MenuFlyoutItem x:Uid="SitesMap_NewFloor" Click="NewFloorItem_Click" Text="Nueva planta">
@@ -403,28 +403,28 @@
             <!--  Insignia informativa del mapa activo (OSM Raster · OSM o Mapa personalizado) con la atribución en el tooltip.  -->
             <Border
                 x:Name="MapProviderBadge"
-                Margin="16"
+                Margin="{StaticResource DsCardPadding}"
                 ToolTipService.ToolTip="{x:Bind ViewModel.AttributionText, Mode=OneWay}"
                 Padding="10,4"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Top"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="6">
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsCornerRadiusSmall}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <FontIcon
                         FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                        FontSize="12"
+                        FontSize="{StaticResource DsIconSizeSmall}"
                         Foreground="{ThemeResource RpAccentBrush}"
                         Glyph="&#xE909;" />
                     <TextBlock
                         x:Name="MapProviderBadgeText"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         Foreground="{ThemeResource RpTextPrimaryBrush}"
                         Text="{x:Bind ViewModel.ProviderBadgeText, Mode=OneWay}" />
                     <TextBlock x:Uid="SitesMap_Offline"
-                        FontSize="12"
+                        FontSize="{StaticResource DsCaptionFontSize}"
                         Foreground="{ThemeResource RpPoeBrush}"
                         Text="· sin conexión"
                         Visibility="{x:Bind ViewModel.IsOffline, Mode=OneWay}" />
@@ -433,32 +433,32 @@
 
             <!-- Controles flotantes de zoom y centrado. -->
             <Border
-                Margin="16"
-                Padding="4"
+                Margin="{StaticResource DsCardPadding}"
+                Padding="{StaticResource DsPaddingXS}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-                <StackPanel Spacing="4">
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsOverlayCornerRadius}">
+                <StackPanel Spacing="{StaticResource DsSpacingXXS}">
                     <Button x:Uid="SitesMap_ZoomIn"
                         Click="ZoomIn_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Acercar">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
                     </Button>
                     <Button x:Uid="SitesMap_ZoomOut"
                         Click="ZoomOut_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Alejar">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE738;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE738;" />
                     </Button>
                     <Button x:Uid="SitesMap_FitAllSites"
                         Click="FitAll_Click"
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Centrar todos los locales">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE81D;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE81D;" />
                     </Button>
                     <!--  UX · ORC-235: ajustar el pin del local seleccionado (EditRacks sobre el local).  -->
                     <Button
@@ -470,7 +470,7 @@
                         Style="{StaticResource MapFloatingButtonStyle}"
                         ToolTipService.ToolTip="Ajustar ubicación del local seleccionado"
                         Visibility="{x:Bind ShowAdjustPinButton(ViewModel.HasSelectedSite, ViewModel.IsAdjustingPin), Mode=OneWay}">
-                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="14" Glyph="&#xE707;" />
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE707;" />
                     </Button>
                 </StackPanel>
             </Border>
@@ -490,15 +490,15 @@
                 x:Name="PinAdjustBar"
                 MaxWidth="640"
                 Margin="16,0,16,40"
-                Padding="16,12"
+                Padding="{StaticResource DsPaddingCardCompact}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Bottom"
                 Background="{ThemeResource RpElevatedBrush}"
                 BorderBrush="{ThemeResource RpAccentBrush}"
-                BorderThickness="1"
-                CornerRadius="8"
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsOverlayCornerRadius}"
                 Visibility="{x:Bind ViewModel.IsAdjustingPin, Mode=OneWay}">
-                <Grid ColumnSpacing="16">
+                <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -509,25 +509,25 @@
                         Height="32"
                         VerticalAlignment="Center"
                         Background="{ThemeResource RpSurfaceBrush}"
-                        CornerRadius="6">
+                        CornerRadius="{StaticResource DsCornerRadiusSmall}">
                         <FontIcon
                             FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
-                            FontSize="16"
+                            FontSize="{StaticResource DsIconSizeStandard}"
                             Foreground="{ThemeResource RpAccentBrush}"
                             Glyph="&#xE707;" />
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                             <TextBlock
                                 x:Uid="MapPin_Title"
-                                FontSize="13"
+                                FontSize="{StaticResource DsBodyFontSize}"
                                 FontWeight="SemiBold"
                                 Foreground="{ThemeResource RpTextPrimaryBrush}"
                                 Text="Ajustando ubicación:" />
                             <TextBlock
                                 x:Name="PinAdjustSiteNameText"
                                 MaxWidth="260"
-                                FontSize="13"
+                                FontSize="{StaticResource DsBodyFontSize}"
                                 FontWeight="SemiBold"
                                 Foreground="{ThemeResource RpAccentBrush}"
                                 Text="{x:Bind ViewModel.AdjustingSiteName, Mode=OneWay}"
@@ -536,12 +536,12 @@
                         <TextBlock
                             x:Name="PinPreviewTextBlock"
                             FontFamily="{StaticResource RpMonoFontFamily}"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Foreground="{ThemeResource RpTextPrimaryBrush}"
                             Text="{x:Bind ViewModel.PinPreviewText, Mode=OneWay}" />
                         <TextBlock
                             x:Uid="MapPin_Hint"
-                            FontSize="11"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             Text="Arrastra el pin o haz clic en el mapa. Esc cancela."
                             TextWrapping="WrapWholeWords" />
@@ -550,7 +550,7 @@
                         Grid.Column="2"
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
-                        Spacing="8">
+                        Spacing="{StaticResource DsSpacingXS}">
                         <Button
                             x:Name="CancelPinButton"
                             x:Uid="MapPin_Cancel"

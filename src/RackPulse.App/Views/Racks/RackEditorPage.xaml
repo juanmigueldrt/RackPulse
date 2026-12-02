@@ -11,27 +11,14 @@
         <Style x:Key="FaceButtonStyle" TargetType="ToggleButton">
             <Setter Property="Height" Value="32" />
             <Setter Property="MinWidth" Value="120" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="{StaticResource DsPaddingHorizontalS}" />
+            <Setter Property="FontSize" Value="{StaticResource DsBodyFontSize}" />
             <Setter Property="CornerRadius" Value="{StaticResource RpCornerRadius}" />
         </Style>
 
-        <Style x:Key="ZoomButtonStyle" TargetType="Button" BasedOn="{StaticResource RpSubtleButtonStyle}">
-            <Setter Property="MinWidth" Value="32" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-
-        <Style x:Key="SectionLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource RpCaptionTextStyle}">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,12,0,6" />
-        </Style>
     </Page.Resources>
 
-    <Grid Margin="24" ColumnSpacing="{StaticResource RpSpacingM}" RowSpacing="12">
+    <Grid Margin="{StaticResource DsPagePadding}" ColumnSpacing="{StaticResource RpSpacingM}" RowSpacing="{StaticResource DsSpacingS}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" />
@@ -44,7 +31,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===================== Cabecera ===================== -->
-        <Grid Grid.ColumnSpan="3" ColumnSpacing="12">
+        <Grid Grid.ColumnSpan="3" ColumnSpacing="{StaticResource DsSpacingS}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -53,10 +40,10 @@
 
             <Button
                 Style="{StaticResource RpSubtleButtonStyle}"
-                BorderThickness="0"
+                BorderThickness="{StaticResource DsZeroThickness}"
                 Width="36"
                 Height="36"
-                Padding="0"
+                Padding="{StaticResource DsZeroThickness}"
                 VerticalAlignment="Center"
                 Click="BackButton_Click"
                 ToolTipService.ToolTip="Volver"
@@ -64,7 +51,7 @@
                 <SymbolIcon Symbol="Back" />
             </Button>
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
                 <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}">
                     <Run Text="Racks" />
                     <Run Text="  ›  " Foreground="{ThemeResource RpTextSecondaryBrush}" />
@@ -88,15 +75,15 @@
 
         <!-- ===================== Paleta de Rack ===================== -->
         <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource RpCardStyle}">
-            <Grid RowSpacing="8">
+            <Grid RowSpacing="{StaticResource DsSpacingXS}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel Spacing="2">
-                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Paleta de Rack" />
+                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                    <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Paleta de Rack" />
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="Arrastra a una U libre, o elige y pulsa una U." />
                 </StackPanel>
 
@@ -111,7 +98,7 @@
                     DragItemsCompleted="TemplateList_DragItemsCompleted">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:RackTemplateItem">
-                            <StackPanel Padding="0,6" Spacing="2">
+                            <StackPanel Padding="{StaticResource DsPaddingVerticalS}" Spacing="{StaticResource DsSpacingXXXS}">
                                 <TextBlock Style="{StaticResource RpBodyTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind Title}" />
                                 <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Subtitle}" />
                             </StackPanel>
@@ -119,7 +106,7 @@
                     </ListView.ItemTemplate>
                 </ListView>
 
-                <StackPanel Grid.Row="2" Spacing="8">
+                <StackPanel Grid.Row="2" Spacing="{StaticResource DsSpacingXS}">
                     <NumberBox
                         Header="U de destino"
                         Minimum="1"
@@ -133,7 +120,7 @@
                         IsEnabled="{x:Bind ViewModel.HasSelectedTemplate, Mode=OneWay}"
                         Click="AddTemplateButton_Click"
                         AutomationProperties.Name="Añadir equipo desde la librería">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <SymbolIcon Symbol="Add" />
                             <TextBlock Text="Añadir al rack" />
                         </StackPanel>
@@ -143,13 +130,13 @@
         </Border>
 
         <!-- ===================== Lienzo Frontal / Trasero ===================== -->
-        <Grid Grid.Row="1" Grid.Column="1" RowSpacing="8">
+        <Grid Grid.Row="1" Grid.Column="1" RowSpacing="{StaticResource DsSpacingXS}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -158,12 +145,12 @@
 
                 <!-- Conmutador Frontal / Trasero -->
                 <Border
-                    Padding="3"
+                    Padding="{StaticResource DsPaddingXXS}"
                     CornerRadius="{StaticResource RpCornerRadius}"
                     Background="{ThemeResource RpSurfaceBrush}"
                     BorderBrush="{ThemeResource RpBorderBrush}"
                     BorderThickness="{StaticResource RpBorderThickness}">
-                    <StackPanel Orientation="Horizontal" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}">
                         <ToggleButton
                             x:Name="FrontButton"
                             Style="{StaticResource FaceButtonStyle}"
@@ -188,28 +175,28 @@
                     ToolTipService.ToolTip="{x:Bind ViewModel.FaceHintText, Mode=OneWay}"
                     Text="{x:Bind ViewModel.FaceHintText, Mode=OneWay}" />
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ZoomButtonStyle}" Content="−" Click="ZoomOutButton_Click" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
+                    <Button Style="{StaticResource DsZoomButtonStyle}" Content="−" Click="ZoomOutButton_Click" ToolTipService.ToolTip="Alejar" AutomationProperties.Name="Alejar" />
                     <Button
                         x:Name="ZoomResetButton"
-                        Style="{StaticResource ZoomButtonStyle}"
+                        Style="{StaticResource DsZoomButtonStyle}"
                         MinWidth="64"
                         Content="100 %"
                         Click="ZoomResetButton_Click"
                         ToolTipService.ToolTip="Zoom al 100 %"
                         AutomationProperties.Name="Zoom al 100 por ciento" />
                     <Button
-                        Style="{StaticResource ZoomButtonStyle}"
+                        Style="{StaticResource DsZoomButtonStyle}"
                         FontFamily="{StaticResource RpFontFamily}"
                         Content="Ajustar"
                         Click="ZoomFitButton_Click"
                         ToolTipService.ToolTip="Ajustar el rack al área visible"
                         AutomationProperties.Name="Ajustar" />
-                    <Button Style="{StaticResource ZoomButtonStyle}" Content="+" Click="ZoomInButton_Click" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar" />
+                    <Button Style="{StaticResource DsZoomButtonStyle}" Content="+" Click="ZoomInButton_Click" ToolTipService.ToolTip="Acercar" AutomationProperties.Name="Acercar" />
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="0">
+            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
                 <Grid>
                     <ScrollViewer
                         x:Name="RackScrollViewer"
@@ -225,7 +212,7 @@
                         AutomationProperties.Name="Rack">
                         <re:RackFaceEditorCanvas
                             x:Name="FaceCanvas"
-                            Margin="16"
+                            Margin="{StaticResource DsCardPadding}"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top" />
                     </ScrollViewer>
@@ -253,14 +240,14 @@
 
         <!-- ===================== Tabla de dispositivos ===================== -->
         <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource RpCardStyle}">
-            <Grid RowSpacing="6">
+            <Grid RowSpacing="{StaticResource DsSpacingTight}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource RpTextPrimaryBrush}" Text="DISPOSITIVOS Y CONEXIONES" />
-                <Grid Grid.Row="1" Padding="12,0" ColumnSpacing="8">
+                <Grid Grid.Row="1" Padding="{StaticResource DsPaddingHorizontalS}" ColumnSpacing="{StaticResource DsSpacingXS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2*" />
                         <ColumnDefinition Width="*" />
@@ -282,7 +269,7 @@
                     SelectionChanged="DeviceList_SelectionChanged">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="vm:RackDeviceRow">
-                            <Grid ColumnSpacing="8">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="2*" />
                                     <ColumnDefinition Width="*" />
@@ -307,10 +294,10 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Text="CONFIGURACIÓN DEL RACK" />
-                    <StackPanel Margin="0,6,0,0" Orientation="Horizontal" Spacing="10">
-                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="15" FontWeight="SemiBold" Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
+                    <StackPanel Margin="{StaticResource DsMarginTopTightS}" Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsBodyFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.RackName, Mode=OneWay}" />
                         <Border
-                            Padding="8,1"
+                            Padding="{StaticResource DsPaddingTag}"
                             VerticalAlignment="Center"
                             CornerRadius="{StaticResource RpCornerRadius}"
                             Background="{ThemeResource RpElevatedBrush}"
@@ -323,14 +310,14 @@
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind ViewModel.LocationText, Mode=OneWay}" />
 
                     <TextBlock
-                        Margin="0,8,0,0"
+                        Margin="{StaticResource DsMarginTopS}"
                         Style="{StaticResource RpCaptionTextStyle}"
                         Foreground="{ThemeResource RpLinkDownBrush}"
                         TextWrapping="Wrap"
                         Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
                         Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" />
 
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="EQUIPO SELECCIONADO" />
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="EQUIPO SELECCIONADO" />
                     <TextBlock
                         Style="{StaticResource RpBodyTextStyle}"
                         Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -338,13 +325,13 @@
                         Visibility="{x:Bind ViewModel.HasNoSelectedDevice, Mode=OneWay}"
                         Text="Haz clic en un equipo del rack para moverlo o retirarlo." />
 
-                    <StackPanel Spacing="6" Visibility="{x:Bind ViewModel.HasSelectedDevice, Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}" Visibility="{x:Bind ViewModel.HasSelectedDevice, Mode=OneWay}">
                         <TextBlock Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SelectedDeviceName, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.SelectedDeviceDetail, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource RpMonoTextStyle}" Foreground="{ThemeResource RpAccentBrush}" Text="{x:Bind ViewModel.SelectedDevicePositionText, Mode=OneWay}" />
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="Pulsa una U del rack para moverlo: verde = libre, rojo = colisión." />
 
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -355,7 +342,7 @@
                                 Loaded="GatedRackButton_Loaded"
                                 Click="MoveUpButton_Click"
                                 AutomationProperties.Name="Subir una U">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                     <SymbolIcon Symbol="Up" />
                                     <TextBlock Text="Subir U" />
                                 </StackPanel>
@@ -367,8 +354,8 @@
                                 Loaded="GatedRackButton_Loaded"
                                 Click="MoveDownButton_Click"
                                 AutomationProperties.Name="Bajar una U">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="&#xE74B;" FontSize="14" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <FontIcon Glyph="&#xE74B;" FontSize="{StaticResource DsBodyFontSize}" />
                                     <TextBlock Text="Bajar U" />
                                 </StackPanel>
                             </Button>
@@ -380,30 +367,30 @@
                             Loaded="GatedRackButton_Loaded"
                             Click="RemoveButton_Click"
                             AutomationProperties.Name="Retirar equipo del rack">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <SymbolIcon Symbol="Delete" />
                                 <TextBlock Text="Retirar del rack" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
 
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="LEYENDA" />
-                    <StackPanel Spacing="6">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="LEYENDA" />
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <Rectangle Width="14" Height="10" Fill="{ThemeResource RpLinkUpBrush}" />
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="U libre para colocar" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <Rectangle Width="14" Height="10" Fill="{ThemeResource RpLinkDownBrush}" />
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Colisión o fuera del rack" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <Rectangle Width="14" Height="10" Fill="{ThemeResource RpPoeBrush}" />
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Alimentación PSU → PDU (trasera)" />
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Margin="0,16,0,0" Spacing="8">
+                    <StackPanel Margin="{StaticResource DsMarginTopL}" Spacing="{StaticResource DsSpacingXS}">
                         <Button HorizontalAlignment="Stretch" Style="{StaticResource RpSubtleButtonStyle}" Click="RackDetailButton_Click" Content="Abrir detalle de rack" />
                         <Button HorizontalAlignment="Stretch" Style="{StaticResource RpSubtleButtonStyle}" Click="RackOnPlanButton_Click" Content="Ver rack en plano" />
                     </StackPanel>

@@ -17,30 +17,23 @@
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
         <x:Double x:Key="ContentDialogMaxHeight">820</x:Double>
-        <Style x:Key="ChipBorderStyle" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="10,3" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{ThemeResource RpBorderBrush}" />
-            <Setter Property="Background" Value="{ThemeResource RpElevatedBrush}" />
-        </Style>
     </ContentDialog.Resources>
 
     <!-- ORC-219: aviso de impacto al editar (o borrar) una plantilla de la librería con equipos montados. -->
-    <StackPanel Width="640" Spacing="14">
+    <StackPanel Width="640" Spacing="{StaticResource DsSpacing14}">
         <!-- Aviso principal (ámbar RpPoe, mismo código que los avisos no bloqueantes de ORC-202) -->
-        <Border Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Padding="14,10">
-            <Grid ColumnSpacing="12">
+        <Border Style="{StaticResource RpCardStyle}" BorderBrush="{ThemeResource RpPoeBrush}" Padding="{StaticResource DsPaddingRow}">
+            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <FontIcon Glyph="&#xE7BA;" FontSize="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{ThemeResource RpPoeBrush}" />
-                <StackPanel Grid.Column="1" Spacing="4">
+                <FontIcon Glyph="&#xE7BA;" FontSize="{StaticResource DsBodyLargeFontSize}" VerticalAlignment="Top" Margin="{StaticResource DsMarginTopXXS}" Foreground="{ThemeResource RpPoeBrush}" />
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingXXS}">
                     <TextBlock
                         x:Name="HeadlineText"
                         Style="{StaticResource RpSubtitleTextStyle}"
-                        FontSize="14"
+                        FontSize="{StaticResource DsBodyFontSize}"
                         TextWrapping="Wrap" />
                     <TextBlock
                         x:Name="DetailText"
@@ -52,40 +45,40 @@
         </Border>
 
         <!-- Resumen cuantitativo -->
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Border Style="{StaticResource ChipBorderStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE7F4;" FontSize="12" Foreground="{ThemeResource RpAccentBrush}" />
-                    <TextBlock x:Name="TemplateNameText" Style="{StaticResource RpMonoTextStyle}" FontSize="12" VerticalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+            <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                    <FontIcon Glyph="&#xE7F4;" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpAccentBrush}" />
+                    <TextBlock x:Name="TemplateNameText" Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource ChipBorderStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE950;" FontSize="12" Foreground="{ThemeResource RpPoeBrush}" />
-                    <TextBlock x:Name="DeviceCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+            <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                    <FontIcon Glyph="&#xE950;" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
+                    <TextBlock x:Name="DeviceCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource ChipBorderStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon Glyph="&#xE71B;" FontSize="12" Foreground="{ThemeResource RpPoeBrush}" />
-                    <TextBlock x:Name="ConnectionCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" VerticalAlignment="Center" />
+            <Border Style="{StaticResource DsPillBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                    <FontIcon Glyph="&#xE71B;" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
+                    <TextBlock x:Name="ConnectionCountText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
         </StackPanel>
 
         <!-- Lista de equipos afectados (scroll con altura máxima: soporta cientos de filas) -->
-        <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="14,10">
-            <StackPanel Spacing="6">
+        <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsPaddingRow}">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <!-- Margen derecho = canal de scrollbar de la lista, para alinear columnas. -->
-                <Grid ColumnSpacing="12" Margin="0,0,16,0">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}" Margin="0,0,16,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="200" />
                         <ColumnDefinition Width="90" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Equipo" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" Text="Rack · posición" />
-                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" HorizontalAlignment="Right" Text="Conexiones" />
+                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Equipo" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="Rack · posición" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" HorizontalAlignment="Right" Text="Conexiones" />
                 </Grid>
                 <Rectangle Height="1" Fill="{ThemeResource RpBorderBrush}" />
                 <ListView
@@ -98,14 +91,14 @@
                     ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
-                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
                             <Setter Property="MinHeight" Value="30" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:TemplateImpactRow">
-                            <Grid ColumnSpacing="12" Padding="0,3" AutomationProperties.Name="{x:Bind AutomationName}">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingS}" Padding="{StaticResource DsPaddingVerticalXXS}" AutomationProperties.Name="{x:Bind AutomationName}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="200" />
@@ -124,7 +117,7 @@
         <TextBlock
             x:Name="FootnoteText"
             Style="{StaticResource RpCaptionTextStyle}"
-            FontSize="12"
+            FontSize="{StaticResource DsCaptionFontSize}"
             TextWrapping="Wrap" />
     </StackPanel>
 </ContentDialog>

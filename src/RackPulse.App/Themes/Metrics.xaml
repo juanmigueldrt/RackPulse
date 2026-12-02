@@ -93,6 +93,61 @@
     <x:Double x:Key="DsBlurAcrylicRadius">60</x:Double>
     <x:Double x:Key="DsBlurMicaRadius">240</x:Double>
 
+    <!-- ===== ORC-249 Ola 1: tokens reutilizables derivados del inventario de vistas ===== -->
+    <!-- Ceros: usar en Margin/Padding/BorderThickness="0". NO usar x:Double para RowDefinition.Height/ColumnDefinition.Width (GridLength). -->
+    <Thickness x:Key="DsZeroThickness">0</Thickness>
+    <CornerRadius x:Key="DsZeroCornerRadius">0</CornerRadius>
+    <CornerRadius x:Key="DsChipCornerRadius">10</CornerRadius>
+    <CornerRadius x:Key="DsCornerRadiusSmall">6</CornerRadius>
+    <CornerRadius x:Key="DsCornerRadiusLarge">14</CornerRadius>
+    <Thickness x:Key="DsBorderThicknessTop">0,1,0,0</Thickness>
+    <Thickness x:Key="DsBorderThicknessBottom">0,0,0,1</Thickness>
+
+    <!-- Espaciado Double extra (StackPanel/Grid Spacing, RowSpacing, ColumnSpacing). -->
+    <x:Double x:Key="DsSpacingXXXS">2</x:Double>
+    <x:Double x:Key="DsSpacingTight">6</x:Double>
+
+    <!-- Márgenes direccionales (XXS 2, Tight 3, XS 4, TightS 6, S 8, M 12, L 16). -->
+    <Thickness x:Key="DsMarginTopXXS">0,2,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopTight">0,3,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopXS">0,4,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopTightS">0,6,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopS">0,8,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopM">0,12,0,0</Thickness>
+    <Thickness x:Key="DsMarginTopL">0,16,0,0</Thickness>
+    <Thickness x:Key="DsMarginBottomTight">0,0,0,3</Thickness>
+    <Thickness x:Key="DsMarginBottomXS">0,0,0,4</Thickness>
+    <Thickness x:Key="DsMarginBottomS">0,0,0,8</Thickness>
+    <Thickness x:Key="DsMarginRightXS">0,0,4,0</Thickness>
+    <Thickness x:Key="DsMarginRightS">0,0,8,0</Thickness>
+    <Thickness x:Key="DsMarginLeftM">12,0,0,0</Thickness>
+    <Thickness x:Key="DsMarginVerticalXXS">0,2</Thickness>
+    <Thickness x:Key="DsFieldLabelMargin">0,10,0,4</Thickness>
+    <Thickness x:Key="DsSectionLabelMargin">0,12,0,6</Thickness>
+
+    <!-- Rellenos uniformes y por eje. -->
+    <Thickness x:Key="DsPaddingXS">4</Thickness>
+    <Thickness x:Key="DsPaddingS">8</Thickness>
+    <Thickness x:Key="DsPaddingM">12</Thickness>
+    <Thickness x:Key="DsPaddingHorizontalXS">8,0</Thickness>
+    <Thickness x:Key="DsPaddingHorizontalM">16,0</Thickness>
+    <Thickness x:Key="DsPaddingVerticalXS">0,4</Thickness>
+    <Thickness x:Key="DsPaddingVerticalS">0,6</Thickness>
+    <Thickness x:Key="DsPaddingPill">8,2</Thickness>
+    <Thickness x:Key="DsPaddingBadge">6,1</Thickness>
+    <Thickness x:Key="DsPaddingCompactButton">8,2</Thickness>
+    <Thickness x:Key="DsPaddingKpiCard">12,10</Thickness>
+    <Thickness x:Key="DsPaddingSectionCard">20</Thickness>
+    <Thickness x:Key="DsPaddingRow">14,10</Thickness>
+    <Thickness x:Key="DsPaddingRowWide">16,10</Thickness>
+    <Thickness x:Key="DsPaddingSearchBox">34,6,6,6</Thickness>
+
+    <!-- Botones de icono y zoom. -->
+    <x:Double x:Key="DsIconButtonWidth">30</x:Double>
+    <x:Double x:Key="DsIconButtonHeight">28</x:Double>
+    <x:Double x:Key="DsZoomButtonMinWidth">32</x:Double>
+    <x:Double x:Key="DsZoomButtonHeight">30</x:Double>
+
     <!-- ===== Tokens semánticos Rp* (Opción C) ===== -->
     <CornerRadius x:Key="RpCornerRadius">8</CornerRadius>
     <Thickness x:Key="RpBorderThickness">1</Thickness>
@@ -122,4 +177,23 @@
     <Thickness x:Key="RpShellSuggestionBadgePadding">6,1</Thickness>
     <Thickness x:Key="RpShellSuggestionMessageMargin">0,10</Thickness>
 
+    <!-- ORC-249 Ola 3: tokens recurrentes de las vistas migradas -->
+    <Thickness x:Key="DsMarginPill">8,2</Thickness>
+    <Thickness x:Key="DsMarginChip">10,2</Thickness>
+    <Thickness x:Key="DsPaddingCardCompact">16,12</Thickness>
+    <Thickness x:Key="DsPaddingHorizontalTight">6,0</Thickness>
+    <Thickness x:Key="DsPaddingInputHorizontal">10,0</Thickness>
+    <Thickness x:Key="DsPaddingVerticalXXS">0,3</Thickness>
+    <Thickness x:Key="DsPaddingTag">8,1</Thickness>
+    <Thickness x:Key="DsPaddingBar">16,8</Thickness>
+    <Thickness x:Key="DsPaddingButtonMedium">12,6</Thickness>
+    <Thickness x:Key="DsPaddingRowCompact">8,6</Thickness>
+    <Thickness x:Key="DsPaddingXXS">3</Thickness>
+    <Thickness x:Key="DsPaddingTight">6</Thickness>
+    <Thickness x:Key="DsPaddingCardS">12,8</Thickness>
+    <Thickness x:Key="DsPaddingInputM">10,6</Thickness>
+    <Thickness x:Key="DsBorderThicknessRight">0,0,1,0</Thickness>
+    <Thickness x:Key="DsBorderThicknessLeft">1,0,0,0</Thickness>
+    <Thickness x:Key="DsBorderThicknessVertical">0,1,0,1</Thickness>
+    <x:Double x:Key="DsSpacing14">14</x:Double>
 </ResourceDictionary>

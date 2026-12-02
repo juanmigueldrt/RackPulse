@@ -9,23 +9,20 @@
 
     <!-- Configuración: Apariencia y mapa (D28 / L28) · Importar y exportar (D29 / L29). ORC-191. -->
     <Page.Resources>
-        <Style x:Key="SectionCardStyle" TargetType="Border" BasedOn="{StaticResource RpCardStyle}">
-            <Setter Property="Padding" Value="20" />
-        </Style>
         <Style x:Key="MonoTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
             <Setter Property="FontFamily" Value="{StaticResource RpMonoFontFamily}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource DsCaptionFontSize}" />
         </Style>
     </Page.Resources>
 
-    <Grid Margin="24" RowSpacing="12">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingS}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Uid="Settings_Settings" Style="{StaticResource RpTitleTextStyle}" FontSize="24" Text="Configuración" />
+        <TextBlock x:Uid="Settings_Settings" Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="Configuración" />
 
         <SelectorBar x:Name="Tabs" Grid.Row="1" SelectionChanged="Tabs_SelectionChanged">
             <SelectorBarItem x:Uid="Settings_AppearanceAndMap" x:Name="AppearanceTab" Text="Apariencia y mapa" IsSelected="True" />
@@ -34,20 +31,20 @@
 
         <!-- ===== Apariencia y mapa (D28) ===== -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind ViewModel.IsAppearanceTab, Mode=OneWay}">
-            <StackPanel Spacing="16" Padding="0,4,0,0">
+            <StackPanel Spacing="{StaticResource DsSpacingM}" Padding="0,4,0,0">
 
                 <!--  P3 · ORC-222: idioma del perfil activo (UI, PDF y CSV); se guarda en Users.PreferredLanguage.  -->
-                <Border Style="{StaticResource SectionCardStyle}">
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="2">
-                            <TextBlock x:Uid="Settings_LanguageTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Idioma del perfil" />
+                <Border Style="{StaticResource DsSectionCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingS}">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                            <TextBlock x:Uid="Settings_LanguageTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Idioma del perfil" />
                             <TextBlock x:Uid="Settings_LanguageDescription"
                                 Style="{StaticResource RpCaptionTextStyle}"
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 TextWrapping="Wrap"
                                 Text="Idioma de la interfaz, de los informes PDF y de las exportaciones CSV del usuario con la sesión activa. Se guarda en su perfil y se aplica al instante." />
                         </StackPanel>
-                        <Grid ColumnSpacing="16">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="320" />
                                 <ColumnDefinition Width="*" />
@@ -61,9 +58,9 @@
                             <TextBlock
                                 Grid.Column="1"
                                 VerticalAlignment="Bottom"
-                                Margin="0,0,0,8"
+                                Margin="{StaticResource DsMarginBottomS}"
                                 Style="{StaticResource RpCaptionTextStyle}"
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 TextTrimming="CharacterEllipsis"
                                 Text="{x:Bind ViewModel.LanguageProfileText}" />
                         </Grid>
@@ -76,80 +73,80 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource SectionCardStyle}">
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="2">
-                            <TextBlock x:Uid="Settings_ApplicationTheme" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Tema de la aplicación" />
+                <Border Style="{StaticResource DsSectionCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingS}">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                            <TextBlock x:Uid="Settings_ApplicationTheme" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Tema de la aplicación" />
                             <TextBlock x:Uid="Settings_SwitchBetweenTheDark"
                                 Style="{StaticResource RpCaptionTextStyle}"
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 TextWrapping="Wrap"
                                 Text="Elige tema claro, oscuro o automático (sigue a Windows). Se aplica a toda la aplicación al instante." />
                         </StackPanel>
                         <!-- Selector de tema por iconos (sol = claro, luna = oscuro, equipo = automático). El claro es el tema por defecto. -->
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                             <ToggleButton x:Uid="Settings_ThemeLight"
                                 x:Name="ThemeLightButton"
                                 Width="44"
                                 Height="44"
-                                Padding="0"
+                                Padding="{StaticResource DsZeroThickness}"
                                 AutomationProperties.Name="Tema claro"
                                 Click="ThemeLightButton_Click"
                                 IsChecked="{x:Bind ViewModel.IsLightTheme, Mode=OneWay}"
                                 ToolTipService.ToolTip="Tema claro">
-                                <FontIcon FontSize="18" Glyph="&#xE706;" />
+                                <FontIcon FontSize="{StaticResource DsBodyLargeFontSize}" Glyph="&#xE706;" />
                             </ToggleButton>
                             <ToggleButton x:Uid="Settings_ThemeDark"
                                 x:Name="ThemeDarkButton"
                                 Width="44"
                                 Height="44"
-                                Padding="0"
+                                Padding="{StaticResource DsZeroThickness}"
                                 AutomationProperties.Name="Tema oscuro"
                                 Click="ThemeDarkButton_Click"
                                 IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=OneWay}"
                                 ToolTipService.ToolTip="Tema oscuro">
-                                <FontIcon FontSize="18" Glyph="&#xE708;" />
+                                <FontIcon FontSize="{StaticResource DsBodyLargeFontSize}" Glyph="&#xE708;" />
                             </ToggleButton>
                             <ToggleButton x:Uid="Settings_ThemeSystem"
                                 x:Name="ThemeSystemButton"
                                 Width="44"
                                 Height="44"
-                                Padding="0"
+                                Padding="{StaticResource DsZeroThickness}"
                                 AutomationProperties.Name="Tema automático (el de Windows)"
                                 Click="ThemeSystemButton_Click"
                                 IsChecked="{x:Bind ViewModel.IsSystemTheme, Mode=OneWay}"
                                 ToolTipService.ToolTip="Tema automático (el de Windows)">
-                                <FontIcon FontSize="18" Glyph="&#xE7F8;" />
+                                <FontIcon FontSize="{StaticResource DsBodyLargeFontSize}" Glyph="&#xE7F8;" />
                             </ToggleButton>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource SectionCardStyle}">
-                    <Grid ColumnSpacing="24">
+                <Border Style="{StaticResource DsSectionCardBorderStyle}">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingL}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="3*" />
                             <ColumnDefinition Width="2*" MinWidth="280" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Spacing="14">
+                        <StackPanel Spacing="{StaticResource DsSpacing14}">
                             <!--  UX · ORC-235: «Conectar otro mapa». Locales usa OpenStreetMap Raster salvo que aquí se conecte otro.  -->
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Uid="Settings_MapSectionTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" Text="Conectar otro mapa" />
+                            <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                                <TextBlock x:Uid="Settings_MapSectionTitle" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Conectar otro mapa" />
                                 <TextBlock x:Uid="Settings_MapSectionDescription"
                                     Style="{StaticResource RpCaptionTextStyle}"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     TextWrapping="Wrap"
                                     Text="Locales usa OpenStreetMap Raster por defecto. Para usar otro servidor de teselas raster libre, pega su plantilla XYZ con {z}, {x} e {y}. Mapbox no está soportado." />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                 <TextBlock x:Uid="Settings_MapActiveLabel" Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Mapa activo:" />
                                 <Grid>
-                                    <Border Background="{ThemeResource RpAccentBrush}" CornerRadius="10" Opacity="0.16" />
+                                    <Border Background="{ThemeResource RpAccentBrush}" CornerRadius="{StaticResource DsChipCornerRadius}" Opacity="0.16" />
                                     <TextBlock
                                         x:Name="MapStatusText"
-                                        Margin="10,2"
-                                        FontSize="12"
+                                        Margin="{StaticResource DsMarginChip}"
+                                        FontSize="{StaticResource DsCaptionFontSize}"
                                         FontWeight="SemiBold"
                                         Foreground="{ThemeResource RpAccentBrush}"
                                         Text="{x:Bind ViewModel.MapStatusText, Mode=OneWay}" />
@@ -166,7 +163,7 @@
                                 Header="Atribución (opcional)"
                                 PlaceholderText="© OpenStreetMap contributors"
                                 Text="{x:Bind ViewModel.Attribution, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            <Grid ColumnSpacing="12">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
@@ -192,10 +189,10 @@
                                     SpinButtonPlacementMode="Compact"
                                     Value="{x:Bind ViewModel.Zoom, Mode=TwoWay}" />
                             </Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="12">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
                                 <Button x:Name="SaveMapButton" Style="{StaticResource RpPrimaryButtonStyle}" Click="SaveMapButton_Click">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <FontIcon Glyph="&#xE74E;" FontSize="13" />
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                        <FontIcon Glyph="&#xE74E;" FontSize="{StaticResource DsBodyFontSize}" />
                                         <TextBlock x:Uid="Settings_SaveMapSettings" Text="Guardar ajustes de mapa" />
                                     </StackPanel>
                                 </Button>
@@ -220,24 +217,24 @@
                             CornerRadius="{StaticResource RpCornerRadius}"
                             Background="{ThemeResource RpElevatedBrush}"
                             BorderBrush="{ThemeResource RpBorderBrush}"
-                            BorderThickness="1"
-                            Padding="16">
-                            <StackPanel Spacing="12">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
+                            BorderThickness="{StaticResource DsBorderThickness}"
+                            Padding="{StaticResource DsCardPadding}">
+                            <StackPanel Spacing="{StaticResource DsSpacingS}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                     <Viewbox Width="16" Height="16" VerticalAlignment="Center">
                                         <PathIcon Data="{StaticResource RpIconPin}" Foreground="{ThemeResource RpAccentBrush}" />
                                     </Viewbox>
                                     <TextBlock x:Uid="Settings_SettingsPreview" Style="{StaticResource RpSubtitleTextStyle}" VerticalAlignment="Center" Text="Vista previa de la configuración" />
                                 </StackPanel>
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                                     <TextBlock x:Uid="Settings_Provider" Style="{StaticResource RpCaptionTextStyle}" Text="Proveedor" />
                                     <TextBlock Style="{StaticResource RpBodyTextStyle}" Text="{x:Bind ViewModel.ProviderPreview, Mode=OneWay}" />
                                 </StackPanel>
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                                     <TextBlock x:Uid="Settings_Source" Style="{StaticResource RpCaptionTextStyle}" Text="Origen" />
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.EndpointPreview, Mode=OneWay}" />
                                 </StackPanel>
-                                <StackPanel Spacing="2">
+                                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                                     <TextBlock x:Uid="Settings_DefaultCenter" Style="{StaticResource RpCaptionTextStyle}" Text="Centro por defecto" />
                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind ViewModel.CenterPreview, Mode=OneWay}" />
                                 </StackPanel>
@@ -249,7 +246,7 @@
                 </Border>
 
                 <!-- P3 · ORC-224: esquema de nombres configurable por organización. -->
-                <Border Style="{StaticResource SectionCardStyle}">
+                <Border Style="{StaticResource DsSectionCardBorderStyle}">
                     <settings:NamingSchemeSettingsPanel x:Name="NamingSchemePanel" />
                 </Border>
             </StackPanel>
@@ -257,15 +254,15 @@
 
         <!-- ===== Importar y exportar (D29) ===== -->
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="{x:Bind ViewModel.IsExchangeTab, Mode=OneWay}">
-            <StackPanel Spacing="16" Padding="0,4,0,0">
+            <StackPanel Spacing="{StaticResource DsSpacingM}" Padding="0,4,0,0">
                 <Border
                     CornerRadius="{StaticResource RpCornerRadius}"
                     BorderBrush="{ThemeResource RpAccentBrush}"
-                    BorderThickness="1"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     Background="{ThemeResource RpSurfaceBrush}"
-                    Padding="16,12">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon Glyph="&#xE946;" FontSize="14" Foreground="{ThemeResource RpAccentBrush}" />
+                    Padding="{StaticResource DsPaddingCardCompact}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                        <FontIcon Glyph="&#xE946;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpAccentBrush}" />
                         <TextBlock x:Uid="Settings_DataLivesInSQLite"
                             Style="{StaticResource RpBodyTextStyle}"
                             TextWrapping="Wrap"
@@ -273,44 +270,44 @@
                     </StackPanel>
                 </Border>
 
-                <Grid ColumnSpacing="16">
+                <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource SectionCardStyle}">
-                        <StackPanel Spacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <FontIcon Glyph="&#xEDE1;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
-                                <TextBlock x:Uid="Settings_FullBackupJSON" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Copia completa (JSON)" />
+                    <Border Style="{StaticResource DsSectionCardBorderStyle}">
+                        <StackPanel Spacing="{StaticResource DsSpacingS}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                                <FontIcon Glyph="&#xEDE1;" FontSize="{StaticResource DsBodyLargeFontSize}" Foreground="{ThemeResource RpAccentBrush}" />
+                                <TextBlock x:Uid="Settings_FullBackupJSON" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" VerticalAlignment="Center" Text="Copia completa (JSON)" />
                             </StackPanel>
                             <TextBlock x:Uid="Settings_SavesSitesFloorsRacks"
                                 Style="{StaticResource RpCaptionTextStyle}"
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 TextWrapping="Wrap"
                                 Text="Guarda locales, plantas, racks, puertos, cableado, redes, usuarios y proyectos en un archivo .json que eliges. Si el selector no está disponible, se guarda en Documentos." />
                             <Button Style="{StaticResource RpPrimaryButtonStyle}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="Export_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                    <FontIcon Glyph="&#xE896;" FontSize="{StaticResource DsBodyFontSize}" />
                                     <TextBlock x:Uid="Settings_ExportJSON" Text="Exportar JSON…" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="1" Style="{StaticResource SectionCardStyle}">
-                        <StackPanel Spacing="12">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <FontIcon Glyph="&#xE8B5;" FontSize="18" Foreground="{ThemeResource RpPoeBrush}" />
-                                <TextBlock x:Uid="Settings_RestoreFullBackup" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Restaurar copia completa" />
+                    <Border Grid.Column="1" Style="{StaticResource DsSectionCardBorderStyle}">
+                        <StackPanel Spacing="{StaticResource DsSpacingS}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                                <FontIcon Glyph="&#xE8B5;" FontSize="{StaticResource DsBodyLargeFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
+                                <TextBlock x:Uid="Settings_RestoreFullBackup" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" VerticalAlignment="Center" Text="Restaurar copia completa" />
                             </StackPanel>
                             <TextBlock x:Uid="Settings_ReplacesAllDataWith"
                                 Style="{StaticResource RpCaptionTextStyle}"
-                                FontSize="12"
+                                FontSize="{StaticResource DsCaptionFontSize}"
                                 TextWrapping="Wrap"
                                 Text="Sustituye todos los datos por una copia completa exportada antes (rackpulse-sqlite v2). Se pide confirmación antes de reemplazar." />
                             <Button Style="{StaticResource RpSubtleButtonStyle}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Click="Import_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE8E5;" FontSize="13" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                    <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource DsBodyFontSize}" />
                                     <TextBlock x:Uid="Settings_ImportJSON" Text="Importar JSON…" />
                                 </StackPanel>
                             </Button>
@@ -319,29 +316,29 @@
                 </Grid>
 
                 <!-- ===== Infraestructura JSON versionada (ORC-202): rackpulse.infrastructure v1 ===== -->
-                <Border Style="{StaticResource SectionCardStyle}">
-                    <StackPanel Spacing="16">
+                <Border Style="{StaticResource DsSectionCardBorderStyle}">
+                    <StackPanel Spacing="{StaticResource DsSpacingM}">
                         <Grid>
-                            <StackPanel Spacing="2">
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="&#xE968;" FontSize="18" Foreground="{ThemeResource RpAccentBrush}" />
-                                    <TextBlock x:Uid="Settings_InfrastructureJson" Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="Infraestructura (.json)" />
+                            <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                                    <FontIcon Glyph="&#xE968;" FontSize="{StaticResource DsBodyLargeFontSize}" Foreground="{ThemeResource RpAccentBrush}" />
+                                    <TextBlock x:Uid="Settings_InfrastructureJson" Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" VerticalAlignment="Center" Text="Infraestructura (.json)" />
                                 </StackPanel>
                                 <TextBlock x:Uid="Settings_RacksDevicesPortsOutlets"
                                     Style="{StaticResource RpCaptionTextStyle}"
-                                    FontSize="12"
+                                    FontSize="{StaticResource DsCaptionFontSize}"
                                     TextWrapping="Wrap"
                                     Text="Racks, equipos, puertos, rosetas, equipos finales, conexiones, locales, plantas, cables de plano, redes y librería con sus mismos IDs. Antes de importar se muestra qué se crea o sobrescribe y se valida la topología (puertos ocupados, solapes de U, bucles, PoE, IP y MAC)." />
                             </StackPanel>
                             <Border
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Top"
-                                CornerRadius="10"
+                                CornerRadius="{StaticResource DsChipCornerRadius}"
                                 Padding="10,3"
-                                BorderThickness="1"
+                                BorderThickness="{StaticResource DsBorderThickness}"
                                 BorderBrush="{ThemeResource RpBorderBrush}"
                                 Background="{ThemeResource RpElevatedBrush}">
-                                <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="12" Text="rackpulse.infrastructure · v1" />
+                                <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Text="rackpulse.infrastructure · v1" />
                             </Border>
                         </Grid>
 
@@ -351,7 +348,7 @@
                             Severity="Warning"
                             Message="El intercambio JSON de infraestructura no está registrado en esta compilación (IInfrastructureJsonPortService)." />
 
-                        <Grid ColumnSpacing="16">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -359,10 +356,10 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Exportar todo -->
-                            <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
-                                <StackPanel Spacing="10">
+                            <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsCardPadding}">
+                                <StackPanel Spacing="{StaticResource DsSpacingCompact}">
                                     <TextBlock x:Uid="Settings_AllInfrastructure" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Toda la infraestructura" />
-                                    <TextBlock x:Uid="Settings_FullReproducibleBackupOrdered" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json." />
+                                    <TextBlock x:Uid="Settings_FullReproducibleBackupOrdered" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="Wrap" Text="Backup completo y reproducible (orden por ID): rackpulse-backup-AAAAMMDD.json." />
                                     <Button x:Uid="Settings_ExportAllInfrastructureJson"
                                         x:Name="ExportInfrastructureButton"
                                         Style="{StaticResource RpPrimaryButtonStyle}"
@@ -370,8 +367,8 @@
                                         IsEnabled="{x:Bind ViewModel.CanUseInfrastructurePort, Mode=OneWay}"
                                         Click="ExportInfrastructure_Click"
                                         AutomationProperties.Name="Exportar toda la infraestructura (.json)">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <FontIcon Glyph="&#xE896;" FontSize="{StaticResource DsBodyFontSize}" />
                                             <TextBlock x:Uid="Settings_ExportAllInfrastructureJson2" Text="Exportar toda la infraestructura (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
@@ -379,8 +376,8 @@
                             </Border>
 
                             <!-- Exportar un rack -->
-                            <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
-                                <StackPanel Spacing="10">
+                            <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsCardPadding}">
+                                <StackPanel Spacing="{StaticResource DsSpacingCompact}">
                                     <TextBlock x:Uid="Settings_ASpecificRack" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Un rack concreto" />
                                     <ComboBox x:Uid="Settings_ChooseARack"
                                         x:Name="RackCombo"
@@ -391,7 +388,7 @@
                                         AutomationProperties.Name="Rack a exportar">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate x:DataType="dtos:RackSummaryDto">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                                                     <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind Name}" />
                                                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="{x:Bind Location}" TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
@@ -405,8 +402,8 @@
                                         IsEnabled="{x:Bind ViewModel.CanExportRack, Mode=OneWay}"
                                         Click="ExportRack_Click"
                                         AutomationProperties.Name="Exportar un rack concreto (.json)">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE896;" FontSize="13" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <FontIcon Glyph="&#xE896;" FontSize="{StaticResource DsBodyFontSize}" />
                                             <TextBlock x:Uid="Settings_ExportASpecificRack2" Text="Exportar un rack concreto (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
@@ -414,10 +411,10 @@
                             </Border>
 
                             <!-- Importar -->
-                            <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="16">
-                                <StackPanel Spacing="10">
+                            <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}" Padding="{StaticResource DsCardPadding}">
+                                <StackPanel Spacing="{StaticResource DsSpacingCompact}">
                                     <TextBlock x:Uid="Settings_Import" Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Importar" />
-                                    <TextBlock x:Uid="Settings_MergesAndOverwritesBy" Style="{StaticResource RpCaptionTextStyle}" FontSize="12" TextWrapping="Wrap" Text="Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen." />
+                                    <TextBlock x:Uid="Settings_MergesAndOverwritesBy" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="Wrap" Text="Combina y sobrescribe por ID, o reemplaza toda la infraestructura. Nada se escribe hasta que confirmas el resumen." />
                                     <Button x:Uid="Settings_ImportInfrastructureJson"
                                         x:Name="ImportInfrastructureButton"
                                         Style="{StaticResource RpSubtleButtonStyle}"
@@ -425,8 +422,8 @@
                                         IsEnabled="{x:Bind ViewModel.CanUseInfrastructurePort, Mode=OneWay}"
                                         Click="ImportInfrastructure_Click"
                                         AutomationProperties.Name="Importar infraestructura (.json)">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="&#xE8E5;" FontSize="13" Foreground="{ThemeResource RpPoeBrush}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <FontIcon Glyph="&#xE8E5;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" />
                                             <TextBlock x:Uid="Settings_ImportInfrastructureJson2" Text="Importar infraestructura (.json)" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </Button>
@@ -445,16 +442,16 @@
                     Message="{x:Bind ViewModel.ExchangeMessage, Mode=OneWay}" />
 
                 <!-- Resumen ExportSummaryDto -->
-                <Border Style="{StaticResource SectionCardStyle}" Visibility="{x:Bind ViewModel.HasSummary, Mode=OneWay}">
-                    <StackPanel Spacing="16">
+                <Border Style="{StaticResource DsSectionCardBorderStyle}" Visibility="{x:Bind ViewModel.HasSummary, Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource DsSpacingM}">
                         <Grid>
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <FontIcon Glyph="&#xE73E;" FontSize="16" Foreground="{ThemeResource RpLinkUpBrush}" />
-                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="15" VerticalAlignment="Center" Text="{x:Bind ViewModel.SummaryTitle, Mode=OneWay}" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
+                                <FontIcon Glyph="&#xE73E;" FontSize="{StaticResource DsBodyLargeFontSize}" Foreground="{ThemeResource RpLinkUpBrush}" />
+                                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" VerticalAlignment="Center" Text="{x:Bind ViewModel.SummaryTitle, Mode=OneWay}" />
                             </StackPanel>
                             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource RpMonoTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind ViewModel.SummaryTime, Mode=OneWay}" />
                         </Grid>
-                        <Grid ColumnSpacing="16">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -463,30 +460,30 @@
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummarySites, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummarySites, Mode=OneWay}" />
                                     <TextBlock x:Uid="Settings_Sites" Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="1" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryRacks, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryRacks, Mode=OneWay}" />
                                     <TextBlock x:Uid="Settings_Racks" Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="2" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryPorts, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryPorts, Mode=OneWay}" />
                                     <TextBlock x:Uid="Settings_Ports" Style="{StaticResource RpCaptionTextStyle}" Text="Puertos" />
                                 </StackPanel>
                             </Border>
                             <Border Grid.Column="3" Style="{StaticResource RpCardStyle}" Background="{ThemeResource RpElevatedBrush}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="22" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryCableRuns, Mode=OneWay}" />
+                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SummaryCableRuns, Mode=OneWay}" />
                                     <TextBlock x:Uid="Settings_Cables" Style="{StaticResource RpCaptionTextStyle}" Text="Cables" />
                                 </StackPanel>
                             </Border>
                         </Grid>
-                        <StackPanel Spacing="2">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                             <TextBlock x:Uid="Settings_File" Style="{StaticResource RpCaptionTextStyle}" Text="Archivo" />
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.SummaryFile, Mode=OneWay}" />
                         </StackPanel>

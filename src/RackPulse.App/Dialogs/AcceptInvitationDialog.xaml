@@ -21,17 +21,17 @@
 
     <!-- P3 · ORC-225: aceptar una invitación recibida por rackpulse://invite?token=… -->
     <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
-        <StackPanel Width="480" Spacing="16">
+        <StackPanel Width="480" Spacing="{StaticResource DsSpacingM}">
             <TextBlock
                 x:Name="SubtitleText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 TextWrapping="Wrap"
                 Text="Crea tu cuenta de RackPulse a partir del enlace de invitación que te han enviado." />
 
             <!-- Enlace o token (visible si se abre a mano o si el enlace recibido no vale). -->
-            <StackPanel x:Name="TokenSection" Spacing="8" Visibility="Collapsed">
-                <Grid ColumnSpacing="8">
+            <StackPanel x:Name="TokenSection" Spacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
+                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -55,7 +55,7 @@
                 </Grid>
             </StackPanel>
 
-            <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+            <StackPanel x:Name="LoadingPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}" Visibility="Collapsed">
                 <ProgressRing x:Name="LoadingRing" Width="18" Height="18" IsActive="False" />
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" VerticalAlignment="Center" Text="Comprobando la invitación…" />
             </StackPanel>
@@ -73,7 +73,7 @@
                 Background="{ThemeResource RpElevatedBrush}"
                 Padding="14,12"
                 Visibility="Collapsed">
-                <Grid ColumnSpacing="12" RowSpacing="6">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}" RowSpacing="{StaticResource DsSpacingTight}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="110" />
                         <ColumnDefinition Width="*" />
@@ -99,9 +99,9 @@
             </Border>
 
             <!-- Datos de la cuenta. -->
-            <StackPanel x:Name="FormSection" Spacing="12" Visibility="Collapsed">
+            <StackPanel x:Name="FormSection" Spacing="{StaticResource DsSpacingS}" Visibility="Collapsed">
                 <TextBox x:Name="NameBox" Header="Nombre completo *" PlaceholderText="p. ej. Laura Gómez" MaxLength="128" AutomationProperties.Name="Nombre completo" />
-                <Grid ColumnSpacing="12">
+                <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
@@ -112,7 +112,7 @@
                 <TextBlock
                     x:Name="PasswordHelpText"
                     Style="{StaticResource RpCaptionTextStyle}"
-                    FontSize="12"
+                    FontSize="{StaticResource DsCaptionFontSize}"
                     TextWrapping="Wrap"
                     Text="Mínimo 4 caracteres." />
                 <CheckBox x:Name="SignInCheck" IsChecked="True" Content="Iniciar sesión con la nueva cuenta al terminar" />
@@ -129,7 +129,7 @@
             <TextBlock
                 x:Name="ErrorText"
                 Style="{StaticResource RpCaptionTextStyle}"
-                FontSize="12"
+                FontSize="{StaticResource DsCaptionFontSize}"
                 Foreground="{ThemeResource RpLinkDownBrush}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
