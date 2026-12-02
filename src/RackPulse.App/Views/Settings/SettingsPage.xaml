@@ -84,9 +84,9 @@
                                 Style="{StaticResource RpCaptionTextStyle}"
                                 FontSize="12"
                                 TextWrapping="Wrap"
-                                Text="Cambia entre el tema Oscuro y Claro (tokens UniFiTheme). Se aplica a toda la aplicación al instante." />
+                                Text="Elige tema claro, oscuro o automático (sigue a Windows). Se aplica a toda la aplicación al instante." />
                         </StackPanel>
-                        <!-- Selector de tema por iconos (sol = claro, luna = oscuro). El claro es el tema por defecto. -->
+                        <!-- Selector de tema por iconos (sol = claro, luna = oscuro, equipo = automático). El claro es el tema por defecto. -->
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <ToggleButton x:Uid="Settings_ThemeLight"
                                 x:Name="ThemeLightButton"
@@ -109,6 +109,17 @@
                                 IsChecked="{x:Bind ViewModel.IsDarkTheme, Mode=OneWay}"
                                 ToolTipService.ToolTip="Tema oscuro">
                                 <FontIcon FontSize="18" Glyph="&#xE708;" />
+                            </ToggleButton>
+                            <ToggleButton x:Uid="Settings_ThemeSystem"
+                                x:Name="ThemeSystemButton"
+                                Width="44"
+                                Height="44"
+                                Padding="0"
+                                AutomationProperties.Name="Tema automático (el de Windows)"
+                                Click="ThemeSystemButton_Click"
+                                IsChecked="{x:Bind ViewModel.IsSystemTheme, Mode=OneWay}"
+                                ToolTipService.ToolTip="Tema automático (el de Windows)">
+                                <FontIcon FontSize="18" Glyph="&#xE7F8;" />
                             </ToggleButton>
                         </StackPanel>
                     </StackPanel>

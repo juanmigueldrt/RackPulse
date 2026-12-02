@@ -724,7 +724,7 @@
     <value>Source</value>
   </data>
   <data name="Settings_SwitchBetweenTheDark.Text" xml:space="preserve">
-    <value>Switch between the Dark and Light themes (UniFiTheme tokens). It applies to the whole application instantly.</value>
+    <value>Choose the light, dark or automatic theme (follows Windows). It applies to the whole application instantly.</value>
   </data>
   <data name="Settings_TheInfrastructureJSONExchange.Message" xml:space="preserve">
     <value>The infrastructure JSON exchange is not registered in this build (IInfrastructureJsonPortService).</value>
@@ -1563,6 +1563,12 @@
   </data>
   <data name="Settings_ThemeLight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Light theme</value>
+  </data>
+  <data name="Settings_ThemeSystem.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Automatic theme (follows Windows)</value>
+  </data>
+  <data name="Settings_ThemeSystem.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Automatic theme (follows Windows)</value>
   </data>
   <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Dark theme</value>

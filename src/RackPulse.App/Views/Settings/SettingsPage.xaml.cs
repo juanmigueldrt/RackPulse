@@ -12,6 +12,7 @@ using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
+using RackPulse.Core.Appearance;
 using Windows.Storage.Pickers;
 
 namespace RackPulse.App.Views.Settings;
@@ -48,10 +49,14 @@ public sealed partial class SettingsPage : Page
     private IThemeService? _themeService;
 
     /// <summary>El tema puede cambiar desde fuera (paleta de comandos) con la página abierta: se repintan los iconos.</summary>
-    private void ThemeService_ThemeChanged(object? sender, ElementTheme theme)
+    private void ThemeService_ThemeChanged(object? sender, ElementTheme theme) => RefreshThemeButtons();
+
+    /// <summary>Los tres botones son excluyentes: se fuerza en todos el modo real (pulsar el activo no lo apaga).</summary>
+    private void RefreshThemeButtons()
     {
-        ThemeLightButton.IsChecked = theme == ElementTheme.Light;
-        ThemeDarkButton.IsChecked = theme != ElementTheme.Light;
+        ThemeLightButton.IsChecked = ViewModel.IsLightTheme;
+        ThemeDarkButton.IsChecked = ViewModel.IsDarkTheme;
+        ThemeSystemButton.IsChecked = ViewModel.IsSystemTheme;
     }
 
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
@@ -166,27 +171,20 @@ public sealed partial class SettingsPage : Page
     /// <summary>P3 · ORC-222: cerrar la confirmación del cambio de idioma.</summary>
     private void LanguageInfo_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissLanguageMessage();
 
-    private void ThemeLightButton_Click(object sender, RoutedEventArgs e) => SelectTheme(light: true);
+    private void ThemeLightButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeMode.Light);
 
-    private void ThemeDarkButton_Click(object sender, RoutedEventArgs e) => SelectTheme(light: false);
+    private void ThemeDarkButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeMode.Dark);
+
+    private void ThemeSystemButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeMode.System);
 
     /// <summary>
-    /// Selector de tema por iconos: los dos botones se comportan como un par excluyente. El clic ya ha conmutado
-    /// el botón pulsado, así que tras aplicar el tema se fuerza el estado real en ambos (pulsar el activo no lo apaga).
+    /// Selector de tema por iconos. El clic ya ha conmutado el botón pulsado, así que tras aplicar el modo se
+    /// fuerza el estado real en los tres.
     /// </summary>
-    private void SelectTheme(bool light)
+    private void SelectTheme(ThemeMode mode)
     {
-        if (light)
-        {
-            ViewModel.IsLightTheme = true;
-        }
-        else
-        {
-            ViewModel.IsDarkTheme = true;
-        }
-
-        ThemeLightButton.IsChecked = ViewModel.IsLightTheme;
-        ThemeDarkButton.IsChecked = ViewModel.IsDarkTheme;
+        ViewModel.SelectThemeMode(mode);
+        RefreshThemeButtons();
     }
 
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

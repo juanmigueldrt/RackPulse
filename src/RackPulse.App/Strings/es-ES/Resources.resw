@@ -724,7 +724,7 @@
     <value>Origen</value>
   </data>
   <data name="Settings_SwitchBetweenTheDark.Text" xml:space="preserve">
-    <value>Cambia entre el tema Oscuro y Claro (tokens UniFiTheme). Se aplica a toda la aplicación al instante.</value>
+    <value>Elige tema claro, oscuro o automático (sigue a Windows). Se aplica a toda la aplicación al instante.</value>
   </data>
   <data name="Settings_TheInfrastructureJSONExchange.Message" xml:space="preserve">
     <value>El intercambio JSON de infraestructura no está registrado en esta compilación (IInfrastructureJsonPortService).</value>
@@ -1563,6 +1563,12 @@
   </data>
   <data name="Settings_ThemeLight.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Tema claro</value>
+  </data>
+  <data name="Settings_ThemeSystem.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tema automático (el de Windows)</value>
+  </data>
+  <data name="Settings_ThemeSystem.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Tema automático (el de Windows)</value>
   </data>
   <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Tema oscuro</value>

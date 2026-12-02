@@ -151,7 +151,7 @@ public static class CommandPaletteRegistration
             var theme = sp.GetRequiredService<IThemeService>();
             return new AppearanceActionProvider(
                 () => theme.CurrentTheme == ElementTheme.Dark,
-                dark => theme.SetTheme(dark ? ElementTheme.Dark : ElementTheme.Light));
+                dark => theme.SetMode(dark ? RackPulse.Core.Appearance.ThemeMode.Dark : RackPulse.Core.Appearance.ThemeMode.Light));
         });
 
         services.AddSingleton<ICommandPaletteActionProvider>(sp =>

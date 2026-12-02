@@ -99,8 +99,10 @@ public sealed partial class ShellViewModel : ObservableObject
     [RelayCommand]
     private void ToggleTheme()
     {
-        var next = CurrentTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
-        _themeService.SetTheme(next);
+        var next = CurrentTheme == ElementTheme.Dark
+            ? RackPulse.Core.Appearance.ThemeMode.Light
+            : RackPulse.Core.Appearance.ThemeMode.Dark;
+        _themeService.SetMode(next);
         CurrentTheme = _themeService.CurrentTheme;
     }
 

@@ -11,6 +11,7 @@ using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Localization;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Core.Appearance;
 using RackPulse.Core.Collections;
 using RackPulse.Core.Maps;
 
@@ -257,30 +258,22 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // ===== Apariencia =====
 
-    /// <summary>Tema oscuro activo. Al marcarlo cambia toda la app al instante.</summary>
-    public bool IsDarkTheme
-    {
-        get => _theme.CurrentTheme != ElementTheme.Light;
-        set
-        {
-            if (value && _theme.CurrentTheme == ElementTheme.Light)
-            {
-                ApplyTheme(ElementTheme.Dark);
-            }
-        }
-    }
+    /// <summary>Modo oscuro elegido.</summary>
+    public bool IsDarkTheme => _theme.Mode == ThemeMode.Dark;
 
-    /// <summary>Tema claro activo. Al marcarlo cambia toda la app al instante.</summary>
-    public bool IsLightTheme
+    /// <summary>Modo claro elegido.</summary>
+    public bool IsLightTheme => _theme.Mode == ThemeMode.Light;
+
+    /// <summary>Modo automático elegido: el tema sigue a Windows.</summary>
+    public bool IsSystemTheme => _theme.Mode == ThemeMode.System;
+
+    /// <summary>Elige el modo de tema: cambia toda la app al instante y queda guardado.</summary>
+    public void SelectThemeMode(ThemeMode mode)
     {
-        get => _theme.CurrentTheme == ElementTheme.Light;
-        set
-        {
-            if (value && _theme.CurrentTheme != ElementTheme.Light)
-            {
-                ApplyTheme(ElementTheme.Light);
-            }
-        }
+        _theme.SetMode(mode);
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(IsSystemTheme));
     }
 
     public bool IsExchangeTab => !IsAppearanceTab;
@@ -342,6 +335,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(IsSystemTheme));
         await RefreshRacksAsync().ConfigureAwait(true);
         if (_mapLoaded)
         {
@@ -707,13 +701,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         SummaryCableRuns = summary.CableRuns.ToString(culture);
         SummaryTime = summary.Timestamp.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", culture);
         HasSummary = true;
-    }
-
-    private void ApplyTheme(ElementTheme theme)
-    {
-        _theme.SetTheme(theme);
-        OnPropertyChanged(nameof(IsDarkTheme));
-        OnPropertyChanged(nameof(IsLightTheme));
     }
 
     private void SetMapMessage(string message, bool isError)
