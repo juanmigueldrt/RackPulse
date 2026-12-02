@@ -289,6 +289,31 @@
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource RpPortFreeColor}" />
             <Color x:Key="RpLinkDownColor">#D93636</Color>
             <SolidColorBrush x:Key="RpLinkDownBrush" Color="{StaticResource RpLinkDownColor}" />
+            <!-- ORC-252: plano de planta (chinchetas, conexiones, salas) y bloque de notas -->
+            <Color x:Key="RpPlanPinDeviceColor">#FF1F2328</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceBrush" Color="{ThemeResource RpPlanPinDeviceColor}" />
+            <Color x:Key="RpPlanPinDeviceGlyphColor">#FFFFFFFF</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceGlyphBrush" Color="{ThemeResource RpPlanPinDeviceGlyphColor}" />
+            <Color x:Key="RpPlanPinRackColor">#FF107C10</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackBrush" Color="{ThemeResource RpPlanPinRackColor}" />
+            <Color x:Key="RpPlanPinRackGlyphColor">#FFFFFFFF</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackGlyphBrush" Color="{ThemeResource RpPlanPinRackGlyphColor}" />
+            <Color x:Key="RpPlanPinOutletColor">#FFE4E7EB</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBrush" Color="{ThemeResource RpPlanPinOutletColor}" />
+            <Color x:Key="RpPlanPinOutletBorderColor">#FF8B929C</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBorderBrush" Color="{ThemeResource RpPlanPinOutletBorderColor}" />
+            <Color x:Key="RpPlanPinOutletGlyphColor">#FF4B525C</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletGlyphBrush" Color="{ThemeResource RpPlanPinOutletGlyphColor}" />
+            <Color x:Key="RpPlanConnectionColor">#FFE07A1F</Color>
+            <SolidColorBrush x:Key="RpPlanConnectionBrush" Color="{ThemeResource RpPlanConnectionColor}" />
+            <Color x:Key="RpPlanRoomFillColor">#38F2A65A</Color>
+            <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
+            <Color x:Key="RpPlanRoomBorderColor">#FFC97A2B</Color>
+            <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <Color x:Key="RpPlanRoomForeignFillColor">#4D6E747C</Color>
+            <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
+            <Color x:Key="RpNoteBackgroundColor">#FFFFF6D6</Color>
+            <SolidColorBrush x:Key="RpNoteBackgroundBrush" Color="{ThemeResource RpNoteBackgroundColor}" />
             <!-- Acento: sigue el acento del sistema Windows (como WinUI: Light = Dark1..3, Dark = Light2..3) -->
             <SolidColorBrush x:Key="DsFillAccentDefaultBrush" Color="{ThemeResource SystemAccentColorDark1}" />
             <SolidColorBrush x:Key="DsFillAccentSecondaryBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.9" />
@@ -575,6 +600,31 @@
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource RpPortFreeColor}" />
             <Color x:Key="RpLinkDownColor">#FF5C5C</Color>
             <SolidColorBrush x:Key="RpLinkDownBrush" Color="{StaticResource RpLinkDownColor}" />
+            <!-- ORC-252: plano de planta (chinchetas, conexiones, salas) y bloque de notas -->
+            <Color x:Key="RpPlanPinDeviceColor">#FFE8EAED</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceBrush" Color="{ThemeResource RpPlanPinDeviceColor}" />
+            <Color x:Key="RpPlanPinDeviceGlyphColor">#FF1F2328</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceGlyphBrush" Color="{ThemeResource RpPlanPinDeviceGlyphColor}" />
+            <Color x:Key="RpPlanPinRackColor">#FF6CCB5F</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackBrush" Color="{ThemeResource RpPlanPinRackColor}" />
+            <Color x:Key="RpPlanPinRackGlyphColor">#FF10260F</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackGlyphBrush" Color="{ThemeResource RpPlanPinRackGlyphColor}" />
+            <Color x:Key="RpPlanPinOutletColor">#FF3B4048</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBrush" Color="{ThemeResource RpPlanPinOutletColor}" />
+            <Color x:Key="RpPlanPinOutletBorderColor">#FF9AA2AE</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBorderBrush" Color="{ThemeResource RpPlanPinOutletBorderColor}" />
+            <Color x:Key="RpPlanPinOutletGlyphColor">#FFD0D5DD</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletGlyphBrush" Color="{ThemeResource RpPlanPinOutletGlyphColor}" />
+            <Color x:Key="RpPlanConnectionColor">#FFFFA64D</Color>
+            <SolidColorBrush x:Key="RpPlanConnectionBrush" Color="{ThemeResource RpPlanConnectionColor}" />
+            <Color x:Key="RpPlanRoomFillColor">#40F2A65A</Color>
+            <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
+            <Color x:Key="RpPlanRoomBorderColor">#FFE0A060</Color>
+            <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
+            <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
+            <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
+            <SolidColorBrush x:Key="RpNoteBackgroundBrush" Color="{ThemeResource RpNoteBackgroundColor}" />
             <!-- Acento: sigue el acento del sistema Windows (como WinUI: Light = Dark1..3, Dark = Light2..3) -->
             <SolidColorBrush x:Key="DsFillAccentDefaultBrush" Color="{ThemeResource SystemAccentColorLight2}" />
             <SolidColorBrush x:Key="DsFillAccentSecondaryBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.9" />
@@ -862,6 +912,31 @@
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource RpPortFreeColor}" />
             <Color x:Key="RpLinkDownColor">#FF5C5C</Color>
             <SolidColorBrush x:Key="RpLinkDownBrush" Color="{StaticResource RpLinkDownColor}" />
+            <!-- ORC-252: plano de planta (chinchetas, conexiones, salas) y bloque de notas -->
+            <Color x:Key="RpPlanPinDeviceColor">#FFE8EAED</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceBrush" Color="{ThemeResource RpPlanPinDeviceColor}" />
+            <Color x:Key="RpPlanPinDeviceGlyphColor">#FF1F2328</Color>
+            <SolidColorBrush x:Key="RpPlanPinDeviceGlyphBrush" Color="{ThemeResource RpPlanPinDeviceGlyphColor}" />
+            <Color x:Key="RpPlanPinRackColor">#FF6CCB5F</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackBrush" Color="{ThemeResource RpPlanPinRackColor}" />
+            <Color x:Key="RpPlanPinRackGlyphColor">#FF10260F</Color>
+            <SolidColorBrush x:Key="RpPlanPinRackGlyphBrush" Color="{ThemeResource RpPlanPinRackGlyphColor}" />
+            <Color x:Key="RpPlanPinOutletColor">#FF3B4048</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBrush" Color="{ThemeResource RpPlanPinOutletColor}" />
+            <Color x:Key="RpPlanPinOutletBorderColor">#FF9AA2AE</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletBorderBrush" Color="{ThemeResource RpPlanPinOutletBorderColor}" />
+            <Color x:Key="RpPlanPinOutletGlyphColor">#FFD0D5DD</Color>
+            <SolidColorBrush x:Key="RpPlanPinOutletGlyphBrush" Color="{ThemeResource RpPlanPinOutletGlyphColor}" />
+            <Color x:Key="RpPlanConnectionColor">#FFFFA64D</Color>
+            <SolidColorBrush x:Key="RpPlanConnectionBrush" Color="{ThemeResource RpPlanConnectionColor}" />
+            <Color x:Key="RpPlanRoomFillColor">#40F2A65A</Color>
+            <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
+            <Color x:Key="RpPlanRoomBorderColor">#FFE0A060</Color>
+            <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
+            <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
+            <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
+            <SolidColorBrush x:Key="RpNoteBackgroundBrush" Color="{ThemeResource RpNoteBackgroundColor}" />
             <!-- Acento: sigue el acento del sistema Windows (como WinUI: Light = Dark1..3, Dark = Light2..3) -->
             <SolidColorBrush x:Key="DsFillAccentDefaultBrush" Color="{ThemeResource SystemAccentColorLight2}" />
             <SolidColorBrush x:Key="DsFillAccentSecondaryBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.9" />
@@ -1149,6 +1224,31 @@
             <SolidColorBrush x:Key="RpPortFreeBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <StaticResource x:Key="RpLinkDownColor" ResourceKey="SystemColorWindowTextColor" />
             <SolidColorBrush x:Key="RpLinkDownBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <!-- ORC-252: plano de planta (chinchetas, conexiones, salas) y bloque de notas -->
+            <StaticResource x:Key="RpPlanPinDeviceColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanPinDeviceBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanPinDeviceGlyphColor" ResourceKey="SystemColorWindowColor" />
+            <SolidColorBrush x:Key="RpPlanPinDeviceGlyphBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <StaticResource x:Key="RpPlanPinRackColor" ResourceKey="SystemColorHighlightColor" />
+            <SolidColorBrush x:Key="RpPlanPinRackBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <StaticResource x:Key="RpPlanPinRackGlyphColor" ResourceKey="SystemColorHighlightTextColor" />
+            <SolidColorBrush x:Key="RpPlanPinRackGlyphBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <StaticResource x:Key="RpPlanPinOutletColor" ResourceKey="SystemColorWindowColor" />
+            <SolidColorBrush x:Key="RpPlanPinOutletBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <StaticResource x:Key="RpPlanPinOutletBorderColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanPinOutletBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanPinOutletGlyphColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanPinOutletGlyphBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanConnectionColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanConnectionBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanRoomFillColor" ResourceKey="SystemColorWindowColor" />
+            <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource SystemColorWindowColor}" Opacity="0.2" />
+            <StaticResource x:Key="RpPlanRoomBorderColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanRoomForeignFillColor" ResourceKey="SystemColorGrayTextColor" />
+            <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource SystemColorGrayTextColor}" Opacity="0.3" />
+            <StaticResource x:Key="RpNoteBackgroundColor" ResourceKey="SystemColorWindowColor" />
+            <SolidColorBrush x:Key="RpNoteBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <!-- Acento: sigue el acento del sistema Windows (como WinUI: Light = Dark1..3, Dark = Light2..3) -->
             <SolidColorBrush x:Key="DsFillAccentDefaultBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="DsFillAccentSecondaryBrush" Color="{ThemeResource SystemColorHotlightColor}" Opacity="0.9" />

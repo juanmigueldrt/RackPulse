@@ -31,7 +31,7 @@ public sealed partial class FloorPlanEditorPage
         ScaleBar.Zoom = PlanCanvasHost.Zoom;
         var image = plan.PlanImage;
         RemovePlanButton.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
-        OpacityRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        AppearanceRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
         PlanImageInfoText.Text = FloorPlanBackgroundPresenter.Describe(image);
         ToolTipService.SetToolTip(PlanImageInfoText, image?.ImagePath);
     }
@@ -145,11 +145,4 @@ public sealed partial class FloorPlanEditorPage
         PlanFocusHost.Focus(FocusState.Programmatic);
     }
 
-    private void PlanOpacitySlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
-    {
-        if (PlanCanvas is not null)
-        {
-            PlanCanvas.PlanImageOpacity = e.NewValue / 100.0;
-        }
-    }
 }

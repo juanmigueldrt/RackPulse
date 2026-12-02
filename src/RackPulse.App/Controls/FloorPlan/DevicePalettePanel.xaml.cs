@@ -225,9 +225,7 @@ public sealed partial class DevicePalettePanel : UserControl
         {
             if (_isExpanded == value) return;
             _isExpanded = value;
-            ExpandedRoot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            CollapsedRoot.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            ExpandedChanged?.Invoke(this, value);
+            ExpandedChanged?.Invoke(this, value); // la página pliega/despliega su columna (ORC-252)
         }
     }
 
@@ -272,10 +270,12 @@ public sealed partial class DevicePalettePanel : UserControl
         _selected = item;
         RefreshRowVisuals();
         PlacementBanner.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
-        CollapsedActiveDot.Visibility = item is null ? Visibility.Collapsed : Visibility.Visible;
         PlacementBannerText.Text = item is null ? string.Empty : $"Colocando {item.DisplayName}: clic en el plano";
         SelectedItemChanged?.Invoke(this, item);
     }
+
+    /// <summary>Enfoca el cuadro de búsqueda (botón «+ Device», ORC-252).</summary>
+    public void FocusSearch() => SearchBox.Focus(FocusState.Programmatic);
 
     /// <summary>Anula el modo colocación.</summary>
     public void ClearSelection() => Select(null);
@@ -293,9 +293,10 @@ public sealed partial class DevicePalettePanel : UserControl
             {
                 Text = group.Key.ToUpperInvariant(),
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                Margin = new Thickness(2, _headers.Count == 0 ? 0 : 10, 0, 4),
+                Margin = new Thickness(2, _headers.Count == 0 ? 0 : 6, 0, 0),
+                Opacity = 0.75,
             };
-            if (Application.Current.Resources.TryGetValue("RpCaptionTextStyle", out var style) && style is Style s) header.Style = s;
+            if (Application.Current.Resources.TryGetValue("DsCaptionTextStyle", out var style) && style is Style s) header.Style = s;
             _headers.Add((group.Key, header));
             ItemsHost.Children.Add(header);
             foreach (var item in group)
@@ -322,24 +323,19 @@ public sealed partial class DevicePalettePanel : UserControl
         }
         grid.Children.Add(icon);
 
-        var texts = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = item.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis };
-        if (Application.Current.Resources.TryGetValue("RpBodyTextStyle", out var body) && body is Style bs) name.Style = bs;
-        var detail = new TextBlock { Text = item.Description, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 11 };
-        if (Application.Current.Resources.TryGetValue("RpCaptionTextStyle", out var cap) && cap is Style cs) detail.Style = cs;
-        detail.FontSize = 11;
-        texts.Children.Add(name);
-        texts.Children.Add(detail);
-        Grid.SetColumn(texts, 1);
-        grid.Children.Add(texts);
+        var name = new TextBlock { Text = item.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        if (Application.Current.Resources.TryGetValue("DsBodyTextStyle", out var body) && body is Style bs) name.Style = bs;
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(name);
 
         var row = new Border
         {
             Child = grid,
-            Padding = new Thickness(8, 6, 8, 6),
-            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(10, 7, 10, 7),
+            CornerRadius = ResourceCornerRadius("DsControlCornerRadius"),
             BorderThickness = new Thickness(1),
-            Background = new SolidColorBrush(Colors.Transparent),
+            Background = ResourceBrush("DsBgCardDefaultBrush"),
+            BorderBrush = ResourceBrush("DsStrokeCardDefaultBrush"),
             CanDrag = true,
             Tag = item,
         };
@@ -347,7 +343,7 @@ public sealed partial class DevicePalettePanel : UserControl
         ToolTipService.SetToolTip(row, $"{item.DisplayName} — {item.Description}. Clic para colocar con clic en el plano, o arrástralo al plano.");
         row.Tapped += Row_Tapped;
         row.DragStarting += Row_DragStarting;
-        row.PointerEntered += (_, _) => { if (!ReferenceEquals(row.Tag, _selected) && _isPlacementEnabled) row.Background = ResourceBrush("RpSurfaceHoverBrush"); };
+        row.PointerEntered += (_, _) => { if (!ReferenceEquals(row.Tag, _selected) && _isPlacementEnabled) row.Background = ResourceBrush("DsBgCardSecondaryBrush"); };
         row.PointerExited += (_, _) => RefreshRowVisuals();
         return row;
     }
@@ -372,17 +368,28 @@ public sealed partial class DevicePalettePanel : UserControl
         return null;
     }
 
+    private static CornerRadius ResourceCornerRadius(string key) =>
+        Application.Current.Resources.TryGetValue(key, out var value) && value is CornerRadius radius ? radius : new CornerRadius(4);
+
     private Brush ResourceBrush(string key)
     {
         // Recursos de tema: primero los del árbol (respetan ThemeDictionaries), luego los de la aplicación.
         if (Resources.TryGetValue(key, out var local) && local is Brush lb) return lb;
         if (Application.Current.Resources.TryGetValue(key, out var value) && value is Brush b) return b;
-        return key switch
+        // ORC-252: sin colores literales; el respaldo sale del acento del sistema (tokens Ds*) o es transparente.
+        var fallback = key switch
         {
-            "RpAccentBrush" => new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x00, 0x6F, 0xFF)),
-            "RpElevatedBrush" or "RpSurfaceHoverBrush" => new SolidColorBrush(Windows.UI.Color.FromArgb(0x26, 0x00, 0x6F, 0xFF)),
-            _ => new SolidColorBrush(Colors.Transparent),
+            "RpAccentBrush" => "DsFillAccentDefaultBrush",
+            "RpElevatedBrush" or "RpSurfaceHoverBrush" => "DsFillAccentTertiaryBrush",
+            _ => null,
         };
+        if (fallback is not null
+            && Application.Current.Resources.TryGetValue(fallback, out var alt) && alt is Brush ab)
+        {
+            return ab;
+        }
+
+        return new SolidColorBrush(Colors.Transparent);
     }
 
     private void RefreshRowVisuals()
@@ -390,15 +397,15 @@ public sealed partial class DevicePalettePanel : UserControl
         foreach (var row in _rows.Values)
         {
             var selected = ReferenceEquals(row.Tag, _selected);
-            row.Background = selected ? ResourceBrush("RpElevatedBrush") : new SolidColorBrush(Colors.Transparent);
-            row.BorderBrush = selected ? ResourceBrush("RpAccentBrush") : new SolidColorBrush(Colors.Transparent);
+            row.Background = selected ? ResourceBrush("DsBgCardSecondaryBrush") : ResourceBrush("DsBgCardDefaultBrush");
+            row.BorderBrush = selected ? ResourceBrush("DsFillAccentDefaultBrush") : ResourceBrush("DsStrokeCardDefaultBrush");
         }
     }
 
     private void UpdateFooter()
     {
         FooterText.Text = _isPlacementEnabled
-            ? "Clic y luego clic en el plano, o arrastra al plano. Los nombres salen del esquema de nombres."
+            ? string.Empty
             : "Solo lectura: " + (_disabledReason ?? "no tienes permiso para colocar dispositivos en esta planta.");
     }
 
@@ -446,8 +453,6 @@ public sealed partial class DevicePalettePanel : UserControl
     }
 
     private void CollapseButton_Click(object sender, RoutedEventArgs e) => IsExpanded = false;
-
-    private void ExpandButton_Click(object sender, RoutedEventArgs e) => IsExpanded = true;
 
     private void CancelPlacementButton_Click(object sender, RoutedEventArgs e) => ClearSelection();
 }
@@ -564,6 +569,6 @@ public sealed partial class PalettePlacementLayer : FloorPlanLayer
     {
         if (Application.Current?.Resources is not { } res) return;
         if (res.TryGetValue("RpAccentBrush", out var accent) && accent is Brush a) _ghost.Stroke = a;
-        _ghost.Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(0x30, 0x00, 0x6F, 0xFF));
+        if (res.TryGetValue("DsFillAccentDefaultBrush", out var fill) && fill is Brush f) _ghost.Fill = RoomDrawingLayer.Translucent(f, 0.19);
     }
 }

@@ -439,7 +439,7 @@ public sealed partial class RackPlacementLayer : FloorPlanLayer
 
         // El rack se identifica con la chincheta estándar (punta en su centro); la huella solo da la escala real
         // y la orientación de la puerta. La chincheta gira con el rack (tecla R), con el icono siempre derecho.
-        var pin = DevicePin.Create("RpIconRack", palette.Elevated, palette.Accent, palette.TextPrimary);
+        var pin = DevicePin.Create("RpIconRack", palette.PinRack, palette.PinRack, palette.PinRackGlyph);
 
         return new RackVisual(body, pin, label);
     }
@@ -763,10 +763,10 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     {
         var polygon = new Polygon
         {
-            Stroke = palette.TextSecondary,
-            StrokeThickness = 3,
+            Stroke = palette.RoomBorder,
+            StrokeThickness = 2,
             StrokeLineJoin = PenLineJoin.Miter,
-            Fill = palette.Canvas,
+            Fill = palette.RoomFill,
             Opacity = RoomOpacity,
             IsHitTestVisible = false,
         };
@@ -801,8 +801,13 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         var highlighted = outlet.OutletId == _highlightedOutletId;
         // Chincheta estándar: el icono va en la cabeza y la punta toca la posición de la roseta.
         var placement = PlanPinLayout.For(_plan!, outlet);
-        var pin = DevicePin.Create(DevicePin.IconKeyFor(outlet), palette.Elevated, palette.TextSecondary, palette.TextPrimary);
-        pin.Paint(highlighted ? palette.Accent : palette.TextSecondary, highlighted ? palette.Accent : palette.TextPrimary, highlighted);
+        // Endpoint conectado: círculo oscuro con glifo claro; roseta libre: chincheta gris delineada.
+        var isDevice = outlet.EndpointKind is not null;
+        var fill = isDevice ? palette.PinDevice : palette.PinOutlet;
+        var edge = isDevice ? palette.PinDevice : palette.PinOutletBorder;
+        var glyph = isDevice ? palette.PinDeviceGlyph : palette.PinOutletGlyph;
+        var pin = DevicePin.Create(DevicePin.IconKeyFor(outlet), fill, edge, glyph);
+        pin.Paint(highlighted ? palette.Accent : edge, highlighted ? palette.Accent : glyph, highlighted);
         pin.PlaceAt(outlet.Position, placement.AngleDeg);
         Children.Add(pin.Root);
 

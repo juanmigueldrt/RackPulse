@@ -103,6 +103,18 @@ public class FloorEntity
     /// <summary>Persona responsable de la planta (raíz de la herencia), o nulo (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
     public string? ResponsiblePerson { get; set; }
 
+    /// <summary>Código/ID corto de la planta (único por local), o nulo (ORC-252).</summary>
+    public string? Code { get; set; }
+
+    /// <summary>Notas de la planta, o nulo (ORC-252).</summary>
+    public string? Notes { get; set; }
+
+    /// <summary>Opacidad del plano de fondo (0..1), o nulo = 0,65 (ORC-252).</summary>
+    public double? PlanOpacity { get; set; }
+
+    /// <summary>Contraste del plano de fondo (0..2), o nulo = 1,0 (ORC-252).</summary>
+    public double? PlanContrast { get; set; }
+
     /// <summary>Local.</summary>
     public SiteEntity? Site { get; set; }
 

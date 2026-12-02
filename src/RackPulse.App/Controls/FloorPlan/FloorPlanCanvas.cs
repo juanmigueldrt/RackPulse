@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using RackPulse.App.Controls.InfiniteCanvas;
 using RackPulse.App.Controls.Ports;
+using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Core.Canvas;
 using Windows.Foundation;
@@ -31,6 +32,10 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     private double _planImageOpacity = DefaultPlanImageOpacity;
     private string? _planImagePath;
     private int _planImageVersion;
+    private double _planImageContrast = 1.0;  // ORC-252: 1 = sin procesar (BitmapImage directo).
+    private double _shownContrast = 1.0;
+    private byte[]? _planBytes;               // ORC-252: bytes del archivo actual (re-procesar sin releer disco).
+    private FloorId? _appearanceFloor;
 
     private Brush? _surfaceBrush;
     private Brush? _gridBrush;
@@ -65,9 +70,28 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         set
         {
             _planImageOpacity = Math.Clamp(value, 0, 1);
-            _planImage.Opacity = _planImageOpacity;
+            _planImage.Opacity = _showPlanImage ? _planImageOpacity : 0;
         }
     }
+
+    private bool _showPlanImage = true;
+
+    /// <summary>ORC-252: muestra u oculta el plano de fondo (menú de capas); no altera la opacidad guardada.</summary>
+    public bool PlanImageVisible
+    {
+        get => _showPlanImage;
+        set
+        {
+            _showPlanImage = value;
+            _planImage.Opacity = value ? _planImageOpacity : 0;
+        }
+    }
+
+    /// <summary>Contraste (0..2, 1 = 100 %) del plano de fondo. Cambiarlo con <see cref="SetPlanImageContrastAsync"/>.</summary>
+    public double PlanImageContrast => _planImageContrast;
+
+    /// <summary>Fuente actual del plano de fondo (AutoVerify: BitmapImage con 100 % o WriteableBitmap con contraste).</summary>
+    internal Microsoft.UI.Xaml.Media.ImageSource? PlanImageSource => _planImage.Source;
 
     /// <summary>Indica si hay un plano de fondo cargado y visible.</summary>
     public bool HasPlanImage => _planImage.Visibility == Visibility.Visible && _planImage.Source is not null;
@@ -149,6 +173,14 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         CurrentPlan = plan;
         Width = SafeSize(plan.PlanWidthPx);
         Height = SafeSize(plan.PlanHeightPx);
+
+        // ORC-252: opacidad y contraste persistidos; al recargar la misma planta se conserva lo que se ve (ya guardado).
+        if (_appearanceFloor != plan.FloorId)
+        {
+            _appearanceFloor = plan.FloorId;
+            PlanImageOpacity = plan.PlanOpacity ?? DefaultPlanImageOpacity;
+            _planImageContrast = Math.Clamp(plan.PlanContrast ?? 1.0, 0, 2);
+        }
 
         ApplyTheme();
         _ = LoadPlanImageAsync(plan);
@@ -296,6 +328,11 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         if (string.Equals(path, _planImagePath, StringComparison.OrdinalIgnoreCase) && _planImage.Source is not null)
         {
             _planImage.Visibility = Visibility.Visible;
+            if (_shownContrast != _planImageContrast && _planBytes is { } cachedBytes)
+            {
+                await ShowPlanImageAsync(path, cachedBytes, version).ConfigureAwait(true);
+            }
+
             PlanImageLoaded?.Invoke(this, true);
             return;
         }
@@ -311,27 +348,14 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
                     return;
                 }
 
-                using var memory = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-                using (var writer = new Windows.Storage.Streams.DataWriter(memory.GetOutputStreamAt(0)))
-                {
-                    writer.WriteBytes(bytes);
-                    await writer.StoreAsync();
-                    await writer.FlushAsync();
-                    writer.DetachStream();
-                }
-
-                memory.Seek(0);
-                var bitmap = new BitmapImage();
-                await bitmap.SetSourceAsync(memory);
+                _planBytes = bytes;
+                _contrastCache.Clear(); // el archivo se releyó: los procesados anteriores pueden ser de otra imagen.
+                _contrastCacheOrder.Clear();
+                loaded = await ShowPlanImageAsync(path, bytes, version).ConfigureAwait(true);
                 if (version != _planImageVersion)
                 {
                     return;
                 }
-
-                _planImage.Source = bitmap;
-                _planImage.Visibility = Visibility.Visible;
-                _planImagePath = path;
-                loaded = true;
             }
         }
         catch (Exception ex)
@@ -355,6 +379,7 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
         _planImage.Source = null;
         _planImage.Visibility = Visibility.Collapsed;
         _planImagePath = null;
+        _planBytes = null;
     }
 
     /// <summary>

@@ -448,6 +448,10 @@ namespace RackPulse.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.Property<double?>("FloorPlanHeightPx")
                         .HasColumnType("REAL");
 
@@ -474,7 +478,17 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("PlanContrast")
+                        .HasColumnType("REAL");
+
                     b.Property<double>("PlanHeightPx")
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("PlanOpacity")
                         .HasColumnType("REAL");
 
                     b.Property<double>("PlanWidthPx")

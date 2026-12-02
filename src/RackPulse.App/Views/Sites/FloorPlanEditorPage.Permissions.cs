@@ -79,6 +79,7 @@ public sealed partial class FloorPlanEditorPage
         _backdrop.IsEditable = canCable; // ORC-251: Supr sobre rosetas requiere EditCabling.
         ApplyPalettePermission(canCable, canRacks);
         ApplyRackAndRoomPermissions(canRacks);
+        UpdateSettingsPermissions(canRacks); // ORC-252
         UpdateHistoryUi();
         UpdateRoomSelectionTools();
         UpdateCloneUi();
@@ -114,6 +115,7 @@ public sealed partial class FloorPlanEditorPage
             ? "colocar dispositivos requiere la base de datos."
             : _gate.DeniedReason(Permission.EditCabling | Permission.EditRacks, "colocar dispositivos en esta planta");
         DevicePalette.IsPlacementEnabled = canPlace;
+        AddDeviceButton.IsEnabled = canPlace;
         if (!canPlace)
         {
             ExitPlacementMode();

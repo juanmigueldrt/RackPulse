@@ -24,7 +24,7 @@ public enum ScaleCalibrationOutcome
 }
 
 /// <summary>
-/// Acciones del plano de fondo y la escala (P1 · ORC-208) compartidas por <c>FloorPlanPage</c> y
+/// Acciones del plano de fondo y la escala (P1 · ORC-208) compartidas por el visor (retirado en ORC-252) y
 /// <c>FloorPlanEditorPage</c>: subir (imagen / PDF), quitar y calibrar. Publican el resultado en la InfoBar de la
 /// página; la recarga del plano la hace la página con lo devuelto.
 /// </summary>

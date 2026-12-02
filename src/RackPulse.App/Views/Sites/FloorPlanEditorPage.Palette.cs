@@ -109,9 +109,12 @@ public sealed partial class FloorPlanEditorPage
 
         _placing = true;
         _keepViewOnReload = true;
+        ViewModel.BeginSaving(); // ORC-252: insignia «Guardando…»
+        var saved = false;
         try
         {
             var result = await ViewModel.PlacePaletteItemAsync(item, position, _loadCts?.Token ?? CancellationToken.None);
+            saved = result.Succeeded;
             if (result.Succeeded)
             {
                 ViewModel.ClearHistory(); // ORC-238: las altas desde la paleta no se rastrean.
@@ -128,6 +131,7 @@ public sealed partial class FloorPlanEditorPage
         }
         finally
         {
+            ViewModel.EndSaving(saved);
             _keepViewOnReload = false;
             _placing = false;
             if (_placement.IsActive)

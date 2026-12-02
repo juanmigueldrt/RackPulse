@@ -135,6 +135,21 @@ public sealed partial class FloorPlanEditorViewModel
     {
         ArgumentNullException.ThrowIfNull(operation);
         ArgumentNullException.ThrowIfNull(descriptionArg);
+        BeginSaving(); // ORC-252: insignia «Saving… / Saved»
+        var ok = false;
+        try
+        {
+            ok = await ExecuteTrackedCoreAsync(descriptionKey, descriptionArg, operation).ConfigureAwait(true);
+            return ok;
+        }
+        finally
+        {
+            EndSaving(ok);
+        }
+    }
+
+    private async Task<bool> ExecuteTrackedCoreAsync(string descriptionKey, Func<string> descriptionArg, Func<Task<bool>> operation)
+    {
         if (_siteCommands is not { } commands || _plan is not { } plan || _historyBusy)
         {
             return await operation().ConfigureAwait(true);

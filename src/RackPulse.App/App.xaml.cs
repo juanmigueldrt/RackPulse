@@ -146,7 +146,6 @@ public partial class App : Application
 
         // Módulos de la Fase 1 UI (bloque C2, ADR-002 §11.4).
         services.AddTransient<SitesMapViewModel>();          // ORC-186
-        services.AddTransient<FloorPlanViewModel>();         // ORC-186
         services.AddTransient<RackOnPlanViewModel>();        // ORC-187
         services.AddTransient<FloorPlanEditorViewModel>();   // ORC-187
         services.AddTransient<RackEditorViewModel>();        // ORC-187

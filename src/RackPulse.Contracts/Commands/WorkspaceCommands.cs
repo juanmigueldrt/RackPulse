@@ -34,6 +34,14 @@ public sealed record SiteDraft(string Name, string Address, string City, string 
 public sealed record FloorDraft(SiteId SiteId, string Name, int Level, double PlanWidthPx, double PlanHeightPx, double PxPerMeter,
     string? ResponsiblePerson = null);
 
+/// <summary>Ajustes editables de una planta (ORC-252).</summary>
+/// <param name="Code">ID corto único por local; nulo o vacío = sin código.</param>
+/// <param name="Name">Nombre.</param>
+/// <param name="Level">Nivel (único por local).</param>
+/// <param name="Notes">Notas (≤ 4000); nulo o vacío = sin notas.</param>
+/// <param name="ResponsiblePerson">Persona responsable: nulo = conservar; vacío = quitarla.</param>
+public sealed record FloorSettingsDraft(string? Code, string Name, int Level, string? Notes, string? ResponsiblePerson = null);
+
 /// <summary>Datos de una habitación (alta y edición).</summary>
 /// <param name="FloorId">Planta.</param>
 /// <param name="Name">Nombre único en la planta.</param>

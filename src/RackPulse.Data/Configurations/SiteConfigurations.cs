@@ -43,6 +43,8 @@ internal sealed class FloorConfiguration : IEntityTypeConfiguration<FloorEntity>
         b.Property(x => x.FloorPlanSourceFileName).HasMaxLength(260);
         b.Property(x => x.FloorPlanMediaType).HasMaxLength(128);
         b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
+        b.Property(x => x.Code).HasMaxLength(32);
+        b.Property(x => x.Notes).HasMaxLength(4000);
         b.HasIndex(x => new { x.SiteId, x.Level }).IsUnique();
         b.HasOne(x => x.Site).WithMany(s => s.Floors).HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
     }

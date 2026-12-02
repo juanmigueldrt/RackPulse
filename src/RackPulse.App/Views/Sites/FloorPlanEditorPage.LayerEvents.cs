@@ -95,6 +95,11 @@ public sealed partial class FloorPlanEditorPage
         _cables.SelectedRunId = item?.Id;
         _backdrop.HighlightedOutletId = item?.Run.ToOutlet;
         _syncingCable = false;
+        if (item is { Run.Vertices.Count: > 0 } selected)
+        {
+            var first = selected.Run.Vertices[0];
+            CenterOnWorld(first.X, first.Y); // ORC-252: la fila del cajón centra la vista
+        }
     }
 
     private void DeleteCableButton_Click(object sender, RoutedEventArgs e)

@@ -72,6 +72,39 @@ public sealed class PortBrushPalette
     /// </summary>
     public Brush Socket { get; private set; } = null!;
 
+    /// <summary>Chincheta de dispositivo / endpoint: relleno (<c>RpPlanPinDeviceBrush</c>).</summary>
+    public Brush PinDevice { get; private set; } = null!;
+
+    /// <summary>Glifo de la chincheta de dispositivo (<c>RpPlanPinDeviceGlyphBrush</c>).</summary>
+    public Brush PinDeviceGlyph { get; private set; } = null!;
+
+    /// <summary>Chincheta de rack: relleno (<c>RpPlanPinRackBrush</c>).</summary>
+    public Brush PinRack { get; private set; } = null!;
+
+    /// <summary>Glifo de la chincheta de rack (<c>RpPlanPinRackGlyphBrush</c>).</summary>
+    public Brush PinRackGlyph { get; private set; } = null!;
+
+    /// <summary>Roseta / outlet: relleno (<c>RpPlanPinOutletBrush</c>).</summary>
+    public Brush PinOutlet { get; private set; } = null!;
+
+    /// <summary>Roseta / outlet: borde (<c>RpPlanPinOutletBorderBrush</c>).</summary>
+    public Brush PinOutletBorder { get; private set; } = null!;
+
+    /// <summary>Roseta / outlet: glifo (<c>RpPlanPinOutletGlyphBrush</c>).</summary>
+    public Brush PinOutletGlyph { get; private set; } = null!;
+
+    /// <summary>Línea fina de conexión hacia racks (<c>RpPlanConnectionBrush</c>).</summary>
+    public Brush Connection { get; private set; } = null!;
+
+    /// <summary>Relleno cálido translúcido de una sala (<c>RpPlanRoomFillBrush</c>).</summary>
+    public Brush RoomFill { get; private set; } = null!;
+
+    /// <summary>Borde de una sala (<c>RpPlanRoomBorderBrush</c>).</summary>
+    public Brush RoomBorder { get; private set; } = null!;
+
+    /// <summary>Relleno de zonas ajenas / atenuadas (<c>RpPlanRoomForeignFillBrush</c>).</summary>
+    public Brush RoomForeignFill { get; private set; } = null!;
+
     /// <summary>Pincel transparente (mantiene el hit-test del puerto sin resaltar).</summary>
     public Brush Transparent { get; private set; } = null!;
 
@@ -166,6 +199,17 @@ public sealed class PortBrushPalette
             Elevated = ResolveBrush("RpElevated", themeKeys, scope) ?? surface,
             Canvas = ResolveBrush("RpCanvas", themeKeys, scope) ?? surface,
             TextSecondary = ResolveBrush("RpTextSecondary", themeKeys, scope) ?? textPrimary,
+            PinDevice = ResolveBrush("RpPlanPinDevice", themeKeys, scope) ?? textPrimary,
+            PinDeviceGlyph = ResolveBrush("RpPlanPinDeviceGlyph", themeKeys, scope) ?? surface,
+            PinRack = ResolveBrush("RpPlanPinRack", themeKeys, scope) ?? ResolveBrush("RpLinkUp", themeKeys, scope) ?? portFree,
+            PinRackGlyph = ResolveBrush("RpPlanPinRackGlyph", themeKeys, scope) ?? surface,
+            PinOutlet = ResolveBrush("RpPlanPinOutlet", themeKeys, scope) ?? surface,
+            PinOutletBorder = ResolveBrush("RpPlanPinOutletBorder", themeKeys, scope) ?? portFree,
+            PinOutletGlyph = ResolveBrush("RpPlanPinOutletGlyph", themeKeys, scope) ?? portFree,
+            Connection = ResolveBrush("RpPlanConnection", themeKeys, scope) ?? ResolveBrush("RpPoe", themeKeys, scope) ?? portFree,
+            RoomFill = ResolveBrush("RpPlanRoomFill", themeKeys, scope) ?? surface,
+            RoomBorder = ResolveBrush("RpPlanRoomBorder", themeKeys, scope) ?? border,
+            RoomForeignFill = ResolveBrush("RpPlanRoomForeignFill", themeKeys, scope) ?? surface,
             Socket = ResolveBrush("RpSurface", darkKeys, scope) ?? surface,
             MonoFont = ResolveUntyped("RpMonoFontFamily", scope) as FontFamily ?? new FontFamily("Consolas"),
             UiFont = ResolveUntyped("RpFontFamily", scope) as FontFamily ?? new FontFamily("Segoe UI"),

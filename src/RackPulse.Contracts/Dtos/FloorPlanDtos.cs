@@ -71,6 +71,10 @@ public sealed record CableRunDto(
 /// <param name="CableRuns">Tendidos de cable.</param>
 /// <param name="PlanImage">Plano de fondo subido, o nulo (P1 · ORC-208).</param>
 /// <param name="DefaultRoomId">Sala <c>DEFAULT</c> de la planta (no va en <paramref name="Rooms"/>), o nulo (P1 · ORC-212).</param>
+/// <param name="Code">ID corto de la planta, o nulo (ORC-252).</param>
+/// <param name="Notes">Notas de la planta, o nulo (ORC-252).</param>
+/// <param name="PlanOpacity">Opacidad del plano (0..1), o nulo = por defecto (ORC-252).</param>
+/// <param name="PlanContrast">Contraste del plano (0..2), o nulo = 1 (ORC-252).</param>
 public sealed record FloorPlanDto(
     FloorId FloorId,
     string SiteName,
@@ -83,4 +87,8 @@ public sealed record FloorPlanDto(
     IReadOnlyList<OutletPlacementDto> Outlets,
     IReadOnlyList<CableRunDto> CableRuns,
     FloorPlanImageDto? PlanImage = null,
-    RoomId? DefaultRoomId = null);
+    RoomId? DefaultRoomId = null,
+    string? Code = null,
+    string? Notes = null,
+    double? PlanOpacity = null,
+    double? PlanContrast = null);

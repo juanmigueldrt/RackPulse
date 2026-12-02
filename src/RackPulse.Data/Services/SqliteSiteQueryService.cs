@@ -226,13 +226,14 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
                 .ToArray(),
             runs.Select(r => ToDto(r) with { Cable = r.ToOutletId is { } o ? cableByOutlet.GetValueOrDefault(o) : null }).ToArray(),
             PlanImageOf(f),
-            rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null);
+            rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null,
+            f.Code, f.Notes, f.PlanOpacity, f.PlanContrast);
     }
 
     /// <summary>Planta → DTO.</summary>
     internal static FloorDto ToDto(FloorEntity f)
         => new(new FloorId(f.Id), new SiteId(f.SiteId), f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter, PlanImageOf(f),
-            ResponsiblePersonResolver.Normalize(f.ResponsiblePerson));
+            ResponsiblePersonResolver.Normalize(f.ResponsiblePerson), f.Code, f.Notes, f.PlanOpacity, f.PlanContrast);
 
     /// <summary>Plano de fondo de una planta, o nulo.</summary>
     internal static FloorPlanImageDto? PlanImageOf(FloorEntity f)

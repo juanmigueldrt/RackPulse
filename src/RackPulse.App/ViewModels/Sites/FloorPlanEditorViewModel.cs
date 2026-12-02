@@ -93,14 +93,38 @@ public sealed class RoomListItem
 }
 
 /// <summary>Opción del selector de planta.</summary>
-public sealed class FloorOption
+public sealed class FloorOption : ObservableObject
 {
+    private bool _isActive;
+
     public FloorOption(FloorDto floor, string siteName)
     {
         Floor = floor;
         SiteName = siteName;
         ShortName = string.Create(CultureInfo.InvariantCulture, $"P{floor.Level}");
+        TabText = string.IsNullOrWhiteSpace(floor.Code) ? floor.Level.ToString(CultureInfo.InvariantCulture) : floor.Code!;
     }
+
+    /// <summary>ORC-252: texto de la pestaña de planta (ID si existe; si no, el nivel).</summary>
+    public string TabText { get; }
+
+    /// <summary>ORC-252: es la planta activa (pastilla con el acento).</summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                OnPropertyChanged(nameof(ActiveVisibility));
+                OnPropertyChanged(nameof(InactiveVisibility));
+            }
+        }
+    }
+
+    public Microsoft.UI.Xaml.Visibility ActiveVisibility => _isActive ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    public Microsoft.UI.Xaml.Visibility InactiveVisibility => _isActive ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
 
     public FloorDto Floor { get; }
 
@@ -274,7 +298,22 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
     public FloorOption? SelectedFloor
     {
         get => _selectedFloor;
-        private set => SetProperty(ref _selectedFloor, value);
+        private set
+        {
+            var previous = _selectedFloor;
+            if (SetProperty(ref _selectedFloor, value))
+            {
+                if (previous is not null)
+                {
+                    previous.IsActive = false;
+                }
+
+                if (value is not null)
+                {
+                    value.IsActive = true;
+                }
+            }
+        }
     }
 
     /// <summary>Herramienta activa.</summary>
@@ -367,6 +406,94 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(_errorText);
 
+    private int _savingCount;
+    private bool _lastSaveFailed;
+
+    /// <summary>ORC-252: hay un guardado en curso («Saving…»).</summary>
+    public bool IsSaving => _savingCount > 0;
+
+    /// <summary>ORC-252: el último guardado falló.</summary>
+    public bool LastSaveFailed
+    {
+        get => _lastSaveFailed;
+        private set => SetProperty(ref _lastSaveFailed, value);
+    }
+
+    /// <summary>ORC-252: marca el inicio de un guardado (insignia «Saving…»).</summary>
+    public void BeginSaving()
+    {
+        _savingCount++;
+        OnPropertyChanged(nameof(IsSaving));
+    }
+
+    /// <summary>ORC-252: marca el fin de un guardado (insignia «Saved»).</summary>
+    /// <param name="succeeded">Si el guardado fue bien.</param>
+    public void EndSaving(bool succeeded = true)
+    {
+        _savingCount = Math.Max(0, _savingCount - 1);
+        LastSaveFailed = !succeeded;
+        OnPropertyChanged(nameof(IsSaving));
+    }
+
+    /// <summary>ORC-252: guarda ID, nombre, nivel, notas y responsable de la planta activa.</summary>
+    public async Task<CommandResult<FloorDto>?> SaveFloorSettingsAsync(FloorSettingsDraft draft, CancellationToken ct = default)
+    {
+        if (_siteCommands is not { } commands || _plan is not { } plan)
+        {
+            return null;
+        }
+
+        BeginSaving();
+        var ok = false;
+        try
+        {
+            var result = await commands.UpdateFloorSettingsAsync(plan.FloorId, draft, ct).ConfigureAwait(true);
+            ok = result.Succeeded;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.SaveFloorSettingsAsync: {ex}");
+            return null;
+        }
+        finally
+        {
+            EndSaving(ok);
+        }
+    }
+
+    /// <summary>ORC-252: guarda opacidad (0..1) y contraste (0..2) del plano activo (sin historial).</summary>
+    public async Task<bool> SaveAppearanceAsync(double? opacity, double? contrast, CancellationToken ct = default)
+    {
+        if (_siteCommands is not { } commands || _plan is not { } plan)
+        {
+            return false;
+        }
+
+        BeginSaving();
+        var ok = false;
+        try
+        {
+            var result = await commands.SetFloorPlanAppearanceAsync(plan.FloorId, opacity, contrast, ct).ConfigureAwait(true);
+            ok = result.Succeeded;
+            if (!ok)
+            {
+                ErrorText = result.ErrorMessage ?? "No se pudo guardar la apariencia del plano.";
+            }
+
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"FloorPlanEditorViewModel.SaveAppearanceAsync: {ex}");
+            return false;
+        }
+        finally
+        {
+            EndSaving(ok);
+        }
+    }
+
     public bool IsLoading
     {
         get => _isLoading;
@@ -398,6 +525,13 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         ErrorText = null;
         try
         {
+            // ORC-252: un SiteId abre la primera planta (por nivel) de ese local.
+            if (parameter is SiteId siteId)
+            {
+                var siteFloors = await _sites.GetFloorsAsync(siteId, ct).ConfigureAwait(true);
+                parameter = siteFloors.OrderBy(f => f.Level).Select(f => (object)f.Id).FirstOrDefault();
+            }
+
             var located = await PlanLocator.ResolveAsync(_sites, parameter, ct).ConfigureAwait(true);
             if (version != _loadVersion)
             {

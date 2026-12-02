@@ -137,6 +137,14 @@ public sealed record FloorExportDto
     public double? FloorPlanWidthPx { get; init; }
     /// <summary>Alto de la imagen del plano, o nulo (P1).</summary>
     public double? FloorPlanHeightPx { get; init; }
+    /// <summary>Código/ID de la planta, o nulo (ORC-252).</summary>
+    public string? Code { get; init; }
+    /// <summary>Notas de la planta, o nulo (ORC-252).</summary>
+    public string? Notes { get; init; }
+    /// <summary>Opacidad del plano (0..1), o nulo (ORC-252).</summary>
+    public double? PlanOpacity { get; init; }
+    /// <summary>Contraste del plano (0..2), o nulo (ORC-252).</summary>
+    public double? PlanContrast { get; init; }
 }
 
 /// <summary>Habitación.</summary>

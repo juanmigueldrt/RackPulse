@@ -55,6 +55,10 @@ public sealed record SiteDto(
 /// <param name="PxPerMeter">Escala del plano en píxeles por metro.</param>
 /// <param name="PlanImage">Plano de fondo subido (imagen renderizada), o nulo si la planta no tiene (P1 · ORC-208).</param>
 /// <param name="ResponsiblePerson">Persona responsable de la planta (P3 · ORC-228; raíz de la herencia), o nulo.</param>
+/// <param name="Code">ID corto de la planta, o nulo (ORC-252).</param>
+/// <param name="Notes">Notas de la planta, o nulo (ORC-252).</param>
+/// <param name="PlanOpacity">Opacidad del plano (0..1), o nulo = por defecto (ORC-252).</param>
+/// <param name="PlanContrast">Contraste del plano (0..2), o nulo = 1 (ORC-252).</param>
 public sealed record FloorDto(
     FloorId Id,
     SiteId SiteId,
@@ -64,7 +68,11 @@ public sealed record FloorDto(
     double PlanHeightPx,
     double PxPerMeter,
     FloorPlanImageDto? PlanImage = null,
-    string? ResponsiblePerson = null);
+    string? ResponsiblePerson = null,
+    string? Code = null,
+    string? Notes = null,
+    double? PlanOpacity = null,
+    double? PlanContrast = null);
 
 /// <summary>Plano de fondo de una planta (imagen local ya renderizada; un PDF subido se guarda rasterizado).</summary>
 /// <param name="ImagePath">Ruta local de la imagen renderizada (normalmente bajo la carpeta de datos de la app).</param>

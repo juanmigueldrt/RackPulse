@@ -8,7 +8,16 @@
     xmlns:vm="using:RackPulse.App.ViewModels.Sites"
     Background="{ThemeResource RpCanvasBrush}">
 
+    <!--
+        ORC-252 · Vista y editor de planos unificados (referencia PatchDocs, Fluent 2 Claro/Oscuro).
+        Cabecera de 2 filas · panel izquierdo «DEVICE LIBRARY» · lienzo con barra flotante, insignia «Saved» y cajón
+        «DEVICES & CONNECTIONS» · panel derecho «FLOOR SETTINGS». Los x:Name del lienzo y de las herramientas (AutoVerify,
+        PermissionGate y código) se conservan; solo se reubican.
+    -->
     <Page.Resources>
+        <!-- Cabecera compacta de los acordeones del panel derecho. -->
+        <x:Double x:Key="ExpanderMinHeight">40</x:Double>
+
         <Style x:Key="ToolButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
             <Setter Property="Height" Value="32" />
             <Setter Property="Padding" Value="10,0" />
@@ -24,326 +33,332 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
+        <!-- Barra flotante del lienzo: botones de icono de 36 px. -->
+        <Style x:Key="FloatToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
+            <Setter Property="BorderThickness" Value="{StaticResource DsZeroThickness}" />
+            <Setter Property="CornerRadius" Value="{StaticResource DsControlCornerRadius}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+
+        <Style x:Key="FloatButtonStyle" TargetType="Button" BasedOn="{StaticResource DsIconButtonStyle}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Foreground" Value="{ThemeResource DsFillTextPrimaryBrush}" />
+        </Style>
+
+        <!-- Carriles verticales (24 px) que pliegan los paneles laterales. -->
+        <Style x:Key="RailButtonStyle" TargetType="Button" BasedOn="{StaticResource DsSubtleButtonStyle}">
+            <Setter Property="Width" Value="{StaticResource DsSideRailWidth}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="BorderThickness" Value="{StaticResource DsZeroThickness}" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+
+
+        <!-- Pestañas de planta: ListViewItem sin relleno (la pastilla la dibuja la plantilla). -->
+        <Style x:Key="FloorTabItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="{StaticResource DsZeroThickness}" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+
     </Page.Resources>
 
     <Grid
         x:Name="RootGrid"
-        Margin="{StaticResource DsPagePadding}"
-        ColumnSpacing="{StaticResource RpSpacingM}"
         PreviewKeyDown="RootGrid_PreviewKeyDown"
         PreviewKeyUp="RootGrid_PreviewKeyUp">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="340" />
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-        <!-- ===================== Columna izquierda ===================== -->
-        <Grid RowSpacing="{StaticResource DsSpacingCompact}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <!-- ===================== Cabecera · fila 1: sitio + migas · iconos ===================== -->
+        <Grid
+            Padding="{StaticResource DsPaddingBar}"
+            ColumnSpacing="{StaticResource DsSpacingS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Cabecera: migas · título · planta -->
-            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Viewbox Width="20" Height="20" VerticalAlignment="Center">
+                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Foreground="{ThemeResource DsFillTextPrimaryBrush}" Glyph="&#xE80F;" />
+            </Viewbox>
 
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
+                <TextBlock
+                    x:Name="SiteTitleText"
+                    Style="{StaticResource DsSubtitleTextStyle}"
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind ViewModel.SiteName, Mode=OneWay}" />
+                <BreadcrumbBar x:Name="PlanBreadcrumb" ItemClicked="PlanBreadcrumb_ItemClicked" />
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="{StaticResource DsSpacingXXS}">
                 <Button
-                    Style="{StaticResource RpSubtleButtonStyle}"
-                    BorderThickness="{StaticResource DsZeroThickness}"
-                    Width="36"
-                    Height="36"
-                    Padding="{StaticResource DsZeroThickness}"
-                    VerticalAlignment="Center"
-                    Click="BackButton_Click"
-                    ToolTipService.ToolTip="Volver"
-                    AutomationProperties.Name="Volver">
-                    <SymbolIcon Symbol="Back" />
+                    x:Name="InfoButton"
+                    x:Uid="FloorPlanEditor_InfoButton"
+                    Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE946;" />
+                    </Viewbox>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel MaxWidth="320" Spacing="{StaticResource DsSpacingXXS}">
+                                <TextBlock Style="{StaticResource DsBodyStrongTextStyle}" Text="{x:Bind ViewModel.TitleText, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource DsCaptionTextStyle}" Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
+                                <TextBlock Style="{StaticResource DsCaptionTextStyle}" Text="{x:Bind ViewModel.Rules}" TextWrapping="WrapWholeWords" Foreground="{ThemeResource DsFillTextSecondaryBrush}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
                 </Button>
+                <!--  Editar propiedades: abre «FLOOR SETTINGS» y enfoca el ID (gateado con EditRacks).  -->
+                <Button
+                    x:Name="EditFloorButton"
+                    x:Uid="FloorPlanEditor_EditFloorButton"
+                    Click="EditFloorButton_Click"
+                    Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70F;" />
+                    </Viewbox>
+                </Button>
+                <Button
+                    x:Name="LayersButton"
+                    x:Uid="FloorPlanEditor_LayersButton"
+                    Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE81E;" />
+                    </Viewbox>
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <ToggleMenuFlyoutItem x:Name="LayerPlanItem" x:Uid="FloorPlanEditor_LayerPlan" Click="LayerItem_Click" IsChecked="True" />
+                            <ToggleMenuFlyoutItem x:Name="LayerGridItem" x:Uid="FloorPlanEditor_LayerGrid" Click="LayerItem_Click" IsChecked="True" />
+                            <ToggleMenuFlyoutItem x:Name="LayerConnectionsItem" x:Uid="FloorPlanEditor_LayerConnections" Click="LayerItem_Click" IsChecked="True" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button
+                    x:Name="ShortcutsButton"
+                    x:Uid="FloorPlanEditor_ShortcutsButton"
+                    Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE765;" />
+                    </Viewbox>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel MaxWidth="360" Spacing="{StaticResource DsSpacingXXS}">
+                                <TextBlock x:Uid="FloorPlanEditor_ShortcutsTitle" Style="{StaticResource DsBodyStrongTextStyle}" Text="Atajos de teclado" />
+                                <TextBlock x:Uid="FloorPlanEditor_ShortcutsBody" Style="{StaticResource DsCaptionTextStyle}" TextWrapping="WrapWholeWords" Text="A selecciona · Espacio mano · R gira · Supr quita · Ctrl+Z / Ctrl+Shift+Z deshacer y rehacer · Ctrl+D / C / V duplicar, copiar y pegar salas · Alt dibuja sin ajuste." />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Button
+                    x:Name="HelpButton"
+                    x:Uid="FloorPlanEditor_HelpButton"
+                    Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE82D;" />
+                    </Viewbox>
+                    <Button.Flyout>
+                        <Flyout>
+                            <StackPanel MaxWidth="360" Spacing="{StaticResource DsSpacingXXS}">
+                                <TextBlock x:Uid="FloorPlanEditor_HelpTitle" Style="{StaticResource DsBodyStrongTextStyle}" Text="Cómo trabajar en el plano" />
+                                <TextBlock x:Uid="FloorPlanEditor_HelpBody" Style="{StaticResource DsCaptionTextStyle}" TextWrapping="WrapWholeWords" Text="Arrastra un dispositivo de la biblioteca a una sala. Con el cable UTP: clic en el origen, mueve el ratón y clic para fijar el codo o conectar el destino. Espacio invierte H→V/V→H, Retroceso quita el último vértice y Esc cancela." />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource DsSpacingXXXS}">
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpAccentBrush}">
-                        <Run Text="Locales" />
-                        <Run Text="  ›  " Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                        <Run Text="{x:Bind ViewModel.SiteName, Mode=OneWay}" />
-                        <Run Text="  ›  " Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                        <Run Text="{x:Bind ViewModel.FloorText, Mode=OneWay}" />
-                        <Run Text="  ›  Trazado UTP" Foreground="{ThemeResource RpTextPrimaryBrush}" />
-                    </TextBlock>
-                    <TextBlock
-                        Style="{StaticResource RpSubtitleTextStyle}"
-                        TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind ViewModel.TitleText, Mode=OneWay}" />
-                </StackPanel>
+        <!-- ===================== Cabecera · fila 2: plantas · + Floor · + Device · panel ===================== -->
+        <Grid
+            Grid.Row="1"
+            Padding="{StaticResource DsPaddingBar}"
+            ColumnSpacing="{StaticResource DsSpacingS}"
+            BorderBrush="{ThemeResource DsStrokeDividerDefaultBrush}"
+            BorderThickness="{StaticResource DsBorderThicknessVertical}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
-                    <TextBlock
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        VerticalAlignment="Center"
-                        Text="Planta" />
-                    <ComboBox
-                        x:Name="FloorCombo"
-                        MinWidth="180"
-                        ItemsSource="{x:Bind ViewModel.Floors}"
-                        DisplayMemberPath="Name"
-                        SelectionChanged="FloorCombo_SelectionChanged"
-                        AutomationProperties.Name="Selector de planta" />
-                    <!--  P1 · ORC-207: altas rápidas (gateadas con EditRacks sobre el local / la planta).  -->
-                    <Button
-                        x:Name="NewFloorButton"
-                        Style="{StaticResource BarButtonStyle}"
-                        Click="NewFloorButton_Click"
-                        ToolTipService.ToolTip="Crear una planta en este local"
-                        AutomationProperties.Name="Nueva planta">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
-                            <TextBlock Text="Planta" />
-                        </StackPanel>
-                    </Button>
-                    <!--  P3 · ORC-228: edición de la planta activa (nombre, nivel y persona responsable).  -->
-                    <Button
-                        x:Name="EditFloorButton"
-                        Style="{StaticResource BarButtonStyle}"
-                        Click="EditFloorButton_Click"
-                        ToolTipService.ToolTip="Editar la planta activa (nombre, nivel y responsable)"
-                        AutomationProperties.Name="Editar planta">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE70F;" />
-                            <TextBlock Text="Editar planta" />
-                        </StackPanel>
-                    </Button>
-                    <Button
-                        x:Name="NewRoomButton"
-                        Style="{StaticResource BarButtonStyle}"
-                        Click="NewRoomButton_Click"
-                        ToolTipService.ToolTip="Crear una sala en esta planta"
-                        AutomationProperties.Name="Nueva sala">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE710;" />
-                            <TextBlock Text="Sala" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
+            <ListView
+                x:Name="FloorTabs"
+                VerticalAlignment="Center"
+                AutomationProperties.Name="Plantas del local"
+                IsItemClickEnabled="True"
+                ItemClick="FloorTabs_ItemClick"
+                ItemContainerStyle="{StaticResource FloorTabItemStyle}"
+                ItemsSource="{x:Bind ViewModel.Floors}"
+                ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                ScrollViewer.HorizontalScrollMode="Auto"
+                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollMode="Disabled"
+                SelectionMode="None">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:FloorOption">
+                        <Grid MinWidth="36" Height="28" AutomationProperties.Name="{x:Bind Name}">
+                            <Border
+                                Background="{ThemeResource DsFillAccentDefaultBrush}"
+                                CornerRadius="{StaticResource DsPillCornerRadius}"
+                                Visibility="{x:Bind ActiveVisibility, Mode=OneWay}" />
+                            <TextBlock
+                                Margin="12,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource DsFillTextOnAccentPrimaryBrush}"
+                                Style="{StaticResource DsBodyStrongTextStyle}"
+                                Text="{x:Bind TabText}"
+                                Visibility="{x:Bind ActiveVisibility, Mode=OneWay}" />
+                            <TextBlock
+                                Margin="12,0"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                Style="{StaticResource DsBodyTextStyle}"
+                                Text="{x:Bind TabText}"
+                                Visibility="{x:Bind InactiveVisibility, Mode=OneWay}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
 
-            <!-- Barra de herramientas -->
-            <Border Grid.Row="1" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsPaddingRowCompact}">
-                <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <!--  ORC-230B: las herramientas ocupan el ancho restante (desplazables en horizontal si no caben) y el
-                          grupo de zoom queda siempre visible a la derecha (1280×800 incluido).  -->
-                    <ScrollViewer
-                        HorizontalScrollBarVisibility="Hidden"
-                        HorizontalScrollMode="Auto"
-                        VerticalScrollBarVisibility="Disabled"
-                        VerticalScrollMode="Disabled">
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="{StaticResource DsSpacingXS}">
+                <!--  P1 · ORC-207: alta rápida de planta (gateada con EditRacks sobre el local).  -->
+                <Button
+                    x:Name="NewFloorButton"
+                    x:Uid="FloorPlanEditor_AddFloor"
+                    Click="NewFloorButton_Click"
+                    Style="{StaticResource DsButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                        <ToggleButton
-                            x:Name="SelectToolButton"
-                            x:Uid="FloorPlanEditor_SelectToolButton"
-                            Style="{StaticResource ToolButtonStyle}"
-                            Click="SelectToolButton_Click"
-                            ToolTipService.ToolTip="Seleccionar y mover racks (clic en el rack seleccionado para levantarlo, clic para soltarlo; R gira 90°)"
-                            AutomationProperties.Name="Seleccionar o mover rack">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="TouchPointer" />
-                                <TextBlock Text="Mover rack" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <!--  ORC-230B: herramienta mano (pan del lienzo infinito).  -->
-                        <ToggleButton
-                            x:Name="HandToolButton"
-                            x:Uid="FloorPlanEditor_HandToolButton"
-                            Style="{StaticResource ToolButtonStyle}"
-                            Click="HandToolButton_Click"
-                            ToolTipService.ToolTip="Desplazar lienzo (Mano / botón central / Espacio)"
-                            AutomationProperties.Name="Mano: desplazar lienzo">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE7C2;" />
-                                <TextBlock Text="Mano" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton
-                            x:Name="CableToolButton"
-                            x:Uid="FloorPlanEditor_CableToolButton"
-                            Style="{StaticResource ToolButtonStyle}"
-                            IsChecked="True"
-                            Click="CableToolButton_Click"
-                            ToolTipService.ToolTip="Clic en origen, mueve el ratón sin pulsar, clic para fijar codo o conectar destino"
-                            AutomationProperties.Name="Trazar cable UTP">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Share" />
-                                <TextBlock Text="Cable UTP (L 90°)" />
-                            </StackPanel>
-                        </ToggleButton>
-
-                        <Border Width="1" Margin="4,4" Background="{ThemeResource RpBorderBrush}" />
-
-                        <!--  ORC-238: Deshacer / Rehacer del plano (historial transaccional; tooltips dinámicos).  -->
-                        <Button
-                            x:Name="UndoButton"
-                            x:Uid="FloorPlanEditor_UndoButton"
-                            Style="{StaticResource BarButtonStyle}"
-                            Width="36"
-                            Padding="{StaticResource DsZeroThickness}"
-                            IsEnabled="False"
-                            Click="UndoButton_Click"
-                            ToolTipService.ToolTip="Deshacer (Ctrl+Z)"
-                            AutomationProperties.Name="Deshacer">
-                            <SymbolIcon Symbol="Undo" />
-                        </Button>
-                        <Button
-                            x:Name="RedoButton"
-                            x:Uid="FloorPlanEditor_RedoButton"
-                            Style="{StaticResource BarButtonStyle}"
-                            Width="36"
-                            Padding="{StaticResource DsZeroThickness}"
-                            IsEnabled="False"
-                            Click="RedoButton_Click"
-                            ToolTipService.ToolTip="Rehacer (Ctrl+Shift+Z / Ctrl+Y)"
-                            AutomationProperties.Name="Rehacer">
-                            <SymbolIcon Symbol="Redo" />
-                        </Button>
-
-                        <Border Width="1" Margin="4,4" Background="{ThemeResource RpBorderBrush}" />
-
-                        <Button
-                            Style="{StaticResource BarButtonStyle}"
-                            Width="36"
-                            Padding="{StaticResource DsZeroThickness}"
-                            Click="FlipButton_Click"
-                            ToolTipService.ToolTip="Invertir el tramo vivo H→V / V→H (Espacio)"
-                            AutomationProperties.Name="Invertir orientación">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Switch" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            Style="{StaticResource BarButtonStyle}"
-                            Width="36"
-                            Padding="{StaticResource DsZeroThickness}"
-                            Click="UndoVertexButton_Click"
-                            ToolTipService.ToolTip="Quitar el último vértice (Retroceso)"
-                            AutomationProperties.Name="Quitar último vértice">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <!--  ORC-238: glifo «Retroceso» para no confundirlo con el Deshacer global.  -->
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE750;" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            Style="{StaticResource BarButtonStyle}"
-                            Width="36"
-                            Padding="{StaticResource DsZeroThickness}"
-                            Click="CancelRouteButton_Click"
-                            ToolTipService.ToolTip="Cancelar la ruta viva (Esc)"
-                            AutomationProperties.Name="Cancelar trazado">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Cancel" />
-                            </StackPanel>
-                        </Button>
+                        <Viewbox Width="12" Height="12">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE710;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="FloorPlanEditor_AddFloorText" Text="Planta" />
                     </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- Zoom: −  ·  100 %  ·  Ajustar  ·  + -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
-                        <!--  ORC-237: paso de ajuste a la rejilla activo (sutil) y pista de Alt.  -->
-                        <TextBlock
-                            x:Name="SnapStepText"
-                            x:Uid="FloorPlanEditor_SnapStepText"
-                            Margin="{StaticResource DsMarginRightS}"
-                            VerticalAlignment="Center"
-                            Style="{StaticResource RpCaptionTextStyle}"
-                            Foreground="{ThemeResource RpTextSecondaryBrush}"
-                            ToolTipService.ToolTip="Las salas se ajustan a la rejilla visible. Mantén Alt para trazo libre." />
-                        <Button
-                            Style="{StaticResource DsZoomButtonStyle}"
-                            Content="−"
-                            Click="ZoomOutButton_Click"
-                            ToolTipService.ToolTip="Alejar"
-                            AutomationProperties.Name="Alejar" />
-                        <Button
-                            x:Name="ZoomResetButton"
-                            Style="{StaticResource DsZoomButtonStyle}"
-                            MinWidth="64"
-                            Content="100 %"
-                            Click="ZoomResetButton_Click"
-                            ToolTipService.ToolTip="Zoom al 100 %"
-                            AutomationProperties.Name="Zoom al 100 por ciento" />
-                        <Button
-                            Style="{StaticResource DsZoomButtonStyle}"
-                            FontFamily="{StaticResource RpFontFamily}"
-                            Content="Ajustar"
-                            Click="ZoomFitButton_Click"
-                            ToolTipService.ToolTip="Ajustar el plano al área visible"
-                            AutomationProperties.Name="Ajustar" />
-                        <Button
-                            Style="{StaticResource DsZoomButtonStyle}"
-                            Content="+"
-                            Click="ZoomInButton_Click"
-                            ToolTipService.ToolTip="Acercar"
-                            AutomationProperties.Name="Acercar" />
+                </Button>
+                <Button
+                    x:Name="AddDeviceButton"
+                    x:Uid="FloorPlanEditor_AddDevice"
+                    Click="AddDeviceButton_Click"
+                    Style="{StaticResource DsAccentButtonStyle}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <Viewbox Width="12" Height="12">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE710;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="FloorPlanEditor_AddDeviceText" Text="Dispositivo" />
                     </StackPanel>
-                </Grid>
-            </Border>
+                </Button>
+                <ToggleButton
+                    x:Name="ToggleSettingsPaneButton"
+                    x:Uid="FloorPlanEditor_ToggleSettingsPane"
+                    Click="ToggleSettingsPaneButton_Click"
+                    IsChecked="True"
+                    Style="{StaticResource FloatToggleStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE89F;" />
+                    </Viewbox>
+                </ToggleButton>
+            </StackPanel>
+        </Grid>
 
-            <!-- Indicador de reglas activas -->
+        <!-- ===================== Contenido: paneles + lienzo ===================== -->
+        <Grid x:Name="BodyGrid" Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!--  Panel izquierdo plegable: DEVICE LIBRARY. Conserva clic-para-colocar, arrastrar y soltar, búsqueda y grupos (ORC-236).  -->
             <Border
-                Grid.Row="2"
-                Padding="{StaticResource DsPaddingButtonMedium}"
-                HorizontalAlignment="Stretch"
-                CornerRadius="16"
-                Background="{ThemeResource RpElevatedBrush}"
-                BorderBrush="{ThemeResource RpAccentBrush}"
-                BorderThickness="{StaticResource DsBorderThickness}">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                    <Ellipse Width="8" Height="8" Fill="{ThemeResource RpAccentBrush}" VerticalAlignment="Center" />
-                    <TextBlock
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        Foreground="{ThemeResource RpAccentBrush}"
-                        FontWeight="SemiBold"
-                        VerticalAlignment="Center"
-                        Text="{x:Bind ViewModel.ModeText, Mode=OneWay}" />
-                    <TextBlock
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        VerticalAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind ViewModel.Rules}" />
-                </StackPanel>
+                x:Name="LeftPane"
+                Width="{StaticResource DsLeftPaneWidth}"
+                Background="{ThemeResource DsBgLayerDefaultBrush}">
+                <fp:DevicePalettePanel x:Name="DevicePalette" />
             </Border>
 
-            <!-- Lienzo del plano -->
-            <Border Grid.Row="3" Style="{StaticResource RpCardStyle}" Padding="{StaticResource DsZeroThickness}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+            <Border
+                Grid.Column="1"
+                Width="{StaticResource DsSideRailWidth}"
+                Background="{ThemeResource DsBgLayerDefaultBrush}"
+                BorderBrush="{ThemeResource DsStrokeDividerDefaultBrush}"
+                BorderThickness="{StaticResource DsBorderThicknessRight}">
+                <Button
+                    x:Name="LibraryRailButton"
+                    x:Uid="FloorPlanEditor_LibraryRail"
+                    Click="LibraryRailButton_Click"
+                    Style="{StaticResource RailButtonStyle}">
+                    <Canvas Width="{StaticResource DsSideRailWidth}" Height="{StaticResource DsRailLabelWidth}">
+                        <TextBlock
+                            Canvas.Left="-98"
+                            Canvas.Top="98"
+                            Width="{StaticResource DsRailLabelWidth}"
+                            Height="24"
+                            RenderTransformOrigin="0.5,0.5"
+                            Style="{StaticResource DsCaptionTextStyle}"
+                            Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                            FontWeight="SemiBold"
+                            x:Uid="FloorPlanEditor_LibraryRailLabel"
+                            Text="BIBLIOTECA DE DISPOSITIVOS"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis">
+                            <TextBlock.RenderTransform>
+                                <RotateTransform Angle="-90" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Canvas>
+                </Button>
+            </Border>
 
-                    <!--  P3 · ORC-224: paleta de dispositivos (colapsable). Clic → clic en el plano, o arrastrar al plano.  -->
-                    <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessRight}">
-                        <fp:DevicePalettePanel x:Name="DevicePalette" />
-                    </Border>
+            <!-- Lienzo central -->
+            <Grid x:Name="CanvasArea" Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                    <Grid Grid.Column="1">
+                <Grid x:Name="CanvasStage" SizeChanged="CanvasStage_SizeChanged">
                     <!--  ORC-230B: lienzo infinito (zoom al cursor, pan con mano / botón central / Espacio).  -->
                     <ContentControl
                         x:Name="PlanFocusHost"
-                        IsTabStop="True"
-                        UseSystemFocusVisuals="False"
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
-                        AutomationProperties.Name="Plano de planta">
+                        AutomationProperties.Name="Plano de planta"
+                        IsTabStop="True"
+                        UseSystemFocusVisuals="False">
                         <ic:InfiniteCanvasHost x:Name="PlanCanvasHost" MinZoom="0.05" MaxZoom="8">
                             <ic:InfiniteCanvasHost.CanvasContent>
                                 <fp:FloorPlanCanvas
@@ -361,6 +376,221 @@
                         VerticalAlignment="Center"
                         IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
 
+                    <!--  Barra flotante vertical (arriba a la izquierda): salas, zoom y herramientas.  -->
+                    <Border
+                        x:Name="FloatingToolbar"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingXXS}"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsOverlayCornerRadius}"
+                        Translation="0,0,24">
+                        <Border.Shadow>
+                            <ThemeShadow />
+                        </Border.Shadow>
+                        <ScrollViewer
+                            VerticalScrollBarVisibility="Hidden"
+                            VerticalScrollMode="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                                <ToggleButton
+                                    x:Name="RoomRectToolButton"
+                                    x:Uid="FloorPlanEditor_DrawRectRoom"
+                                    Click="RoomRectToolButton_Click"
+                                    Style="{StaticResource FloatToggleStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE739;" />
+                                    </Viewbox>
+                                </ToggleButton>
+                                <ToggleButton
+                                    x:Name="RoomPolygonToolButton"
+                                    x:Uid="FloorPlanEditor_DrawPolygonRoom"
+                                    Click="RoomPolygonToolButton_Click"
+                                    Style="{StaticResource FloatToggleStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE879;" />
+                                    </Viewbox>
+                                </ToggleButton>
+
+                                <Border Height="1" Margin="6,2" Background="{ThemeResource DsStrokeDividerDefaultBrush}" />
+
+                                <Button
+                                    x:Uid="FloorPlanEditor_ZoomIn"
+                                    Click="ZoomInButton_Click"
+                                    Style="{StaticResource FloatButtonStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE8A3;" />
+                                    </Viewbox>
+                                </Button>
+                                <Button
+                                    x:Uid="FloorPlanEditor_ZoomOut"
+                                    Click="ZoomOutButton_Click"
+                                    Style="{StaticResource FloatButtonStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE71F;" />
+                                    </Viewbox>
+                                </Button>
+                                <Button
+                                    x:Uid="FloorPlanEditor_Fit"
+                                    Click="ZoomFitButton_Click"
+                                    Style="{StaticResource FloatButtonStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE740;" />
+                                    </Viewbox>
+                                </Button>
+
+                                <Border Height="1" Margin="6,2" Background="{ThemeResource DsStrokeDividerDefaultBrush}" />
+
+                                <!--  Segundo bloque compacto (se pliega con «⋯»): selección, mano, cable, edición, deshacer…  -->
+                                <ToggleButton
+                                    x:Name="MoreToolsToggle"
+                                    x:Uid="FloorPlanEditor_MoreTools"
+                                    Click="MoreToolsToggle_Click"
+                                    IsChecked="True"
+                                    Style="{StaticResource FloatToggleStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE712;" />
+                                    </Viewbox>
+                                </ToggleButton>
+                                <StackPanel x:Name="MoreToolsPanel" Spacing="{StaticResource DsSpacingXXXS}">
+                                    <ToggleButton
+                                        x:Name="SelectToolButton"
+                                        x:Uid="FloorPlanEditor_SelectToolButton"
+                                        Click="SelectToolButton_Click"
+                                        Style="{StaticResource FloatToggleStyle}"
+                                        AutomationProperties.Name="Seleccionar o mover rack">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7C9;" />
+                                        </Viewbox>
+                                    </ToggleButton>
+                                    <!--  ORC-230B: herramienta mano (pan del lienzo infinito).  -->
+                                    <ToggleButton
+                                        x:Name="HandToolButton"
+                                        x:Uid="FloorPlanEditor_HandToolButton"
+                                        Click="HandToolButton_Click"
+                                        Style="{StaticResource FloatToggleStyle}"
+                                        AutomationProperties.Name="Mano: desplazar lienzo">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7C2;" />
+                                        </Viewbox>
+                                    </ToggleButton>
+                                    <ToggleButton
+                                        x:Name="CableToolButton"
+                                        x:Uid="FloorPlanEditor_CableToolButton"
+                                        Click="CableToolButton_Click"
+                                        IsChecked="True"
+                                        Style="{StaticResource FloatToggleStyle}"
+                                        AutomationProperties.Name="Trazar cable UTP">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE9D9;" />
+                                        </Viewbox>
+                                    </ToggleButton>
+                                    <ToggleButton
+                                        x:Name="RoomEditToolButton"
+                                        x:Uid="FloorPlanEditor_EditRoomsTool"
+                                        Click="RoomEditToolButton_Click"
+                                        Style="{StaticResource FloatToggleStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70F;" />
+                                        </Viewbox>
+                                    </ToggleButton>
+
+                                    <Border Height="1" Margin="6,2" Background="{ThemeResource DsStrokeDividerDefaultBrush}" />
+
+                                    <!--  ORC-238: Deshacer / Rehacer del plano (historial transaccional; tooltips dinámicos).  -->
+                                    <Button
+                                        x:Name="UndoButton"
+                                        x:Uid="FloorPlanEditor_UndoButton"
+                                        Click="UndoButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource FloatButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7A7;" />
+                                        </Viewbox>
+                                    </Button>
+                                    <Button
+                                        x:Name="RedoButton"
+                                        x:Uid="FloorPlanEditor_RedoButton"
+                                        Click="RedoButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource FloatButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7A6;" />
+                                        </Viewbox>
+                                    </Button>
+
+                                    <Border Height="1" Margin="6,2" Background="{ThemeResource DsStrokeDividerDefaultBrush}" />
+
+                                    <Button
+                                        x:Uid="FloorPlanEditor_FlipRoute"
+                                        Click="FlipButton_Click"
+                                        Style="{StaticResource FloatButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE8AB;" />
+                                        </Viewbox>
+                                    </Button>
+                                    <Button
+                                        x:Uid="FloorPlanEditor_UndoVertex"
+                                        Click="UndoVertexButton_Click"
+                                        Style="{StaticResource FloatButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE750;" />
+                                        </Viewbox>
+                                    </Button>
+                                    <Button
+                                        x:Uid="FloorPlanEditor_CancelRoute"
+                                        Click="CancelRouteButton_Click"
+                                        Style="{StaticResource FloatButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE711;" />
+                                        </Viewbox>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!--  Insignia «✓ Saved» (arriba a la derecha): refleja el guardado real en SQLite.  -->
+                    <Border
+                        x:Name="SavedBadge"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingTag}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="{ThemeResource DsFillSystemSuccessBackgroundBrush}"
+                        CornerRadius="{StaticResource DsPillCornerRadius}"
+                        IsHitTestVisible="False">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                            <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                <FontIcon
+                                    x:Name="SavedBadgeIcon"
+                                    FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
+                                    Foreground="{ThemeResource DsFillSystemSuccessBrush}"
+                                    Glyph="&#xE73E;" />
+                            </Viewbox>
+                            <TextBlock
+                                x:Name="SavedBadgeText"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource DsFillSystemSuccessBrush}"
+                                Style="{StaticResource DsCaptionTextStyle}"
+                                Text="Guardado" />
+                        </StackPanel>
+                    </Border>
+
+                    <!--  P1 · ORC-207: resultado de las altas de planta / sala, flotando sobre el lienzo.  -->
+                    <InfoBar
+                        x:Name="StructureInfoBar"
+                        MaxWidth="560"
+                        Margin="{StaticResource DsMarginTopM}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Canvas.ZIndex="10"
+                        IsClosable="True"
+                        IsOpen="False" />
+
                     <!--  P1 · ORC-208: pista de la herramienta «Calibrar escala».  -->
                     <Border
                         x:Name="CalibrationBanner"
@@ -368,7 +598,7 @@
                         Padding="{StaticResource DsPaddingButtonMedium}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource RpElevatedBrush}"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
                         BorderBrush="{ThemeResource RpPoeBrush}"
                         BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}"
@@ -378,9 +608,9 @@
                             <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpPoeBrush}" Glyph="&#xECC6;" />
                             <TextBlock
                                 x:Name="CalibrationBannerText"
-                                Style="{StaticResource RpCaptionTextStyle}"
                                 VerticalAlignment="Center"
-                                Foreground="{ThemeResource RpTextPrimaryBrush}" />
+                                Foreground="{ThemeResource DsFillTextPrimaryBrush}"
+                                Style="{StaticResource DsCaptionTextStyle}" />
                         </StackPanel>
                     </Border>
 
@@ -391,8 +621,8 @@
                         Padding="{StaticResource DsPaddingButtonMedium}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource RpElevatedBrush}"
-                        BorderBrush="{ThemeResource RpAccentBrush}"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        BorderBrush="{ThemeResource DsFillAccentDefaultBrush}"
                         BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         Visibility="Collapsed">
@@ -401,14 +631,14 @@
                                 VerticalAlignment="Center"
                                 FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets"
                                 FontSize="{StaticResource DsBodyFontSize}"
-                                Foreground="{ThemeResource RpAccentBrush}"
+                                Foreground="{ThemeResource DsFillAccentDefaultBrush}"
                                 Glyph="&#xE70F;" />
                             <TextBlock
                                 x:Name="RoomToolBannerText"
                                 MaxWidth="640"
                                 VerticalAlignment="Center"
-                                Foreground="{ThemeResource RpTextPrimaryBrush}"
-                                Style="{StaticResource RpCaptionTextStyle}"
+                                Foreground="{ThemeResource DsFillTextPrimaryBrush}"
+                                Style="{StaticResource DsCaptionTextStyle}"
                                 TextWrapping="WrapWholeWords" />
                             <Button
                                 x:Name="ClosePolygonButton"
@@ -417,7 +647,7 @@
                                 AutomationProperties.Name="Cerrar polígono"
                                 Click="ClosePolygonButton_Click"
                                 Content="Cerrar polígono"
-                                Style="{StaticResource RpPrimaryButtonStyle}"
+                                Style="{StaticResource DsAccentButtonStyle}"
                                 ToolTipService.ToolTip="Cierra el polígono (Enter · requiere al menos 3 vértices)"
                                 Visibility="Collapsed" />
                             <Button
@@ -428,656 +658,790 @@
                                 Click="CancelRoomToolButton_Click"
                                 Content="Esc"
                                 FontFamily="{StaticResource RpMonoFontFamily}"
-                                Style="{StaticResource RpSubtleButtonStyle}"
+                                Style="{StaticResource DsSubtleButtonStyle}"
                                 ToolTipService.ToolTip="Cancelar / salir (Esc)" />
                         </StackPanel>
                     </Border>
-                    </Grid>
+
+                    <!--  Escala, ajuste a la rejilla y zoom (abajo a la derecha).  -->
+                    <StackPanel
+                        Margin="{StaticResource DsPaddingM}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal"
+                        Spacing="{StaticResource DsSpacingXS}">
+                        <!--  ORC-237: paso de ajuste a la rejilla activo (sutil) y pista de Alt.  -->
+                        <TextBlock
+                            x:Name="SnapStepText"
+                            x:Uid="FloorPlanEditor_SnapStepText"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                            Style="{StaticResource DsCaptionTextStyle}"
+                            ToolTipService.ToolTip="Las salas se ajustan a la rejilla visible. Mantén Alt para trazo libre." />
+                        <Button
+                            x:Name="ZoomResetButton"
+                            MinWidth="64"
+                            Click="ZoomResetButton_Click"
+                            Content="100 %"
+                            Style="{StaticResource DsZoomButtonStyle}"
+                            ToolTipService.ToolTip="Zoom al 100 %"
+                            AutomationProperties.Name="Zoom al 100 por ciento" />
+                        <!--  P1 · ORC-208: escala actual + barra de referencia (cambia con la calibración y el zoom).  -->
+                        <fp:PlanScaleBar x:Name="ScaleBar" />
+                    </StackPanel>
                 </Grid>
-            </Border>
 
-            <!-- Pie: resumen -->
-            <!--  P1 · ORC-207: resultado de las altas de planta / sala, flotando sobre el lienzo.  -->
-            <InfoBar
-                x:Name="StructureInfoBar"
-                Grid.Row="3"
-                MaxWidth="560"
-                Margin="{StaticResource DsMarginTopM}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Canvas.ZIndex="10"
-                IsClosable="True"
-                IsOpen="False" />
-
-            <Grid Grid.Row="4" ColumnSpacing="{StaticResource DsSpacingS}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <!--  P1 · ORC-208: escala actual + barra de referencia (cambia con la calibración y el zoom).  -->
-                <fp:PlanScaleBar x:Name="ScaleBar" Grid.Column="2" />
-                <TextBlock
-                    Style="{StaticResource RpCaptionTextStyle}"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource RpTextPrimaryBrush}"
-                    Text="DISPOSITIVOS Y CONEXIONES" />
-                <TextBlock
-                    Grid.Column="1"
-                    Style="{StaticResource RpCaptionTextStyle}"
-                    TextTrimming="CharacterEllipsis"
-                    Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}" />
-            </Grid>
-        </Grid>
-
-        <!-- ===================== Panel lateral ===================== -->
-        <Border Grid.Column="1" Style="{StaticResource RpCardStyle}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="{StaticResource DsSpacingXXS}">
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" Text="TRAZADO DE CABLE UTP" />
-
-                    <!-- Estado vivo -->
-                    <Border
-                        Margin="{StaticResource DsMarginTopS}"
-                        Padding="10,8"
-                        CornerRadius="{StaticResource RpCornerRadius}"
-                        Background="{ThemeResource RpElevatedBrush}"
-                        BorderBrush="{ThemeResource RpPoeBrush}"
-                        BorderThickness="{StaticResource DsBorderThickness}">
-                        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                                <Ellipse Width="8" Height="8" Fill="{ThemeResource RpPoeBrush}" VerticalAlignment="Center" />
-                                <TextBlock
-                                    Style="{StaticResource RpBodyTextStyle}"
-                                    Foreground="{ThemeResource RpPoeBrush}"
-                                    FontWeight="SemiBold"
-                                    TextWrapping="Wrap"
-                                    Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
-                            </StackPanel>
-                            <TextBlock
-                                Style="{StaticResource RpMonoTextStyle}"
-                                Visibility="{x:Bind ViewModel.IsRouting, Mode=OneWay}"
-                                Text="{x:Bind ViewModel.LiveText, Mode=OneWay}" />
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock
-                        Margin="{StaticResource DsMarginTopTightS}"
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        Foreground="{ThemeResource RpLinkDownBrush}"
-                        TextWrapping="Wrap"
-                        Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                        Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" />
-
-                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="Modo de enrutado" />
-                    <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="Ortogonal 90° — líneas rectas y curvas en «L»" />
-                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="Separación paralela" />
-                    <TextBlock Style="{StaticResource RpMonoTextStyle}" Text="1 px · cero solapamiento (paso 3 px)" />
-
-                    <!-- Cómo trazar -->
-                    <Border
-                        Margin="{StaticResource DsMarginTopM}"
-                        Padding="{StaticResource DsPaddingKpiCard}"
-                        CornerRadius="{StaticResource RpCornerRadius}"
-                        BorderBrush="{ThemeResource RpAccentBrush}"
-                        BorderThickness="{StaticResource DsBorderThickness}">
-                        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
-                            <TextBlock
-                                Style="{StaticResource RpCaptionTextStyle}"
-                                Foreground="{ThemeResource RpAccentBrush}"
-                                FontWeight="SemiBold"
-                                Text="CÓMO TRAZAR · SIN MANTENER PULSADO" />
-                            <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="1) Clic en origen (rack o roseta)" />
-                            <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="2) Mueve el ratón libremente" />
-                            <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="3) Clic para fijar codo L o conectar destino" />
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextWrapping="Wrap" Text="Espacio invierte H→V/V→H · Retroceso quita vértice · Esc cancela · Supr borra el cable seleccionado" />
-                        </StackPanel>
-                    </Border>
-
-                    <!--  P1 · ORC-208: plano de fondo (imagen / PDF) y calibración de escala.  -->
-                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Margin="0,16,0,4" Text="PLANO DE FONDO Y ESCALA" />
-                    <TextBlock
-                        x:Name="PlanImageInfoText"
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        TextTrimming="CharacterEllipsis"
-                        Text="Sin plano de fondo" />
-                    <Grid Margin="{StaticResource DsMarginTopTightS}" ColumnSpacing="{StaticResource DsSpacingXS}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button
-                            x:Name="UploadPlanButton"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="UploadPlanButton_Click"
-                            ToolTipService.ToolTip="Subir el plano de la planta (PNG, JPG, BMP, WebP o PDF)"
-                            AutomationProperties.Name="Subir plano">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE898;" />
-                                <TextBlock Text="Subir plano" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="RemovePlanButton"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="RemovePlanButton_Click"
-                            Visibility="Collapsed"
-                            ToolTipService.ToolTip="Quitar el plano de fondo de esta planta"
-                            AutomationProperties.Name="Quitar plano">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE74D;" />
-                                <TextBlock Text="Quitar plano" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <ToggleButton
-                        x:Name="CalibrateScaleButton"
-                        Margin="{StaticResource DsMarginTopTightS}"
-                        HorizontalAlignment="Stretch"
-                        Style="{StaticResource ToolButtonStyle}"
-                        Click="CalibrateScaleButton_Click"
-                        ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales"
-                        AutomationProperties.Name="Calibrar escala">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xECC6;" />
-                            <TextBlock Text="Calibrar escala" />
-                        </StackPanel>
-                    </ToggleButton>
-                    <Grid x:Name="OpacityRow" Margin="{StaticResource DsMarginTopXS}" ColumnSpacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" VerticalAlignment="Center" Text="Opacidad del fondo" />
-                        <Slider
-                            x:Name="PlanOpacitySlider"
-                            Grid.Column="1"
-                            Minimum="10"
-                            Maximum="100"
-                            StepFrequency="5"
-                            Value="65"
-                            ValueChanged="PlanOpacitySlider_ValueChanged"
-                            AutomationProperties.Name="Opacidad del plano de fondo" />
-                    </Grid>
-
-                    <!--  P1 · ORC-212: dibujo y edición de salas, sala DEFAULT y reasignación.  -->
-                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Margin="0,16,0,4" Text="SALAS DEL PLANO" />
-                    <!--  UI-B2: padding/fuente compactos para que «Rectángulo», «Polígono» y «Vértices» quepan completos.  -->
-                    <Grid ColumnSpacing="{StaticResource DsSpacingXXS}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ToggleButton
-                            x:Name="RoomRectToolButton"
-                            HorizontalAlignment="Stretch"
-                            Padding="{StaticResource DsPaddingHorizontalTight}"
-                            FontSize="{StaticResource DsCaptionFontSize}"
-                            Style="{StaticResource ToolButtonStyle}"
-                            Click="RoomRectToolButton_Click"
-                            ToolTipService.ToolTip="Sala rectángulo: clic en una esquina y clic en la opuesta"
-                            AutomationProperties.Name="Dibujar sala rectangular">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE739;" />
-                                <TextBlock Text="Rectángulo" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton
-                            x:Name="RoomPolygonToolButton"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Padding="{StaticResource DsPaddingHorizontalTight}"
-                            FontSize="{StaticResource DsCaptionFontSize}"
-                            Style="{StaticResource ToolButtonStyle}"
-                            Click="RoomPolygonToolButton_Click"
-                            ToolTipService.ToolTip="Sala polígono: clic por vértice; cierra en el primer vértice, doble clic, Enter o «Cerrar polígono»"
-                            AutomationProperties.Name="Dibujar sala poligonal">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE879;" />
-                                <TextBlock Text="Polígono" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton
-                            x:Name="RoomEditToolButton"
-                            Grid.Column="2"
-                            HorizontalAlignment="Stretch"
-                            Padding="{StaticResource DsPaddingHorizontalTight}"
-                            FontSize="{StaticResource DsCaptionFontSize}"
-                            Style="{StaticResource ToolButtonStyle}"
-                            Click="RoomEditToolButton_Click"
-                            ToolTipService.ToolTip="Editar salas: arrastra vértices o el interior, (+) inserta vértice, clic derecho / Supr lo borra"
-                            AutomationProperties.Name="Editar salas y vértices">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE70F;" />
-                                <TextBlock Text="Vértices" />
-                            </StackPanel>
-                        </ToggleButton>
-                    </Grid>
-                    <ToggleSwitch
-                        x:Name="AutoReassignToggle"
-                        Margin="{StaticResource DsMarginTopXS}"
-                        Header="Auto-reasignar elementos"
-                        OffContent="Preguntar tras cada cambio"
-                        OnContent="Reasignar al guardar salas"
-                        Toggled="AutoReassignToggle_Toggled"
-                        ToolTipService.ToolTip="Tras crear, editar, mover o borrar una sala, reasigna racks y rosetas desfasados a la sala que los contiene (o a DEFAULT)"
-                        AutomationProperties.Name="Auto-reasignar elementos" />
-                    <!--  P1 · ORC-231: «Reasignar» arriba; «Editar sala» y «Borrar sala» debajo, sobre la sala seleccionada.  -->
-                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                <!-- ===== Cajón inferior plegable: DEVICES & CONNECTIONS ===== -->
+                <Border
+                    x:Name="DrawerHost"
+                    Grid.Row="1"
+                    Background="{ThemeResource DsBgLayerDefaultBrush}"
+                    BorderBrush="{ThemeResource DsStrokeDividerDefaultBrush}"
+                    BorderThickness="1,1,1,0">
+                    <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
+
                         <Button
-                            x:Name="ReassignRoomsButton"
-                            Grid.ColumnSpan="2"
+                            x:Name="DrawerToggleButton"
+                            x:Uid="FloorPlanEditor_DrawerToggle"
+                            Height="{StaticResource DsBottomDrawerBarHeight}"
+                            Padding="{StaticResource DsPaddingBar}"
                             HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="ReassignRoomsButton_Click"
-                            ToolTipService.ToolTip="Recalcula la sala de todos los racks y rosetas de la planta según su posición"
-                            AutomationProperties.Name="Reasignar elementos">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE895;" />
-                                <TextBlock Text="Reasignar elementos" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="EditRoomButton"
-                            Grid.Row="1"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="EditRoomButton_Click"
-                            IsEnabled="False"
-                            ToolTipService.ToolTip="Edita el nombre y la categoría de la sala seleccionada (la sala DEFAULT no se puede editar)"
-                            AutomationProperties.Name="Editar sala">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Edit" />
-                                <TextBlock Text="Editar sala" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="DeleteRoomButton"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="DeleteRoomButton_Click"
-                            ToolTipService.ToolTip="Borra la sala seleccionada con «Vértices» (la sala DEFAULT no se puede borrar)"
-                            AutomationProperties.Name="Borrar sala">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Delete" />
-                                <TextBlock Text="Borrar sala" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="MoveRoomButton"
-                            Grid.Row="2"
-                            Grid.ColumnSpan="2"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="MoveRoomButton_Click"
-                            IsEnabled="False"
-                            ToolTipService.ToolTip="Mueve la sala seleccionada (con sus racks y rosetas) a otra planta (la sala DEFAULT no se puede mover)"
-                            AutomationProperties.Name="Mover sala a otra planta">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE8DE;" />
-                                <TextBlock Text="Mover sala a otra planta…" />
-                            </StackPanel>
-                        </Button>
-                        <!--  ORC-237: duplicar las salas seleccionadas (Ctrl+D; nunca la DEFAULT; requiere EditRacks).  -->
-                        <Button
-                            x:Name="DuplicateRoomButton"
-                            x:Uid="FloorPlanEditor_DuplicateRoomButton"
-                            Grid.Row="3"
-                            Grid.ColumnSpan="2"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="DuplicateRoomButton_Click"
-                            IsEnabled="False"
-                            ToolTipService.ToolTip="Duplica las salas seleccionadas junto a las originales (Ctrl+D · la sala DEFAULT no se duplica)"
-                            AutomationProperties.Name="Duplicar salas seleccionadas">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
-                                    <PathIcon Data="M4,0 L16,0 L16,12 L14,12 L14,2 L4,2 Z M0,4 L12,4 L12,16 L0,16 Z M2,6 L2,14 L10,14 L10,6 Z" />
-                                </Viewbox>
-                                <TextBlock x:Uid="FloorPlanEditor_DuplicateText" Text="Duplicar" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <TextBlock
-                        x:Name="StaleRoomsText"
-                        Margin="{StaticResource DsMarginTopXS}"
-                        Style="{StaticResource RpCaptionTextStyle}"
-                        Foreground="{ThemeResource RpPoeBrush}"
-                        TextWrapping="WrapWholeWords"
-                        Visibility="Collapsed" />
-                    <!--  ORC-251: selección de chincheta (rack o roseta / endpoint): quitar del plano o eliminar.  -->
-                    <StackPanel
-                        x:Name="PinSelectionPanel"
-                        Margin="{StaticResource DsMarginTopS}"
-                        Padding="10"
-                        Background="{ThemeResource RpElevatedBrush}"
-                        BorderBrush="{ThemeResource RpBorderBrush}"
-                        BorderThickness="{StaticResource DsBorderThickness}"
-                        CornerRadius="{StaticResource DsCornerRadiusSmall}"
-                        Spacing="{StaticResource DsSpacingTight}"
-                        Visibility="Collapsed">
-                        <TextBlock
-                            x:Uid="FloorPlanEditor_PinSelectionHeader"
-                            Style="{StaticResource RpBodyTextStyle}"
-                            FontWeight="SemiBold"
-                            Text="Selección" />
-                        <TextBlock x:Name="PinSelectionNameText" Style="{StaticResource RpMonoTextStyle}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="PinSelectionKindText" Style="{StaticResource RpCaptionTextStyle}" />
-                        <Button
-                            x:Name="RemovePinButton"
-                            x:Uid="FloorPlanEditor_RemovePinButton"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="RemovePinButton_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Delete" />
-                                <TextBlock x:Uid="FloorPlanEditor_RemovePinText" Text="Quitar del plano" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            x:Name="DeletePinButton"
-                            x:Uid="FloorPlanEditor_DeletePinButton"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="DeletePinButton_Click">
-                            <TextBlock x:Uid="FloorPlanEditor_DeletePinText" Text="Eliminar definitivamente…" />
-                        </Button>
-                    </StackPanel>
-                    <!--  ORC-234: inspector «Girar selección» (1+ salas no DEFAULT seleccionadas en el lienzo o en la lista).  -->
-                    <StackPanel
-                        x:Name="RotateSelectionPanel"
-                        Margin="{StaticResource DsMarginTopS}"
-                        Padding="10"
-                        Background="{ThemeResource RpElevatedBrush}"
-                        BorderBrush="{ThemeResource RpBorderBrush}"
-                        BorderThickness="{StaticResource DsBorderThickness}"
-                        CornerRadius="{StaticResource DsCornerRadiusSmall}"
-                        Spacing="{StaticResource DsSpacingTight}"
-                        Visibility="Collapsed">
-                        <TextBlock
-                            x:Uid="FloorPlanEditor_RotateHeader"
-                            Style="{StaticResource RpBodyTextStyle}"
-                            FontWeight="SemiBold"
-                            Text="Girar selección" />
-                        <TextBlock
-                            x:Name="RotateSelectionSummaryText"
-                            Style="{StaticResource RpCaptionTextStyle}"
-                            TextWrapping="WrapWholeWords" />
-                        <StackPanel x:Name="RotateControlsPanel" Spacing="{StaticResource DsSpacingTight}">
-                            <Grid ColumnSpacing="{StaticResource DsSpacingXXS}" RowSpacing="{StaticResource DsSpacingXXS}">
+                            HorizontalContentAlignment="Stretch"
+                            Click="DrawerToggleButton_Click"
+                            CornerRadius="0"
+                            BorderThickness="{StaticResource DsZeroThickness}"
+                            Style="{StaticResource DsSubtleButtonStyle}">
+                            <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Button
-                                    x:Name="RotateMinus90Button"
-                                    x:Uid="FloorPlanEditor_RotateMinus90Button"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="-90°"
-                                    Tag="-90"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 90° en sentido antihorario"
-                                    AutomationProperties.Name="Girar -90°" />
-                                <Button
-                                    x:Name="RotateMinus45Button"
-                                    x:Uid="FloorPlanEditor_RotateMinus45Button"
-                                    Grid.Column="1"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="-45°"
-                                    Tag="-45"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 45° en sentido antihorario"
-                                    AutomationProperties.Name="Girar -45°" />
-                                <Button
-                                    x:Name="RotateMinus15Button"
-                                    x:Uid="FloorPlanEditor_RotateMinus15Button"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="-15°"
-                                    Tag="-15"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 15° en sentido antihorario"
-                                    AutomationProperties.Name="Girar -15°" />
-                                <Button
-                                    x:Name="RotatePlus15Button"
-                                    x:Uid="FloorPlanEditor_RotatePlus15Button"
-                                    Grid.Row="1"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="+15°"
-                                    Tag="15"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 15° en sentido horario"
-                                    AutomationProperties.Name="Girar +15°" />
-                                <Button
-                                    x:Name="RotatePlus45Button"
-                                    x:Uid="FloorPlanEditor_RotatePlus45Button"
-                                    Grid.Row="1"
-                                    Grid.Column="1"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="+45°"
-                                    Tag="45"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 45° en sentido horario"
-                                    AutomationProperties.Name="Girar +45°" />
-                                <Button
-                                    x:Name="RotatePlus90Button"
-                                    x:Uid="FloorPlanEditor_RotatePlus90Button"
-                                    Grid.Row="1"
-                                    Grid.Column="2"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="4,4"
-                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                    Style="{StaticResource RpSubtleButtonStyle}"
-                                    Content="+90°"
-                                    Tag="90"
-                                    Click="RotateQuickButton_Click"
-                                    ToolTipService.ToolTip="Girar 90° en sentido horario"
-                                    AutomationProperties.Name="Girar +90°" />
-                            </Grid>
-                            <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
-                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <NumberBox
-                                    x:Name="RotateAngleBox"
-                                    x:Uid="FloorPlanEditor_RotateAngleBox"
-                                    MinWidth="0"
-                                    Header="Ángulo exacto (°)"
-                                    PlaceholderText="p. ej. -37,5"
-                                    Minimum="-360"
-                                    Maximum="360"
-                                    SpinButtonPlacementMode="Hidden"
-                                    KeyDown="RotateAngleBox_KeyDown"
-                                    ToolTipService.ToolTip="Rueda del ratón: ±5° · Shift ±15° · Ctrl ±1°"
-                                    AutomationProperties.Name="Ángulo exacto en grados" />
-                                <Button
-                                    x:Name="RotateApplyButton"
-                                    x:Uid="FloorPlanEditor_RotateApplyButton"
+                                <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource RpIconDevices}" Foreground="{ThemeResource DsFillTextSecondaryBrush}" />
+                                </Viewbox>
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_DrawerTitle"
                                     Grid.Column="1"
-                                    VerticalAlignment="Bottom"
-                                    Style="{StaticResource RpPrimaryButtonStyle}"
-                                    Click="RotateApplyButton_Click"
-                                    ToolTipService.ToolTip="Gira la selección el ángulo indicado (Enter)"
-                                    AutomationProperties.Name="Aplicar giro a la selección">
-                                    <TextBlock x:Uid="FloorPlanEditor_RotateApplyText" Text="Aplicar giro" />
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource DsBodyStrongTextStyle}"
+                                    Text="DISPOSITIVOS Y CONEXIONES" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                    Style="{StaticResource DsCaptionTextStyle}"
+                                    Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Viewbox Grid.Column="3" Width="12" Height="12" VerticalAlignment="Center">
+                                    <FontIcon x:Name="DrawerChevron" FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70E;" />
+                                </Viewbox>
+                            </Grid>
+                        </Button>
+
+                        <Grid
+                            x:Name="DrawerContent"
+                            Grid.Row="1"
+                            Height="{StaticResource DsBottomDrawerHeight}"
+                            Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Padding="{StaticResource DsPaddingBar}" ColumnSpacing="{StaticResource DsSpacingXS}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ToggleButton
+                                    x:Name="DrawerDevicesTab"
+                                    x:Uid="FloorPlanEditor_DrawerDevicesTab"
+                                    Click="DrawerTab_Click"
+                                    IsChecked="True"
+                                    Style="{StaticResource ToolButtonStyle}"
+                                    Content="Dispositivos" />
+                                <ToggleButton
+                                    x:Name="DrawerConnectionsTab"
+                                    x:Uid="FloorPlanEditor_DrawerConnectionsTab"
+                                    Grid.Column="1"
+                                    Click="DrawerTab_Click"
+                                    Style="{StaticResource ToolButtonStyle}"
+                                    Content="Conexiones" />
+                                <Button
+                                    x:Name="DeleteCableButton"
+                                    Grid.Column="3"
+                                    Click="DeleteCableButton_Click"
+                                    IsEnabled="{x:Bind ViewModel.HasSelectedCable, Mode=OneWay}"
+                                    Style="{StaticResource BarButtonStyle}"
+                                    ToolTipService.ToolTip="Borrar el cable seleccionado (Supr)"
+                                    AutomationProperties.Name="Borrar cable">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <SymbolIcon Symbol="Delete" />
+                                        <TextBlock x:Uid="FloorPlanEditor_DeleteCableText" Text="Borrar cable" />
+                                    </StackPanel>
                                 </Button>
                             </Grid>
-                            <!--  ORC-237: pista sutil de la rueda del ratón sobre el ángulo.  -->
+
+                            <!--  ListView virtualizada (nunca ItemsRepeater sin virtualización): miles de filas sin coste.  -->
+                            <ListView
+                                x:Name="DrawerDevicesList"
+                                Grid.Row="1"
+                                AutomationProperties.Name="Dispositivos del plano"
+                                ItemContainerStyle="{StaticResource DsListViewItemStyle}"
+                                ItemsSource="{x:Bind ViewModel.Equipment}"
+                                SelectionChanged="DrawerDevicesList_SelectionChanged"
+                                SelectionMode="Single">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlanEquipmentItem">
+                                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="160" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Viewbox Width="14" Height="14" VerticalAlignment="Center" Visibility="{x:Bind IsRack}">
+                                                <PathIcon Data="{StaticResource RpIconRack}" />
+                                            </Viewbox>
+                                            <TextBlock Grid.Column="1" Style="{StaticResource DsMonoTextStyle}" Text="{x:Bind Code}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" Text="{x:Bind KindText}" />
+                                            <TextBlock Grid.Column="3" Style="{StaticResource DsCaptionTextStyle}" Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+
+                            <ListView
+                                x:Name="CableList"
+                                Grid.Row="1"
+                                AutomationProperties.Name="Conexiones del plano"
+                                ItemContainerStyle="{StaticResource DsListViewItemStyle}"
+                                ItemsSource="{x:Bind ViewModel.Cables}"
+                                SelectionChanged="CableList_SelectionChanged"
+                                SelectionMode="Single"
+                                Visibility="Collapsed">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CableRunItem">
+                                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="220" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource DsMonoTextStyle}" Text="{x:Bind Label}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource DsCaptionTextStyle}" Text="{x:Bind DetailText}" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!--  Carril derecho: FLOOR SETTINGS.  -->
+            <Border
+                Grid.Column="3"
+                Width="{StaticResource DsSideRailWidth}"
+                Background="{ThemeResource DsBgLayerDefaultBrush}"
+                BorderBrush="{ThemeResource DsStrokeDividerDefaultBrush}"
+                BorderThickness="{StaticResource DsBorderThicknessLeft}">
+                <Button
+                    x:Name="SettingsRailButton"
+                    x:Uid="FloorPlanEditor_SettingsRail"
+                    Click="SettingsRailButton_Click"
+                    Style="{StaticResource RailButtonStyle}">
+                    <Canvas Width="{StaticResource DsSideRailWidth}" Height="{StaticResource DsRailLabelWidth}">
+                        <TextBlock
+                            Canvas.Left="-98"
+                            Canvas.Top="98"
+                            Width="{StaticResource DsRailLabelWidth}"
+                            Height="24"
+                            RenderTransformOrigin="0.5,0.5"
+                            Style="{StaticResource DsCaptionTextStyle}"
+                            Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                            FontWeight="SemiBold"
+                            x:Uid="FloorPlanEditor_SettingsRailLabel"
+                            Text="AJUSTES DE PLANTA"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis">
+                            <TextBlock.RenderTransform>
+                                <RotateTransform Angle="-90" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Canvas>
+                </Button>
+            </Border>
+
+            <!-- ===================== Panel derecho: FLOOR SETTINGS ===================== -->
+            <Border
+                x:Name="RightPane"
+                Grid.Column="4"
+                Width="{StaticResource DsRightPaneWidth}"
+                Background="{ThemeResource DsBgLayerDefaultBrush}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- Cabecera: <Sitio>/<Planta> + menú ⋮ -->
+                        <Grid Padding="{StaticResource DsPaddingBar}" ColumnSpacing="{StaticResource DsSpacingXS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock
-                                x:Uid="FloorPlanEditor_RotateWheelHint"
-                                Style="{StaticResource RpCaptionTextStyle}"
-                                Foreground="{ThemeResource RpTextSecondaryBrush}"
-                                Text="Rueda: ±5° · Shift ±15° · Ctrl ±1°"
-                                TextWrapping="WrapWholeWords" />
+                                x:Name="FloorHeaderText"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource DsBodyStrongTextStyle}"
+                                TextTrimming="CharacterEllipsis" />
+                            <Button
+                                x:Name="FloorMenuButton"
+                                x:Uid="FloorPlanEditor_FloorMenu"
+                                Grid.Column="1"
+                                Style="{StaticResource DsIconButtonStyle}">
+                                <Viewbox Width="16" Height="16">
+                                    <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE712;" />
+                                </Viewbox>
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem x:Uid="FloorPlanEditor_MenuRename" Click="FloorMenuRename_Click" />
+                                        <MenuFlyoutItem x:Uid="FloorPlanEditor_MenuDelete" Click="FloorMenuDelete_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
+
+                        <!-- Acordeón Settings -->
+                        <Expander x:Name="SettingsExpander" IsExpanded="True" Background="{ThemeResource DsBgCardDefaultBrush}"
+                            BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                            BorderThickness="{StaticResource DsBorderThicknessVertical}"
+                            CornerRadius="0"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch">
+                            <Expander.Header>
+                                <TextBlock x:Uid="FloorPlanEditor_SettingsHeader" Style="{StaticResource DsBodyStrongTextStyle}" Text="Ajustes" />
+                            </Expander.Header>
+                            <ContentControl x:Name="SettingsFields" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                            <StackPanel Spacing="{StaticResource DsSpacingS}">
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox
+                                        x:Name="FloorIdBox"
+                                        x:Uid="FloorPlanEditor_FloorId"
+                                        Header="ID *"
+                                        LostFocus="SettingsField_LostFocus"
+                                        KeyDown="SettingsField_KeyDown"
+                                        MaxLength="32"
+                                        Style="{StaticResource DsTextBoxStyle}" />
+                                    <NumberBox
+                                        x:Name="FloorLevelBox"
+                                        x:Uid="FloorPlanEditor_FloorLevel"
+                                        Grid.Column="1"
+                                        Header="Nivel"
+                                        LostFocus="SettingsField_LostFocus"
+                                        KeyDown="SettingsField_KeyDown"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValidationMode="InvalidInputOverwritten" />
+                                </Grid>
+                                <TextBox
+                                    x:Name="FloorNameBox"
+                                    x:Uid="FloorPlanEditor_FloorName"
+                                    Header="Nombre"
+                                    LostFocus="SettingsField_LostFocus"
+                                    KeyDown="SettingsField_KeyDown"
+                                    MaxLength="128"
+                                    Style="{StaticResource DsTextBoxStyle}" />
+                                <ComboBox
+                                    x:Name="FloorResponsibleBox"
+                                    x:Uid="FloorPlanEditor_Responsible"
+                                    HorizontalAlignment="Stretch"
+                                    Header="Persona responsable"
+                                    DropDownClosed="FloorResponsibleBox_DropDownClosed"
+                                    TextSubmitted="FloorResponsibleBox_TextSubmitted"
+                                    IsEditable="True"
+                                    LostFocus="SettingsField_LostFocus"
+                                    Style="{StaticResource DsComboBoxStyle}" />
+
+                                <!-- Subsección Floor plan -->
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_FloorPlanSection"
+                                    Margin="{StaticResource DsMarginTopXS}"
+                                    Style="{StaticResource DsFieldLabelTextStyle}"
+                                    Text="Plano de planta" />
+                                <!--  P1 · ORC-208: reemplazar el plano (imagen / PDF rasterizado).  -->
+                                <Button
+                                    x:Name="UploadPlanButton"
+                                    x:Uid="FloorPlanEditor_ReplacePlan"
+                                    HorizontalAlignment="Stretch"
+                                    Click="UploadPlanButton_Click"
+                                    Style="{StaticResource DsButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <Viewbox Width="12" Height="12">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE898;" />
+                                        </Viewbox>
+                                        <TextBlock x:Uid="FloorPlanEditor_ReplacePlanText" Text="Reemplazar plano" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_PlanFormats"
+                                    Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                    Style="{StaticResource DsCaptionTextStyle}"
+                                    Text="PNG, JPG, WEBP" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        x:Name="PlanImageInfoText"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                        Style="{StaticResource DsCaptionTextStyle}"
+                                        Text="Sin plano de fondo"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Button
+                                        x:Name="RemovePlanButton"
+                                        x:Uid="FloorPlanEditor_RemovePlan"
+                                        Grid.Column="1"
+                                        Click="RemovePlanButton_Click"
+                                        Style="{StaticResource BarButtonStyle}"
+                                        Visibility="Collapsed">
+                                        <TextBlock x:Uid="FloorPlanEditor_RemovePlanText" Text="Quitar plano" />
+                                    </Button>
+                                </Grid>
+                                <Grid x:Name="AppearanceRow" ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox
+                                        x:Name="PlanOpacityBox"
+                                        x:Uid="FloorPlanEditor_PlanOpacity"
+                                        Header="Opacidad del plano"
+                                        Maximum="100"
+                                        Minimum="0"
+                                        SmallChange="5"
+                                        SpinButtonPlacementMode="Compact"
+                                        ValueChanged="PlanOpacityBox_ValueChanged"
+                                        ValidationMode="InvalidInputOverwritten" />
+                                    <NumberBox
+                                        x:Name="PlanContrastBox"
+                                        x:Uid="FloorPlanEditor_PlanContrast"
+                                        Grid.Column="1"
+                                        Header="Contraste del plano"
+                                        Maximum="200"
+                                        Minimum="0"
+                                        SmallChange="10"
+                                        SpinButtonPlacementMode="Compact"
+                                        ValueChanged="PlanContrastBox_ValueChanged"
+                                        ValidationMode="InvalidInputOverwritten" />
+                                </Grid>
+                                <ToggleButton
+                                    x:Name="CalibrateScaleButton"
+                                    x:Uid="FloorPlanEditor_RescalePlan"
+                                    HorizontalAlignment="Stretch"
+                                    Click="CalibrateScaleButton_Click"
+                                    Style="{StaticResource ToolButtonStyle}"
+                                    ToolTipService.ToolTip="Marca dos puntos de una distancia conocida e introduce los metros reales"
+                                    AutomationProperties.Name="Recalibrar escala">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <Viewbox Width="12" Height="12">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xECC6;" />
+                                        </Viewbox>
+                                        <TextBlock x:Uid="FloorPlanEditor_RescalePlanText" Text="Recalibrar escala" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </StackPanel>
+                            </ContentControl>
+                        </Expander>
+
+                        <!-- Acordeón Notes -->
+                        <Expander x:Name="NotesExpander" IsExpanded="True" Background="{ThemeResource DsBgCardDefaultBrush}"
+                            BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                            BorderThickness="{StaticResource DsBorderThicknessVertical}"
+                            CornerRadius="0"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch">
+                            <Expander.Header>
+                                <TextBlock x:Uid="FloorPlanEditor_NotesHeader" Style="{StaticResource DsBodyStrongTextStyle}" Text="Notas" />
+                            </Expander.Header>
+                            <Border
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource RpNoteBackgroundBrush}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}">
+                                <StackPanel Spacing="{StaticResource DsSpacingXS}">
+                                    <TextBlock
+                                        x:Name="NotesDisplayText"
+                                        Style="{StaticResource DsBodyTextStyle}"
+                                        TextWrapping="Wrap" />
+                                    <TextBox
+                                        x:Name="NotesEditBox"
+                                        AcceptsReturn="True"
+                                        MaxLength="4000"
+                                        MinHeight="96"
+                                        Style="{StaticResource DsTextBoxStyle}"
+                                        TextWrapping="Wrap"
+                                        Visibility="Collapsed" />
+                                    <Button
+                                        x:Name="NotesEditButton"
+                                        HorizontalAlignment="Left"
+                                        Click="NotesEditButton_Click"
+                                        Style="{StaticResource BarButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <Viewbox Width="12" Height="12">
+                                                <FontIcon x:Name="NotesEditIcon" FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Foreground="{ThemeResource DsFillAccentDefaultBrush}" Glyph="&#xE70F;" />
+                                            </Viewbox>
+                                            <TextBlock x:Name="NotesEditText" Foreground="{ThemeResource DsFillAccentDefaultBrush}" Text="Editar" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
+
+                        <!-- Bloque contextual de selección (chincheta o sala) -->
+                        <StackPanel Padding="{StaticResource DsPaddingBar}" Spacing="{StaticResource DsSpacingS}">
+                            <!--  ORC-251: selección de chincheta (rack o roseta / endpoint): girar, quitar del plano o eliminar.  -->
+                            <StackPanel
+                                x:Name="PinSelectionPanel"
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource DsBgCardDefaultBrush}"
+                                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
+                                Spacing="{StaticResource DsSpacingTight}"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_PinSelectionHeader"
+                                    Style="{StaticResource DsBodyStrongTextStyle}"
+                                    Text="Selección" />
+                                <TextBlock x:Name="PinSelectionNameText" Style="{StaticResource DsMonoTextStyle}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="PinSelectionKindText" Style="{StaticResource DsCaptionTextStyle}" />
+                                <TextBlock x:Name="PinSelectionDetailText" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" TextWrapping="WrapWholeWords" />
+                                <!--  Giro de la chincheta de la roseta seleccionada (migrado desde el visor): 45° por pulsación o automático.  -->
+                                <Grid x:Name="PinRotateRow" ColumnSpacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button
+                                        x:Name="RotatePinButton"
+                                        x:Uid="FloorPlan_RotatePin"
+                                        HorizontalAlignment="Stretch"
+                                        Click="RotatePinButton_Click"
+                                        Content="Girar chincheta"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button
+                                        x:Name="AutoPinButton"
+                                        x:Uid="FloorPlan_AutoPin"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="AutoPinButton_Click"
+                                        Content="Giro automático"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                </Grid>
+                                <Grid x:Name="PinRackRow" ColumnSpacing="{StaticResource DsSpacingXS}" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button
+                                        HorizontalAlignment="Stretch"
+                                        Click="RackOnPlanButton_Click"
+                                        Content="Rack en plano"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="RackEditorButton_Click"
+                                        Content="Editor de Rack"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                </Grid>
+                                <Button
+                                    x:Name="RemovePinButton"
+                                    x:Uid="FloorPlanEditor_RemovePinButton"
+                                    HorizontalAlignment="Stretch"
+                                    Click="RemovePinButton_Click"
+                                    Style="{StaticResource DsButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <SymbolIcon Symbol="Delete" />
+                                        <TextBlock x:Uid="FloorPlanEditor_RemovePinText" Text="Quitar del plano" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="DeletePinButton"
+                                    x:Uid="FloorPlanEditor_DeletePinButton"
+                                    HorizontalAlignment="Stretch"
+                                    Click="DeletePinButton_Click"
+                                    Style="{StaticResource DsSubtleButtonStyle}">
+                                    <TextBlock x:Uid="FloorPlanEditor_DeletePinText" Text="Eliminar definitivamente…" />
+                                </Button>
+                            </StackPanel>
+
+                            <!--  ORC-234: inspector «Girar selección» (1+ salas no DEFAULT seleccionadas en el lienzo o en la lista).  -->
+                            <StackPanel
+                                x:Name="RotateSelectionPanel"
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource DsBgCardDefaultBrush}"
+                                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
+                                Spacing="{StaticResource DsSpacingTight}"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_RotateHeader"
+                                    Style="{StaticResource DsBodyStrongTextStyle}"
+                                    Text="Girar selección" />
+                                <TextBlock
+                                    x:Name="RotateSelectionSummaryText"
+                                    Style="{StaticResource DsCaptionTextStyle}"
+                                    TextWrapping="WrapWholeWords" />
+                                <StackPanel x:Name="RotateControlsPanel" Spacing="{StaticResource DsSpacingTight}">
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingXXS}" RowSpacing="{StaticResource DsSpacingXXS}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Button x:Name="RotateMinus90Button" x:Uid="FloorPlanEditor_RotateMinus90Button" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="-90°" Tag="-90" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 90° en sentido antihorario" AutomationProperties.Name="Girar -90°" />
+                                        <Button x:Name="RotateMinus45Button" x:Uid="FloorPlanEditor_RotateMinus45Button" Grid.Column="1" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="-45°" Tag="-45" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 45° en sentido antihorario" AutomationProperties.Name="Girar -45°" />
+                                        <Button x:Name="RotateMinus15Button" x:Uid="FloorPlanEditor_RotateMinus15Button" Grid.Column="2" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="-15°" Tag="-15" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 15° en sentido antihorario" AutomationProperties.Name="Girar -15°" />
+                                        <Button x:Name="RotatePlus15Button" x:Uid="FloorPlanEditor_RotatePlus15Button" Grid.Row="1" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="+15°" Tag="15" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 15° en sentido horario" AutomationProperties.Name="Girar +15°" />
+                                        <Button x:Name="RotatePlus45Button" x:Uid="FloorPlanEditor_RotatePlus45Button" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="+45°" Tag="45" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 45° en sentido horario" AutomationProperties.Name="Girar +45°" />
+                                        <Button x:Name="RotatePlus90Button" x:Uid="FloorPlanEditor_RotatePlus90Button" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" Padding="4,4" FontSize="{StaticResource DsCaptionFontSize}" Style="{StaticResource DsSubtleButtonStyle}" Content="+90°" Tag="90" Click="RotateQuickButton_Click" ToolTipService.ToolTip="Girar 90° en sentido horario" AutomationProperties.Name="Girar +90°" />
+                                    </Grid>
+                                    <Grid ColumnSpacing="{StaticResource DsSpacingTight}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <NumberBox
+                                            x:Name="RotateAngleBox"
+                                            x:Uid="FloorPlanEditor_RotateAngleBox"
+                                            MinWidth="0"
+                                            Header="Ángulo exacto (°)"
+                                            PlaceholderText="p. ej. -37,5"
+                                            Minimum="-360"
+                                            Maximum="360"
+                                            SpinButtonPlacementMode="Hidden"
+                                            KeyDown="RotateAngleBox_KeyDown"
+                                            ToolTipService.ToolTip="Rueda del ratón: ±5° · Shift ±15° · Ctrl ±1°"
+                                            AutomationProperties.Name="Ángulo exacto en grados" />
+                                        <Button
+                                            x:Name="RotateApplyButton"
+                                            x:Uid="FloorPlanEditor_RotateApplyButton"
+                                            Grid.Column="1"
+                                            VerticalAlignment="Bottom"
+                                            Style="{StaticResource DsAccentButtonStyle}"
+                                            Click="RotateApplyButton_Click"
+                                            ToolTipService.ToolTip="Gira la selección el ángulo indicado (Enter)"
+                                            AutomationProperties.Name="Aplicar giro a la selección">
+                                            <TextBlock x:Uid="FloorPlanEditor_RotateApplyText" Text="Aplicar giro" />
+                                        </Button>
+                                    </Grid>
+                                    <!--  ORC-237: pista sutil de la rueda del ratón sobre el ángulo.  -->
+                                    <TextBlock
+                                        x:Uid="FloorPlanEditor_RotateWheelHint"
+                                        Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                        Style="{StaticResource DsCaptionTextStyle}"
+                                        Text="Rueda: ±5° · Shift ±15° · Ctrl ±1°"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!--  Acciones de sala (P1 · ORC-212 / ORC-231 / ORC-237): editar, borrar, mover, duplicar, reasignar.  -->
+                            <StackPanel
+                                x:Name="RoomActionsPanel"
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource DsBgCardDefaultBrush}"
+                                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
+                                Spacing="{StaticResource DsSpacingTight}">
+                                <TextBlock x:Uid="FloorPlanEditor_RoomsHeader" Style="{StaticResource DsBodyStrongTextStyle}" Text="Salas del plano" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Button
+                                        x:Name="NewRoomButton"
+                                        Grid.ColumnSpan="2"
+                                        HorizontalAlignment="Stretch"
+                                        Click="NewRoomButton_Click"
+                                        Style="{StaticResource DsSubtleButtonStyle}"
+                                        ToolTipService.ToolTip="Crear una sala en esta planta"
+                                        AutomationProperties.Name="Nueva sala">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <Viewbox Width="12" Height="12">
+                                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE710;" />
+                                            </Viewbox>
+                                            <TextBlock x:Uid="FloorPlanEditor_NewRoomText" Text="Nueva sala" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button
+                                        x:Name="EditRoomButton"
+                                        Grid.Row="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="EditRoomButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource DsSubtleButtonStyle}"
+                                        ToolTipService.ToolTip="Edita el nombre y la categoría de la sala seleccionada (la sala DEFAULT no se puede editar)"
+                                        AutomationProperties.Name="Editar sala">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <SymbolIcon Symbol="Edit" />
+                                            <TextBlock x:Uid="FloorPlanEditor_EditRoomText" Text="Editar sala" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button
+                                        x:Name="DeleteRoomButton"
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="DeleteRoomButton_Click"
+                                        Style="{StaticResource DsSubtleButtonStyle}"
+                                        ToolTipService.ToolTip="Borra la sala seleccionada con «Vértices» (la sala DEFAULT no se puede borrar)"
+                                        AutomationProperties.Name="Borrar sala">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <SymbolIcon Symbol="Delete" />
+                                            <TextBlock x:Uid="FloorPlanEditor_DeleteRoomText" Text="Borrar sala" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button
+                                        x:Name="MoveRoomButton"
+                                        Grid.Row="2"
+                                        Grid.ColumnSpan="2"
+                                        HorizontalAlignment="Stretch"
+                                        Click="MoveRoomButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource DsSubtleButtonStyle}"
+                                        ToolTipService.ToolTip="Mueve la sala seleccionada (con sus racks y rosetas) a otra planta (la sala DEFAULT no se puede mover)"
+                                        AutomationProperties.Name="Mover sala a otra planta">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <Viewbox Width="12" Height="12">
+                                                <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE8DE;" />
+                                            </Viewbox>
+                                            <TextBlock x:Uid="FloorPlanEditor_MoveRoomText" Text="Mover sala a otra planta…" />
+                                        </StackPanel>
+                                    </Button>
+                                    <!--  ORC-237: duplicar las salas seleccionadas (Ctrl+D; nunca la DEFAULT; requiere EditRacks).  -->
+                                    <Button
+                                        x:Name="DuplicateRoomButton"
+                                        x:Uid="FloorPlanEditor_DuplicateRoomButton"
+                                        Grid.Row="3"
+                                        Grid.ColumnSpan="2"
+                                        HorizontalAlignment="Stretch"
+                                        Click="DuplicateRoomButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource DsSubtleButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <Viewbox Width="12" Height="12" VerticalAlignment="Center">
+                                                <PathIcon Data="M4,0 L16,0 L16,12 L14,12 L14,2 L4,2 Z M0,4 L12,4 L12,16 L0,16 Z M2,6 L2,14 L10,14 L10,6 Z" />
+                                            </Viewbox>
+                                            <TextBlock x:Uid="FloorPlanEditor_DuplicateText" Text="Duplicar" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                                <ToggleSwitch
+                                    x:Name="AutoReassignToggle"
+                                    Header="Auto-reasignar elementos"
+                                    OffContent="Preguntar tras cada cambio"
+                                    OnContent="Reasignar al guardar salas"
+                                    Toggled="AutoReassignToggle_Toggled"
+                                    ToolTipService.ToolTip="Tras crear, editar, mover o borrar una sala, reasigna racks y rosetas desfasados a la sala que los contiene (o a DEFAULT)"
+                                    AutomationProperties.Name="Auto-reasignar elementos" />
+                                <Button
+                                    x:Name="ReassignRoomsButton"
+                                    HorizontalAlignment="Stretch"
+                                    Click="ReassignRoomsButton_Click"
+                                    Style="{StaticResource DsSubtleButtonStyle}"
+                                    ToolTipService.ToolTip="Recalcula la sala de todos los racks y rosetas de la planta según su posición"
+                                    AutomationProperties.Name="Reasignar elementos">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <Viewbox Width="12" Height="12">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE895;" />
+                                        </Viewbox>
+                                        <TextBlock x:Uid="FloorPlanEditor_ReassignText" Text="Reasignar elementos" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock
+                                    x:Name="StaleRoomsText"
+                                    Foreground="{ThemeResource RpPoeBrush}"
+                                    Style="{StaticResource DsCaptionTextStyle}"
+                                    TextWrapping="WrapWholeWords"
+                                    Visibility="Collapsed" />
+                                <ListView
+                                    x:Name="RoomList"
+                                    MaxHeight="220"
+                                    AutomationProperties.Name="Salas de la planta"
+                                    ItemContainerStyle="{StaticResource DsListViewItemStyle}"
+                                    ItemsSource="{x:Bind ViewModel.RoomItems}"
+                                    RightTapped="RoomList_RightTapped"
+                                    SelectionChanged="RoomList_SelectionChanged"
+                                    SelectionMode="Extended">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:RoomListItem">
+                                            <Grid Padding="{StaticResource DsPaddingVerticalXS}" ColumnSpacing="{StaticResource DsSpacingXS}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                                        <TextBlock
+                                                            Style="{StaticResource DsBodyStrongTextStyle}"
+                                                            Text="{x:Bind Name}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <Border
+                                                            Padding="{StaticResource DsPaddingHorizontalTight}"
+                                                            VerticalAlignment="Center"
+                                                            Background="{ThemeResource DsBgCardSecondaryBrush}"
+                                                            BorderBrush="{ThemeResource RpPoeBrush}"
+                                                            BorderThickness="{StaticResource DsBorderThickness}"
+                                                            CornerRadius="{StaticResource DsOverlayCornerRadius}"
+                                                            Visibility="{x:Bind DefaultBadgeVisibility}">
+                                                            <TextBlock
+                                                                Foreground="{ThemeResource RpPoeBrush}"
+                                                                Style="{StaticResource DsCaptionTextStyle}"
+                                                                Text="Predeterminada" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock
+                                                        Style="{StaticResource DsCaptionTextStyle}"
+                                                        Text="{x:Bind Detail}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                                    Style="{StaticResource DsMonoTextStyle}"
+                                                    Text="{x:Bind CountsText}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
-                    <ListView
-                        x:Name="RoomList"
-                        MaxHeight="240"
-                        Margin="{StaticResource DsMarginTopXS}"
-                        SelectionMode="Extended"
-                        ItemsSource="{x:Bind ViewModel.RoomItems}"
-                        SelectionChanged="RoomList_SelectionChanged"
-                        RightTapped="RoomList_RightTapped"
-                        AutomationProperties.Name="Salas de la planta">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RoomListItem">
-                                <Grid Padding="{StaticResource DsPaddingVerticalXS}" ColumnSpacing="{StaticResource DsSpacingXS}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
-                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                            <TextBlock
-                                                Style="{StaticResource RpBodyTextStyle}"
-                                                FontWeight="SemiBold"
-                                                TextTrimming="CharacterEllipsis"
-                                                Text="{x:Bind Name}" />
-                                            <Border
-                                                Padding="{StaticResource DsPaddingHorizontalTight}"
-                                                VerticalAlignment="Center"
-                                                Background="{ThemeResource RpElevatedBrush}"
-                                                BorderBrush="{ThemeResource RpPoeBrush}"
-                                                BorderThickness="{StaticResource DsBorderThickness}"
-                                                CornerRadius="{StaticResource DsOverlayCornerRadius}"
-                                                Visibility="{x:Bind DefaultBadgeVisibility}">
-                                                <TextBlock
-                                                    FontSize="{StaticResource DsCaptionFontSize}"
-                                                    FontWeight="SemiBold"
-                                                    Foreground="{ThemeResource RpPoeBrush}"
-                                                    Text="Predeterminada" />
-                                            </Border>
-                                        </StackPanel>
-                                        <TextBlock
-                                            Style="{StaticResource RpCaptionTextStyle}"
-                                            TextTrimming="CharacterEllipsis"
-                                            Text="{x:Bind Detail}" />
-                                    </StackPanel>
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        VerticalAlignment="Center"
-                                        Style="{StaticResource RpMonoTextStyle}"
-                                        Foreground="{ThemeResource RpTextSecondaryBrush}"
-                                        Text="{x:Bind CountsText}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-
-                    <!-- Cables trazados -->
-                    <Grid Margin="{StaticResource DsMarginTopM}">
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Text="CABLES UTP TRAZADOS" />
-                        <Button
-                            HorizontalAlignment="Right"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            IsEnabled="{x:Bind ViewModel.HasSelectedCable, Mode=OneWay}"
-                            Click="DeleteCableButton_Click"
-                            ToolTipService.ToolTip="Borrar el cable seleccionado (Supr)"
-                            AutomationProperties.Name="Borrar cable">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <SymbolIcon Symbol="Delete" />
-                                <TextBlock Text="Borrar" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <ListView
-                        x:Name="CableList"
-                        MaxHeight="260"
-                        SelectionMode="Single"
-                        ItemsSource="{x:Bind ViewModel.Cables}"
-                        SelectionChanged="CableList_SelectionChanged">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:CableRunItem">
-                                <StackPanel Padding="{StaticResource DsPaddingVerticalXS}" Spacing="{StaticResource DsSpacingXXXS}">
-                                    <TextBlock Style="{StaticResource RpMonoTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind Label}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind DetailText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-
-                    <!-- Equipos disponibles -->
-                    <TextBlock Style="{StaticResource DsSectionLabelTextStyle}" Text="RACKS Y ROSETAS" />
-                    <ListView
-                        MaxHeight="220"
-                        SelectionMode="None"
-                        ItemsSource="{x:Bind ViewModel.Equipment}">
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PlanEquipmentItem">
-                                <Grid Padding="0,2" ColumnSpacing="{StaticResource DsSpacingXS}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <!--  ORC-232: el PathIcon se escala dentro de un Viewbox de 14×14 (antes se recortaba).  -->
-                                    <Viewbox Width="14" Height="14" VerticalAlignment="Center" Visibility="{x:Bind IsRack}">
-                                        <PathIcon Data="{StaticResource RpIconRack}" />
-                                    </Viewbox>
-                                    <TextBlock Grid.Column="1" Style="{StaticResource RpMonoTextStyle}" Text="{x:Bind Code}" />
-                                    <TextBlock Grid.Column="2" Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-
-                    <Grid Margin="{StaticResource DsMarginTopL}" ColumnSpacing="{StaticResource DsSpacingXS}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="RackOnPlanButton_Click"
-                            Content="Rack en plano" />
-                        <Button
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Style="{StaticResource RpSubtleButtonStyle}"
-                            Click="RackEditorButton_Click"
-                            Content="Editor de Rack" />
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
+                </ScrollViewer>
+            </Border>
+        </Grid>
     </Grid>
 </Page>

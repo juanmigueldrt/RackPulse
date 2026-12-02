@@ -509,7 +509,8 @@ public sealed partial class CableRoutingLayer : FloorPlanLayer
             "Cat6" => palette.LinkUp,
             "Cat5e" => palette.TextSecondary,
             "Cat7" => palette.Poe,
-            _ => null,
+            _ => palette.Connection, // ORC-252: línea fina de conexión por defecto
+
         };
     }
 

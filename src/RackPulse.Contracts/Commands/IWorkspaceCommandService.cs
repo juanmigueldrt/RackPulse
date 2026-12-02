@@ -164,6 +164,21 @@ public interface ISiteCommandService
     /// <returns>La planta actualizada.</returns>
     Task<CommandResult<FloorDto>> UpdateFloorScaleAsync(FloorId floorId, double pxPerMeter, CancellationToken ct = default);
 
+    /// <summary>Actualiza los ajustes de una planta (ID, nombre, nivel, notas, responsable). Gate <c>EditRacks</c>.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="draft">Ajustes.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La planta actualizada.</returns>
+    Task<CommandResult<FloorDto>> UpdateFloorSettingsAsync(FloorId floorId, FloorSettingsDraft draft, CancellationToken ct = default);
+
+    /// <summary>Guarda opacidad (0..1) y contraste (0..2) del plano; nulo = valor por defecto. Solo presentación: sin historial ni invalidar el grafo.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="opacity">Opacidad, o nulo.</param>
+    /// <param name="contrast">Contraste, o nulo.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado.</returns>
+    Task<CommandResult> SetFloorPlanAppearanceAsync(FloorId floorId, double? opacity, double? contrast, CancellationToken ct = default);
+
     // ---------------------------------------------------------------- P1 · ORC-212: geometría de salas y sala DEFAULT
 
     /// <summary>Garantiza que la planta tenga su sala <c>DEFAULT</c> (idempotente).</summary>

@@ -22,6 +22,7 @@ internal static class InfrastructureExportMapper
         PlanWidthPx = e.PlanWidthPx, PlanHeightPx = e.PlanHeightPx, PxPerMeter = e.PxPerMeter,
         FloorPlanImagePath = e.FloorPlanImagePath, FloorPlanSourceFileName = e.FloorPlanSourceFileName,
         FloorPlanMediaType = e.FloorPlanMediaType, FloorPlanWidthPx = e.FloorPlanWidthPx, FloorPlanHeightPx = e.FloorPlanHeightPx,
+        Code = e.Code, Notes = e.Notes, PlanOpacity = e.PlanOpacity, PlanContrast = e.PlanContrast, // ORC-252
     };
 
     public static RoomExportDto ToDto(RoomEntity e) => new()
@@ -124,6 +125,7 @@ internal static class InfrastructureExportMapper
         PlanWidthPx = d.PlanWidthPx, PlanHeightPx = d.PlanHeightPx, PxPerMeter = d.PxPerMeter,
         FloorPlanImagePath = d.FloorPlanImagePath, FloorPlanSourceFileName = d.FloorPlanSourceFileName,
         FloorPlanMediaType = d.FloorPlanMediaType, FloorPlanWidthPx = d.FloorPlanWidthPx, FloorPlanHeightPx = d.FloorPlanHeightPx,
+        Code = d.Code, Notes = d.Notes, PlanOpacity = d.PlanOpacity, PlanContrast = d.PlanContrast, // ORC-252: nulos en paquetes antiguos
     };
 
     public static RoomEntity ToEntity(RoomExportDto d)

@@ -53,6 +53,7 @@ public sealed partial class FloorPlanEditorPage
     /// <summary>Muestra / oculta el bloque «Selección» del inspector y habilita sus botones según permisos.</summary>
     private void UpdatePinSelectionUi()
     {
+        SyncDrawerSelection(); // ORC-252: la fila del cajón sigue a la chincheta seleccionada
         var rack = _racks.SelectedPlacement;
         var outlet = _backdrop.SelectedOutlet;
         if (rack is null && outlet is null)
@@ -62,10 +63,13 @@ public sealed partial class FloorPlanEditorPage
         }
 
         PinSelectionPanel.Visibility = Visibility.Visible;
+        PinRackRow.Visibility = rack is not null ? Visibility.Visible : Visibility.Collapsed;
+        PinRotateRow.Visibility = outlet is not null ? Visibility.Visible : Visibility.Collapsed;
         if (rack is not null)
         {
             PinSelectionNameText.Text = rack.RackName;
             PinSelectionKindText.Text = UiText.Get("FloorPlanEditor_PinKindRack", "Rack");
+            PinSelectionDetailText.Text = string.Create(CultureInfo.CurrentCulture, $"({rack.Position.X:0}, {rack.Position.Y:0}) · {rack.RotationDeg:0}°");
         }
         else
         {
@@ -73,11 +77,14 @@ public sealed partial class FloorPlanEditorPage
             PinSelectionKindText.Text = outlet!.EndpointKind is null
                 ? UiText.Get("FloorPlanEditor_PinKindOutlet", "Roseta")
                 : UiText.Get("FloorPlanEditor_PinKindEndpoint", "Equipo final");
+            PinSelectionDetailText.Text = string.Create(CultureInfo.CurrentCulture, $"({outlet.Position.X:0}, {outlet.Position.Y:0})");
         }
 
         var allowed = !_pinBusy && (rack is not null ? _pinCanRacks : _pinCanCable);
         RemovePinButton.IsEnabled = allowed;
         DeletePinButton.IsEnabled = allowed;
+        RotatePinButton.IsEnabled = allowed && outlet is not null;
+        AutoPinButton.IsEnabled = allowed && outlet is not null;
     }
 
     // ===================== Eventos de las capas =====================

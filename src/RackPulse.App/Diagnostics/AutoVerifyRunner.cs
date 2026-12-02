@@ -509,8 +509,9 @@ internal sealed partial class AutoVerifyRunner
         await VisitAsync("dark-09-floor-plan-editor-utp", "Editor de plano con cables UTP en L", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500, CheckFloorPlanEditorAsync);
         await UiCheckAsync("ui-floorplan-infinite", "ORC-230B / ORC-231 · Editor de plano: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
             _ => CheckFloorPlanInfiniteAsync<FloorPlanEditorPage>(checkInvariant: true));
-        await UiCheckAsync("ui-floorplan-viewer", "ORC-230B / ORC-231 · Plano de planta: lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlan, site?.Id, 1500,
-            _ => CheckFloorPlanInfiniteAsync<FloorPlanPage>(checkInvariant: true));
+        // ORC-252: la vista de plano es ahora el editor unificado (se abre con un SiteId).
+        await UiCheckAsync("ui-floorplan-viewer", "ORC-230B / ORC-231 / ORC-252 · Plano de planta (editor unificado, SiteId): lienzo infinito + Editar/Borrar sala", PageKeys.FloorPlan, site?.Id, 1500,
+            _ => CheckFloorPlanInfiniteAsync<FloorPlanEditorPage>(checkInvariant: true));
         await UiCheckAsync("ui-orc233-infinite-negative", "ORC-233 · Lienzo infinito: rejilla en coordenadas negativas", PageKeys.FloorPlanEditor, (object?)cpd?.Id, 1500,
             CheckInfiniteNegativeGridAsync);
         // ORC-234 (§4.7): giro de salas en vista previa real (no persiste nada en la BD demo).
@@ -526,6 +527,8 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc238ChecksAsync((object?)cpd?.Id);
         // ORC-251: quitar chinchetas del plano (Supr + Deshacer) y quitar pin de locales del mapa.
         await RunOrc251ChecksAsync((object?)cpd?.Id);
+        // ORC-252: paneles plegables, pestañas, opacidad/contraste, cajón DEVICES & CONNECTIONS y captura Dark.
+        await RunOrc252ChecksAsync((object?)cpd?.Id);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -551,6 +554,8 @@ internal sealed partial class AutoVerifyRunner
 
         await VisitAsync("light-02-tooltip-gallery", "Galería de tooltips · Light", PageKeys.TooltipGallery, null, 800, CheckGalleryAsync);
         await VisitAsync("light-03-sites-map", "Locales · mapa · Light", PageKeys.Sites, null, 6000);
+        // ORC-252: la vista de planos unificada también en Claro (misma comprobación del cajón + captura).
+        await RunOrc252LightAsync((object?)cpd?.Id);
         await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
         await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
     }

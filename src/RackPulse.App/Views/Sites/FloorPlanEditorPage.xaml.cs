@@ -48,7 +48,6 @@ public sealed partial class FloorPlanEditorPage : Page
     private bool _syncingRoom;
     private bool _roomBusy;
     private CancellationTokenSource? _loadCts;
-    private bool _syncingFloor;
     private bool _syncingCable;
     private bool _fitPending;
     private bool _attached;
@@ -141,6 +140,7 @@ public sealed partial class FloorPlanEditorPage : Page
             _appliedPermissions = null; // OPT-B1: cambió la sesión/organización: nada de permisos en caché.
             _ = ApplyEditPermissionsAsync();
         };
+        InitializeLayout(); // ORC-252
     }
 
     public FloorPlanEditorViewModel ViewModel { get; }
@@ -184,9 +184,10 @@ public sealed partial class FloorPlanEditorPage : Page
         await ViewModel.LoadAsync(e.Parameter, ct);
         if (!ct.IsCancellationRequested)
         {
-            SyncFloorCombo();
+            UpdateFloorHeader();
             LoadCanvasIfStale();
             await ApplyEditPermissionsOncePerPlanAsync();
+            await LoadResponsibleOptionsAsync();
         }
     }
 
@@ -196,6 +197,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _loadCts = null;
+        _ = FlushAppearanceAsync(); // ORC-252: opacidad/contraste pendientes del debounce
         _cables.Tool.Cancel();
         _calibration.Stop();
         StopRoomTools();
@@ -243,6 +245,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomEdit.GeometryEdited += RoomEdit_GeometryEdited;
         _roomEdit.Rejected += RoomTool_Rejected;
         DevicePalette.SelectedItemChanged += DevicePalette_SelectedItemChanged;
+        DevicePalette.ExpandedChanged += DevicePalette_ExpandedChanged;
         _placement.PlacementRequested += Placement_PlacementRequested;
         _placement.Canceled += Placement_Canceled;
         _roomSelectionModel.Changed += RoomSelectionModel_Changed;
@@ -286,6 +289,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomEdit.GeometryEdited -= RoomEdit_GeometryEdited;
         _roomEdit.Rejected -= RoomTool_Rejected;
         DevicePalette.SelectedItemChanged -= DevicePalette_SelectedItemChanged;
+        DevicePalette.ExpandedChanged -= DevicePalette_ExpandedChanged;
         _placement.PlacementRequested -= Placement_PlacementRequested;
         _placement.Canceled -= Placement_Canceled;
         _roomSelectionModel.Changed -= RoomSelectionModel_Changed;
@@ -301,6 +305,12 @@ public sealed partial class FloorPlanEditorPage : Page
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(FloorPlanEditorViewModel.IsSaving) or nameof(FloorPlanEditorViewModel.LastSaveFailed))
+        {
+            UpdateSavedBadge();
+            return;
+        }
+
         if (e.PropertyName == nameof(FloorPlanEditorViewModel.Plan))
         {
             LoadCanvas();
@@ -397,7 +407,7 @@ public sealed partial class FloorPlanEditorPage : Page
         await ViewModel.LoadAsync(floorId, ct);
         if (!ct.IsCancellationRequested)
         {
-            SyncFloorCombo();
+            UpdateFloorHeader();
             LoadCanvasIfStale(); // OPT-B1: el cambio de Plan ya repintó el lienzo; no se repinta dos veces.
             await ApplyEditPermissionsOncePerPlanAsync();
             RackPulse.App.Diagnostics.PerfProbe.EndOnNextFrame("editor.reload", perfStart);
@@ -456,6 +466,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomSelectionModel.SetPlan(plan); // ORC-234: conserva la selección (por id) de las salas que siguen existiendo.
         UpdateSnapContext(PlanCanvasHost.Viewport); // ORC-237: paso de ajuste según la escala de la planta.
         UpdatePlanBackgroundUi(plan);
+        UpdateFloorSettingsUi(plan); // ORC-252
         UpdateRoomPanel();
         if (!_keepViewOnReload)
         {
@@ -469,28 +480,7 @@ public sealed partial class FloorPlanEditorPage : Page
         UpdateRotatePanel();
     }
 
-    private void SyncFloorCombo()
-    {
-        _syncingFloor = true;
-        FloorCombo.SelectedItem = ViewModel.SelectedFloor;
-        _syncingFloor = false;
-    }
-
-    private async void FloorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingFloor || FloorCombo.SelectedItem is not FloorOption option)
-        {
-            return;
-        }
-
-        _cables.Tool.Cancel();
-        StopRoomTools();
-        await ViewModel.SelectFloorAsync(option, _loadCts?.Token ?? CancellationToken.None);
-    }
-
     // ===================== Navegación =====================
-
-    private void BackButton_Click(object sender, RoutedEventArgs e) => _navigation.GoBack();
 
     private void RackOnPlanButton_Click(object sender, RoutedEventArgs e)
     {

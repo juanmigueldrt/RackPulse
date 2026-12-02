@@ -1723,4 +1723,428 @@
     <value>No map location</value>
     <comment>ORC-251</comment>
   </data>
+  <data name="FloorPlanEditor_InfoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Floor information</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_InfoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Floor information</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_EditFloorButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit floor properties</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_EditFloorButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Edit floor properties</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LayersButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Plan layers (plan, grid, connections)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LayersButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Plan layers (plan, grid, connections)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerPlan.Text" xml:space="preserve">
+    <value>Floor plan image</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerGrid.Text" xml:space="preserve">
+    <value>Grid</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerConnections.Text" xml:space="preserve">
+    <value>Connections</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ShortcutsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ShortcutsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ShortcutsTitle.Text" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ShortcutsBody.Text" xml:space="preserve">
+    <value>A select · Space hand · R rotate · Del remove · Ctrl+Z / Ctrl+Shift+Z undo and redo · Ctrl+D / C / V duplicate, copy and paste rooms · Alt draws without snapping.</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_HelpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Documentation and help</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_HelpButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Documentation and help</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_HelpTitle.Text" xml:space="preserve">
+    <value>How to work on the plan</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_HelpBody.Text" xml:space="preserve">
+    <value>Drag a device from the library to a room. With the UTP cable: click the origin, move the mouse and click to set the bend or connect the target. Space flips H→V/V→H, Backspace removes the last vertex and Esc cancels.</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddFloor.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add a floor to this site</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddFloor.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add a floor to this site</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddFloorText.Text" xml:space="preserve">
+    <value>Floor</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddDevice.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Add a device (opens the library and focuses search)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddDevice.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add a device (opens the library and focuses search)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_AddDeviceText.Text" xml:space="preserve">
+    <value>Device</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ToggleSettingsPane.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide the floor settings panel</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ToggleSettingsPane.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show or hide the floor settings panel</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibraryRail.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Collapse or expand the device library</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibraryRail.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Collapse or expand the device library</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibraryRailLabel.Text" xml:space="preserve">
+    <value>DEVICE LIBRARY</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SettingsRail.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Collapse or expand the floor settings</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SettingsRail.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Collapse or expand the floor settings</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SettingsRailLabel.Text" xml:space="preserve">
+    <value>FLOOR SETTINGS</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibraryTitle.Text" xml:space="preserve">
+    <value>Devices</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibrarySubtitle.Text" xml:space="preserve">
+    <value>Drag device to a room to add it.</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_LibrarySearch.PlaceholderText" xml:space="preserve">
+    <value>Search</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_CollapseLibrary.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Collapse the library</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_CollapseLibrary.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Collapse the library</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawRectRoom.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Draw a rectangular room</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawRectRoom.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Draw a rectangular room</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawPolygonRoom.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Draw a polygon room (grid snap and 45° diagonals)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawPolygonRoom.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Draw a polygon room (grid snap and 45° diagonals)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ZoomIn.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Zoom in</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ZoomIn.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Zoom in</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ZoomOut.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Zoom out</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ZoomOut.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Zoom out</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Fit.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Fit the plan to the view</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Fit.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fit the plan to the view</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_MoreTools.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide more tools</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_MoreTools.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show or hide more tools</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_EditRoomsTool.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Edit rooms: drag vertices or the interior, (+) inserts a vertex, right-click or Del removes it</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_EditRoomsTool.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Edit rooms: drag vertices or the interior, (+) inserts a vertex, right-click or Del removes it</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FlipRoute.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Flip the live segment H→V / V→H (Space)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FlipRoute.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Flip the live segment H→V / V→H (Space)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoVertex.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove the last vertex (Backspace)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_UndoVertex.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove the last vertex (Backspace)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_CancelRoute.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cancel the live route (Esc)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_CancelRoute.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cancel the live route (Esc)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerToggle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide devices and connections</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show or hide devices and connections</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerTitle.Text" xml:space="preserve">
+    <value>DEVICES &amp; CONNECTIONS</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerDevicesTab.Content" xml:space="preserve">
+    <value>Devices</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerConnectionsTab.Content" xml:space="preserve">
+    <value>Connections</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DeleteCableText.Text" xml:space="preserve">
+    <value>Delete cable</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorMenu.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>More floor actions</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorMenu.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>More floor actions</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuRename.Text" xml:space="preserve">
+    <value>Rename floor…</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_MenuDelete.Text" xml:space="preserve">
+    <value>Delete floor…</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SettingsHeader.Text" xml:space="preserve">
+    <value>Settings</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorId.Header" xml:space="preserve">
+    <value>ID *</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorLevel.Header" xml:space="preserve">
+    <value>Level</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorName.Header" xml:space="preserve">
+    <value>Name</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Responsible.Header" xml:space="preserve">
+    <value>Responsible person</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorPlanSection.Text" xml:space="preserve">
+    <value>Floor plan</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ReplacePlan.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Upload or replace the floor plan (PNG, JPG, WEBP, BMP or PDF)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ReplacePlan.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Upload or replace the floor plan (PNG, JPG, WEBP, BMP or PDF)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ReplacePlanText.Text" xml:space="preserve">
+    <value>Replace floor plan</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_PlanFormats.Text" xml:space="preserve">
+    <value>PNG, JPG, WEBP</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePlan.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Remove the background plan of this floor</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePlan.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Remove the background plan of this floor</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RemovePlanText.Text" xml:space="preserve">
+    <value>Remove plan</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_PlanOpacity.Header" xml:space="preserve">
+    <value>Plan opacity (%)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_PlanContrast.Header" xml:space="preserve">
+    <value>Plan contrast (%)</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RescalePlan.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mark two points of a known distance and enter the real meters</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RescalePlan.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mark two points of a known distance and enter the real meters</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RescalePlanText.Text" xml:space="preserve">
+    <value>Rescale floor plan</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_NotesHeader.Text" xml:space="preserve">
+    <value>Notes</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_RoomsHeader.Text" xml:space="preserve">
+    <value>Plan rooms</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_NewRoomText.Text" xml:space="preserve">
+    <value>New room</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_EditRoomText.Text" xml:space="preserve">
+    <value>Edit room</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_DeleteRoomText.Text" xml:space="preserve">
+    <value>Delete room</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_MoveRoomText.Text" xml:space="preserve">
+    <value>Move room to another floor…</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_ReassignText.Text" xml:space="preserve">
+    <value>Reassign elements</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Unassigned" xml:space="preserve">
+    <value>Unassigned</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_BreadcrumbOrganization" xml:space="preserve">
+    <value>Organization</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_BreadcrumbLocations" xml:space="preserve">
+    <value>Locations</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Saved" xml:space="preserve">
+    <value>Saved</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_Saving" xml:space="preserve">
+    <value>Saving…</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SaveFailed" xml:space="preserve">
+    <value>Save failed</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_SettingsSaveFailed" xml:space="preserve">
+    <value>Could not save the settings</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_NotesPlaceholder" xml:space="preserve">
+    <value>Add your first note…</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_NotesEdit" xml:space="preserve">
+    <value>Edit</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_NotesSave" xml:space="preserve">
+    <value>Save</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorDeleteTitle" xml:space="preserve">
+    <value>Delete floor</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorDeleteBody" xml:space="preserve">
+    <value>Floor "{0}" will be deleted with its rooms and plan. This cannot be undone.</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorDeleteContentsBody" xml:space="preserve">
+    <value>Floor "{0}" has placed racks or outlets. They will be removed from the plan (they remain in the inventory) and the floor will be deleted.</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorDeletePrimary" xml:space="preserve">
+    <value>Delete</value>
+    <comment>ORC-252</comment>
+  </data>
+  <data name="FloorPlanEditor_FloorDeleteFailed" xml:space="preserve">
+    <value>Could not delete the floor</value>
+    <comment>ORC-252</comment>
+  </data>
 </root>

@@ -30,7 +30,7 @@ public sealed class NavigationService : INavigationService
 
         // ORC-186
         [PageKeys.Sites] = typeof(SitesMapPage),
-        [PageKeys.FloorPlan] = typeof(FloorPlanPage),
+        [PageKeys.FloorPlan] = typeof(FloorPlanEditorPage), // ORC-252: vista y editor unificados
         // ORC-187
         [PageKeys.RackOnPlan] = typeof(RackOnPlanPage),
         [PageKeys.FloorPlanEditor] = typeof(FloorPlanEditorPage),
@@ -57,8 +57,9 @@ public sealed class NavigationService : INavigationService
         [PageKeys.TooltipGallery] = typeof(TooltipGalleryPage),
     };
 
+    // ORC-252: FloorPlan y FloorPlanEditor abren la misma página; la clave inversa es la primera (FloorPlan).
     private static readonly Dictionary<Type, string> KeysByPage =
-        Pages.ToDictionary(pair => pair.Value, pair => pair.Key);
+        Pages.GroupBy(pair => pair.Value).ToDictionary(group => group.Key, group => group.First().Key);
 
     private Frame? _frame;
 
