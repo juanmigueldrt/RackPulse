@@ -11,6 +11,7 @@
     x:Class="RackPulse.App.Controls.Tooltip.PortTraceTooltip"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RackPulse.App.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
@@ -142,7 +143,7 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S0Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S0Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                    <controls:WrapPanel x:Name="S0Pills" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
                         <Border x:Name="S0Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S0Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
@@ -162,7 +163,7 @@
                                            Foreground="{ThemeResource RpPoeBrush}" />
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </controls:WrapPanel>
                     <Border x:Name="S0Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
                             Margin="{StaticResource DsMarginTopTight}">
                         <TextBlock x:Name="S0NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
@@ -231,7 +232,7 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S1Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S1Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                    <controls:WrapPanel x:Name="S1Pills" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
                         <Border x:Name="S1Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S1Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
@@ -251,7 +252,7 @@
                                            Foreground="{ThemeResource RpPoeBrush}" />
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </controls:WrapPanel>
                     <Border x:Name="S1Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
                             Margin="{StaticResource DsMarginTopTight}">
                         <TextBlock x:Name="S1NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
@@ -320,7 +321,7 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S2Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S2Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                    <controls:WrapPanel x:Name="S2Pills" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
                         <Border x:Name="S2Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S2Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
@@ -340,7 +341,7 @@
                                            Foreground="{ThemeResource RpPoeBrush}" />
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </controls:WrapPanel>
                     <Border x:Name="S2Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
                             Margin="{StaticResource DsMarginTopTight}">
                         <TextBlock x:Name="S2NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
@@ -409,7 +410,7 @@
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S3Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="S3Pills" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
+                    <controls:WrapPanel x:Name="S3Pills" Spacing="{StaticResource DsSpacingXXS}" Margin="{StaticResource DsMarginTopTight}">
                         <Border x:Name="S3Pill1" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}">
                             <TextBlock x:Name="S3Pill1Text" Style="{StaticResource TracePillTextStyle}" />
                         </Border>
@@ -429,7 +430,7 @@
                                            Foreground="{ThemeResource RpPoeBrush}" />
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </controls:WrapPanel>
                     <Border x:Name="S3Note" Style="{StaticResource DsBadgeBorderStyle}" BorderBrush="{ThemeResource RpBorderBrush}" HorizontalAlignment="Left"
                             Margin="{StaticResource DsMarginTopTight}">
                         <TextBlock x:Name="S3NoteText" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"

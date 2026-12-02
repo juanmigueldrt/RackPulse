@@ -10,6 +10,7 @@
     x:Class="RackPulse.App.Views.Sites.SitesMapPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:RackPulse.App.Controls"
     xmlns:map="using:RackPulse.App.Controls.Map"
     xmlns:vm="using:RackPulse.App.ViewModels.Sites"
     Background="{ThemeResource RpCanvasBrush}">
@@ -270,8 +271,8 @@
                                         </StackPanel>
                                     </Grid>
 
-                                    <!-- Estado. -->
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                    <!-- Estado + coordenadas: las coordenadas bajan de línea si no caben junto al estado. -->
+                                    <controls:WrapPanel Spacing="{StaticResource DsSpacingXS}">
                                         <Grid Visibility="{x:Bind IsOperational}">
                                             <Border Background="{ThemeResource RpLinkUpBrush}" CornerRadius="{StaticResource DsChipCornerRadius}" Opacity="0.16" />
                                             <TextBlock
@@ -296,7 +297,7 @@
                                             FontSize="{StaticResource DsCaptionFontSize}"
                                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                                             Text="{x:Bind CoordinatesText}" />
-                                    </StackPanel>
+                                    </controls:WrapPanel>
 
                                     <!-- Badges de plantas / racks / rosetas. -->
                                     <Grid ColumnSpacing="{StaticResource DsSpacingXS}">

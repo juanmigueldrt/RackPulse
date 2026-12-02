@@ -313,7 +313,7 @@ public static class RackPngExportHelper
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonStyle = (Style)resources["RpPrimaryButtonStyle"],
             CloseButtonStyle = (Style)resources["RpSubtleButtonStyle"],
-            Background = (Microsoft.UI.Xaml.Media.Brush)resources["RpSurfaceBrush"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)resources["DsBgSolidBaseBrush"],
         };
 
         if (result.CanOpen)

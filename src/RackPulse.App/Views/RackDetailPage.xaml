@@ -276,7 +276,7 @@
                         BorderThickness="{StaticResource DsBorderThicknessTop}">
                         <VariableSizedWrapGrid
                             Orientation="Horizontal"
-                            ItemWidth="156"
+                            ItemWidth="166"
                             ItemHeight="22">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />

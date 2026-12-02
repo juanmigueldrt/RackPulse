@@ -10,7 +10,7 @@
     DefaultButton="Close"
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
-    Background="{ThemeResource RpSurfaceBrush}"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}">
 
     <ContentDialog.Resources>

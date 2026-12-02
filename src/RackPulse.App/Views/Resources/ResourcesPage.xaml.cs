@@ -849,7 +849,7 @@ public sealed partial class ResourcesPage : Page
             dialog.CloseButtonStyle = subtleStyle;
         }
 
-        if (resources.TryGetValue("RpSurfaceBrush", out var surface) && surface is Microsoft.UI.Xaml.Media.Brush brush)
+        if (resources.TryGetValue("DsBgSolidBaseBrush", out var surface) && surface is Microsoft.UI.Xaml.Media.Brush brush)
         {
             dialog.Background = brush;
         }

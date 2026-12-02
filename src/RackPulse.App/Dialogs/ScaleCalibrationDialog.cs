@@ -37,7 +37,7 @@ public sealed partial class ScaleCalibrationDialog : ContentDialog
         PrimaryButtonStyle = (Style)resources["RpPrimaryButtonStyle"];
         SecondaryButtonStyle = (Style)resources["RpSubtleButtonStyle"];
         CloseButtonStyle = (Style)resources["RpSubtleButtonStyle"];
-        Background = (Brush)resources["RpSurfaceBrush"];
+        Background = (Brush)resources["DsBgSolidBaseBrush"];
 
         var mono = (Style)resources["RpMonoTextStyle"];
         var caption = (Style)resources["RpCaptionTextStyle"];

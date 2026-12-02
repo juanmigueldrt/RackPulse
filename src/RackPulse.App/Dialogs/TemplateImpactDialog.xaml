@@ -11,7 +11,7 @@
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     SecondaryButtonStyle="{StaticResource RpSubtleButtonStyle}"
     CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
-    Background="{ThemeResource RpSurfaceBrush}"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}">
 
     <ContentDialog.Resources>

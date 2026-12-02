@@ -106,7 +106,7 @@ public static class CommandFeedback
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
             CloseButtonStyle = (Style)Application.Current.Resources["RpSubtleButtonStyle"],
-            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
         };
 
         return await ShowSafeAsync(dialog) == ContentDialogResult.Primary;

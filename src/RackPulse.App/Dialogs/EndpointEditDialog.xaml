@@ -9,7 +9,7 @@
     DefaultButton="Primary"
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
-    Background="{ThemeResource RpSurfaceBrush}"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}"
     Opened="OnOpened"
     PrimaryButtonClick="OnPrimaryButtonClick">

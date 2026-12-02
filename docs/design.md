@@ -33,6 +33,8 @@ Fuente de los tokens de color Fluent 2. Si este documento y el XAML difieren, ma
 - Acento: `DsFillAccent*Brush`, `DsFillAccentText*Brush`, `RpAccentBrush`, `RpAccentHoverBrush`, `RpAccentPressedBrush` solo referencian `SystemAccentColor*`. Por eso `RpAccentColor`, `RpAccentHoverColor` y `RpAccentPressedColor` **ya no existen**; nada fuera de `Themes/` los usa.
 - Los `Rp*Color` de `Light`/`Dark` son literales: `ThemeService` lee `RpTextPrimaryColor`, `RpTextSecondaryColor`, `RpSurfaceHoverColor` y `RpElevatedColor` como `Color`, y `AutoVerifyRunner` lee `RpLinkDownColor`. Varios son translúcidos (kit): `AppWindow.TitleBar` ignora el alfa, así que ORC-247/248 debe revisar los botones de sistema.
 - `RpLinkDownBrush` conserva `StaticResource` sobre su color.
+- `RpSurfaceBrush` es translúcido (capa de tarjeta sobre Mica): sirve para tarjetas, nunca para superficies flotantes. Los `ContentDialog` (XAML y los creados en código) usan `DsBgSolidBaseBrush`, opaco, para que el contenido de la página no se transparente (ORC-250).
+- Filas de píldoras cuyo ancho creció con el mínimo de 12 px (IP + MAC en `PortTraceTooltip`, estado + coordenadas en la tarjeta de local) usan `Controls/WrapPanel` y bajan de línea en lugar de recortarse (ORC-250).
 - El kit no trae estilos de barra de título activa/inactiva. Accent Acrylic (azul fijo) no se incluye.
 
 ## Sistema anterior (UniFi, retirado en ORC-247)

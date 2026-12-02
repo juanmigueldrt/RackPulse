@@ -163,7 +163,7 @@ public sealed partial class FloorPlanEditorPage
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonStyle = (Style)Application.Current.Resources["RpSubtleButtonStyle"],
             CloseButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
-            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
         };
 
         return await Dialogs.CommandFeedback.ShowSafeAsync(dialog) == ContentDialogResult.Primary;
@@ -188,7 +188,7 @@ public sealed partial class FloorPlanEditorPage
             DefaultButton = ContentDialogButton.Close,
             PrimaryButtonStyle = (Style)Application.Current.Resources["RpSubtleButtonStyle"],
             CloseButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
-            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
         };
 
         return await Dialogs.CommandFeedback.ShowSafeAsync(dialog) == ContentDialogResult.Primary;

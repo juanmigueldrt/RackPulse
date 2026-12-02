@@ -237,7 +237,7 @@ public static class FloorPlanAssetImporter
             DefaultButton = ContentDialogButton.Primary,
             PrimaryButtonStyle = (Style)resources["RpPrimaryButtonStyle"],
             CloseButtonStyle = (Style)resources["RpSubtleButtonStyle"],
-            Background = (Microsoft.UI.Xaml.Media.Brush)resources["RpSurfaceBrush"],
+            Background = (Microsoft.UI.Xaml.Media.Brush)resources["DsBgSolidBaseBrush"],
         };
 
         var result = await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);

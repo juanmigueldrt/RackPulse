@@ -475,7 +475,7 @@ public sealed partial class PortTraceTooltip : UserControl
         TextBlock Title,
         TextBlock MissingText,
         TextBlock Subtitle,
-        StackPanel Pills,
+        WrapPanel Pills,
         Border Pill1,
         TextBlock Pill1Text,
         Border Pill2,
