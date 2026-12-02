@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,7 @@ using RackPulse.Core.CommandPalette;
 using RackPulse.Core.Windowing;
 using Windows.Foundation;
 using Windows.Graphics;
+using Windows.UI.ViewManagement;
 
 namespace RackPulse.App;
 
@@ -34,6 +36,7 @@ public sealed partial class MainWindow : Window
 
     private CancellationTokenSource? _searchCts;
     private string? _rowsQuery;
+    private readonly UISettings _uiSettings = new();
 
     public MainWindow()
     {
@@ -52,6 +55,11 @@ public sealed partial class MainWindow : Window
         AppTitleBar.Loaded += AppTitleBar_Loaded;
 
         App.Services.GetRequiredService<IThemeService>().Initialize(this, RootGrid);
+
+        // ORC-248: Mica si el sistema lo soporta y no hay alto contraste; si no, fondo sólido temático.
+        ApplyBackdrop();
+        _uiSettings.ColorValuesChanged += UiSettings_ColorValuesChanged;
+        Closed += (_, _) => _uiSettings.ColorValuesChanged -= UiSettings_ColorValuesChanged;
 
         // P3 · ORC-222: LanguageChanged llega en este hilo; la caja Ctrl+K (x:Uid «Shell_Search») se repinta en caliente.
         if (App.Services.GetService<LocalizationService>() is { } localization)
@@ -74,6 +82,25 @@ public sealed partial class MainWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(GlobalSearchBox, localization.GetString("Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(GlobalSearchBox, localization.GetString("Shell_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText"));
         ResetSearch();
+    }
+
+    // ===================== Material (Mica + fallback) =====================
+
+    // ColorValuesChanged llega fuera del hilo de UI y también al cambiar el alto contraste.
+    private void UiSettings_ColorValuesChanged(UISettings sender, object args) =>
+        DispatcherQueue.TryEnqueue(ApplyBackdrop);
+
+    /// <summary>
+    /// Mica Base (MicaBackdrop gestiona foco y tema claro/oscuro) con <see cref="MicaController.IsSupported"/> y sin alto
+    /// contraste. Sin Mica (Windows 10, RDP/GPU sin soporte) o con alto contraste: sin backdrop y con el fondo sólido
+    /// del Design System (<c>SolidBackdropFallback</c>, reactivo a Light/Dark/HighContrast vía ThemeResource).
+    /// </summary>
+    private void ApplyBackdrop()
+    {
+        var useMica = MicaController.IsSupported() && !ThemeService.IsHighContrast();
+        SystemBackdrop = useMica ? new MicaBackdrop { Kind = MicaKind.Base } : null;
+        
+        Debug.WriteLine($"MainWindow: material {(useMica ? "Mica" : "fondo sólido (fallback)")}");
     }
 
     // ===================== Colocación inicial =====================

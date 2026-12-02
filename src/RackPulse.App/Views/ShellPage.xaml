@@ -3,8 +3,7 @@
     x:Class="RackPulse.App.Views.ShellPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:shell="using:RackPulse.App.Controls.Shell"
-    Background="{ThemeResource RpCanvasBrush}">
+    xmlns:shell="using:RackPulse.App.Controls.Shell">
 
     <!--  Sidebar fiel a design/source/ui.py · NAVITEMS (ADR-002 §11.3).  -->
     <NavigationView
@@ -15,15 +14,15 @@
         IsSettingsVisible="False"
         IsTitleBarAutoPaddingEnabled="False"
         ItemInvoked="NavView_ItemInvoked"
-        OpenPaneLength="220"
+        OpenPaneLength="{StaticResource RpShellPaneLength}"
         PaneDisplayMode="Left">
 
         <!--  Cabecera: organización / proyecto (la búsqueda Ctrl+K vive en la barra de título, ORC-201)  -->
         <NavigationView.PaneHeader>
             <StackPanel
-                Width="204"
-                Margin="8,8,8,4"
-                Spacing="8">
+                Width="{StaticResource RpShellPaneContentWidth}"
+                Margin="{StaticResource RpShellPaneHeaderMargin}"
+                Spacing="{StaticResource DsSpacingXS}">
                 <!--  P3 · ORC-229: selector de organización activa (sustituye al texto fijo «Acme Industrial S.L.»).  -->
                 <shell:OrganizationSwitcher ManageCommand="{x:Bind ViewModel.NavigateCommand}" Subtitle="{x:Bind ViewModel.ProjectLabel, Mode=OneWay}" />
             </StackPanel>
@@ -117,31 +116,30 @@
         <!--  Pie: versión + ficha de perfil. El selector de tema vive en Configuración (iconos sol y luna).  -->
         <NavigationView.PaneFooter>
             <StackPanel
-                Width="204"
-                Margin="8,4,8,12"
-                Spacing="8">
+                Width="{StaticResource RpShellPaneContentWidth}"
+                Margin="{StaticResource RpShellPaneFooterMargin}"
+                Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock
-                    Margin="6,0"
+                    Margin="{StaticResource RpShellVersionMargin}"
                     HorizontalAlignment="Right"
-                    FontFamily="{StaticResource RpMonoFontFamily}"
-                    FontSize="11"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
+                    Style="{StaticResource RpMonoTextStyle}"
                     Text="v0.2 · M2" />
 
                 <!--  P1 · ORC-210: chip de usuario activo (abre LoginDialog; se repinta con CurrentUserChanged)  -->
                 <Button x:Uid="Shell_UserChip"
                     x:Name="UserChipButton"
-                    Padding="6,4"
+                    Padding="{StaticResource RpShellUserChipPadding}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
                     AutomationProperties.Name="Usuario activo"
                     BorderBrush="{ThemeResource RpBorderBrush}"
-                    BorderThickness="1"
+                    BorderThickness="{StaticResource DsBorderThickness}"
                     Click="UserChipButton_Click"
-                    CornerRadius="6"
+                    CornerRadius="{StaticResource DsControlCornerRadius}"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     ToolTipService.ToolTip="Cambiar de usuario o iniciar sesión">
-                    <Grid ColumnSpacing="8">
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -149,38 +147,36 @@
                         </Grid.ColumnDefinitions>
                         <Border
                             x:Name="UserAvatar"
-                            Width="28"
-                            Height="28"
+                            Width="{StaticResource RpShellAvatarSize}"
+                            Height="{StaticResource RpShellAvatarSize}"
                             Background="{ThemeResource RpAccentBrush}"
-                            CornerRadius="14">
+                            CornerRadius="{StaticResource DsPillCornerRadius}">
                             <TextBlock
                                 x:Name="UserInitialsText"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                FontSize="11"
                                 FontWeight="Bold"
                                 Foreground="{ThemeResource RpOnAccentBrush}"
+                                Style="{StaticResource RpCaptionTextStyle}"
                                 Text="{x:Bind ViewModel.UserInitials}" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock
                                 x:Name="UserNameText"
-                                FontSize="12"
                                 FontWeight="SemiBold"
-                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Style="{StaticResource RpBodyTextStyle}"
                                 Text="{x:Bind ViewModel.UserName}"
                                 TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 x:Name="UserRoleText"
-                                FontSize="11"
-                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Style="{StaticResource RpCaptionTextStyle}"
                                 Text="{x:Bind ViewModel.UserRole}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                         <FontIcon
                             Grid.Column="2"
                             VerticalAlignment="Center"
-                            FontSize="12"
+                            FontSize="{StaticResource DsCaptionFontSize}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
                             Glyph="&#xE8FA;" />
                     </Grid>
@@ -188,6 +184,6 @@
             </StackPanel>
         </NavigationView.PaneFooter>
 
-        <Frame x:Name="ContentFrame" Background="{ThemeResource RpCanvasBrush}" />
+        <Frame x:Name="ContentFrame" Background="{ThemeResource DsBgLayerDefaultBrush}" />
     </NavigationView>
 </Page>

@@ -274,6 +274,12 @@
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource RpTextSecondaryColor}" />
             <Color x:Key="RpOnAccentColor">#FFFFFFFF</Color>
             <SolidColorBrush x:Key="RpOnAccentBrush" Color="{ThemeResource RpOnAccentColor}" />
+            <!-- Barra de título (ORC-248): AppWindow.TitleBar descarta el alfa, estos tokens son opacos -->
+            <Color x:Key="RpTitleBarForegroundColor">#FF1A1A1A</Color>
+            <Color x:Key="RpTitleBarInactiveForegroundColor">#FF5F5F5F</Color>
+            <Color x:Key="RpTitleBarHoverBackgroundColor">#FFE9E9E9</Color>
+            <Color x:Key="RpTitleBarHoverForegroundColor">#FF1A1A1A</Color>
+            <Color x:Key="RpTitleBarPressedBackgroundColor">#FFE0E0E0</Color>
             <!-- Rp dominio de red (conservados de UniFiTheme.xaml, sin cambios) -->
             <Color x:Key="RpLinkUpColor">#00A846</Color>
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource RpLinkUpColor}" />
@@ -554,6 +560,12 @@
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource RpTextSecondaryColor}" />
             <Color x:Key="RpOnAccentColor">#FF000000</Color>
             <SolidColorBrush x:Key="RpOnAccentBrush" Color="{ThemeResource RpOnAccentColor}" />
+            <!-- Barra de título (ORC-248): AppWindow.TitleBar descarta el alfa, estos tokens son opacos -->
+            <Color x:Key="RpTitleBarForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="RpTitleBarInactiveForegroundColor">#FFCFCFCF</Color>
+            <Color x:Key="RpTitleBarHoverBackgroundColor">#FF2D2D2D</Color>
+            <Color x:Key="RpTitleBarHoverForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="RpTitleBarPressedBackgroundColor">#FF3A3A3A</Color>
             <!-- Rp dominio de red (conservados de UniFiTheme.xaml, sin cambios) -->
             <Color x:Key="RpLinkUpColor">#00C853</Color>
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource RpLinkUpColor}" />
@@ -835,6 +847,12 @@
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource RpTextSecondaryColor}" />
             <Color x:Key="RpOnAccentColor">#FF000000</Color>
             <SolidColorBrush x:Key="RpOnAccentBrush" Color="{ThemeResource RpOnAccentColor}" />
+            <!-- Barra de título (ORC-248): AppWindow.TitleBar descarta el alfa, estos tokens son opacos -->
+            <Color x:Key="RpTitleBarForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="RpTitleBarInactiveForegroundColor">#FFCFCFCF</Color>
+            <Color x:Key="RpTitleBarHoverBackgroundColor">#FF2D2D2D</Color>
+            <Color x:Key="RpTitleBarHoverForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="RpTitleBarPressedBackgroundColor">#FF3A3A3A</Color>
             <!-- Rp dominio de red (conservados de UniFiTheme.xaml, sin cambios) -->
             <Color x:Key="RpLinkUpColor">#00C853</Color>
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource RpLinkUpColor}" />
@@ -1116,6 +1134,12 @@
             <SolidColorBrush x:Key="RpTextSecondaryBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <StaticResource x:Key="RpOnAccentColor" ResourceKey="SystemColorHighlightTextColor" />
             <SolidColorBrush x:Key="RpOnAccentBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <!-- Barra de título (ORC-248): AppWindow.TitleBar descarta el alfa, estos tokens son opacos -->
+            <StaticResource x:Key="RpTitleBarForegroundColor" ResourceKey="SystemColorWindowTextColor" />
+            <StaticResource x:Key="RpTitleBarInactiveForegroundColor" ResourceKey="SystemColorGrayTextColor" />
+            <StaticResource x:Key="RpTitleBarHoverBackgroundColor" ResourceKey="SystemColorHighlightColor" />
+            <StaticResource x:Key="RpTitleBarHoverForegroundColor" ResourceKey="SystemColorHighlightTextColor" />
+            <StaticResource x:Key="RpTitleBarPressedBackgroundColor" ResourceKey="SystemColorHighlightColor" />
             <!-- Rp dominio de red (conservados de UniFiTheme.xaml, sin cambios) -->
             <StaticResource x:Key="RpLinkUpColor" ResourceKey="SystemColorWindowTextColor" />
             <SolidColorBrush x:Key="RpLinkUpBrush" Color="{ThemeResource SystemColorWindowTextColor}" />

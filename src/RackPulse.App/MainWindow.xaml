@@ -8,12 +8,15 @@
     xmlns:views="using:RackPulse.App.Views"
     Title="RackPulse">
 
+    <!--
+        ORC-248: la raíz es transparente para que se vea Mica. SolidBackdropFallback pinta el fondo sólido del
+        Design System solo cuando no hay Mica (Windows 10, sin GPU/RDP o alto contraste); MainWindow lo conmuta.
+    -->
     <Grid
         x:Name="RootGrid"
-        Background="{ThemeResource RpCanvasBrush}"
         KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -37,34 +40,31 @@
                 BasedOn="{StaticResource DefaultListViewItemStyle}"
                 TargetType="ListViewItem">
                 <Setter Property="MinHeight" Value="0" />
-                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="Padding" Value="{StaticResource RpShellSuggestionItemPadding}" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             </Style>
 
             <searchControls:GlobalSearchTemplateSelector x:Key="GlobalSearchTemplateSelector">
                 <searchControls:GlobalSearchTemplateSelector.HeaderTemplate>
                     <DataTemplate x:DataType="search:GlobalSearchHeaderSuggestion">
-                        <Grid Margin="0,8,0,2" ColumnSpacing="6">
+                        <Grid Margin="{StaticResource RpShellSuggestionHeaderMargin}" ColumnSpacing="{StaticResource DsSpacingXXS}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <TextBlock
-                                CharacterSpacing="60"
-                                FontSize="10"
                                 FontWeight="SemiBold"
-                                Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                Style="{StaticResource RpCaptionTextStyle}"
                                 Text="{x:Bind Header}" />
                             <TextBlock
                                 Grid.Column="1"
-                                FontFamily="{StaticResource RpMonoFontFamily}"
-                                FontSize="10"
+                                Style="{StaticResource RpMonoTextStyle}"
                                 Foreground="{ThemeResource RpTextSecondaryBrush}"
                                 Text="{x:Bind CountText}" />
                             <Rectangle
                                 Grid.Column="2"
-                                Height="1"
+                                Height="{StaticResource DsBorderThicknessValue}"
                                 VerticalAlignment="Center"
                                 Fill="{ThemeResource RpBorderBrush}" />
                         </Grid>
@@ -73,44 +73,40 @@
 
                 <searchControls:GlobalSearchTemplateSelector.ResultTemplate>
                     <DataTemplate x:DataType="search:GlobalSearchResultSuggestion">
-                        <Grid Padding="0,6" ColumnSpacing="10">
+                        <Grid Padding="{StaticResource RpShellSuggestionRowPadding}" ColumnSpacing="{StaticResource DsSpacingCompact}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                            <Viewbox Width="{StaticResource DsIconSizeStandard}" Height="{StaticResource DsIconSizeStandard}" VerticalAlignment="Center">
                                 <PathIcon
                                     Data="{x:Bind CreateIconGeometry()}"
                                     Foreground="{ThemeResource RpAccentBrush}" />
                             </Viewbox>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock
-                                    FontSize="13"
                                     FontWeight="SemiBold"
-                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                    Style="{StaticResource RpBodyTextStyle}"
                                     Text="{x:Bind Title}"
                                     TextTrimming="CharacterEllipsis" />
                                 <TextBlock
-                                    FontSize="11"
-                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    Style="{StaticResource RpCaptionTextStyle}"
                                     Text="{x:Bind Subtitle}"
                                     TextTrimming="CharacterEllipsis"
                                     Visibility="{x:Bind SubtitleVisibility}" />
                             </StackPanel>
                             <Border
                                 Grid.Column="2"
-                                Padding="6,1"
+                                Padding="{StaticResource RpShellSuggestionBadgePadding}"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource RpElevatedBrush}"
                                 BorderBrush="{ThemeResource RpBorderBrush}"
                                 BorderThickness="{StaticResource RpBorderThickness}"
-                                CornerRadius="4"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
                                 Visibility="{x:Bind BadgeVisibility}">
                                 <TextBlock
-                                    FontFamily="{StaticResource RpMonoFontFamily}"
-                                    FontSize="11"
-                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                    Style="{StaticResource RpMonoTextStyle}"
                                     Text="{x:Bind Badge}" />
                             </Border>
                         </Grid>
@@ -120,56 +116,53 @@
                 <!--  P3 · ORC-226: acción ejecutable (icono, título, sección/subtítulo y atajo).  -->
                 <searchControls:GlobalSearchTemplateSelector.ActionTemplate>
                     <DataTemplate x:DataType="search:GlobalSearchActionSuggestion">
-                        <Grid Padding="0,6" ColumnSpacing="10">
+                        <Grid Padding="{StaticResource RpShellSuggestionRowPadding}" ColumnSpacing="{StaticResource DsSpacingCompact}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Grid
-                                Width="16"
-                                Height="16"
+                                Width="{StaticResource DsIconSizeStandard}"
+                                Height="{StaticResource DsIconSizeStandard}"
                                 VerticalAlignment="Center">
                                 <Viewbox
-                                    Width="16"
-                                    Height="16"
+                                    Width="{StaticResource DsIconSizeStandard}"
+                                    Height="{StaticResource DsIconSizeStandard}"
                                     Visibility="{x:Bind PathIconVisibility}">
                                     <PathIcon
                                         Data="{x:Bind CreateIconGeometry()}"
                                         Foreground="{ThemeResource RpAccentBrush}" />
                                 </Viewbox>
                                 <FontIcon
-                                    FontSize="14"
+                                    FontSize="{StaticResource DsBodyFontSize}"
                                     Foreground="{ThemeResource RpAccentBrush}"
                                     Glyph="{x:Bind Glyph}"
                                     Visibility="{x:Bind GlyphVisibility}" />
                             </Grid>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock
-                                    FontSize="13"
                                     FontWeight="SemiBold"
-                                    Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                    Style="{StaticResource RpBodyTextStyle}"
                                     Text="{x:Bind Title}"
                                     TextTrimming="CharacterEllipsis" />
                                 <TextBlock
-                                    FontSize="11"
-                                    Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    Style="{StaticResource RpCaptionTextStyle}"
                                     Text="{x:Bind Subtitle}"
                                     TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                             <Border
                                 Grid.Column="2"
-                                Padding="6,1"
+                                Padding="{StaticResource RpShellSuggestionBadgePadding}"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource RpElevatedBrush}"
                                 BorderBrush="{ThemeResource RpBorderBrush}"
                                 BorderThickness="{StaticResource RpBorderThickness}"
-                                CornerRadius="4"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
                                 Visibility="{x:Bind ShortcutVisibility}">
                                 <TextBlock
-                                    FontFamily="{StaticResource RpMonoFontFamily}"
-                                    FontSize="11"
                                     Foreground="{ThemeResource RpTextSecondaryBrush}"
+                                    Style="{StaticResource RpMonoTextStyle}"
                                     Text="{x:Bind Shortcut}" />
                             </Border>
                         </Grid>
@@ -179,9 +172,8 @@
                 <searchControls:GlobalSearchTemplateSelector.MessageTemplate>
                     <DataTemplate x:DataType="search:GlobalSearchMessageSuggestion">
                         <TextBlock
-                            Margin="0,10"
-                            FontSize="12"
-                            Foreground="{ThemeResource RpTextSecondaryBrush}"
+                            Margin="{StaticResource RpShellSuggestionMessageMargin}"
+                            Style="{StaticResource RpCaptionTextStyle}"
                             Text="{x:Bind Message}"
                             TextWrapping="Wrap" />
                     </DataTemplate>
@@ -189,7 +181,13 @@
             </searchControls:GlobalSearchTemplateSelector>
         </Grid.Resources>
 
-        <Grid x:Name="AppTitleBar" Background="{ThemeResource RpCanvasBrush}">
+        <Border
+            x:Name="SolidBackdropFallback"
+            Grid.RowSpan="2"
+            Background="{ThemeResource DsBgSolidBaseBrush}"
+            Visibility="Collapsed" />
+
+        <Grid x:Name="AppTitleBar" Height="{StaticResource RpShellTitleBarHeight}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftInsetColumn" Width="0" />
                 <ColumnDefinition Width="Auto" />
@@ -199,11 +197,11 @@
 
             <StackPanel
                 Grid.Column="1"
-                Margin="16,0,0,0"
+                Margin="{StaticResource RpShellTitleBarContentMargin}"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="10">
-                <Viewbox Width="16" Height="16" VerticalAlignment="Center">
+                Spacing="{StaticResource DsSpacingCompact}">
+                <Viewbox Width="{StaticResource DsIconSizeStandard}" Height="{StaticResource DsIconSizeStandard}" VerticalAlignment="Center">
                     <PathIcon
                         Data="{StaticResource RpIconRack}"
                         Foreground="{ThemeResource RpAccentBrush}" />
@@ -218,17 +216,17 @@
             <AutoSuggestBox x:Uid="Shell_Search"
                 x:Name="GlobalSearchBox"
                 Grid.Column="2"
-                MinWidth="200"
-                MaxWidth="460"
-                Margin="24,0"
+                MinWidth="{StaticResource RpShellSearchMinWidth}"
+                MaxWidth="{StaticResource RpShellSearchMaxWidth}"
+                Margin="{StaticResource RpShellSearchMargin}"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"
                 AutomationProperties.HelpText="Atajo Ctrl+K. Escribe &gt; para ejecutar acciones (Ctrl+Shift+P)."
                 AutomationProperties.Name="Búsqueda global"
                 Background="{ThemeResource RpSurfaceBrush}"
                 BorderBrush="{ThemeResource RpBorderBrush}"
-                CornerRadius="{StaticResource RpCornerRadius}"
-                FontSize="13"
+                CornerRadius="{StaticResource DsControlCornerRadius}"
+                FontSize="{StaticResource DsBodyFontSize}"
                 ItemContainerStyle="{StaticResource GlobalSearchItemContainerStyle}"
                 ItemTemplateSelector="{StaticResource GlobalSearchTemplateSelector}"
                 PlaceholderText="Buscar equipos, rosetas, IP, MAC… o &gt; acciones (Ctrl+K)"

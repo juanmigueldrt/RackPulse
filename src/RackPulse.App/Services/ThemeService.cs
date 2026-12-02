@@ -62,6 +62,8 @@ public sealed class ThemeService : IThemeService
 
     private void OnSystemThemeChanged()
     {
+        // ColorValuesChanged también salta al activar/desactivar alto contraste: se repintan los botones de sistema.
+        Apply();
         if (Mode == ThemeMode.System)
         {
             Update();
@@ -151,28 +153,47 @@ public sealed class ThemeService : IThemeService
 
         _root.RequestedTheme = CurrentTheme;
 
-        // Botones de sistema: colores tomados de los tokens Rp* del tema activo.
-        var key = CurrentTheme == ElementTheme.Light ? "Light" : "Default";
+        // Botones de sistema (ORC-248): AppWindow.TitleBar descarta el canal alfa, así que todos los colores salen
+        // de tokens opacos RpTitleBar* de Colors.xaml. Solo los fondos en reposo son transparentes, para ver Mica.
+        // Si un token no se resuelve, null deja el color por defecto del sistema (también en alto contraste).
+        var key = IsHighContrast() ? "HighContrast" : CurrentTheme == ElementTheme.Light ? "Light" : "Default";
         var titleBar = _window.AppWindow.TitleBar;
-        var primary = Lookup(key, "RpTextPrimaryColor");
-        var secondary = Lookup(key, "RpTextSecondaryColor");
-        var hover = Lookup(key, "RpSurfaceHoverColor");
-        var pressed = Lookup(key, "RpElevatedColor");
+        var foreground = Lookup(key, "RpTitleBarForegroundColor");
+        var hoverForeground = Lookup(key, "RpTitleBarHoverForegroundColor");
 
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        titleBar.ButtonForegroundColor = primary;
-        titleBar.ButtonInactiveForegroundColor = secondary;
-        titleBar.ButtonHoverBackgroundColor = hover;
-        titleBar.ButtonHoverForegroundColor = primary;
-        titleBar.ButtonPressedBackgroundColor = pressed;
-        titleBar.ButtonPressedForegroundColor = primary;
+        titleBar.ButtonForegroundColor = foreground;
+        titleBar.ButtonInactiveForegroundColor = Lookup(key, "RpTitleBarInactiveForegroundColor");
+        titleBar.ButtonHoverBackgroundColor = Lookup(key, "RpTitleBarHoverBackgroundColor");
+        titleBar.ButtonHoverForegroundColor = hoverForeground;
+        titleBar.ButtonPressedBackgroundColor = Lookup(key, "RpTitleBarPressedBackgroundColor");
+        titleBar.ButtonPressedForegroundColor = hoverForeground;
     }
 
-    private static Color Lookup(string themeKey, string colorKey)
+    /// <summary>Alto contraste activo (Win32; <c>AccessibilitySettings</c> no es fiable en apps WinUI 3 de escritorio).</summary>
+    public static bool IsHighContrast()
     {
-        return Find(Application.Current.Resources, themeKey, colorKey) ?? Colors.Gray;
+        var info = new HighContrastInfo { CbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<HighContrastInfo>() };
+        return SystemParametersInfo(SpiGetHighContrast, info.CbSize, ref info, 0) && (info.Flags & HcfHighContrastOn) != 0;
     }
+
+    private const uint SpiGetHighContrast = 0x0042;
+    private const uint HcfHighContrastOn = 0x1;
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct HighContrastInfo
+    {
+        public uint CbSize;
+        public uint Flags;
+        public IntPtr DefaultScheme;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref HighContrastInfo value, uint winIni);
+
+    private static Color? Lookup(string themeKey, string colorKey) =>
+        Find(Application.Current.Resources, themeKey, colorKey) is { A: 0xFF } opaque ? opaque : null;
 
     private static Color? Find(ResourceDictionary dictionary, string themeKey, string colorKey)
     {
