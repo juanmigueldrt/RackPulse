@@ -179,6 +179,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
                 o.PlanX,
                 o.PlanY,
                 o.RoomId,
+                o.PinAngleDeg,
                 EndpointName = db.Connections
                     .Where(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId == o.Id)
                     .Select(c => c.ToEndpoint!.Name)
@@ -221,7 +222,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
                 .Select(r => new RackPlacementDto(new RackId(r.Id), r.Name, new PlanPoint(r.PlanX!.Value, r.PlanY!.Value), r.RotationDeg, r.FootprintWidthPx, r.FootprintDepthPx, r.RoomId is { } rackRoom ? new RoomId(rackRoom) : null))
                 .ToArray(),
             outlets.OrderBy(o => o.Code, StringComparer.Ordinal)
-                .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName, o.EndpointKind))
+                .Select(o => new OutletPlacementDto(new OutletId(o.Id), o.Code, new PlanPoint(o.PlanX!.Value, o.PlanY!.Value), o.RoomId is { } room ? new RoomId(room) : null, o.EndpointName, o.EndpointKind, o.PinAngleDeg))
                 .ToArray(),
             runs.Select(r => ToDto(r) with { Cable = r.ToOutletId is { } o ? cableByOutlet.GetValueOrDefault(o) : null }).ToArray(),
             PlanImageOf(f),

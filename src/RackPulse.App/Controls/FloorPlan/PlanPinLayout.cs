@@ -65,5 +65,12 @@ internal static class PlanPinLayout
     private static string Key(OutletPlacementDto outlet) => "o:" + outlet.OutletId.Value;
 
     private static PinLayoutItem Item(OutletPlacementDto outlet) =>
-        new(Key(outlet), outlet.Position.X, outlet.Position.Y, ((outlet.Code?.Length ?? 0) * LabelCharWidth) + LabelPadding, LabelHeight);
+        new(
+            Key(outlet),
+            outlet.Position.X,
+            outlet.Position.Y,
+            ((outlet.Code?.Length ?? 0) * LabelCharWidth) + LabelPadding,
+            LabelHeight,
+            // Giro elegido por el usuario: el encuadre lo respeta y son las vecinas las que se apartan.
+            outlet.PinAngleDeg is { } angle && double.IsFinite(angle) ? angle : null);
 }

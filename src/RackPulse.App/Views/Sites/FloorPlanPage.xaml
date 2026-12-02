@@ -597,6 +597,23 @@
                             <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="ROSETAS" />
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind ViewModel.OutletsDetailText, Mode=OneWay}" />
                         </StackPanel>
+                        <!-- Giro de la chincheta de la roseta seleccionada: 45° por pulsación (tecla R) o vuelta al encuadre automático. -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Uid="FloorPlan_RotatePin"
+                                x:Name="RotatePinButton"
+                                Click="RotatePinButton_Click"
+                                Content="Girar chincheta"
+                                IsEnabled="False"
+                                Style="{StaticResource RpSubtleButtonStyle}"
+                                ToolTipService.ToolTip="Gira 45° la chincheta de la roseta seleccionada (R)" />
+                            <Button x:Uid="FloorPlan_AutoPin"
+                                x:Name="AutoPinButton"
+                                Click="AutoPinButton_Click"
+                                Content="Giro automático"
+                                IsEnabled="False"
+                                Style="{StaticResource RpSubtleButtonStyle}"
+                                ToolTipService.ToolTip="Deja que la aplicación gire esta chincheta para que no pise a las vecinas" />
+                        </StackPanel>
                         <ListView
                             x:Name="OutletsList"
                             IsItemClickEnabled="True"

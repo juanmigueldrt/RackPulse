@@ -163,6 +163,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 | `P1SchemaUpdate` | 20261129194855 |
 | `P3SchemaUpdate` | 20261130072120 |
 | `UxSiteCategory` | 20261130180656 |
+| `OutletPinAngle` | 20261202090000 |
 
 - Aplicación al arrancar (`RackPulseDatabaseInitializer.MigrateAndSeedAsync`, vía `PrepareRackPulseDatabaseAsync`):
   1. `Database.MigrateAsync()`.

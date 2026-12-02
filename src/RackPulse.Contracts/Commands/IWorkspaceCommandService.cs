@@ -105,6 +105,13 @@ public interface ISiteCommandService
     /// <returns>La colocación guardada.</returns>
     Task<CommandResult<OutletPlacementDto>> PlaceOutletAsync(FloorId floorId, OutletId outletId, PlanPoint position, RoomId? roomId = null, CancellationToken ct = default);
 
+    /// <summary>Fija el giro de la chincheta de una roseta en el plano, o lo devuelve al encuadre automático.</summary>
+    /// <param name="outletId">Roseta.</param>
+    /// <param name="angleDeg">Giro en grados (0 = cabeza arriba, sentido horario), o nulo para automático.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado.</returns>
+    Task<CommandResult> SetOutletPinAngleAsync(OutletId outletId, double? angleDeg, CancellationToken ct = default);
+
     /// <summary>Retira una roseta del plano (sigue existiendo).</summary>
     /// <param name="outletId">Roseta.</param>
     /// <param name="ct">Token de cancelación.</param>

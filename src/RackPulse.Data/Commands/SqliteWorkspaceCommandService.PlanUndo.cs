@@ -136,6 +136,7 @@ public sealed partial class SqliteWorkspaceCommandService
                         outlet.FloorId = to.FloorId?.Value;
                         outlet.PlanX = to.PlanX;
                         outlet.PlanY = to.PlanY;
+                        outlet.PinAngleDeg = to.PinAngleDeg;
                         outlet.RoomId = to.RoomId is { } rid && validRoomIds.Contains(rid.Value) ? rid.Value : null;
                     }
                     else
@@ -143,6 +144,7 @@ public sealed partial class SqliteWorkspaceCommandService
                         outlet.FloorId = null;
                         outlet.PlanX = null;
                         outlet.PlanY = null;
+                        outlet.PinAngleDeg = null;
                         outlet.RoomId = null;
                     }
                 }
@@ -235,7 +237,7 @@ public sealed partial class SqliteWorkspaceCommandService
                 r.RoomId is { } rr ? new RoomId(rr) : null)).ToArray(),
             outlets.OrderBy(o => o.Id).Select(o => new OutletPlanSnapshotDto(
                 new OutletId(o.Id), o.FloorId is { } f ? new FloorId(f) : null, o.PlanX, o.PlanY,
-                o.RoomId is { } rr ? new RoomId(rr) : null)).ToArray(),
+                o.RoomId is { } rr ? new RoomId(rr) : null, o.PinAngleDeg)).ToArray(),
             assignments.OrderBy(a => a.Id).Select(a => new AssignmentPlanSnapshotDto(a.Id, a.PlanX, a.PlanY)).ToArray(),
             runs.OrderBy(c => c.Id).Select(c => new CableRunSnapshotDto(
                 new CableRunId(c.Id), c.FromPortId is { } p ? new PortId(p) : null, c.ToOutletId is { } o ? new OutletId(o) : null,

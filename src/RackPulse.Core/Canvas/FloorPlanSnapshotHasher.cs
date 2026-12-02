@@ -47,7 +47,15 @@ public static class FloorPlanSnapshotHasher
             sb.Append("outlet:").Append(Id(o.OutletId.Value)).Append('|')
               .Append(OptId(o.FloorId?.Value)).Append('|')
               .Append(Num(o.PlanX)).Append('|').Append(Num(o.PlanY)).Append('|')
-              .Append(OptId(o.RoomId?.Value)).Append('\n');
+              .Append(OptId(o.RoomId?.Value));
+
+            // Solo se añade si hay giro manual: las instantáneas sin él conservan la huella que tenían.
+            if (o.PinAngleDeg is not null)
+            {
+                sb.Append('|').Append(Num(o.PinAngleDeg));
+            }
+
+            sb.Append('\n');
         }
 
         foreach (var a in (snapshot.Assignments ?? Array.Empty<AssignmentPlanSnapshotDto>()).OrderBy(a => Id(a.Id), StringComparer.Ordinal))

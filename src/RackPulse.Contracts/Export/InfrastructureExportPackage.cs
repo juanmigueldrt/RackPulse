@@ -356,6 +356,8 @@ public sealed record OutletExportDto
     public double? PlanX { get; init; }
     /// <summary>Y en el plano.</summary>
     public double? PlanY { get; init; }
+    /// <summary>Giro de la chincheta elegido por el usuario; nulo (o ausente en copias antiguas) = automático.</summary>
+    public double? PinAngleDeg { get; init; }
 }
 
 /// <summary>Equipo final.</summary>

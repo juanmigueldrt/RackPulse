@@ -104,6 +104,7 @@ public sealed partial class FloorPlanPage : Page
         UpdatePlanBackgroundUi(plan);
         _rooms.HighlightRoom(null);
         _outlets.SelectOutlet(null);
+        SetSelectedOutlet(null);
 
         // Se ajusta cuando el lienzo ya tiene tamaño (primera carga) o de inmediato (cambio de planta).
         _fitPending = true;
@@ -181,6 +182,81 @@ public sealed partial class FloorPlanPage : Page
 
         _rooms.HighlightRoom(outlet.RoomId);
         RoomsList.SelectedItem = ViewModel.Rooms.FirstOrDefault(r => r.Room.Id == outlet.RoomId);
+        SetSelectedOutlet(outlet.OutletId);
+    }
+
+    // ------------------------------------------------------------ giro de la chincheta de una roseta
+
+    /// <summary>Paso del giro manual de una chincheta.</summary>
+    private const double PinRotationStepDeg = 45;
+
+    private OutletId? _selectedOutletId;
+    private bool _pinRotationBusy;
+
+    private void SetSelectedOutlet(OutletId? outletId)
+    {
+        _selectedOutletId = outletId;
+        RotatePinButton.IsEnabled = outletId is not null;
+        AutoPinButton.IsEnabled = outletId is not null;
+    }
+
+    private static string PinRotationFailedTitle()
+    {
+        var text = App.Services.GetService<RackPulse.Contracts.Localization.ILocalizationService>()?.GetString("FloorPlan_RotatePinFailed");
+        return string.IsNullOrEmpty(text) || text == "FloorPlan_RotatePinFailed" ? "No se pudo girar la chincheta" : text;
+    }
+
+    private async void RotatePinButton_Click(object sender, RoutedEventArgs e) => await RotateSelectedPinAsync(automatic: false);
+
+    private async void AutoPinButton_Click(object sender, RoutedEventArgs e) => await RotateSelectedPinAsync(automatic: true);
+
+    /// <summary>
+    /// Gira 45° la chincheta de la roseta seleccionada (partiendo del giro que se ve) o la devuelve al encuadre
+    /// automático, lo guarda y repinta el plano sin mover la vista ni perder la selección.
+    /// </summary>
+    private async Task RotateSelectedPinAsync(bool automatic)
+    {
+        if (_pinRotationBusy
+            || _selectedOutletId is not { } outletId
+            || PlanCanvas.CurrentPlan is not { } plan
+            || plan.Outlets.FirstOrDefault(o => o.OutletId == outletId) is not { } outlet)
+        {
+            return;
+        }
+
+        _pinRotationBusy = true;
+        try
+        {
+            double? angle = automatic
+                ? null
+                : (PlanPinLayout.For(plan, outlet).AngleDeg + PinRotationStepDeg) % 360;
+            if (App.Services.GetService<RackPulse.Contracts.Commands.ISiteCommandService>() is not { } commands)
+            {
+                return;
+            }
+
+            var result = await commands.SetOutletPinAngleAsync(outletId, angle);
+            if (!result.Succeeded)
+            {
+                PdfInfoBar.ActionButton = null;
+                Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, PinRotationFailedTitle(), result.ErrorMessage ?? string.Empty);
+                return;
+            }
+
+            var updated = plan with { Outlets = plan.Outlets.Select(o => o.OutletId == outletId ? o with { PinAngleDeg = angle } : o).ToArray() };
+            PlanCanvas.Load(updated);
+            _outlets.SelectOutlet(outletId);
+        }
+        catch (Exception ex)
+        {
+            RackPulse.App.Diagnostics.ErrorLog.Write("FloorPlanPage.RotatePin", ex);
+            PdfInfoBar.ActionButton = null;
+            Dialogs.CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Error, PinRotationFailedTitle(), ex.Message);
+        }
+        finally
+        {
+            _pinRotationBusy = false;
+        }
     }
 
     private void OnRoomClicked(object? sender, RoomId roomId)
@@ -295,6 +371,15 @@ public sealed partial class FloorPlanPage : Page
         {
             _calibration.Cancel();
             e.Handled = true;
+        }
+        else if (e.Key == Windows.System.VirtualKey.R
+            && _selectedOutletId is not null
+            && !_calibration.IsActive
+            && e.OriginalSource is not (TextBox or AutoSuggestBox or PasswordBox or NumberBox))
+        {
+            // R gira la chincheta de la roseta seleccionada, salvo que se esté escribiendo en un campo.
+            e.Handled = true;
+            _ = RotateSelectedPinAsync(automatic: false);
         }
     }
 
@@ -538,6 +623,7 @@ public sealed partial class FloorPlanPage : Page
         {
             _outlets.SelectOutlet(item.Outlet.OutletId);
             _rooms.HighlightRoom(item.Outlet.RoomId);
+            SetSelectedOutlet(item.Outlet.OutletId);
         }
     }
 }

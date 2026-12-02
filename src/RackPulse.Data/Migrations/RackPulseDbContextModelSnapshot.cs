@@ -716,6 +716,9 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("PinAngleDeg")
+                        .HasColumnType("REAL");
+
                     b.Property<double?>("PlanX")
                         .HasColumnType("REAL");
 

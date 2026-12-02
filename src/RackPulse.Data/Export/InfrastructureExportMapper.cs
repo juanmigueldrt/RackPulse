@@ -77,7 +77,7 @@ internal static class InfrastructureExportMapper
     public static OutletExportDto ToDto(OutletEntity e) => new()
     {
         Id = e.Id, Code = e.Code, Location = e.Location, Label = e.Label, Workstation = e.Workstation,
-        FloorId = e.FloorId, RoomId = e.RoomId, PlanX = e.PlanX, PlanY = e.PlanY,
+        FloorId = e.FloorId, RoomId = e.RoomId, PlanX = e.PlanX, PlanY = e.PlanY, PinAngleDeg = e.PinAngleDeg,
     };
 
     public static EndpointExportDto ToDto(EndpointEntity e) => new()
@@ -183,6 +183,7 @@ internal static class InfrastructureExportMapper
     {
         Id = d.Id, Code = d.Code ?? string.Empty, Location = d.Location ?? string.Empty, Label = d.Label,
         Workstation = d.Workstation, FloorId = d.FloorId, RoomId = d.RoomId, PlanX = d.PlanX, PlanY = d.PlanY,
+        PinAngleDeg = d.PinAngleDeg is { } pinAngle && double.IsFinite(pinAngle) ? pinAngle : null,
     };
 
     public static EndpointEntity ToEntity(EndpointExportDto d) => new()

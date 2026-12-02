@@ -537,12 +537,36 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                     $"Roseta colocada en {floor.Name}{(roomName is null ? string.Empty : $" · {roomName}")} ({position.X:0}, {position.Y:0})", outlet.Code, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 var endpoint = await db.Connections.Where(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId == outlet.Id)
-                    .Select(c => c.ToEndpoint!.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
+                    .Select(c => new { c.ToEndpoint!.Name, Kind = (EndpointKind?)c.ToEndpoint!.Kind }).FirstOrDefaultAsync(token).ConfigureAwait(false);
                 return CommandResult<OutletPlacementDto>.Ok(new OutletPlacementDto(new OutletId(outlet.Id), outlet.Code, position,
-                    room is { } rid ? new RoomId(rid) : null, endpoint));
+                    room is { } rid ? new RoomId(rid) : null, endpoint?.Name, endpoint?.Kind, outlet.PinAngleDeg));
             }, ct).ConfigureAwait(false);
             if (result.Succeeded && graphRelevant) InvalidateGraph();
             else if (result.Succeeded) NotifyDataChanged();
+            return result;
+        });
+
+    /// <inheritdoc />
+    public Task<CommandResult> SetOutletPinAngleAsync(OutletId outletId, double? angleDeg, CancellationToken ct = default)
+        => CommandGuard.RunAsync(async () =>
+        {
+            if (await _gate.CheckAsync(Permission.EditCabling, "girar la chincheta de esta roseta", ct, ResourceScopeTarget.Of(outletId)).ConfigureAwait(false) is { } denied)
+                return denied;
+            if (angleDeg is { } raw && !double.IsFinite(raw))
+                return CommandResult.Fail(CommandErrorCode.InvalidInput, "El giro de la chincheta no es un ángulo válido.", outletId.Value);
+            // Se guarda normalizado a [0, 360).
+            double? angle = angleDeg is { } a ? ((a % 360) + 360) % 360 : null;
+            var result = await _factory.WriteAsync(async (db, token) =>
+            {
+                var outlet = await db.Outlets.FirstOrDefaultAsync(o => o.Id == outletId.Value, token).ConfigureAwait(false);
+                if (outlet is null) return CommandResult.NotFound("La roseta no existe.", outletId.Value);
+                if (outlet.PinAngleDeg == angle) return CommandResult.Ok();
+                outlet.PinAngleDeg = angle;
+                await db.SaveChangesAsync(token).ConfigureAwait(false);
+                return CommandResult.Ok();
+            }, ct).ConfigureAwait(false);
+            // El giro es solo presentación: no afecta al grafo de trazabilidad.
+            if (result.Succeeded) NotifyDataChanged();
             return result;
         });
 
@@ -560,6 +584,7 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 outlet.FloorId = null;
                 outlet.RoomId = null;
                 outlet.PlanX = outlet.PlanY = null;
+                outlet.PinAngleDeg = null;
                 await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Cable, "Roseta retirada del plano", outlet.Code, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 return CommandResult.Ok();

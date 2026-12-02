@@ -24,13 +24,15 @@ public sealed record RackPlacementDto(
 /// <param name="RoomId">Habitación que la contiene, o nulo.</param>
 /// <param name="EndpointName">Equipo final conectado, o nulo.</param>
 /// <param name="EndpointKind">Tipo del equipo final conectado (decide el icono de la chincheta), o nulo.</param>
+/// <param name="PinAngleDeg">Giro de la chincheta elegido por el usuario (0 = cabeza arriba, horario), o nulo si es automático.</param>
 public sealed record OutletPlacementDto(
     OutletId OutletId,
     string Code,
     PlanPoint Position,
     RoomId? RoomId,
     string? EndpointName = null,
-    EndpointKind? EndpointKind = null);
+    EndpointKind? EndpointKind = null,
+    double? PinAngleDeg = null);
 
 /// <summary>Tendido de cable UTP ortogonal (solo tramos horizontales y verticales).</summary>
 /// <param name="Id">Identificador del tendido.</param>

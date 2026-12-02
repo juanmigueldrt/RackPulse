@@ -1576,4 +1576,19 @@
   <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Tema oscuro</value>
   </data>
+  <data name="FloorPlan_RotatePin.Content" xml:space="preserve">
+    <value>Girar chincheta</value>
+  </data>
+  <data name="FloorPlan_RotatePin.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Gira 45° la chincheta de la roseta seleccionada (R)</value>
+  </data>
+  <data name="FloorPlan_AutoPin.Content" xml:space="preserve">
+    <value>Giro automático</value>
+  </data>
+  <data name="FloorPlan_AutoPin.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Deja que la aplicación gire esta chincheta para que no pise a las vecinas</value>
+  </data>
+  <data name="FloorPlan_RotatePinFailed" xml:space="preserve">
+    <value>No se pudo girar la chincheta</value>
+  </data>
 </root>

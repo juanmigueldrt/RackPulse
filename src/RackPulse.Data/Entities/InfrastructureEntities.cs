@@ -186,6 +186,9 @@ public class OutletEntity
     /// <summary>Posición Y en el plano (px), o nulo.</summary>
     public double? PlanY { get; set; }
 
+    /// <summary>Giro de la chincheta en el plano elegido por el usuario (0 = cabeza arriba, horario); nulo = automático.</summary>
+    public double? PinAngleDeg { get; set; }
+
     /// <summary>Planta.</summary>
     public FloorEntity? Floor { get; set; }
 

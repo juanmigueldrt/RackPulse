@@ -42,7 +42,8 @@ public sealed class UxSiteCategoryMigrationTests
             {
                 await db.GetService<IMigrator>().MigrateAsync(P3Migration);
                 var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
-                Assert.Single(pending);
+                // UxSiteCategory es la primera pendiente; detrás van las migraciones posteriores (OutletPinAngle…).
+                Assert.NotEmpty(pending);
                 Assert.EndsWith(MigrationSuffix, pending[0], StringComparison.Ordinal);
                 var connection = db.Database.GetDbConnection();
                 await connection.OpenAsync();
@@ -60,8 +61,9 @@ public sealed class UxSiteCategoryMigrationTests
                 await db.Database.MigrateAsync();
                 Assert.Empty(await db.Database.GetPendingMigrationsAsync());
                 var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-                Assert.Equal(P3Migration, applied[^2]);
-                Assert.EndsWith(MigrationSuffix, applied[^1], StringComparison.Ordinal);
+                var p3Index = applied.IndexOf(P3Migration);
+                Assert.True(p3Index >= 0 && p3Index + 1 < applied.Count);
+                Assert.EndsWith(MigrationSuffix, applied[p3Index + 1], StringComparison.Ordinal);
 
                 var migrated = await db.Sites.IgnoreQueryFilters().AsNoTracking().SingleAsync(s => s.Id == Guid.Parse(site));
                 Assert.Equal("Sede", migrated.Name);

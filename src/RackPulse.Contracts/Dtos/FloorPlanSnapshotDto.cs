@@ -60,12 +60,14 @@ public sealed record RackPlanSnapshotDto(
 /// <param name="PlanX">Posición X, o nulo.</param>
 /// <param name="PlanY">Posición Y, o nulo.</param>
 /// <param name="RoomId">Sala, o nulo.</param>
+/// <param name="PinAngleDeg">Giro de la chincheta, o nulo si es automático.</param>
 public sealed record OutletPlanSnapshotDto(
     OutletId OutletId,
     FloorId? FloorId,
     double? PlanX,
     double? PlanY,
-    RoomId? RoomId);
+    RoomId? RoomId,
+    double? PinAngleDeg = null);
 
 /// <summary>Posición de una asignación de red en el plano.</summary>
 /// <param name="Id">Asignación.</param>
