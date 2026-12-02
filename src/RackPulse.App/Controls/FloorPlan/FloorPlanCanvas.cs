@@ -147,8 +147,8 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     {
         ArgumentNullException.ThrowIfNull(plan);
         CurrentPlan = plan;
-        Width = plan.PlanWidthPx;
-        Height = plan.PlanHeightPx;
+        Width = SafeSize(plan.PlanWidthPx);
+        Height = SafeSize(plan.PlanHeightPx);
 
         ApplyTheme();
         _ = LoadPlanImageAsync(plan);
@@ -264,9 +264,15 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
             return;
         }
 
-        layer.Width = CurrentPlan.PlanWidthPx;
-        layer.Height = CurrentPlan.PlanHeightPx;
+        layer.Width = SafeSize(CurrentPlan.PlanWidthPx);
+        layer.Height = SafeSize(CurrentPlan.PlanHeightPx);
     }
+
+    /// <summary>
+    /// Un ancho o alto negativo o no finito (plano importado con datos dañados) hace que WinUI lance E_INVALIDARG
+    /// al asignarlo: se sustituye por 0, que para un Canvas no recorta nada.
+    /// </summary>
+    private static double SafeSize(double value) => double.IsFinite(value) && value > 0 ? value : 0;
 
     /// <summary>
     /// Carga la imagen de fondo sin bloquear el archivo (se lee a memoria) y sin lanzar si falta o está dañada.
@@ -275,8 +281,8 @@ public sealed partial class FloorPlanCanvas : Canvas, IInfiniteCanvasContent
     private async Task LoadPlanImageAsync(FloorPlanDto plan)
     {
         var version = ++_planImageVersion;
-        _planImage.Width = plan.PlanWidthPx;
-        _planImage.Height = plan.PlanHeightPx;
+        _planImage.Width = SafeSize(plan.PlanWidthPx);
+        _planImage.Height = SafeSize(plan.PlanHeightPx);
         var path = plan.PlanImage?.ImagePath;
         if (string.IsNullOrWhiteSpace(path))
         {

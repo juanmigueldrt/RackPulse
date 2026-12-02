@@ -584,7 +584,7 @@ public static class SiteStructurePresenter
         {
             return await CommandFeedback.ConfirmAsync(owner.XamlRoot, owner.ActualTheme, title, message, confirmText).ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             System.Diagnostics.Debug.WriteLine($"SiteStructurePresenter.SafeConfirmAsync: {ex.Message}");
             return false;

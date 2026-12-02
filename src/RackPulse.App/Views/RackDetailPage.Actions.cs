@@ -167,7 +167,7 @@ public sealed partial class RackDetailPage
         {
             return await CommandFeedback.ConfirmAsync(XamlRoot, ActualTheme, title, message, confirmText);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             return false;
         }

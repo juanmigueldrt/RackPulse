@@ -292,11 +292,29 @@ public sealed class SiteLocationTooltipHost : IDisposable
         RequestClose();
     }
 
+    private bool _repositionQueued;
+
+    // Reposition() mide el tooltip: llamarlo aquí mismo, dentro del pase de layout, acababa en un ciclo de layout
+    // que cerraba la aplicación al pasar rápido de un local a otro (mismo fallo que ORC-173 en PortTooltipHost).
+    // La recolocación se difiere fuera del pase y se agrupa: una sola por tanda de cambios de tamaño.
     private void OnTooltipSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_popup.IsOpen)
+        if (!_popup.IsOpen || _repositionQueued || _owner.DispatcherQueue is not { } queue)
         {
-            Reposition();
+            return;
+        }
+
+        _repositionQueued = true;
+        if (!queue.TryEnqueue(() =>
+            {
+                _repositionQueued = false;
+                if (!_disposed && _popup.IsOpen)
+                {
+                    Reposition();
+                }
+            }))
+        {
+            _repositionQueued = false;
         }
     }
 

@@ -136,3 +136,8 @@ Sin un fallo observado no se modifica nada. El registro de cada intento va en [s
 ## Mantenimiento
 
 Actualiza este documento cuando cambien los comandos de verificación, la estrategia de tests, las reglas adoptadas o tras una nueva línea base de seguridad o del harness.
+
+## Errores no controlados
+
+- Un error que escapa de un manejador de eventos ya no cierra la aplicación: `App.RegisterErrorHandlers` lo anota con su traza en `%LocalAppData%\RackPulse\logs\errors.log` (`Diagnostics/ErrorLog.cs`, máximo 1 MB más una copia anterior) y la app sigue abierta. Ante un fallo, ese archivo es la primera evidencia que hay que leer.
+- No sustituye a tratar el error donde ocurre: un manejador `async void` nuevo debe capturar sus excepciones y avisar al usuario. Los diálogos se abren con `CommandFeedback.ShowSafeAsync`, que no lanza si la página ya no está en pantalla.

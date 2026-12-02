@@ -138,7 +138,7 @@ public sealed partial class OutletsPage : Page
                 $"Se eliminará la roseta {row.Code} y su cableado (patch panel y equipo final). Esta acción no se puede deshacer.",
                 "Eliminar");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             accepted = false;
         }

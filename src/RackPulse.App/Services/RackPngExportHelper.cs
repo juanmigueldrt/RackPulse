@@ -329,7 +329,7 @@ public static class RackPngExportHelper
                 await OpenPngAsync(result.FilePath);
             }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             // Ya hay otro ContentDialog abierto: el aviso se omite (el archivo ya está guardado).
             Debug.WriteLine($"RackPngExportHelper.ShowExportFeedbackAsync: {ex.Message}");

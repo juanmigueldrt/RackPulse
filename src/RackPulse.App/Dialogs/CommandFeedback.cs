@@ -109,19 +109,26 @@ public static class CommandFeedback
             Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["RpSurfaceBrush"],
         };
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await ShowSafeAsync(dialog) == ContentDialogResult.Primary;
     }
 
     /// <summary>Muestra un diálogo de forma segura (solo uno a la vez en WinUI).</summary>
     public static async Task<ContentDialogResult> ShowSafeAsync(ContentDialog dialog)
     {
+        // La página pudo descargarse (navegación, Ctrl+K) mientras se esperaba un servicio: sin XamlRoot,
+        // ShowAsync lanza E_INVALIDARG y, desde un manejador async void, cerraba la aplicación.
+        if (dialog.XamlRoot is null)
+        {
+            return ContentDialogResult.None;
+        }
+
         try
         {
             return await dialog.ShowAsync();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
-            // Ya hay otro ContentDialog abierto.
+            // Ya hay otro ContentDialog abierto, o la ventana dejó de ser válida.
             System.Diagnostics.Debug.WriteLine($"CommandFeedback.ShowSafeAsync: {ex.Message}");
             return ContentDialogResult.None;
         }

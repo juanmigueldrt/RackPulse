@@ -113,7 +113,7 @@ public static class FloorPlanBackgroundPresenter
                 $"Se quitará el plano «{plan.PlanImage.SourceFileName ?? Path.GetFileName(plan.PlanImage.ImagePath)}» de {plan.FloorName}. Salas, racks, rosetas, cables y escala no cambian.",
                 "Quitar plano").ConfigureAwait(true);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             return null;
         }

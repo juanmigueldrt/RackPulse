@@ -175,7 +175,7 @@ public sealed partial class RacksPage : Page
                     : $"Se eliminará {rack.Name}. Esta acción no se puede deshacer.",
                 "Eliminar");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             accepted = false;
         }

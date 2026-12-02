@@ -40,6 +40,7 @@ public partial class App : Application
         // OPT-B0 (ORC-240): app.start / db.ready solo con RACKPULSE_PERF=1 (no-op en otro caso).
         PerfProbe.BeginAppStart();
         InitializeComponent();
+        RegisterErrorHandlers();
         Services = ConfigureServices();
         var services = Services;
         var dbReadyStart = PerfProbe.Begin("db.ready");
@@ -73,6 +74,33 @@ public partial class App : Application
             PerfProbe.End("db.ready", dbReadyStart);
             return ready;
         });
+    }
+
+    /// <summary>
+    /// Un error que escapa de un manejador de eventos o de un <c>async void</c> ya no cierra la aplicación: se anota
+    /// en <see cref="ErrorLog"/> con su traza y la app sigue abierta. La verificación automática registra sus propios
+    /// manejadores en <see cref="OnLaunched"/> y no usa estos.
+    /// </summary>
+    private void RegisterErrorHandlers()
+    {
+        if (AutoVerifyRunner.IsRequested)
+        {
+            return;
+        }
+
+        UnhandledException += (_, e) =>
+        {
+            ErrorLog.Write("UI", e.Exception, e.Message);
+            e.Handled = true;
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            ErrorLog.Write("Task", e.Exception);
+            e.SetObserved();
+        };
+
+        // Este no se puede evitar (el proceso termina), pero al menos queda la causa escrita.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write("AppDomain", e.ExceptionObject as Exception, e.ExceptionObject?.ToString());
     }
 
     /// <summary>Contenedor de servicios de la aplicación.</summary>

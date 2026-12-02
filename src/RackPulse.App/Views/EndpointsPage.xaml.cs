@@ -138,7 +138,7 @@ public sealed partial class EndpointsPage : Page
                 $"Se eliminará {row.Name} y su conexión con la roseta. Esta acción no se puede deshacer.",
                 "Eliminar");
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             accepted = false;
         }
