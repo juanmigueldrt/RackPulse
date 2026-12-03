@@ -28,10 +28,19 @@ public static class PlanLocator
         var location = parameter switch
         {
             FloorId floorId => await sites.LocatePlanAsync(floorId, null, ct).ConfigureAwait(true),
+            // ORC-253: un local abre su primera planta por nivel; sin plantas devuelve nulo (nunca cae en otro local).
+            SiteId siteId => await LocateSiteAsync(sites, siteId, ct).ConfigureAwait(true),
             RackId rackId => await sites.LocatePlanAsync(null, rackId, ct).ConfigureAwait(true),
             _ => await sites.LocatePlanAsync(null, null, ct).ConfigureAwait(true),
         };
 
         return location is null ? null : (location.Floor, location.Site, location.SiteFloors);
+    }
+
+    private static async Task<PlanLocationDto?> LocateSiteAsync(ISiteQueryService sites, SiteId siteId, CancellationToken ct)
+    {
+        var floors = await sites.GetFloorsAsync(siteId, ct).ConfigureAwait(true);
+        var first = floors.OrderBy(f => f.Level).FirstOrDefault();
+        return first is null ? null : await sites.LocatePlanAsync(first.Id, null, ct).ConfigureAwait(true);
     }
 }

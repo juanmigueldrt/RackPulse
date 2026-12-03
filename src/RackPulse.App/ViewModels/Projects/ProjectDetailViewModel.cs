@@ -16,7 +16,7 @@ public sealed class ProjectSiteItem
     {
         Site = site;
         AddressText = string.IsNullOrWhiteSpace(site.City) ? site.Address : $"{site.Address} · {site.City}";
-        StatsText = string.Create(CultureInfo.CurrentCulture, $"{site.FloorCount} plantas · {site.RackCount} racks · {site.OutletCount} rosetas");
+        StatsText = string.Format(CultureInfo.CurrentCulture, UiText.Get("ProjectDetail_SiteStatsFormat", "{0} plantas · {1} racks · {2} rosetas"), site.FloorCount, site.RackCount, site.OutletCount);
         CoordinatesText = string.Create(CultureInfo.InvariantCulture, $"{site.Location.Lat:0.0000}, {site.Location.Lon:0.0000}");
     }
 
@@ -38,8 +38,10 @@ public sealed class ProjectRackItem
     {
         Rack = rack;
         HeightText = $"{rack.HeightU}U";
-        DevicesText = rack.DeviceCount == 1 ? "1 equipo" : $"{rack.DeviceCount} equipos";
-        PortsText = $"{rack.UsedPorts} / {rack.TotalPorts} puertos";
+        DevicesText = rack.DeviceCount == 1
+            ? UiText.Get("ProjectDetail_DeviceOne", "1 equipo")
+            : string.Format(CultureInfo.CurrentCulture, UiText.Get("ProjectDetail_DeviceOther", "{0} equipos"), rack.DeviceCount);
+        PortsText = string.Format(CultureInfo.CurrentCulture, UiText.Get("ProjectDetail_PortsFormat", "{0} / {1} puertos"), rack.UsedPorts, rack.TotalPorts);
     }
 
     public RackSummaryDto Rack { get; }
@@ -87,6 +89,19 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedAvailableSiteIndex = -1;
 
+    [ObservableProperty]
+    private string _errorText = string.Empty;
+
+    /// <summary>ORC-253: proyecto cargado (DTO actual), o nulo si no existe.</summary>
+    public ProjectDto? Project { get; private set; }
+
+    /// <summary>ORC-253: estado canónico → texto localizado.</summary>
+    public string StatusText => Project is null ? string.Empty : Dialogs.ProjectEditDialog.StatusDisplay(Project.Status);
+
+    public bool HasError => ErrorText.Length > 0;
+
+    partial void OnErrorTextChanged(string value) => OnPropertyChanged(nameof(HasError));
+
     public ProjectDetailViewModel(
         IProjectService projects,
         ISiteQueryService sites,
@@ -128,7 +143,7 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
             _projectId = id;
         }
 
-        await ReloadAsync().ConfigureAwait(true);
+        await ReloadCoreAsync().ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -155,8 +170,7 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
         }
 
         var site = AvailableSites[SelectedAvailableSiteIndex].Site;
-        await _projects.LinkSiteAsync(projectId, site.Id).ConfigureAwait(true);
-        await ReloadAsync().ConfigureAwait(true);
+        await RunAsync(() => _projects.LinkSiteAsync(projectId, site.Id)).ConfigureAwait(true);
     }
 
     [RelayCommand]
@@ -167,7 +181,22 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
             return;
         }
 
-        await _projects.UnlinkSiteAsync(projectId, item.Site.Id).ConfigureAwait(true);
+        await RunAsync(() => _projects.UnlinkSiteAsync(projectId, item.Site.Id)).ConfigureAwait(true);
+    }
+
+    // ORC-253: los errores van a la InfoBar de la página (nunca se tragan).
+    private async Task RunAsync(Func<Task> action)
+    {
+        try
+        {
+            ErrorText = string.Empty;
+            await action().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            ErrorText = ex.Message;
+        }
+
         await ReloadAsync().ConfigureAwait(true);
     }
 
@@ -189,12 +218,16 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
         }
     }
 
-    private async Task ReloadAsync()
+    /// <summary>Recarga el proyecto y sus vínculos.</summary>
+    public Task ReloadAsync() => ReloadCoreAsync();
+
+    private async Task ReloadCoreAsync()
     {
         var version = ++_loadVersion;
         if (_projectId is not { } projectId)
         {
             IsNotFound = true;
+            Project = null;
             return;
         }
 
@@ -211,13 +244,15 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
             }
 
             var project = projectTask.Result;
+            Project = project;
+            OnPropertyChanged(nameof(StatusText));
             IsNotFound = project is null;
             LinkedSites.Clear();
             AvailableSites.Clear();
             Racks.Clear();
             if (project is null)
             {
-                Name = "Proyecto no encontrado";
+                Name = UiText.Get("ProjectDetail_NotFound", "Proyecto no encontrado");
                 return;
             }
 
@@ -225,7 +260,7 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
             Code = project.Code;
             Customer = project.Customer;
             Status = project.Status;
-            Summary = string.IsNullOrWhiteSpace(project.Summary) ? "Sin descripción." : project.Summary!;
+            Summary = string.IsNullOrWhiteSpace(project.Summary) ? UiText.Get("ProjectDetail_NoSummary", "Sin descripción.") : project.Summary!;
             CreatedText = project.Created.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
 
             var linked = new HashSet<SiteId>(project.SiteIds);
@@ -241,6 +276,10 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
             }
 
             SelectedAvailableSiteIndex = AvailableSites.Count > 0 ? 0 : -1;
+        }
+        catch (Exception ex)
+        {
+            ErrorText = ex.Message;
         }
         finally
         {

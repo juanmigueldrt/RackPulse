@@ -62,16 +62,11 @@ public static class FloorPlanAssetImporter
         return ((uint)Math.Max(1, Math.Round(width * scale)), (uint)Math.Max(1, Math.Round(height * scale)));
     }
 
-    /// <summary>Abre el selector y prepara el plano. Nulo si se cancela.</summary>
-    /// <param name="owner">Elemento de la página (XamlRoot y tema para el selector de página del PDF).</param>
-    /// <param name="floorId">Planta destino.</param>
-    /// <param name="fitPlanToImage">Ajustar el tamaño del plano al de la imagen.</param>
-    /// <param name="ct">Cancelación.</param>
-    /// <returns>Borrador del plano, o nulo si el usuario cancela.</returns>
-    /// <exception cref="InvalidOperationException">El archivo no se puede leer o rasterizar.</exception>
-    public static async Task<FloorPlanImageDraft?> PickAndPrepareAsync(FrameworkElement owner, FloorId floorId, bool fitPlanToImage, CancellationToken ct = default)
+    /// <summary>Abre el selector de imagen/PDF de plano (ORC-253). Nulo si se cancela.</summary>
+    /// <returns>Archivo elegido, o nulo.</returns>
+    /// <exception cref="InvalidOperationException">No hay ventana principal para el selector.</exception>
+    public static async Task<StorageFile?> PickFileAsync()
     {
-        ArgumentNullException.ThrowIfNull(owner);
         var picker = new FileOpenPicker
         {
             SuggestedStartLocation = PickerLocationId.PicturesLibrary,
@@ -85,8 +80,20 @@ public static class FloorPlanAssetImporter
         picker.FileTypeFilter.Add(".pdf");
         var window = App.MainWindow ?? throw new InvalidOperationException("No hay ventana principal para el selector de archivos.");
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+        return await picker.PickSingleFileAsync();
+    }
 
-        var file = await picker.PickSingleFileAsync();
+    /// <summary>Abre el selector y prepara el plano. Nulo si se cancela.</summary>
+    /// <param name="owner">Elemento de la página (XamlRoot y tema para el selector de página del PDF).</param>
+    /// <param name="floorId">Planta destino.</param>
+    /// <param name="fitPlanToImage">Ajustar el tamaño del plano al de la imagen.</param>
+    /// <param name="ct">Cancelación.</param>
+    /// <returns>Borrador del plano, o nulo si el usuario cancela.</returns>
+    /// <exception cref="InvalidOperationException">El archivo no se puede leer o rasterizar.</exception>
+    public static async Task<FloorPlanImageDraft?> PickAndPrepareAsync(FrameworkElement owner, FloorId floorId, bool fitPlanToImage, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        var file = await PickFileAsync().ConfigureAwait(true);
         if (file is null)
         {
             return null;

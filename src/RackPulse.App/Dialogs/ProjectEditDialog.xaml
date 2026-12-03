@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  ORC-253: alta y edición de proyecto. Opaco (DsBgSolidBaseBrush) y solo tokens Ds*/Rp*.  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.ProjectEditDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Uid="ProjectEdit_Dialog"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}">
+
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="460" Spacing="{StaticResource DsSpacingM}">
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="ProjectEdit_NameLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <TextBox x:Name="NameBox" x:Uid="ProjectEdit_Name" MaxLength="128" TextChanged="NameBox_TextChanged" />
+                <TextBlock
+                    x:Name="NameErrorText"
+                    x:Uid="ProjectEdit_NameRequired"
+                    Foreground="{ThemeResource RpLinkDownBrush}"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="ProjectEdit_CustomerLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <TextBox x:Name="CustomerBox" x:Uid="ProjectEdit_Customer" MaxLength="128" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="ProjectEdit_StatusLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="ProjectEdit_SummaryLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <TextBox
+                    x:Name="SummaryBox"
+                    x:Uid="ProjectEdit_Summary"
+                    MinHeight="80"
+                    AcceptsReturn="True"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="ProjectEdit_SitesLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <ListView
+                    x:Name="SitesList"
+                    MaxHeight="160"
+                    BorderBrush="{ThemeResource RpBorderBrush}"
+                    BorderThickness="{StaticResource DsBorderThickness}"
+                    SelectionMode="Multiple" />
+                <TextBlock
+                    x:Name="NoSitesText"
+                    x:Uid="ProjectEdit_NoSites"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="False"
+                Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

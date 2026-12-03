@@ -2147,4 +2147,440 @@
     <value>No se pudo eliminar la planta</value>
     <comment>ORC-252</comment>
   </data>
+  <data name="Projects_Title.Text" xml:space="preserve">
+    <value>Proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Search.PlaceholderText" xml:space="preserve">
+    <value>Buscar proyecto, código o cliente</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Buscar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_StatusFilter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar por estado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Export.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportText.Text" xml:space="preserve">
+    <value>Exportar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportCsv.Text" xml:space="preserve">
+    <value>Exportar CSV</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportJson.Text" xml:space="preserve">
+    <value>Exportar JSON</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportPdf.Text" xml:space="preserve">
+    <value>Exportar PDF</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_New.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_NewText.Text" xml:space="preserve">
+    <value>Nuevo proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_OpenButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Abrir proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_OpenText.Text" xml:space="preserve">
+    <value>Abrir</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Más acciones</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_MoreButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Más acciones</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_SitesLabel.Text" xml:space="preserve">
+    <value>Locales</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_RacksLabel.Text" xml:space="preserve">
+    <value>Racks</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Empty.Text" xml:space="preserve">
+    <value>No hay proyectos que coincidan con el filtro</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_StatusAll" xml:space="preserve">
+    <value>Todos los estados</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Status_Draft" xml:space="preserve">
+    <value>Borrador</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Status_Active" xml:space="preserve">
+    <value>Activo</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Status_Completed" xml:space="preserve">
+    <value>Completado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_CreatedFormat" xml:space="preserve">
+    <value>Creado {0}</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_NoSummary" xml:space="preserve">
+    <value>Sin descripción</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_CountOne" xml:space="preserve">
+    <value>1 proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_CountOther" xml:space="preserve">
+    <value>{0} proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Open" xml:space="preserve">
+    <value>Abrir</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Edit" xml:space="preserve">
+    <value>Editar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_NewPlan" xml:space="preserve">
+    <value>Nuevo plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportMenu" xml:space="preserve">
+    <value>Exportar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Delete" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Created" xml:space="preserve">
+    <value>Proyecto creado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Updated" xml:space="preserve">
+    <value>Proyecto actualizado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_DeleteConfirm_Title" xml:space="preserve">
+    <value>Eliminar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_DeleteConfirm_Message" xml:space="preserve">
+    <value>Se eliminará «{0}» y sus vínculos con locales y racks. Los locales y racks no se borran. Esta acción no se puede deshacer.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Deleted" xml:space="preserve">
+    <value>Proyecto eliminado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_DeleteFailed" xml:space="preserve">
+    <value>No se pudo eliminar el proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportCancelled" xml:space="preserve">
+    <value>Exportación cancelada</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Exported" xml:space="preserve">
+    <value>Exportación completada</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ExportFailed" xml:space="preserve">
+    <value>No se pudo exportar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_LinkFailed" xml:space="preserve">
+    <value>La planta se creó, pero no se pudo vincular el local al proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_Unavailable" xml:space="preserve">
+    <value>No disponible</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_UnavailableMessage" xml:space="preserve">
+    <value>Esta acción requiere la base de datos (no está disponible con datos simulados).</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_LoadFailed" xml:space="preserve">
+    <value>No se pudieron cargar los proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Projects_ActionFailed" xml:space="preserve">
+    <value>No se pudo completar la acción</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Create" xml:space="preserve">
+    <value>Crear proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Save" xml:space="preserve">
+    <value>Guardar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_TitleNew" xml:space="preserve">
+    <value>Nuevo proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_TitleEdit" xml:space="preserve">
+    <value>Editar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SiteStatsFormat" xml:space="preserve">
+    <value>{0} plantas · {1} racks · {2} rosetas</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_DeviceOne" xml:space="preserve">
+    <value>1 equipo</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_DeviceOther" xml:space="preserve">
+    <value>{0} equipos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_PortsFormat" xml:space="preserve">
+    <value>{0} / {1} puertos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NotFound" xml:space="preserve">
+    <value>Proyecto no encontrado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NoSummary" xml:space="preserve">
+    <value>Sin descripción.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Failed" xml:space="preserve">
+    <value>No se pudo completar la operación</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_PickImageRequired" xml:space="preserve">
+    <value>Elige la imagen o el PDF del plano.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_ImageImported" xml:space="preserve">
+    <value>Plano importado desde «{0}».</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_ImageFailed" xml:space="preserve">
+    <value>La planta se creó en blanco, pero no se pudo importar la imagen: {0}</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Dialog.Title" xml:space="preserve">
+    <value>Nuevo proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_NameLabel.Text" xml:space="preserve">
+    <value>Nombre del proyecto *</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Name.PlaceholderText" xml:space="preserve">
+    <value>p. ej. Clínica Sur — CPD</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Name.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nombre del proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_NameRequired.Text" xml:space="preserve">
+    <value>El nombre del proyecto es obligatorio.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_CustomerLabel.Text" xml:space="preserve">
+    <value>Cliente</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Customer.PlaceholderText" xml:space="preserve">
+    <value>Organización o cliente (opcional)</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Customer.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cliente del proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_StatusLabel.Text" xml:space="preserve">
+    <value>Estado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_SummaryLabel.Text" xml:space="preserve">
+    <value>Resumen</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Summary.PlaceholderText" xml:space="preserve">
+    <value>Alcance, sedes y notas</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_Summary.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Resumen del proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_SitesLabel.Text" xml:space="preserve">
+    <value>Locales vinculados</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectEdit_NoSites.Text" xml:space="preserve">
+    <value>Esta organización aún no tiene locales.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_OpenPlan.Text" xml:space="preserve">
+    <value>Ver plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SiteNewPlan.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo plano en este local</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SiteNewPlan.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Nuevo plano en este local</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SiteNewPlanText.Text" xml:space="preserve">
+    <value>Nuevo plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Unlink.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Desvincular local</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Unlink.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Desvincular local</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_OpenRack.Text" xml:space="preserve">
+    <value>Abrir rack</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Back.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Volver a proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Back.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Volver a proyectos</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Export.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_ExportText.Text" xml:space="preserve">
+    <value>Exportar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Edit.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Editar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_EditText.Text" xml:space="preserve">
+    <value>Editar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_Delete.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Eliminar proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_DeleteText.Text" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NewPlan.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NewPlanText.Text" xml:space="preserve">
+    <value>Nuevo plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SitesLabel.Text" xml:space="preserve">
+    <value>Locales</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_RacksLabel.Text" xml:space="preserve">
+    <value>Racks</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_CreatedLabel.Text" xml:space="preserve">
+    <value>Creado</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_SummaryLabel.Text" xml:space="preserve">
+    <value>Descripción</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_LinkedSites.Text" xml:space="preserve">
+    <value>Locales vinculados</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_ProjectRacks.Text" xml:space="preserve">
+    <value>Racks del proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_LinkCombo.PlaceholderText" xml:space="preserve">
+    <value>Todos los locales están vinculados</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_LinkCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Local a vincular</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NoSites.Text" xml:space="preserve">
+    <value>Sin locales vinculados</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_NoRacks.Text" xml:space="preserve">
+    <value>Sin racks en este proyecto</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="ProjectDetail_LinkText.Text" xml:space="preserve">
+    <value>Vincular local</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_SourceLabel.Text" xml:space="preserve">
+    <value>Origen del plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_SourceBlank.Content" xml:space="preserve">
+    <value>Plano en blanco</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_SourceImage.Content" xml:space="preserve">
+    <value>Importar imagen / plano (PNG, JPG, WEBP, PDF)</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorEdit_PickImage.Content" xml:space="preserve">
+    <value>Elegir archivo…</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorPlanEditor_EmptySite.Text" xml:space="preserve">
+    <value>Este local no tiene plantas todavía</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorPlanEditor_EmptySiteCta.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nueva planta / plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="FloorPlanEditor_EmptySiteCtaText.Text" xml:space="preserve">
+    <value>Nueva planta / plano</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
 </root>

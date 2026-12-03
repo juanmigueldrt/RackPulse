@@ -27,7 +27,7 @@ public sealed partial class FloorPlanEditorPage
 
     private async void NewFloorButton_Click(object sender, RoutedEventArgs e)
     {
-        var siteId = ViewModel.SelectedFloor?.Floor.SiteId;
+        var siteId = ViewModel.ContextSiteId;
         if (!await _gate.EnsureAsync(this, Permission.EditRacks, SiteTarget(), "crear plantas en este local"))
         {
             return;

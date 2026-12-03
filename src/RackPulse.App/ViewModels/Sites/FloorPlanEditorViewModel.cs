@@ -381,6 +381,21 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         set => SetProperty(ref _isRouting, value);
     }
 
+    /// <summary>ORC-253: local solicitado por navegación (<see cref="SiteId"/>), o nulo si se abrió por planta/rack.</summary>
+    public SiteId? RequestedSiteId { get; private set; }
+
+    /// <summary>ORC-253: local en contexto para «+ Planta»: el de la planta activa o, sin ella, el solicitado.</summary>
+    public SiteId? ContextSiteId => SelectedFloor?.Floor.SiteId ?? RequestedSiteId;
+
+    /// <summary>ORC-253: el local solicitado no tiene plantas (estado vacío específico).</summary>
+    public bool IsSiteEmpty
+    {
+        get => _isSiteEmpty;
+        private set => SetProperty(ref _isSiteEmpty, value);
+    }
+
+    private bool _isSiteEmpty;
+
     public string? ErrorText
     {
         get => _errorText;
@@ -514,13 +529,8 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
         ErrorText = null;
         try
         {
-            // ORC-252: un SiteId abre la primera planta (por nivel) de ese local.
-            if (parameter is SiteId siteId)
-            {
-                var siteFloors = await _sites.GetFloorsAsync(siteId, ct).ConfigureAwait(true);
-                parameter = siteFloors.OrderBy(f => f.Level).Select(f => (object)f.Id).FirstOrDefault();
-            }
-
+            // ORC-253: un SiteId abre la primera planta (por nivel) de ese local y se recuerda como contexto.
+            RequestedSiteId = parameter as SiteId?;
             var located = await PlanLocator.ResolveAsync(_sites, parameter, ct).ConfigureAwait(true);
             if (version != _loadVersion)
             {
@@ -529,10 +539,23 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
             if (located is not { } found)
             {
+                if (RequestedSiteId is { } emptySiteId)
+                {
+                    // El local pedido no tiene plantas: estado vacío propio, sin saltar a otro local.
+                    var site = (await _sites.GetSitesAsync(ct).ConfigureAwait(true)).FirstOrDefault(s => s.Id == emptySiteId);
+                    SiteName = site?.Name ?? string.Empty;
+                    ObservableCollectionSync.Sync(Floors, new List<FloorOption>());
+                    SelectedFloor = null;
+                    Plan = null;
+                    IsSiteEmpty = true;
+                    return;
+                }
+
                 ErrorText = "No hay plantas disponibles.";
                 return;
             }
 
+            IsSiteEmpty = false;
             SiteName = found.Site.Name;
 
             // OPT-B1 (ORC-240): reutiliza las opciones idénticas (misma planta y local) y sincroniza en sitio en lugar de

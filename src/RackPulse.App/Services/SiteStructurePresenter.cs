@@ -44,8 +44,9 @@ public static class SiteStructurePresenter
     /// <param name="owner">Elemento de la página.</param>
     /// <param name="infoBar">InfoBar de la página, o nulo.</param>
     /// <param name="siteId">Local preseleccionado, o nulo.</param>
-    /// <returns>La planta creada, o nulo.</returns>
-    public static async Task<FloorDto?> CreateFloorAsync(FrameworkElement owner, InfoBar? infoBar, SiteId? siteId)
+    /// <param name="allowedSiteIds">ORC-253: locales permitidos en el selector (contexto de proyecto), o nulo para todos.</param>
+    /// <returns>La planta creada (con su plano si se importó imagen/PDF), o nulo.</returns>
+    public static async Task<FloorDto?> CreateFloorAsync(FrameworkElement owner, InfoBar? infoBar, SiteId? siteId, IReadOnlyCollection<SiteId>? allowedSiteIds = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         if (!TryGetServices(infoBar, out var commands, out var queries))
@@ -54,15 +55,48 @@ public static class SiteStructurePresenter
         }
 
         var dialog = new FloorEditDialog(commands, queries, owner.ActualTheme) { XamlRoot = owner.XamlRoot };
-        await dialog.InitializeAsync(siteId).ConfigureAwait(true);
+        await dialog.InitializeAsync(siteId, allowedSiteIds).ConfigureAwait(true);
         await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
-        if (dialog.Created is { } floor && infoBar is not null)
+        if (dialog.Created is not { } floor)
         {
-            infoBar.ActionButton = null;
-            CommandFeedback.Show(infoBar, InfoBarSeverity.Success, $"Planta «{floor.Name}» creada", "Incluye la sala DEFAULT para los elementos sin sala.");
+            return null;
         }
 
-        return dialog.Created;
+        var title = $"Planta «{floor.Name}» creada";
+        var message = "Incluye la sala DEFAULT para los elementos sin sala.";
+        var severity = InfoBarSeverity.Success;
+        if (dialog.SelectedPlanFile is { } file)
+        {
+            // ORC-253: tras crear en blanco se importa la imagen/PDF; si falla, la planta se conserva en blanco con un aviso.
+            try
+            {
+                var draft = await FloorPlanAssetImporter.PrepareAsync(owner, file, floor.Id, fitPlanToImage: true).ConfigureAwait(true);
+                if (draft is not null)
+                {
+                    var result = await commands.UpdateFloorPlanAsync(floor.Id, draft).ConfigureAwait(true);
+                    if (result.Failed || result.Value is null)
+                    {
+                        throw new InvalidOperationException(CommandFeedback.FormatErrors(result));
+                    }
+
+                    floor = result.Value;
+                    message = UiText.Get("FloorEdit_ImageImported", "Plano importado desde «{0}».").Replace("{0}", draft.SourceFileName ?? file.Name, StringComparison.Ordinal);
+                }
+            }
+            catch (Exception ex)
+            {
+                severity = InfoBarSeverity.Warning;
+                message = UiText.Get("FloorEdit_ImageFailed", "La planta se creó en blanco, pero no se pudo importar la imagen: {0}").Replace("{0}", ex.Message, StringComparison.Ordinal);
+            }
+        }
+
+        if (infoBar is not null)
+        {
+            infoBar.ActionButton = null;
+            CommandFeedback.Show(infoBar, severity, title, message);
+        }
+
+        return floor;
     }
 
     /// <summary>Alta de sala.</summary>

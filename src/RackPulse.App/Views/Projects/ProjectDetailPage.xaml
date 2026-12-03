@@ -34,17 +34,32 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
                         <Button Style="{StaticResource RpSubtleButtonStyle}" Tag="{x:Bind}" Click="OpenPlan_Click">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <FontIcon Glyph="&#xE707;" FontSize="{StaticResource DsCaptionFontSize}" />
-                                <TextBlock Text="Ver plano" />
+                                <Viewbox Width="14" Height="14">
+                                    <FontIcon Glyph="&#xE707;" />
+                                </Viewbox>
+                                <TextBlock x:Uid="ProjectDetail_OpenPlan" />
                             </StackPanel>
                         </Button>
                         <Button
+                            x:Uid="ProjectDetail_SiteNewPlan"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Tag="{x:Bind}"
-                            Click="UnlinkSite_Click"
-                            ToolTipService.ToolTip="Desvincular local"
-                            AutomationProperties.Name="Desvincular local">
-                            <FontIcon Glyph="&#xE71B;" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpLinkDownBrush}" />
+                            Click="SiteNewPlan_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <Viewbox Width="14" Height="14">
+                                    <FontIcon Glyph="&#xE710;" />
+                                </Viewbox>
+                                <TextBlock x:Uid="ProjectDetail_SiteNewPlanText" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Uid="ProjectDetail_Unlink"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Tag="{x:Bind}"
+                            Click="UnlinkSite_Click">
+                            <Viewbox Width="14" Height="14">
+                                <FontIcon Glyph="&#xE71B;" Foreground="{ThemeResource RpLinkDownBrush}" />
+                            </Viewbox>
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -77,7 +92,7 @@
                         Click="OpenRack_Click">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                             <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource DsCaptionFontSize}" />
-                            <TextBlock Text="Abrir rack" />
+                            <TextBlock x:Uid="ProjectDetail_OpenRack" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -89,6 +104,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -97,14 +113,16 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button
+                x:Uid="ProjectDetail_Back"
                 Style="{StaticResource RpSubtleButtonStyle}"
                 VerticalAlignment="Center"
-                Command="{x:Bind ViewModel.GoBackCommand}"
-                ToolTipService.ToolTip="Volver a proyectos"
-                AutomationProperties.Name="Volver">
-                <FontIcon Glyph="&#xE72B;" FontSize="{StaticResource DsBodyFontSize}" />
+                Command="{x:Bind ViewModel.GoBackCommand}">
+                <Viewbox Width="16" Height="16">
+                    <FontIcon Glyph="&#xE72B;" />
+                </Viewbox>
             </Button>
             <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingXXXS}">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
@@ -115,7 +133,7 @@
                         Padding="{StaticResource DsPaddingPill}"
                         BorderThickness="{StaticResource DsBorderThickness}"
                         BorderBrush="{ThemeResource RpLinkUpBrush}">
-                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind ViewModel.Status, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
                     </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
@@ -123,10 +141,61 @@
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind ViewModel.Customer, Mode=OneWay}" />
                 </StackPanel>
             </StackPanel>
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="{StaticResource DsSpacingXS}">
+                <DropDownButton x:Name="ExportButton" x:Uid="ProjectDetail_Export">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xEDE1;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="ProjectDetail_ExportText" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="Projects_ExportPdf" Click="ExportPdf_Click" />
+                            <MenuFlyoutItem x:Uid="Projects_ExportCsv" Click="ExportCsv_Click" />
+                            <MenuFlyoutItem x:Uid="Projects_ExportJson" Click="ExportJson_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Name="EditButton" x:Uid="ProjectDetail_Edit" Click="EditButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xE70F;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="ProjectDetail_EditText" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="DeleteButton" x:Uid="ProjectDetail_Delete" Click="DeleteButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xE74D;" Foreground="{ThemeResource RpLinkDownBrush}" />
+                        </Viewbox>
+                        <TextBlock x:Uid="ProjectDetail_DeleteText" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="NewPlanButton"
+                    x:Uid="ProjectDetail_NewPlan"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Click="NewPlanButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xE710;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="ProjectDetail_NewPlanText" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
+        <InfoBar x:Name="PageInfoBar" Grid.Row="1" IsClosable="True" IsOpen="False" />
+
         <!-- Resumen -->
-        <Border Grid.Row="1" Style="{StaticResource RpCardStyle}">
+        <Border Grid.Row="2" Style="{StaticResource RpCardStyle}">
             <Grid ColumnSpacing="{StaticResource DsSpacingXL}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -136,25 +205,25 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.SitesCountText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                    <TextBlock x:Uid="ProjectDetail_SitesLabel" Style="{StaticResource RpCaptionTextStyle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.RacksCountText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                    <TextBlock x:Uid="ProjectDetail_RacksLabel" Style="{StaticResource RpCaptionTextStyle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
                     <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsSubtitleFontSize}" FontWeight="SemiBold" Text="{x:Bind ViewModel.CreatedText, Mode=OneWay}" />
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Creado" />
+                    <TextBlock x:Uid="ProjectDetail_CreatedLabel" Style="{StaticResource RpCaptionTextStyle}" />
                 </StackPanel>
                 <StackPanel Grid.Column="3" Spacing="{StaticResource DsSpacingXXS}">
-                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Descripción" />
+                    <TextBlock x:Uid="ProjectDetail_SummaryLabel" Style="{StaticResource RpCaptionTextStyle}" />
                     <TextBlock Style="{StaticResource RpBodyTextStyle}" TextWrapping="Wrap" Text="{x:Bind ViewModel.Summary, Mode=OneWay}" />
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- Locales y racks -->
-        <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingM}">
+        <Grid Grid.Row="3" ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -166,7 +235,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Locales vinculados" />
+                <TextBlock x:Uid="ProjectDetail_LinkedSites" Style="{StaticResource RpSubtitleTextStyle}" />
                 <Grid Grid.Row="1" ColumnSpacing="{StaticResource DsSpacingXS}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -174,11 +243,11 @@
                     </Grid.ColumnDefinitions>
                     <ComboBox
                         HorizontalAlignment="Stretch"
-                        PlaceholderText="Todos los locales están vinculados"
+                        x:Uid="ProjectDetail_LinkCombo"
                         IsEnabled="{x:Bind ViewModel.CanLinkSite, Mode=OneWay}"
                         ItemsSource="{x:Bind ViewModel.AvailableSites}"
                         SelectedIndex="{x:Bind ViewModel.SelectedAvailableSiteIndex, Mode=TwoWay}"
-                        AutomationProperties.Name="Local a vincular" />
+                        />
                     <Button
                         Grid.Column="1"
                         Style="{StaticResource RpPrimaryButtonStyle}"
@@ -186,7 +255,7 @@
                         Click="LinkSiteButton_Click">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                             <FontIcon Glyph="&#xE71B;" FontSize="{StaticResource DsCaptionFontSize}" />
-                            <TextBlock Text="Vincular local" />
+                            <TextBlock x:Uid="ProjectDetail_LinkText" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -204,7 +273,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Visibility="{x:Bind ViewModel.HasNoSites, Mode=OneWay}"
-                        Text="Sin locales vinculados" />
+                        x:Uid="ProjectDetail_NoSites" />
                 </Grid>
             </Grid>
 
@@ -213,7 +282,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Style="{StaticResource RpSubtitleTextStyle}" Text="Racks del proyecto" />
+                <TextBlock x:Uid="ProjectDetail_ProjectRacks" Style="{StaticResource RpSubtitleTextStyle}" />
                 <Grid Grid.Row="1">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.Racks}" ItemTemplate="{StaticResource RackRowTemplate}">
@@ -228,7 +297,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Visibility="{x:Bind ViewModel.HasNoRacks, Mode=OneWay}"
-                        Text="Sin racks en este proyecto" />
+                        x:Uid="ProjectDetail_NoRacks" />
                 </Grid>
             </Grid>
 

@@ -5,6 +5,8 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
+using RackPulse.App.Services;
+using Windows.Storage;
 
 namespace RackPulse.App.Dialogs;
 
@@ -34,6 +36,7 @@ public sealed partial class FloorEditDialog : ContentDialog
     private bool _nameTouched;
     private bool _settingName;
     private FloorDto? _editing;
+    private StorageFile? _planFile;
 
     /// <param name="commands">Servicio de comandos de locales.</param>
     /// <param name="queries">Consulta de locales y plantas (selector y nivel libre).</param>
@@ -61,6 +64,9 @@ public sealed partial class FloorEditDialog : ContentDialog
     /// <summary>Planta creada, o nulo si se canceló.</summary>
     public FloorDto? Created { get; private set; }
 
+    /// <summary>ORC-253: imagen o PDF elegido como origen del plano al crear, o nulo si el plano es en blanco.</summary>
+    public StorageFile? SelectedPlanFile => SourceRadios.SelectedIndex == 1 ? _planFile : null;
+
     /// <summary>Planta actualizada en modo edición (P3 · ORC-228), o nulo si se canceló.</summary>
     public FloorDto? Updated { get; private set; }
 
@@ -75,6 +81,7 @@ public sealed partial class FloorEditDialog : ContentDialog
         ArgumentNullException.ThrowIfNull(floor);
         _editing = floor;
         _nameTouched = true;
+        SourcePanel.Visibility = Visibility.Collapsed;
         Title = "Editar planta";
         PrimaryButtonText = "Guardar";
         await InitializeAsync(floor.SiteId).ConfigureAwait(true);
@@ -101,9 +108,15 @@ public sealed partial class FloorEditDialog : ContentDialog
     /// <summary>Carga los locales y preselecciona <paramref name="siteId"/>.</summary>
     /// <param name="siteId">Local a preseleccionar, o nulo.</param>
     /// <returns>Tarea.</returns>
-    public async Task InitializeAsync(SiteId? siteId)
+    /// <param name="allowedSiteIds">ORC-253: si no es nulo ni vacío, limita el selector a esos locales (contexto de proyecto).</param>
+    public async Task InitializeAsync(SiteId? siteId, IReadOnlyCollection<SiteId>? allowedSiteIds = null)
     {
         var sites = await _queries.GetSitesAsync().ConfigureAwait(true);
+        if (allowedSiteIds is { Count: > 0 } && sites.Any(s => allowedSiteIds.Contains(s.Id)))
+        {
+            sites = sites.Where(s => allowedSiteIds.Contains(s.Id)).ToList();
+        }
+
         SiteCombo.Items.Clear();
         var index = -1;
         foreach (var site in sites.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -202,6 +215,33 @@ public sealed partial class FloorEditDialog : ContentDialog
         }
     }
 
+    private void SourceRadios_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ImagePickPanel is null)
+        {
+            return;
+        }
+
+        ImagePickPanel.Visibility = SourceRadios.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void PickImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (await FloorPlanAssetImporter.PickFileAsync().ConfigureAwait(true) is { } file)
+            {
+                _planFile = file;
+                PickedFileText.Text = file.Name;
+                CommandFeedback.Clear(ErrorBar);
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.ShowError(ErrorBar, ex.Message);
+        }
+    }
+
     private void Size_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => UpdateSizeHint();
 
     private void UpdateSizeHint()
@@ -244,6 +284,10 @@ public sealed partial class FloorEditDialog : ContentDialog
         if (SelectedSiteId is null)
         {
             error = "Elige el local de la planta.";
+        }
+        else if (_editing is null && SourceRadios.SelectedIndex == 1 && _planFile is null)
+        {
+            error = UiText.Get("FloorEdit_PickImageRequired", "Elige la imagen o el PDF del plano.");
         }
         else if (name.Length == 0)
         {

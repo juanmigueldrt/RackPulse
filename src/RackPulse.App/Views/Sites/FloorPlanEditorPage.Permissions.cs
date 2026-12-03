@@ -25,8 +25,8 @@ public sealed partial class FloorPlanEditorPage
 {
     // ===================== P1 · ORC-210: permisos del editor =====================
 
-    private ResourceScopeTarget? SiteTarget() => ViewModel.SelectedFloor is { } option
-        ? ResourceScopeTarget.Of(option.Floor.SiteId)
+    private ResourceScopeTarget? SiteTarget() => ViewModel.ContextSiteId is { } siteId
+        ? ResourceScopeTarget.Of(siteId)
         : ResourceScopeTarget.Organization;
 
     private ResourceScopeTarget? FloorTarget() => ViewModel.SelectedFloor is { } option

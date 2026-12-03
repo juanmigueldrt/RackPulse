@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
@@ -18,19 +19,19 @@ public sealed class ProjectCardItem
         Project = project;
         SitesCount = project.SiteIds.Count.ToString(CultureInfo.CurrentCulture);
         RacksCount = project.RackIds.Count.ToString(CultureInfo.CurrentCulture);
-        CreatedText = "Creado " + project.Created.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
+        CreatedText = string.Format(CultureInfo.CurrentCulture, UiText.Get("Projects_CreatedFormat", "Creado {0}"), project.Created.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture));
         var status = project.Status ?? string.Empty;
         IsActive = status.Equals("Activo", StringComparison.CurrentCultureIgnoreCase);
         IsCompleted = status.Equals("Completado", StringComparison.CurrentCultureIgnoreCase);
         IsOtherStatus = !IsActive && !IsCompleted;
-        Summary = string.IsNullOrWhiteSpace(project.Summary) ? "Sin descripción" : project.Summary!;
+        Summary = string.IsNullOrWhiteSpace(project.Summary) ? UiText.Get("Projects_NoSummary", "Sin descripción") : project.Summary!;
     }
 
     public ProjectDto Project { get; }
     public string Code => Project.Code;
     public string Name => Project.Name;
     public string Customer => Project.Customer;
-    public string Status => Project.Status;
+    public string Status => ProjectEditDialog.StatusDisplay(Project.Status);
     public string Summary { get; }
     public string SitesCount { get; }
     public string RacksCount { get; }
@@ -50,7 +51,7 @@ public sealed class ProjectCardItem
 public sealed partial class ProjectsViewModel : ObservableObject
 {
     /// <summary>Opciones del filtro de estado; el índice 0 es «Todos».</summary>
-    public static readonly IReadOnlyList<string> StatusFilters = new[] { "Todos los estados", "Activo", "Borrador", "Completado" };
+    public static readonly IReadOnlyList<string> StatusFilters = new[] { string.Empty, "Activo", "Borrador", "Completado" };
 
     private readonly IProjectService _projects;
     private readonly INavigationService _navigation;
@@ -67,8 +68,9 @@ public sealed partial class ProjectsViewModel : ObservableObject
     /// <summary>Proyectos visibles tras aplicar búsqueda y filtro.</summary>
     public ObservableCollection<ProjectCardItem> Projects { get; } = new();
 
-    /// <summary>Opciones del filtro de estado.</summary>
-    public IReadOnlyList<string> StatusOptions => StatusFilters;
+    /// <summary>Opciones del filtro de estado (texto localizado; el índice 0 es «Todos»).</summary>
+    public IReadOnlyList<string> StatusOptions { get; } = StatusFilters
+        .Select((s, i) => i == 0 ? UiText.Get("Projects_StatusAll", "Todos los estados") : ProjectEditDialog.StatusDisplay(s)).ToArray();
 
     [ObservableProperty]
     private bool _isLoading;
@@ -80,29 +82,13 @@ public sealed partial class ProjectsViewModel : ObservableObject
     private int _statusFilterIndex;
 
     [ObservableProperty]
-    private bool _isCreatePanelOpen = true;
-
-    [ObservableProperty]
-    private string _newName = string.Empty;
-
-    [ObservableProperty]
-    private string _newCustomer = "Acme Industrial S.L.";
-
-    [ObservableProperty]
-    private string _newSummary = string.Empty;
-
-    [ObservableProperty]
-    private int _newStatusIndex;
-
-    [ObservableProperty]
     private string _errorText = string.Empty;
-
-    /// <summary>Estados permitidos al crear.</summary>
-    public IReadOnlyList<string> NewStatusOptions { get; } = new[] { "Borrador", "Activo" };
 
     public bool HasError => ErrorText.Length > 0;
 
-    public string CountText => _all.Count == 1 ? "1 proyecto" : $"{_all.Count} proyectos";
+    public string CountText => _all.Count == 1
+        ? UiText.Get("Projects_CountOne", "1 proyecto")
+        : string.Format(CultureInfo.CurrentCulture, UiText.Get("Projects_CountOther", "{0} proyectos"), _all.Count);
 
     public bool IsEmpty => !IsLoading && Projects.Count == 0;
 
@@ -130,6 +116,12 @@ public sealed partial class ProjectsViewModel : ObservableObject
             _all.Clear();
             _all.AddRange(projects.OrderByDescending(p => p.Created).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase));
             ApplyFilter();
+            ErrorText = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            // ORC-253: los errores de carga se muestran en la InfoBar de la página (nunca se tragan).
+            ErrorText = ex.Message;
         }
         finally
         {
@@ -139,43 +131,6 @@ public sealed partial class ProjectsViewModel : ObservableObject
                 OnPropertyChanged(nameof(CountText));
             }
         }
-    }
-
-    [RelayCommand]
-    private void ToggleCreatePanel() => IsCreatePanelOpen = !IsCreatePanelOpen;
-
-    [RelayCommand]
-    private async Task CreateAsync()
-    {
-        var name = NewName.Trim();
-        var customer = NewCustomer.Trim();
-        if (name.Length == 0 || customer.Length == 0)
-        {
-            ErrorText = "El nombre del proyecto y la organización son obligatorios.";
-            return;
-        }
-
-        ErrorText = string.Empty;
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var code = string.Create(CultureInfo.InvariantCulture, $"PRJ-{today.Year}-{_all.Count + 1:000}");
-        var status = NewStatusIndex >= 0 && NewStatusIndex < NewStatusOptions.Count ? NewStatusOptions[NewStatusIndex] : "Borrador";
-        var summary = NewSummary.Trim();
-        var draft = new ProjectDto(
-            new ProjectId(Guid.Empty),
-            code,
-            name,
-            customer,
-            Array.Empty<SiteId>(),
-            Array.Empty<RackId>(),
-            today,
-            status,
-            summary.Length == 0 ? null : summary);
-
-        var saved = await _projects.SaveProjectAsync(draft).ConfigureAwait(true);
-        NewName = string.Empty;
-        NewSummary = string.Empty;
-        await LoadAsync().ConfigureAwait(true);
-        _navigation.NavigateTo(PageKeys.ProjectDetail, saved.Id);
     }
 
     [RelayCommand]

@@ -529,6 +529,8 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc251ChecksAsync((object?)cpd?.Id);
         // ORC-252: paneles plegables, pestañas, opacidad/contraste, cajón DEVICES & CONNECTIONS y captura Dark.
         await RunOrc252ChecksAsync((object?)cpd?.Id);
+        // ORC-253: proyectos (Crear/Editar/Exportar/Nuevo plano) y local sin plantas con contexto conservado.
+        await RunOrc253ChecksAsync();
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);

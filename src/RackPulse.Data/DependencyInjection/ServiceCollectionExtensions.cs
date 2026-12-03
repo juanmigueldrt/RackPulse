@@ -115,6 +115,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IActivityLogService, SqliteActivityLogService>();
         services.TryAddSingleton<IDeviceLibraryService, SqliteDeviceLibraryService>();
         services.TryAddSingleton<IProjectService, SqliteProjectService>();
+        services.TryAddSingleton<IProjectExportService, SqliteProjectExportService>();
         services.TryAddSingleton<IUserDirectoryService, SqliteUserDirectoryService>();
         services.TryAddSingleton<IAppSettingsService, SqliteAppSettingsService>();
         services.TryAddSingleton<IDataExchangeService, SqliteDataExchangeService>();

@@ -337,6 +337,42 @@
                         VerticalAlignment="Center"
                         IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
 
+                    <!--  ORC-253: el local pedido no tiene plantas: estado vacío propio (sin saltar a otro local) con CTA «+ Nueva planta».  -->
+                    <Border
+                        x:Name="EmptySitePanel"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Padding="{StaticResource DsPaddingM}"
+                        Background="{ThemeResource DsBgSolidTertiaryBrush}"
+                        BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsOverlayCornerRadius}"
+                        Visibility="{x:Bind ViewModel.IsSiteEmpty, Mode=OneWay}">
+                        <StackPanel Spacing="{StaticResource DsSpacingS}" HorizontalAlignment="Center">
+                            <TextBlock
+                                x:Uid="FloorPlanEditor_EmptySite"
+                                HorizontalAlignment="Center"
+                                Style="{StaticResource DsSubtitleTextStyle}" />
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                Style="{StaticResource DsCaptionTextStyle}"
+                                Text="{x:Bind ViewModel.SiteName, Mode=OneWay}" />
+                            <Button
+                                x:Name="EmptySiteNewFloorButton"
+                                x:Uid="FloorPlanEditor_EmptySiteCta"
+                                HorizontalAlignment="Center"
+                                Click="NewFloorButton_Click"
+                                Style="{StaticResource AccentButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Viewbox Width="12" Height="12">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE710;" />
+                                    </Viewbox>
+                                    <TextBlock x:Uid="FloorPlanEditor_EmptySiteCtaText" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
                     <!--  Barra flotante vertical (arriba a la izquierda): salas, zoom y herramientas.  -->
                     <Border
                         x:Name="FloatingToolbar"

@@ -9,7 +9,7 @@
     <!-- Proyectos (D24 / L24). ORC-191. -->
     <Page.Resources>
         <DataTemplate x:Key="ProjectCardTemplate" x:DataType="vm:ProjectCardItem">
-            <Border Style="{StaticResource RpCardStyle}" AutomationProperties.Name="{x:Bind Name}">
+            <Border Style="{StaticResource RpCardStyle}" AutomationProperties.Name="{x:Bind Name}" Tag="{x:Bind}" RightTapped="ProjectCard_RightTapped">
                 <StackPanel Spacing="{StaticResource DsSpacing14}">
                     <Grid ColumnSpacing="{StaticResource DsSpacingS}">
                         <Grid.ColumnDefinitions>
@@ -68,11 +68,11 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsBodyLargeFontSize}" FontWeight="SemiBold" Text="{x:Bind SitesCount}" />
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Locales" />
+                            <TextBlock x:Uid="Projects_SitesLabel" Style="{StaticResource RpCaptionTextStyle}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsBodyLargeFontSize}" FontWeight="SemiBold" Text="{x:Bind RacksCount}" />
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="Racks" />
+                            <TextBlock x:Uid="Projects_RacksLabel" Style="{StaticResource RpCaptionTextStyle}" />
                         </StackPanel>
                         <TextBlock
                             Grid.Column="2"
@@ -87,21 +87,38 @@
 
                     <Border Height="1" Background="{ThemeResource RpBorderBrush}" />
 
-                    <Grid>
+                    <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock
                             Style="{StaticResource RpCaptionTextStyle}"
                             VerticalAlignment="Center"
                             Text="{x:Bind CreatedText}" />
                         <Button
-                            HorizontalAlignment="Right"
+                            Grid.Column="1"
                             Style="{StaticResource RpSubtleButtonStyle}"
                             Tag="{x:Bind}"
                             Click="OpenProject_Click"
-                            AutomationProperties.Name="Abrir proyecto">
+                            x:Uid="Projects_OpenButton">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                                <FontIcon Glyph="&#xE8A7;" FontSize="{StaticResource DsBodyFontSize}" />
-                                <TextBlock Text="Abrir" />
+                                <Viewbox Width="14" Height="14">
+                                    <FontIcon Glyph="&#xE8A7;" />
+                                </Viewbox>
+                                <TextBlock x:Uid="Projects_OpenText" />
                             </StackPanel>
+                        </Button>
+                        <Button
+                            Grid.Column="2"
+                            Style="{StaticResource RpSubtleButtonStyle}"
+                            Tag="{x:Bind}"
+                            Click="ProjectMenuButton_Click"
+                            x:Uid="Projects_MoreButton">
+                            <Viewbox Width="14" Height="14">
+                                <FontIcon Glyph="&#xE712;" />
+                            </Viewbox>
                         </Button>
                     </Grid>
                 </StackPanel>
@@ -109,21 +126,17 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="{StaticResource DsPagePadding}" ColumnSpacing="{StaticResource DsSpacingM}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-
+    <Grid Margin="{StaticResource DsPagePadding}">
         <Grid RowSpacing="{StaticResource DsSpacingM}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
             <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingM}">
-                <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" VerticalAlignment="Bottom" Text="Proyectos" />
+                <TextBlock x:Uid="Projects_Title" Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" VerticalAlignment="Bottom" />
                 <TextBlock
                     Style="{StaticResource RpBodyTextStyle}"
                     Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -138,29 +151,50 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox
-                    PlaceholderText="Buscar proyecto, código o cliente"
+                    x:Uid="Projects_Search"
                     Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    AutomationProperties.Name="Buscar proyecto" />
+                    />
                 <ComboBox
                     Grid.Column="1"
                     MinWidth="180"
                     ItemsSource="{x:Bind ViewModel.StatusOptions}"
                     SelectedIndex="{x:Bind ViewModel.StatusFilterIndex, Mode=TwoWay}"
-                    AutomationProperties.Name="Filtrar por estado" />
-                <Button
-                    Grid.Column="3"
-                    Style="{StaticResource RpPrimaryButtonStyle}"
-                    Command="{x:Bind ViewModel.ToggleCreatePanelCommand}">
+                    x:Uid="Projects_StatusFilter" />
+                <DropDownButton Grid.Column="3" x:Name="ExportListButton" x:Uid="Projects_Export">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                        <FontIcon Glyph="&#xE710;" FontSize="{StaticResource DsBodyFontSize}" />
-                        <TextBlock Text="Nuevo proyecto" />
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xEDE1;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="Projects_ExportText" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="Projects_ExportCsv" Click="ExportListCsv_Click" />
+                            <MenuFlyoutItem x:Uid="Projects_ExportJson" Click="ExportListJson_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button
+                    Grid.Column="4"
+                    x:Name="NewProjectButton"
+                    x:Uid="Projects_New"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Click="NewProjectButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xE710;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="Projects_NewText" />
                     </StackPanel>
                 </Button>
             </Grid>
 
-            <Grid Grid.Row="2">
+            <InfoBar x:Name="PageInfoBar" Grid.Row="2" IsClosable="True" IsOpen="False" />
+
+            <Grid Grid.Row="3">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Projects}" ItemTemplate="{StaticResource ProjectCardTemplate}">
                         <ItemsRepeater.Layout>
@@ -179,78 +213,9 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
-                    Text="No hay proyectos que coincidan con el filtro" />
+                    x:Uid="Projects_Empty" />
             </Grid>
         </Grid>
 
-        <!-- Alta rápida «Nuevo proyecto» (panel lateral inline, D24). -->
-        <Border
-            Grid.Column="1"
-            Width="360"
-            Style="{StaticResource RpCardStyle}"
-            Visibility="{x:Bind ViewModel.IsCreatePanelOpen, Mode=OneWay}">
-            <Grid RowSpacing="{StaticResource DsSpacingM}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="{StaticResource DsSpacing14}">
-                        <Grid>
-                            <TextBlock Style="{StaticResource RpSubtitleTextStyle}" FontSize="{StaticResource DsBodyFontSize}" Text="Nuevo proyecto" />
-                            <Button
-                                HorizontalAlignment="Right"
-                                Padding="{StaticResource DsPaddingTight}"
-                                Background="Transparent"
-                                BorderThickness="{StaticResource DsZeroThickness}"
-                                Command="{x:Bind ViewModel.ToggleCreatePanelCommand}"
-                                AutomationProperties.Name="Cerrar panel">
-                                <FontIcon Glyph="&#xE711;" FontSize="{StaticResource DsIconSizeSmall}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                            </Button>
-                        </Grid>
-                        <TextBox
-                            Header="Nombre del proyecto *"
-                            PlaceholderText="p. ej. Clínica Sur — CPD"
-                            Text="{x:Bind ViewModel.NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBox
-                            Header="Organización / cliente *"
-                            Text="{x:Bind ViewModel.NewCustomer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <ComboBox
-                            Header="Estado inicial"
-                            HorizontalAlignment="Stretch"
-                            ItemsSource="{x:Bind ViewModel.NewStatusOptions}"
-                            SelectedIndex="{x:Bind ViewModel.NewStatusIndex, Mode=TwoWay}" />
-                        <TextBox
-                            Header="Descripción"
-                            PlaceholderText="Alcance, sedes y notas"
-                            AcceptsReturn="True"
-                            TextWrapping="Wrap"
-                            MinHeight="80"
-                            Text="{x:Bind ViewModel.NewSummary, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock
-                            Style="{StaticResource RpCaptionTextStyle}"
-                            TextWrapping="Wrap"
-                            Text="Los locales y racks se vinculan después, desde el detalle del proyecto." />
-                        <TextBlock
-                            Style="{StaticResource RpCaptionTextStyle}"
-                            Foreground="{ThemeResource RpLinkDownBrush}"
-                            TextWrapping="Wrap"
-                            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                            Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" />
-                    </StackPanel>
-                </ScrollViewer>
-                <Button
-                    Grid.Row="1"
-                    HorizontalAlignment="Stretch"
-                    x:Name="CreateProjectButton"
-                    Style="{StaticResource RpPrimaryButtonStyle}"
-                    Click="CreateProjectButton_Click">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                        <FontIcon Glyph="&#xE710;" FontSize="{StaticResource DsBodyFontSize}" />
-                        <TextBlock Text="Crear proyecto" />
-                    </StackPanel>
-                </Button>
-            </Grid>
-        </Border>
     </Grid>
 </Page>

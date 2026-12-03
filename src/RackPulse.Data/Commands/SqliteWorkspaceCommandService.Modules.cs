@@ -1,3 +1,4 @@
+using RackPulse.Data.Organizations;
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
@@ -200,7 +201,9 @@ public sealed partial class SqliteWorkspaceCommandService
         => CommandGuard.RunAsync(async () => await _gate.CheckAsync(Permission.EditRacks, "eliminar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false)
             ?? await _factory.WriteAsync(async (db, token) =>
         {
-            var project = await db.Projects.FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
+            // ORC-253: solo se eliminan proyectos de la organización activa.
+            var scope = await OrganizationScope.ResolveAsync(_activeOrg, token).ConfigureAwait(false);
+            var project = await db.Projects.ForOrganization(scope).FirstOrDefaultAsync(p => p.Id == projectId.Value, token).ConfigureAwait(false);
             if (project is null) return CommandResult.NotFound("El proyecto no existe.", projectId.Value);
             db.Projects.Remove(project); // vínculos con locales y racks en cascada
             await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, "Proyecto eliminado", $"{project.Code} · {project.Name}", ct: token).ConfigureAwait(false);

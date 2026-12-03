@@ -23,6 +23,23 @@
                 Text="La planta nace con su sala DEFAULT (zona sin asignar) y un plano vacío del tamaño indicado."
                 TextWrapping="WrapWholeWords" />
 
+            <!--  ORC-253: origen del plano al crear (en blanco o importando imagen/PDF).  -->
+            <StackPanel x:Name="SourcePanel" Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="FloorEdit_SourceLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <RadioButtons x:Name="SourceRadios" SelectedIndex="0" SelectionChanged="SourceRadios_SelectionChanged">
+                    <RadioButton x:Uid="FloorEdit_SourceBlank" />
+                    <RadioButton x:Uid="FloorEdit_SourceImage" />
+                </RadioButtons>
+                <StackPanel x:Name="ImagePickPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}" Visibility="Collapsed">
+                    <Button x:Name="PickImageButton" x:Uid="FloorEdit_PickImage" Click="PickImageButton_Click" />
+                    <TextBlock
+                        x:Name="PickedFileText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource RpCaptionTextStyle}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </StackPanel>
+
             <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Local *" />
                 <ComboBox

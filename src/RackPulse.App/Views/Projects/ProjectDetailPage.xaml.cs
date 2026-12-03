@@ -2,23 +2,36 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Projects;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Projects;
 
-/// <summary>Detalle de proyecto: resumen, locales vinculados y racks (D25 / L25).</summary>
+/// <summary>Detalle de proyecto: resumen, locales vinculados y racks; Editar, Eliminar, Exportar y «Nuevo plano» (D25 / L25 · ORC-253).</summary>
 public sealed partial class ProjectDetailPage : Page
 {
+    private const string ManageProjects = "gestionar proyectos";
     private readonly PageGate _gate;
 
     public ProjectDetailPage()
     {
         ViewModel = App.Services.GetRequiredService<ProjectDetailViewModel>();
         InitializeComponent();
-        _gate = new PageGate(this);
+        _gate = new PageGate(this)
+            .Add(EditButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, ManageProjects)
+            .Add(DeleteButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, "eliminar proyectos")
+            .Add(NewPlanButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, ManageProjects);
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProjectDetailViewModel.ErrorText) && ViewModel.HasError)
+            {
+                CommandFeedback.Show(PageInfoBar, InfoBarSeverity.Error, UiText.Get("ProjectDetail_Failed", "No se pudo completar la operación"), ViewModel.ErrorText);
+            }
+        };
     }
 
     public ProjectDetailViewModel ViewModel { get; }
@@ -26,14 +39,7 @@ public sealed partial class ProjectDetailPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        try
-        {
-            await ViewModel.LoadAsync(e.Parameter);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"ProjectDetailPage: error al cargar el proyecto: {ex}");
-        }
+        await ViewModel.LoadAsync(e.Parameter);
     }
 
     // P1 · ORC-210: «Vincular local» (IsEnabled ya depende de CanLinkSite) se comprueba al pulsar sobre el local elegido.
@@ -51,14 +57,7 @@ public sealed partial class ProjectDetailPage : Page
             return;
         }
 
-        try
-        {
-            await ViewModel.LinkSiteCommand.ExecuteAsync(null);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"ProjectDetailPage: error al vincular: {ex}");
-        }
+        await ViewModel.LinkSiteCommand.ExecuteAsync(null);
     }
 
     private void OpenPlan_Click(object sender, RoutedEventArgs e)
@@ -78,14 +77,7 @@ public sealed partial class ProjectDetailPage : Page
                 return;
             }
 
-            try
-            {
-                await ViewModel.UnlinkSiteCommand.ExecuteAsync(item);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"ProjectDetailPage: error al desvincular: {ex}");
-            }
+            await ViewModel.UnlinkSiteCommand.ExecuteAsync(item);
         }
     }
 
@@ -94,6 +86,73 @@ public sealed partial class ProjectDetailPage : Page
         if (sender is FrameworkElement { Tag: ProjectRackItem item })
         {
             ViewModel.OpenRackCommand.Execute(item);
+        }
+    }
+
+    // ===================== ORC-253: Editar · Eliminar · Exportar · Nuevo plano =====================
+
+    private async void EditButton_Click(object sender, RoutedEventArgs e) => await GuardedAsync(async project =>
+    {
+        if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, ManageProjects)
+            && await ProjectPresenter.EditAsync(this, PageInfoBar, project) is not null)
+        {
+            await ViewModel.ReloadAsync();
+        }
+    });
+
+    private async void DeleteButton_Click(object sender, RoutedEventArgs e) => await GuardedAsync(async project =>
+    {
+        if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, "eliminar proyectos")
+            && await ProjectPresenter.DeleteAsync(this, PageInfoBar, project))
+        {
+            App.Services.GetRequiredService<INavigationService>().NavigateTo(PageKeys.Projects);
+        }
+    });
+
+    private async void NewPlanButton_Click(object sender, RoutedEventArgs e) => await GuardedAsync(async project =>
+    {
+        if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, ManageProjects))
+        {
+            await ProjectPresenter.NewPlanAsync(this, PageInfoBar, project, null);
+        }
+    });
+
+    private async void SiteNewPlan_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: ProjectSiteItem item })
+        {
+            return;
+        }
+
+        await GuardedAsync(async project =>
+        {
+            if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Site.Id), "crear plantas en este local"))
+            {
+                await ProjectPresenter.NewPlanAsync(this, PageInfoBar, project, item.Site.Id);
+            }
+        });
+    }
+
+    private async void ExportPdf_Click(object sender, RoutedEventArgs e) => await GuardedAsync(p => ProjectPresenter.ExportAsync(PageInfoBar, p, ProjectExportFormat.Pdf));
+
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e) => await GuardedAsync(p => ProjectPresenter.ExportAsync(PageInfoBar, p, ProjectExportFormat.Csv));
+
+    private async void ExportJson_Click(object sender, RoutedEventArgs e) => await GuardedAsync(p => ProjectPresenter.ExportAsync(PageInfoBar, p, ProjectExportFormat.Json));
+
+    private async Task GuardedAsync(Func<RackPulse.Contracts.Dtos.ProjectDto, Task> action)
+    {
+        if (ViewModel.Project is not { } project)
+        {
+            return;
+        }
+
+        try
+        {
+            await action(project);
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(PageInfoBar, InfoBarSeverity.Error, UiText.Get("ProjectDetail_Failed", "No se pudo completar la operación"), ex.Message);
         }
     }
 }

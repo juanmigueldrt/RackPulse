@@ -52,56 +52,21 @@ public sealed class SqliteProjectService : IProjectService
         if (string.IsNullOrWhiteSpace(project.Name)) throw new ArgumentException("El nombre del proyecto es obligatorio.", nameof(project));
         await _gate.ThrowIfDeniedAsync(Permission.EditRacks, "gestionar proyectos", ct, ResourceScopeTarget.Organization).ConfigureAwait(false);
         var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
-        var id = await _factory.WriteAsync(async (db, token) =>
+        // ORC-253: el código autogenerado puede chocar con otro alta concurrente (índice único global): se reintenta.
+        var autoCode = project.Id.Value == Guid.Empty && string.IsNullOrWhiteSpace(project.Code);
+        Guid id = default;
+        for (var attempt = 0; ; attempt++)
         {
-            var saved = project;
-            if (project.Id.Value == Guid.Empty)
+            try
             {
-                var code = project.Code;
-                if (string.IsNullOrWhiteSpace(code))
-                {
-                    var year = project.Created.Year;
-                    var sameYear = await db.Projects.CountAsync(p => p.Created >= new DateOnly(year, 1, 1) && p.Created <= new DateOnly(year, 12, 31), token).ConfigureAwait(false);
-                    code = $"PRJ-{year}-{sameYear + 1:000}";
-                }
-                saved = project with { Id = new ProjectId(Guid.NewGuid()), Code = code };
+                id = await _factory.WriteAsync((db, token) => SaveCoreAsync(db, project, scope, token), ct).ConfigureAwait(false);
+                break;
             }
-
-            var entity = await db.Projects.FirstOrDefaultAsync(p => p.Id == saved.Id.Value, token).ConfigureAwait(false);
-            var isNew = entity is null;
-            if (entity is null)
+            catch (DbUpdateException) when (autoCode && attempt < 4)
             {
-                // P3 · ORC-229: los proyectos nuevos pertenecen a la organización activa.
-                entity = new ProjectEntity { Id = saved.Id.Value, OrganizationId = scope.Id };
-                db.Projects.Add(entity);
+                // Reintento con el siguiente sufijo libre.
             }
-            entity.Code = saved.Code;
-            entity.Name = saved.Name;
-            entity.Customer = saved.Customer;
-            entity.Created = saved.Created;
-            entity.Status = saved.Status;
-            entity.Summary = saved.Summary;
-
-            // Vínculos: se sustituyen por los del DTO (solo locales y racks existentes, en el orden recibido).
-            var siteIds = saved.SiteIds.Select(s => s.Value).Distinct().ToArray();
-            var rackIds = saved.RackIds.Select(r => r.Value).Distinct().ToArray();
-            var existingSites = (await db.Sites.Where(s => siteIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
-            var existingRacks = (await db.Racks.Where(r => rackIds.Contains(r.Id)).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
-            if (!isNew)
-            {
-                db.ProjectSites.RemoveRange(await db.ProjectSites.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
-                db.ProjectRacks.RemoveRange(await db.ProjectRacks.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
-            }
-            var i = 0;
-            foreach (var s in siteIds.Where(existingSites.Contains)) db.ProjectSites.Add(new ProjectSiteEntity { ProjectId = entity.Id, SiteId = s, SortOrder = i++ });
-            i = 0;
-            foreach (var r in rackIds.Where(existingRacks.Contains)) db.ProjectRacks.Add(new ProjectRackEntity { ProjectId = entity.Id, RackId = r, SortOrder = i++ });
-
-            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
-                isNew ? "Proyecto creado" : "Proyecto editado", $"{saved.Code} · {saved.Name}", ct: token).ConfigureAwait(false);
-            await db.SaveChangesAsync(token).ConfigureAwait(false);
-            return entity.Id;
-        }, ct).ConfigureAwait(false);
+        }
 
         return await GetProjectAsync(new ProjectId(id), ct).ConfigureAwait(false) ?? throw new InvalidOperationException("No se pudo guardar el proyecto.");
     }
@@ -138,6 +103,74 @@ public sealed class SqliteProjectService : IProjectService
                 link ? $"Local vinculado: {site.Name}" : $"Local desvinculado: {site.Name}", $"{project.Code} · {project.Name}", ct: token).ConfigureAwait(false);
             await db.SaveChangesAsync(token).ConfigureAwait(false);
         }, ct);
+
+    private static async Task<Guid> SaveCoreAsync(RackPulseDbContext db, ProjectDto project, OrganizationScope scope, CancellationToken token)
+    {
+        var saved = project;
+        if (project.Id.Value == Guid.Empty)
+        {
+            var code = string.IsNullOrWhiteSpace(project.Code) ? await NextCodeAsync(db, project.Created.Year, token).ConfigureAwait(false) : project.Code;
+            saved = project with { Id = new ProjectId(Guid.NewGuid()), Code = code };
+        }
+
+        // Edición: solo proyectos de la organización activa (uno de otra organización no se puede editar).
+        var entity = await db.Projects.ForOrganization(scope).FirstOrDefaultAsync(p => p.Id == saved.Id.Value, token).ConfigureAwait(false);
+        if (entity is null && await db.Projects.AnyAsync(p => p.Id == saved.Id.Value, token).ConfigureAwait(false))
+        {
+            throw new KeyNotFoundException("No existe el proyecto en la organización activa.");
+        }
+
+        var isNew = entity is null;
+        if (entity is null)
+        {
+            // P3 · ORC-229: los proyectos nuevos pertenecen a la organización activa.
+            entity = new ProjectEntity { Id = saved.Id.Value, OrganizationId = scope.Id };
+            db.Projects.Add(entity);
+        }
+        entity.Code = saved.Code;
+        entity.Name = saved.Name.Trim();
+        entity.Customer = saved.Customer;
+        entity.Created = saved.Created;
+        entity.Status = saved.Status;
+        entity.Summary = saved.Summary;
+
+        // Vínculos: se sustituyen por los del DTO (solo locales y racks existentes, en el orden recibido).
+        var siteIds = saved.SiteIds.Select(s => s.Value).Distinct().ToArray();
+        var rackIds = saved.RackIds.Select(r => r.Value).Distinct().ToArray();
+        var existingSites = (await db.Sites.Where(s => siteIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
+        var existingRacks = (await db.Racks.Where(r => rackIds.Contains(r.Id)).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false)).ToHashSet();
+        if (!isNew)
+        {
+            db.ProjectSites.RemoveRange(await db.ProjectSites.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
+            db.ProjectRacks.RemoveRange(await db.ProjectRacks.Where(l => l.ProjectId == entity.Id).ToListAsync(token).ConfigureAwait(false));
+        }
+        var i = 0;
+        foreach (var s in siteIds.Where(existingSites.Contains)) db.ProjectSites.Add(new ProjectSiteEntity { ProjectId = entity.Id, SiteId = s, SortOrder = i++ });
+        i = 0;
+        foreach (var r in rackIds.Where(existingRacks.Contains)) db.ProjectRacks.Add(new ProjectRackEntity { ProjectId = entity.Id, RackId = r, SortOrder = i++ });
+
+        await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+            isNew ? "Proyecto creado" : "Proyecto editado", $"{saved.Code} · {saved.Name}", ct: token).ConfigureAwait(false);
+        await db.SaveChangesAsync(token).ConfigureAwait(false);
+        return entity.Id;
+    }
+
+    /// <summary>ORC-253: siguiente <c>PRJ-{año}-NNN</c> = máximo sufijo existente en TODAS las organizaciones + 1.</summary>
+    internal static async Task<string> NextCodeAsync(RackPulseDbContext db, int year, CancellationToken token)
+    {
+        var prefix = $"PRJ-{year}-";
+        var codes = await db.Projects.IgnoreQueryFilters().AsNoTracking().Where(p => p.Code.StartsWith(prefix)).Select(p => p.Code).ToListAsync(token).ConfigureAwait(false);
+        var max = 0;
+        foreach (var code in codes)
+        {
+            if (int.TryParse(code.AsSpan(prefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n > max)
+            {
+                max = n;
+            }
+        }
+
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{prefix}{max + 1:000}");
+    }
 
     private static async Task<IReadOnlyList<ProjectDto>> LoadAsync(RackPulseDbContext db, OrganizationScope scope, Guid? only, CancellationToken ct)
     {
