@@ -87,72 +87,53 @@
                 Visibility="{x:Bind ViewModel.HasRack, Mode=OneWay}">
                 <Button x:Uid="RackDetail_AddADeviceTo"
                     x:Name="AddDeviceButton"
-                    Style="{StaticResource DsZoomButtonStyle}"
-                    FontFamily="{StaticResource RpFontFamily}"
-                    Padding="{StaticResource DsPaddingInputHorizontal}"
+                    Style="{StaticResource RpPrimaryButtonStyle}"
                     Click="AddDeviceButton_Click"
                     ToolTipService.ToolTip="Añadir un equipo a este rack"
                     AutomationProperties.Name="Añadir equipo">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" Foreground="{ThemeResource RpAccentBrush}" />
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE710;" /></Viewbox>
                         <TextBlock x:Uid="RackDetail_AddDevice" Text="Añadir equipo" />
                     </StackPanel>
                 </Button>
-                <!-- P1 · ORC-209: informe PDF del rack (alzados, trazas, VLAN/WLAN, QR). -->
-                <Button x:Uid="RackDetail_ExportThisRackS"
-                    x:Name="ExportPdfButton"
-                    Style="{StaticResource DsZoomButtonStyle}"
-                    FontFamily="{StaticResource RpFontFamily}"
-                    Padding="{StaticResource DsPaddingInputHorizontal}"
-                    Click="ExportPdfButton_Click"
-                    ToolTipService.ToolTip="Exportar el informe PDF de este rack"
-                    AutomationProperties.Name="Exportar PDF">
+                <!-- ORC-255: exportación unificada, estado Guardado y menú del rack. -->
+                <DropDownButton x:Uid="RackDetail_ExportMenu" x:Name="ExportPdfButton" Style="{StaticResource DsZoomButtonStyle}" FontFamily="{StaticResource RpFontFamily}" Padding="{StaticResource DsPaddingInputHorizontal}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xEA90;" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock x:Uid="RackDetail_ExportPDF" Text="Exportar PDF" />
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox>
+                        <TextBlock x:Uid="RackDetail_ExportMenuText" />
                     </StackPanel>
-                </Button>
-                <!-- P2 · ORC-214: lista de materiales (BOM) del rack con exportación CSV. -->
-                <Button x:Uid="RackDetail_BillOfMaterialsOf"
-                    x:Name="ShowBomButton"
-                    Style="{StaticResource DsZoomButtonStyle}"
-                    FontFamily="{StaticResource RpFontFamily}"
-                    Padding="{StaticResource DsPaddingInputHorizontal}"
-                    Click="OnShowRackBomClick"
-                    ToolTipService.ToolTip="Lista de materiales de este rack"
-                    AutomationProperties.Name="Lista de materiales">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportPdfItem" Click="ExportPdfButton_Click" />
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportPngItem" x:Name="ExportPngMenuItem" Click="OnExportRackPngClick" />
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportBomItem" x:Name="ShowBomButton" Click="OnShowRackBomClick" />
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportJsonItem" x:Name="ExportJsonMenuItem" Click="ExportRackMenuItem_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Border Padding="{StaticResource DsPaddingPill}" VerticalAlignment="Center" CornerRadius="{StaticResource RpCornerRadius}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource RpBorderThickness}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                        <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE8FD;" Foreground="{ThemeResource RpAccentBrush}" />
-                        <TextBlock x:Uid="RackDetail_Materials" Text="Materiales" />
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE73E;" Foreground="{ThemeResource RpLinkUpBrush}" /></Viewbox>
+                        <TextBlock x:Uid="RackDetail_SavedBadgeText" Style="{StaticResource RpCaptionTextStyle}" />
                     </StackPanel>
-                </Button>
+                </Border>
                 <Button x:Uid="RackDetail_MoreRackActions"
                     x:Name="RackMoreButton"
                     Style="{StaticResource DsZoomButtonStyle}"
                     ToolTipService.ToolTip="Más acciones del rack"
                     AutomationProperties.Name="Más acciones del rack">
-                    <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE712;" />
+                    <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox>
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuFlyoutItem x:Uid="RackDetail_EditRack" Text="Editar rack…" Click="EditRackMenuItem_Click">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE70F;" />
-                                </MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem x:Uid="RackDetail_EditRack" x:Name="EditRackMenuItem" Text="Editar rack…" Click="EditRackMenuItem_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
-                            <MenuFlyoutItem x:Uid="RackDetail_ExportRackJSON" Text="Exportar rack (JSON)…" Click="ExportRackMenuItem_Click">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xEDE1;" />
-                                </MenuFlyoutItem.Icon>
+                            <MenuFlyoutItem x:Uid="RackDetail_MoveRack" x:Name="MoveRackMenuItem" Click="MoveRackMenuItem_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8DE;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
-                            <!-- P2 · ORC-215: imagen PNG del bastidor (marco RackFrameCard). -->
-                            <MenuFlyoutItem x:Uid="RackDetail_ExportPNGImage"
-                                x:Name="ExportPngMenuItem"
-                                Text="Exportar imagen PNG…"
-                                Click="OnExportRackPngClick"
-                                AutomationProperties.Name="Exportar PNG">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xEB9F;" />
-                                </MenuFlyoutItem.Icon>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem x:Uid="RackDetail_DeleteRack" x:Name="DeleteRackMenuItem" Click="DeleteRackMenuItem_Click">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>

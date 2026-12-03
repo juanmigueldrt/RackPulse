@@ -30,20 +30,10 @@ public sealed partial class RackDetailPage
             }
 
             _permissionUi.Register(AddDeviceButton, Permission.EditRacks, CurrentRackTarget, "añadir equipos a este rack");
-            if (RackMoreButton.Flyout is MenuFlyout menu)
-            {
-                foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
-                {
-                    if (item.Text.StartsWith("Editar rack", StringComparison.Ordinal))
-                    {
-                        _permissionUi.Register(item, Permission.EditRacks, CurrentRackTarget, "editar este rack");
-                    }
-                    else if (item.Text.Contains("JSON", StringComparison.Ordinal))
-                    {
-                        _permissionUi.Register(item, Permission.ImportExport, CurrentRackTarget, "exportar este rack");
-                    }
-                }
-            }
+            _permissionUi.Register(EditRackMenuItem, Permission.EditRacks, CurrentRackTarget, "editar este rack");
+            _permissionUi.Register(MoveRackMenuItem, Permission.EditRacks, CurrentRackTarget, "mover este rack");
+            _permissionUi.Register(DeleteRackMenuItem, Permission.EditRacks, CurrentRackTarget, "eliminar este rack");
+            _permissionUi.Register(ExportJsonMenuItem, Permission.ImportExport, CurrentRackTarget, "exportar este rack");
         }
 
         try

@@ -62,38 +62,18 @@
                 <!-- ORC-198: clic derecho → editar / eliminar con IRackCommandService. -->
                 <Button.ContextFlyout>
                     <MenuFlyout>
-                        <MenuFlyoutItem x:Uid="Racks_Open" Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE8A7;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <MenuFlyoutItem x:Uid="Racks_EditRack" Text="Editar rack…" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="EditMenuItem_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE70F;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <!-- P1 · ORC-209: informe PDF del rack. -->
-                        <MenuFlyoutItem x:Uid="Racks_ExportPDF" Text="Exportar PDF…" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xEA90;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
-                        <!-- P2 · ORC-215: imagen PNG de la tarjeta del rack. -->
-                        <MenuFlyoutItem x:Uid="Racks_ExportPNGImage" Text="Exportar imagen PNG..." Tag="{x:Bind}" Click="ExportPngMenuItem_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xEB9F;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Racks_Open" Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Racks_EditRack" Text="Editar rack…" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="EditMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Inventory_RowMove" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="MoveMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8DE;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        <MenuFlyoutSubItem x:Uid="Inventory_RowExport"><MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutSubItem.Icon><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Tag="{x:Bind}" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportPdf" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click" /><MenuFlyoutItem x:Uid="Inventory_ExportPng" Tag="{x:Bind}" Click="ExportPngMenuItem_Click" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Tag="{x:Bind}" Click="ExportJsonRow_Click" /></MenuFlyoutSubItem>
                         <MenuFlyoutSeparator />
-                        <MenuFlyoutItem x:Uid="Racks_DeleteRack" Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click">
-                            <MenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE74D;" />
-                            </MenuFlyoutItem.Icon>
-                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Racks_DeleteRack" Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                     </MenuFlyout>
                 </Button.ContextFlyout>
                 <StackPanel Spacing="{StaticResource DsSpacingS}">
                     <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                        <Grid ColumnSpacing="{StaticResource DsSpacingCompact}">
+<Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingCompact}">
                             <PathIcon
                                 Data="{StaticResource RpIconRack}"
@@ -106,6 +86,14 @@
                                 VerticalAlignment="Center"
                                 Text="{x:Bind Name}" />
                         </StackPanel>
+<Button x:Uid="Inventory_RowMore" Grid.Column="1" Style="{StaticResource DsIconButtonStyle}" Width="28"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox><Button.Flyout><MenuFlyout>
+<MenuFlyoutItem x:Uid="Racks_Open" Text="Abrir" Tag="{x:Bind}" Click="OpenMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+<MenuFlyoutItem x:Uid="Racks_EditRack" Text="Editar rack…" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="EditMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+<MenuFlyoutItem x:Uid="Inventory_RowMove" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="MoveMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8DE;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+<MenuFlyoutSubItem x:Uid="Inventory_RowExport"><MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xEDE1;" /></MenuFlyoutSubItem.Icon><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Tag="{x:Bind}" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportPdf" Tag="{x:Bind}" Click="ExportPdfMenuItem_Click" /><MenuFlyoutItem x:Uid="Inventory_ExportPng" Tag="{x:Bind}" Click="ExportPngMenuItem_Click" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Tag="{x:Bind}" Click="ExportJsonRow_Click" /></MenuFlyoutSubItem>
+<MenuFlyoutSeparator />
+<MenuFlyoutItem x:Uid="Racks_DeleteRack" Text="Eliminar rack" Tag="{x:Bind}" Loaded="RackMenuItem_Loaded" Click="DeleteMenuItem_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem></MenuFlyout></Button.Flyout></Button>
+</Grid>
                         <TextBlock
                             Style="{StaticResource RpBodyTextStyle}"
                             Foreground="{ThemeResource RpTextSecondaryBrush}"
@@ -181,6 +169,8 @@
                     <DropDownButton.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" />
+                            <MenuFlyoutItem x:Uid="Inventory_ExportPdf" Click="OnExportFirstPdfClick" />
+                            <MenuFlyoutItem x:Uid="Inventory_ExportPng" Click="OnExportFirstPngClick" />
                             <MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" />
                         </MenuFlyout>
                     </DropDownButton.Flyout>

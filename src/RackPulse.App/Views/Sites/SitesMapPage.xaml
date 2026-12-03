@@ -39,6 +39,11 @@
           Eliminar se gatean con EditRacks sobre el local (Tag="edit" / "delete" → SiteActionsFlyout_Opening).
         -->
         <MenuFlyout x:Key="SiteCardActionsFlyout" Opening="SiteActionsFlyout_Opening" Placement="BottomEdgeAlignedRight">
+            <MenuFlyoutItem x:Uid="SitesMap_OpenSiteItem" Click="OpenSiteItem_Click">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE8A7;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutItem x:Uid="SitesMap_CopyID" Click="CopySiteIdItem_Click" Text="Copiar ID">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE8C8;" />
@@ -62,6 +67,21 @@
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <!--  UX · ORC-235: mover el pin del local en el mapa (EditRacks sobre el local).  -->
+            <MenuFlyoutItem x:Uid="SitesMap_NewPlanItem" Click="NewPlanItem_Click" Tag="new-plan">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xE710;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem x:Uid="SitesMap_ExportSitePdfItem" Click="ExportSitePdfItem_Click">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xEA90;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
+            <MenuFlyoutItem x:Uid="SitesMap_ExportSiteJsonItem" Click="ExportSiteJsonItem_Click">
+                <MenuFlyoutItem.Icon>
+                    <FontIcon Glyph="&#xEDE1;" />
+                </MenuFlyoutItem.Icon>
+            </MenuFlyoutItem>
             <MenuFlyoutItem x:Uid="SitesMap_AdjustPin" Click="AdjustPinItem_Click" Tag="adjust-pin" Text="Ajustar ubicación en mapa">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE707;" />
@@ -141,9 +161,23 @@
                         Style="{StaticResource RpCaptionTextStyle}"
                         Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
                 </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
+                    <!-- ORC-255: exportación unificada (PDF / CSV / JSON). -->
+                    <DropDownButton x:Uid="Inventory_Export" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox>
+                            <TextBlock x:Uid="Inventory_ExportText" />
+                        </StackPanel>
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem x:Uid="SitesMap_HeaderExportPdf" Click="HeaderExportPdf_Click" />
+                                <MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="HeaderExportCsv_Click" />
+                                <MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="HeaderExportJson_Click" />
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 <Button x:Uid="SitesMap_NewSite"
                     x:Name="NewSiteButton"
-                    Grid.Column="1"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Nuevo local"
                     Click="NewSiteButton_Click"
@@ -154,6 +188,7 @@
                         <TextBlock x:Uid="SitesMap_NewSite2" Text="Nuevo local" />
                     </StackPanel>
                 </Button>
+                </StackPanel>
             </Grid>
 
             <!-- Búsqueda en vivo. -->

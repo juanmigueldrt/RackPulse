@@ -388,7 +388,7 @@
     <value>Añadir un equipo a este rack</value>
   </data>
   <data name="RackDetail_AddDevice.Text" xml:space="preserve">
-    <value>Añadir equipo</value>
+    <value>Añadir dispositivo</value>
   </data>
   <data name="RackDetail_BackToRacks.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Volver</value>
@@ -2645,6 +2645,195 @@
     <value>CSV</value>
   </data>
   <data name="Inventory_ExportJson.Text" xml:space="preserve">
+    <value>JSON</value>
+  </data>
+  <data name="Inventory_RowMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Más acciones</value>
+  </data>
+  <data name="Inventory_RowEdit.Text" xml:space="preserve">
+    <value>Editar…</value>
+  </data>
+  <data name="Inventory_RowMove.Text" xml:space="preserve">
+    <value>Mover a sala/planta…</value>
+  </data>
+  <data name="Inventory_RowExportJson.Text" xml:space="preserve">
+    <value>Exportar JSON…</value>
+  </data>
+  <data name="Inventory_RowExportCsv.Text" xml:space="preserve">
+    <value>Exportar CSV…</value>
+  </data>
+  <data name="Inventory_RowExportPdf.Text" xml:space="preserve">
+    <value>Exportar PDF…</value>
+  </data>
+  <data name="Inventory_RowExportPng.Text" xml:space="preserve">
+    <value>Exportar imagen PNG…</value>
+  </data>
+  <data name="Inventory_RowDelete.Text" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Inventory_RowExport.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Inventory_ExportPdf.Text" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="Inventory_ExportPng.Text" xml:space="preserve">
+    <value>PNG</value>
+  </data>
+  <data name="RackDetail_ExportMenu.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="RackDetail_ExportMenuText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="RackDetail_ExportPdfItem.Text" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="RackDetail_ExportPngItem.Text" xml:space="preserve">
+    <value>PNG</value>
+  </data>
+  <data name="RackDetail_ExportBomItem.Text" xml:space="preserve">
+    <value>CSV / BOM</value>
+  </data>
+  <data name="RackDetail_ExportJsonItem.Text" xml:space="preserve">
+    <value>JSON</value>
+  </data>
+  <data name="RackDetail_SavedBadgeText.Text" xml:space="preserve">
+    <value>Guardado</value>
+  </data>
+  <data name="RackDetail_MoveRack.Text" xml:space="preserve">
+    <value>Mover a sala/planta…</value>
+  </data>
+  <data name="RackDetail_DeleteRack.Text" xml:space="preserve">
+    <value>Eliminar rack</value>
+  </data>
+  <data name="Device_MoveButtonText.Text" xml:space="preserve">
+    <value>Mover a otro rack / U</value>
+  </data>
+  <data name="Device_ExportButtonText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Device_ExportJson.Text" xml:space="preserve">
+    <value>JSON</value>
+  </data>
+  <data name="Device_ExportCsv.Text" xml:space="preserve">
+    <value>CSV</value>
+  </data>
+  <data name="MoveDevice_Dialog.Title" xml:space="preserve">
+    <value>Mover equipo a otro rack / U</value>
+  </data>
+  <data name="MoveDevice_Primary" xml:space="preserve">
+    <value>Mover equipo</value>
+  </data>
+  <data name="MoveDevice_Close" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="MoveDevice_Device.Text" xml:space="preserve">
+    <value>Equipo actual</value>
+  </data>
+  <data name="MoveDevice_TargetRack.Text" xml:space="preserve">
+    <value>Rack destino *</value>
+  </data>
+  <data name="MoveDevice_RackCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rack destino</value>
+  </data>
+  <data name="MoveDevice_StartU.Text" xml:space="preserve">
+    <value>Unidad U inicial *</value>
+  </data>
+  <data name="MoveDevice_StartUBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Unidad U inicial</value>
+  </data>
+  <data name="Editor_ExportMenu.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Editor_ExportMenuText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Editor_SaveButtonText.Text" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="Editor_SavedBadge.Text" xml:space="preserve">
+    <value>Guardado</value>
+  </data>
+  <data name="Editor_AddDeviceText.Text" xml:space="preserve">
+    <value>Añadir dispositivo</value>
+  </data>
+  <data name="Editor_MoveDeviceText.Text" xml:space="preserve">
+    <value>Mover a otro rack / U</value>
+  </data>
+  <data name="SitesMap_OpenSiteItem.Text" xml:space="preserve">
+    <value>Abrir plano</value>
+  </data>
+  <data name="SitesMap_NewPlanItem.Text" xml:space="preserve">
+    <value>Nuevo plano…</value>
+  </data>
+  <data name="SitesMap_ExportSitePdfItem.Text" xml:space="preserve">
+    <value>Exportar PDF…</value>
+  </data>
+  <data name="SitesMap_ExportSiteJsonItem.Text" xml:space="preserve">
+    <value>Exportar JSON…</value>
+  </data>
+  <data name="SitesMap_HeaderExportPdf.Text" xml:space="preserve">
+    <value>PDF (local seleccionado)</value>
+  </data>
+  <data name="FloorPlan_ExportButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="FloorPlan_ExportButtonText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="FloorPlan_ExportPng.Text" xml:space="preserve">
+    <value>Exportar PNG</value>
+  </data>
+  <data name="FloorPlan_ExportPdf.Text" xml:space="preserve">
+    <value>Exportar PDF</value>
+  </data>
+  <data name="FloorPlan_ExportJson.Text" xml:space="preserve">
+    <value>Exportar JSON</value>
+  </data>
+  <data name="FloorPlan_SaveButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="FloorPlan_SaveButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Guardar el plano</value>
+  </data>
+  <data name="FloorPlan_MenuMoveFloor.Text" xml:space="preserve">
+    <value>Mover planta a otro local…</value>
+  </data>
+  <data name="FloorPlan_MenuExport.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="FloorPlan_MenuEdit.Text" xml:space="preserve">
+    <value>Editar planta…</value>
+  </data>
+  <data name="FloorPlan_RoomsMore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Más acciones de sala</value>
+  </data>
+  <data name="FloorPlan_RoomMenuEdit" xml:space="preserve">
+    <value>Editar sala…</value>
+  </data>
+  <data name="FloorPlan_RoomMenuMove" xml:space="preserve">
+    <value>Mover sala a otra planta…</value>
+  </data>
+  <data name="FloorPlan_RoomMenuExportPdf" xml:space="preserve">
+    <value>Exportar PDF…</value>
+  </data>
+  <data name="FloorPlan_RoomMenuDelete" xml:space="preserve">
+    <value>Eliminar sala</value>
+  </data>
+  <data name="Resources_ExportMenu.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Resources_ExportMenuText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Resources_ExportMenuCsv.Text" xml:space="preserve">
+    <value>CSV</value>
+  </data>
+  <data name="Resources_ExportMenuPdf.Text" xml:space="preserve">
+    <value>PDF</value>
+  </data>
+  <data name="Resources_ExportMenuJson.Text" xml:space="preserve">
     <value>JSON</value>
   </data>
 </root>

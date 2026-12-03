@@ -73,12 +73,37 @@
 
         <DataTemplate x:Key="OutletRowTemplate" x:DataType="vm:OutletRowItem">
             <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                <Grid.ContextFlyout>
+                    <MenuFlyout>
+                        <MenuFlyoutItem x:Uid="Inventory_RowEdit" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE70F;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Inventory_RowMove" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="MoveMenu_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8DE;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Uid="Inventory_RowExportJson" Tag="{x:Bind}" Click="ExportRowJson_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xEDE1;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Uid="Inventory_RowDelete" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="200" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="124" />
                 </Grid.ColumnDefinitions>
                 <TextBlock
                     Style="{StaticResource RpMonoTextStyle}"
@@ -125,6 +150,35 @@
                     <Button Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click"
                             ToolTipService.ToolTip="Eliminar roseta" AutomationProperties.Name="Eliminar roseta">
                         <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE74D;" />
+                    </Button>
+                
+                    <Button x:Uid="Inventory_RowMore" Style="{StaticResource DsIconButtonStyle}" Width="28">
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox>
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem x:Uid="Inventory_RowEdit" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE70F;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Uid="Inventory_RowMove" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="MoveMenu_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE8DE;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem x:Uid="Inventory_RowExportJson" Tag="{x:Bind}" Click="ExportRowJson_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xEDE1;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Uid="Inventory_RowDelete" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="DeleteButton_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74D;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -219,7 +273,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="200" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="124" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Style="{StaticResource OutletHeaderTextStyle}" Text="Código" />
                         <TextBlock Grid.Column="1" Style="{StaticResource OutletHeaderTextStyle}" Text="Ubicación" />

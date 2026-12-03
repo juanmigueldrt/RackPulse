@@ -133,6 +133,27 @@
                         <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70F;" />
                     </Viewbox>
                 </Button>
+                <!--  ORC-255: exportar (PNG / PDF / JSON) y guardar explícito; la insignia Guardando/Guardado sigue arriba a la derecha del lienzo.  -->
+                <DropDownButton x:Name="ExportPlanButton" x:Uid="FloorPlan_ExportButton" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="12" Height="12">
+                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xEDE1;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="FloorPlan_ExportButtonText" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="FloorPlan_ExportPng" Click="ExportPlanPng_Click" />
+                            <MenuFlyoutItem x:Uid="FloorPlan_ExportPdf" Click="ExportPlanPdf_Click" />
+                            <MenuFlyoutItem x:Uid="FloorPlan_ExportJson" Click="ExportPlanJson_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Name="SavePlanButton" x:Uid="FloorPlan_SaveButton" Click="SavePlanButton_Click" Style="{StaticResource DsIconButtonStyle}">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE74E;" />
+                    </Viewbox>
+                </Button>
                 <Button
                     x:Name="LayersButton"
                     x:Uid="FloorPlanEditor_LayersButton"
@@ -904,7 +925,15 @@
                                 </Viewbox>
                                 <Button.Flyout>
                                     <MenuFlyout>
+                                        <MenuFlyoutItem x:Uid="FloorPlan_MenuEdit" Click="FloorMenuRename_Click" />
                                         <MenuFlyoutItem x:Uid="FloorPlanEditor_MenuRename" Click="FloorMenuRename_Click" />
+                                        <MenuFlyoutItem x:Uid="FloorPlan_MenuMoveFloor" Click="FloorMenuMove_Click" />
+                                        <MenuFlyoutSubItem x:Uid="FloorPlan_MenuExport">
+                                            <MenuFlyoutItem x:Uid="FloorPlan_ExportPng" Click="ExportPlanPng_Click" />
+                                            <MenuFlyoutItem x:Uid="FloorPlan_ExportPdf" Click="ExportPlanPdf_Click" />
+                                            <MenuFlyoutItem x:Uid="FloorPlan_ExportJson" Click="ExportPlanJson_Click" />
+                                        </MenuFlyoutSubItem>
+                                        <MenuFlyoutSeparator />
                                         <MenuFlyoutItem x:Uid="FloorPlanEditor_MenuDelete" Click="FloorMenuDelete_Click" />
                                     </MenuFlyout>
                                 </Button.Flyout>
@@ -1273,7 +1302,18 @@
                                 BorderThickness="{StaticResource DsBorderThickness}"
                                 CornerRadius="{StaticResource DsControlCornerRadius}"
                                 Spacing="{StaticResource DsSpacingTight}">
-                                <TextBlock x:Uid="FloorPlanEditor_RoomsHeader" Style="{StaticResource DsBodyStrongTextStyle}" Text="Salas del plano" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Uid="FloorPlanEditor_RoomsHeader" Style="{StaticResource DsBodyStrongTextStyle}" Text="Salas del plano" />
+                                    <Button x:Uid="FloorPlan_RoomsMore" Grid.Column="1" Style="{StaticResource DsIconButtonStyle}" Click="RoomsMoreButton_Click">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE712;" />
+                                        </Viewbox>
+                                    </Button>
+                                </Grid>
                                 <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />

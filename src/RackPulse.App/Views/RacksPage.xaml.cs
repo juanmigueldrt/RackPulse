@@ -84,6 +84,51 @@ public sealed partial class RacksPage : Page
     private async void OnExportJsonClick(object sender, RoutedEventArgs e)
         => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Racks);
 
+    // ORC-255: PDF / PNG de la cabecera = primer rack del listado (no hay selección en la rejilla).
+    private void OnExportFirstPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Racks.FirstOrDefault() is { } first)
+        {
+            ExportPdfMenuItem_Click(new Border { Tag = first }, e);
+        }
+    }
+
+    private void OnExportFirstPngClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Racks.FirstOrDefault() is { } first)
+        {
+            ExportPngMenuItem_Click(new Border { Tag = first }, e);
+        }
+    }
+
+    private async void ExportJsonRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: RackCardItem item })
+        {
+            await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Racks, item.Rack.Id.Value);
+        }
+    }
+
+    // ORC-255: mover el rack a otra sala (el servicio rechaza el mismo destino).
+    private async void MoveMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: RackCardItem item } || XamlRoot is null)
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        if (await presenter.MoveRackToRoomAsync(XamlRoot, item.Rack.Id, item.Rack.Name, null, StatusInfoBar) is not null)
+        {
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
     // P2 · ORC-215: imagen PNG de la tarjeta del rack (solo si está materializada en el ItemsRepeater).
     private async void ExportPngMenuItem_Click(object sender, RoutedEventArgs e)
     {

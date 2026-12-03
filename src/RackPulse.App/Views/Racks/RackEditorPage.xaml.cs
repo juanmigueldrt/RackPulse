@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Controls.RackEditor;
+using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Racks;
 using RackPulse.Contracts;
@@ -360,6 +361,75 @@ public sealed partial class RackEditorPage : Page
         }
 
         ViewModel.SelectDevice(row?.Id);
+    }
+
+    // ===================== ORC-255: cabecera (guardar / exportar / añadir) y mover a otro rack =====================
+
+    private void SaveButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Cada cambio ya está persistido: el botón confirma el estado con la hora del último guardado.
+        SavedStateText.Text = string.Create(System.Globalization.CultureInfo.CurrentCulture, $"✓ {DateTime.Now:HH:mm:ss}");
+    }
+
+    private void AddDeviceHeader_Click(object sender, RoutedEventArgs e) => TemplateList.Focus(FocusState.Programmatic);
+
+    private async void ExportPng_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null)
+        {
+            return;
+        }
+
+        var result = await RackPngExportHelper.ExportElementToPngAsync(FaceCanvas, ViewModel.RackName, XamlRoot);
+        RackPngExportHelper.ShowExportFeedback(WiringInfoBar, result);
+    }
+
+    private async void ExportBom_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CurrentRackId is not RackId rackId || App.Services.GetService<RackPulse.Contracts.Reports.IRackBomService>() is not { } bomService)
+        {
+            return;
+        }
+
+        try
+        {
+            var bom = await bomService.BuildRackBomAsync(rackId);
+            if (bom is not null && XamlRoot is not null)
+            {
+                await CommandFeedback.ShowSafeAsync(new RackBomDialog(bom, ct => bomService.ExportRackBomCsvAsync(rackId, ct), ActualTheme) { XamlRoot = XamlRoot });
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(WiringInfoBar, InfoBarSeverity.Error, "No se pudo calcular la lista de materiales", ex.Message);
+        }
+    }
+
+    private async void ExportJson_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CurrentRackId is RackId rackId)
+        {
+            await JsonExportUiHelper.ExportAsync(this, WiringInfoBar, RackPulse.Contracts.Export.JsonExportKind.Racks, rackId.Value);
+        }
+    }
+
+    private async void MoveDeviceToRack_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedDevice is not { } device || XamlRoot is null)
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(WiringInfoBar);
+            return;
+        }
+
+        if (await presenter.MoveDeviceToRackAsync(XamlRoot, device.Id, device.Name, device.HeightU, ViewModel.CurrentRackId, WiringInfoBar) is not null && ViewModel.CurrentRackId is RackId id)
+        {
+            await ViewModel.LoadAsync(id, Token);
+        }
     }
 
     private async void MoveUpButton_Click(object sender, RoutedEventArgs e) => await ViewModel.NudgeSelectedAsync(+1, Token);

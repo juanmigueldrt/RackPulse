@@ -519,6 +519,64 @@ public sealed partial class SitesMapPage : Page
         }
     }
 
+    // ORC-255: acciones del menú del local (abrir, nuevo plano, exportar) y exportación de la cabecera.
+    private void OpenSiteItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is { } item)
+        {
+            ViewModel.OpenFloorPlanCommand.Execute(item);
+        }
+    }
+
+    private async void NewPlanItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is not { } item
+            || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Of(item.Id), "crear plantas en este local"))
+        {
+            return;
+        }
+
+        if (await SiteStructurePresenter.CreateFloorAsync(this, PdfInfoBar, item.Id) is { } floor)
+        {
+            await ReloadAndFocusAsync(floor.SiteId);
+            AddOpenPlanAction(floor.SiteId, floor.Id);
+        }
+    }
+
+    private async void ExportSitePdfItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is { } item)
+        {
+            await PdfExportPresenter.ExportAsync(PdfInfoBar, null, PdfReportScopeKind.Site, item.Id.Value, item.Site.Name);
+        }
+    }
+
+    private async void ExportSiteJsonItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_actionsTarget is { } item)
+        {
+            await JsonExportUiHelper.ExportAsync(this, PdfInfoBar, RackPulse.Contracts.Export.JsonExportKind.Sites, item.Id.Value);
+        }
+    }
+
+    private async void HeaderExportPdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedSite is { } item)
+        {
+            await PdfExportPresenter.ExportAsync(PdfInfoBar, null, PdfReportScopeKind.Site, item.Id.Value, item.Site.Name);
+        }
+        else
+        {
+            CommandFeedback.Show(PdfInfoBar, InfoBarSeverity.Warning, "Exportar PDF", "Selecciona primero un local.");
+        }
+    }
+
+    private async void HeaderExportCsv_Click(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, null, RackPulse.Contracts.Export.CsvExportEntityKind.Sites);
+
+    private async void HeaderExportJson_Click(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, PdfInfoBar, RackPulse.Contracts.Export.JsonExportKind.Sites);
+
     private async void NewFloorItem_Click(object sender, RoutedEventArgs e)
     {
         if (_structureTarget is not { } item
@@ -629,6 +687,7 @@ public sealed partial class SitesMapPage : Page
                 "move-floor" => "mover plantas de este local",
                 "move-room" => "mover salas de este local",
                 "adjust-pin" => "mover la ubicación de este local",
+                "new-plan" => "crear plantas en este local",
                 _ => "editar las notas de este local",
             };
             var required = item.Tag is "move-site" && allowed ? Permission.ManageUsers : Permission.EditRacks;

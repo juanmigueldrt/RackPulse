@@ -251,6 +251,21 @@ public sealed partial class FloorPlanEditorPage
         paste.Click += async (_, _) => await PasteRoomsAsync();
 
         var flyout = new MenuFlyout();
+        // ORC-255: editar / mover / exportar PDF / eliminar (la sala DEFAULT queda protegida).
+        var isDefault = SingleSelectedListItem() is { IsDefault: true };
+        var single = SingleSelectedListItem() is not null;
+        MenuFlyoutItem Item(string key, string fallback, string glyph, bool enabled, RoutedEventHandler click)
+        {
+            var item = new MenuFlyoutItem { Text = UiText.Get(key, fallback), Icon = new FontIcon { Glyph = glyph }, IsEnabled = enabled };
+            item.Click += click;
+            return item;
+        }
+
+        flyout.Items.Add(Item("FloorPlan_RoomMenuEdit", "Editar sala…", "\uE70F", canEdit && single && !isDefault, EditRoomButton_Click));
+        flyout.Items.Add(Item("FloorPlan_RoomMenuMove", "Mover sala a otra planta…", "\uE8DE", canEdit && single && !isDefault, MoveRoomButton_Click));
+        flyout.Items.Add(Item("FloorPlan_RoomMenuExportPdf", "Exportar PDF…", "\uEA90", single && !isDefault, ExportRoomPdf_Click));
+        flyout.Items.Add(Item("FloorPlan_RoomMenuDelete", "Eliminar sala", "\uE74D", canEdit && single && !isDefault, DeleteRoomButton_Click));
+        flyout.Items.Add(new MenuFlyoutSeparator());
         flyout.Items.Add(duplicate);
         flyout.Items.Add(copy);
         flyout.Items.Add(paste);

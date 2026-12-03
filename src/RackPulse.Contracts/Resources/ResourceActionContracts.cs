@@ -36,7 +36,10 @@ public enum ResourceRowAction
     CopyLink,
 
     /// <summary>Exportar el informe PDF del elemento (<see cref="IPdfReportService"/>).</summary>
-    ExportPdf
+    ExportPdf,
+
+    /// <summary>Exportar el elemento a JSON (ORC-255).</summary>
+    ExportJson
 }
 
 /// <summary>Reglas puras de qué acciones aplican a cada pestaña.</summary>
@@ -47,10 +50,10 @@ public static class ResourceRowActions
     /// <returns>Acciones en orden de menú.</returns>
     public static IReadOnlyList<ResourceRowAction> For(ResourceTab tab) => tab switch
     {
-        ResourceTab.Sites => new[] { ResourceRowAction.Open, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.ExportPdf, ResourceRowAction.Delete },
-        ResourceTab.Floors => new[] { ResourceRowAction.Open, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.ExportPdf, ResourceRowAction.Delete },
+        ResourceTab.Sites => new[] { ResourceRowAction.Open, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.ExportPdf, ResourceRowAction.ExportJson, ResourceRowAction.Delete },
+        ResourceTab.Floors => new[] { ResourceRowAction.Open, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.ExportPdf, ResourceRowAction.ExportJson, ResourceRowAction.Delete },
         ResourceTab.Rooms => new[] { ResourceRowAction.ShowOnPlan, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.ExportPdf, ResourceRowAction.Delete },
-        ResourceTab.Devices => new[] { ResourceRowAction.OpenRack, ResourceRowAction.Edit, ResourceRowAction.CopyLink, ResourceRowAction.Delete },
+        ResourceTab.Devices => new[] { ResourceRowAction.OpenRack, ResourceRowAction.Edit, ResourceRowAction.Move, ResourceRowAction.CopyLink, ResourceRowAction.Delete },
         ResourceTab.Ports => new[] { ResourceRowAction.OpenRack, ResourceRowAction.Edit, ResourceRowAction.CopyLink },
         ResourceTab.Connections => new[] { ResourceRowAction.OpenRack },
         _ => Array.Empty<ResourceRowAction>(),
@@ -62,7 +65,7 @@ public static class ResourceRowActions
     public static Permission? RequiredPermission(ResourceRowAction action) => action switch
     {
         ResourceRowAction.Edit or ResourceRowAction.Delete or ResourceRowAction.Move => Permission.EditRacks,
-        ResourceRowAction.ExportPdf => Permission.ImportExport,
+        ResourceRowAction.ExportPdf or ResourceRowAction.ExportJson => Permission.ImportExport,
         _ => null,
     };
 }

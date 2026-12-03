@@ -243,7 +243,8 @@
                     </Grid>
 
                     <!-- Acciones del equipo (ORC-198): UpdateDeviceAsync / MoveDeviceAsync / DeleteDeviceAsync. -->
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <StackPanel Spacing="{StaticResource DsSpacingXS}">
+<StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Button
                             x:Name="EditDeviceButton"
                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -257,6 +258,26 @@
                                 <TextBlock Text="Editar / mover" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="MoveDeviceButton" Style="{StaticResource RpSubtleButtonStyle}" Height="30" Padding="{StaticResource DsPaddingInputHorizontal}" Click="MoveDeviceButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE8DE;" /></Viewbox>
+                                <TextBlock x:Uid="Device_MoveButtonText" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <DropDownButton x:Name="ExportDeviceButton" Height="30" Padding="{StaticResource DsPaddingInputHorizontal}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox>
+                                <TextBlock x:Uid="Device_ExportButtonText" />
+                            </StackPanel>
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Uid="Device_ExportJson" Click="ExportDeviceJson_Click" />
+                                    <MenuFlyoutItem x:Uid="Device_ExportCsv" Click="ExportDeviceCsv_Click" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
                         <Button
                             x:Name="DeleteDeviceButton"
                             Style="{StaticResource RpSubtleButtonStyle}"
@@ -270,6 +291,7 @@
                                 <TextBlock Text="Eliminar" />
                             </StackPanel>
                         </Button>
+                    </StackPanel>
                     </StackPanel>
                 </StackPanel>
 

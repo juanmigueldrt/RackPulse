@@ -177,4 +177,45 @@ public sealed partial class EndpointsPage : Page
 
     private async void ExportJson_Click(object sender, RoutedEventArgs e)
         => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Endpoints);
+
+    // ORC-255: un equipo final no tiene sala propia; se traspasa moviendo su roseta (o se abre la edición para vincularla).
+    private async void MoveMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row || XamlRoot is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(row.Endpoint.OutletCode))
+        {
+            await EditAsync(row);
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        var outlet = (await _query.GetWallOutletsAsync()).FirstOrDefault(o => string.Equals(o.Code, row.Endpoint.OutletCode, StringComparison.OrdinalIgnoreCase));
+        if (outlet is null)
+        {
+            await EditAsync(row);
+            return;
+        }
+
+        if (await presenter.MoveOutletToRoomAsync(XamlRoot, outlet.Id, outlet.Code, null, StatusInfoBar) is not null)
+        {
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void ExportRowJson_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Endpoints, row.Endpoint.Id.Value);
+        }
+    }
 }

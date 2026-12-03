@@ -158,8 +158,7 @@ public sealed partial class ResourcesPage : Page
         // P3 · ORC-227: permisos reales en la barra (deshabilita con tooltip explicativo si no hay permiso).
         _gate = new PageGate(this)
             .Add(CreateButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, "crear recursos")
-            .Add(ExportCsvButton, Permission.ImportExport, () => ResourceScopeTarget.Organization, ExportAction)
-            .Add(ExportPdfButton, Permission.ImportExport, () => ResourceScopeTarget.Organization, ExportAction);
+            .Add(ExportCsvButton, Permission.ImportExport, () => ResourceScopeTarget.Organization, ExportAction);
         Table.RowMenuFactory = BuildRowMenu;
         Table.RowInvoked += OnRowInvoked;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
@@ -268,6 +267,37 @@ public sealed partial class ResourcesPage : Page
 
     /// <summary>Exporta a PDF la pestaña activa con la búsqueda aplicada.</summary>
     private async void OnExportPdfClick(object sender, RoutedEventArgs e) => await ExportAsync(ResourceExportFormat.Pdf, sender as Control);
+
+    /// <summary>ORC-255: exporta a JSON la entidad que mejor representa la pestaña activa.</summary>
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+    {
+        var kind = ViewModel.ActiveTab switch
+        {
+            ResourceTab.Sites => RackPulse.Contracts.Export.JsonExportKind.Sites,
+            ResourceTab.Floors or ResourceTab.Rooms => RackPulse.Contracts.Export.JsonExportKind.Floors,
+            _ => RackPulse.Contracts.Export.JsonExportKind.Racks,
+        };
+        if (await _gate.EnsureAsync(this, Permission.ImportExport, ResourceScopeTarget.Organization, ExportAction))
+        {
+            await JsonExportUiHelper.ExportAsync(this, ActionInfoBar, kind);
+        }
+    }
+
+    private async Task<bool> ExportRowJsonAsync(object row)
+    {
+        (RackPulse.Contracts.Export.JsonExportKind Kind, Guid Id)? target = row switch
+        {
+            SiteDto s => (RackPulse.Contracts.Export.JsonExportKind.Sites, s.Id.Value),
+            FloorRowDto f => (RackPulse.Contracts.Export.JsonExportKind.Floors, f.Id.Value),
+            _ => null,
+        };
+        if (target is { } value)
+        {
+            await JsonExportUiHelper.ExportAsync(this, ActionInfoBar, value.Kind, value.Id);
+        }
+
+        return false;
+    }
 
     private async Task ExportAsync(ResourceExportFormat format, Control? trigger)
     {
@@ -451,6 +481,7 @@ public sealed partial class ResourcesPage : Page
                 ResourceRowAction.Move => await MoveAsync(row),
                 ResourceRowAction.CopyLink => CopyLink(row),
                 ResourceRowAction.ExportPdf => await ExportRowPdfAsync(row),
+                ResourceRowAction.ExportJson => await ExportRowJsonAsync(row),
                 _ => false,
             };
             if (changed && action is ResourceRowAction.Edit or ResourceRowAction.Delete or ResourceRowAction.Move)
@@ -665,6 +696,7 @@ public sealed partial class ResourcesPage : Page
             SiteDto => HierarchyMoveKind.SiteToOrganization,
             FloorRowDto => HierarchyMoveKind.FloorToSite,
             RoomRowDto room when !HierarchyMovePresenter.IsProtectedRoom(false, room.Name) => HierarchyMoveKind.RoomToFloor,
+            DeviceRowDto => HierarchyMoveKind.DeviceToRack,
             _ => null,
         };
         if (kind is not { } moveKind)
@@ -712,6 +744,7 @@ public sealed partial class ResourcesPage : Page
             SiteDto site => await mover.MoveSiteAsync(this, ActionInfoBar, site),
             FloorRowDto floor => await mover.MoveFloorAsync(this, ActionInfoBar, floor),
             RoomRowDto room => await mover.MoveRoomAsync(this, ActionInfoBar, room),
+            DeviceRowDto device when XamlRoot is not null => await mover.MoveDeviceToRackAsync(XamlRoot, device.Id, device.Name, device.HeightU, device.RackId, ActionInfoBar),
             _ => null,
         };
         return moved is not null;
@@ -900,6 +933,7 @@ public sealed partial class ResourcesPage : Page
         (ResourceRowAction.Move, _) => "Mover a…",
         (ResourceRowAction.CopyLink, _) => "Copiar enlace",
         (ResourceRowAction.ExportPdf, _) => "Exportar informe PDF",
+        (ResourceRowAction.ExportJson, _) => "Exportar JSON…",
         _ => action.ToString(),
     };
 
@@ -914,6 +948,7 @@ public sealed partial class ResourcesPage : Page
         ResourceRowAction.Move => "",
         ResourceRowAction.CopyLink => "",
         ResourceRowAction.ExportPdf => "",
+        ResourceRowAction.ExportJson => "",
         _ => "",
     };
 
@@ -923,6 +958,7 @@ public sealed partial class ResourcesPage : Page
         ResourceRowAction.Delete => "eliminar este recurso",
         ResourceRowAction.Move => "mover este recurso",
         ResourceRowAction.ExportPdf => "exportar el informe PDF",
+        ResourceRowAction.ExportJson => "exportar el JSON",
         _ => EditAction,
     };
 

@@ -36,6 +36,12 @@ public sealed partial class DeviceInfoPanel : UserControl
     /// <summary>El usuario pulsa «Eliminar» en la ficha del equipo seleccionado (ORC-198).</summary>
     public event EventHandler? DeleteDeviceRequested;
 
+    /// <summary>El usuario pulsa «Mover a otro rack / U» (ORC-255).</summary>
+    public event EventHandler? MoveDeviceRequested;
+
+    /// <summary>El usuario exporta el equipo: <c>true</c> = JSON, <c>false</c> = CSV (ORC-255).</summary>
+    public event EventHandler<bool>? ExportDeviceRequested;
+
     /// <summary>Responsable efectivo del equipo (P3 · ORC-228), o «Sin responsable».</summary>
     /// <param name="device">Equipo seleccionado.</param>
     /// <returns>Texto.</returns>
@@ -54,6 +60,12 @@ public sealed partial class DeviceInfoPanel : UserControl
     /// <returns>Texto.</returns>
     public static string ResponsibleToolTip(RackDeviceDto? device)
         => device is null ? string.Empty : $"Responsable: {ResponsibleText(device)}{ResponsibleInheritedMark(device)}";
+
+    private void MoveDeviceButton_Click(object sender, RoutedEventArgs e) => MoveDeviceRequested?.Invoke(this, EventArgs.Empty);
+
+    private void ExportDeviceJson_Click(object sender, RoutedEventArgs e) => ExportDeviceRequested?.Invoke(this, true);
+
+    private void ExportDeviceCsv_Click(object sender, RoutedEventArgs e) => ExportDeviceRequested?.Invoke(this, false);
 
     private void EditDeviceButton_Click(object sender, RoutedEventArgs e) => EditDeviceRequested?.Invoke(this, EventArgs.Empty);
 

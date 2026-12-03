@@ -114,6 +114,103 @@ public sealed partial class RackDetailPage
 
     private void ExportRackMenuItem_Click(object sender, RoutedEventArgs e) => _ = ExportRackAsync();
 
+    private async void MoveRackMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Rack is not { } rack || XamlRoot is null)
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        if (await presenter.MoveRackToRoomAsync(XamlRoot, rack.Id, rack.Name, null, StatusInfoBar) is not null)
+        {
+            await ViewModel.RefreshAsync();
+        }
+    }
+
+    private async void DeleteRackMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Rack is not { } rack || !await EnsureAllowedAsync(Permission.EditRacks, "eliminar este rack"))
+        {
+            return;
+        }
+
+        var cascade = rack.Devices.Count > 0;
+        if (!await ConfirmAsync(
+                "Eliminar rack",
+                cascade
+                    ? $"Se eliminará {rack.Name} con sus {rack.Devices.Count} equipos, sus puertos y todas sus conexiones. Esta acción no se puede deshacer."
+                    : $"Se eliminará {rack.Name}. Esta acción no se puede deshacer.",
+                "Eliminar"))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _commands.DeleteRackAsync(rack.Id, cascade);
+            if (result.Succeeded)
+            {
+                _navigation.GoBack();
+            }
+            else
+            {
+                CommandFeedback.ShowResult(StatusInfoBar, result, string.Empty);
+            }
+        }
+        catch (Exception ex)
+        {
+            CommandFeedback.Show(StatusInfoBar, InfoBarSeverity.Error, "No se pudo eliminar el rack", ex.Message);
+        }
+    }
+
+    private async void DeviceInfo_MoveDeviceRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.SelectedDevice is not { } device || XamlRoot is null || !await EnsureAllowedAsync(Permission.EditRacks, "mover equipos de este rack"))
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        if (await presenter.MoveDeviceToRackAsync(XamlRoot, device.Id, device.Name, device.HeightU, ViewModel.CurrentRackId, StatusInfoBar) is not null)
+        {
+            ViewModel.SelectDevice(null);
+            await ViewModel.RefreshAsync();
+        }
+    }
+
+    // ORC-255: exportación del equipo seleccionado (JSON / CSV de sus puertos).
+    private async void DeviceInfo_ExportDeviceRequested(object? sender, bool json)
+    {
+        if (ViewModel.SelectedDevice is not { } device)
+        {
+            return;
+        }
+
+        var content = json
+            ? System.Text.Json.JsonSerializer.Serialize(new
+            {
+                device.Name,
+                Kind = device.Kind.ToString(),
+                device.Model,
+                device.PositionU,
+                device.HeightU,
+                Ports = device.Ports.Select(p => new { p.Number, Medium = p.Medium.ToString(), State = p.State.ToString(), p.SpeedLabel, p.VlanLabel, p.PoE }),
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true })
+            : "Puerto;Medio;Estado;Velocidad;VLAN;PoE\r\n" + string.Join("\r\n", device.Ports.Select(p => string.Join(';', p.Number, p.Medium, p.State, p.SpeedLabel, p.VlanLabel, p.PoE ? "Sí" : "No")));
+        await FileSaveUiHelper.SaveBytesAsync(StatusInfoBar, device.Name, json ? ".json" : ".csv", json ? "JSON" : "CSV", new System.Text.UTF8Encoding(json ? false : true).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(content)).ToArray());
+    }
+
     private void DeviceInfo_EditDeviceRequested(object? sender, EventArgs e)
     {
         if (ViewModel.SelectedDevice is { } device)

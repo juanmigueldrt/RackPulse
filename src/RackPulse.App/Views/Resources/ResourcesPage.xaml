@@ -135,28 +135,20 @@
                         <TextBlock Text="{x:Bind ViewModel.CreateLabel, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
-                <Button x:Uid="Resources_ExportTheActiveTab"
-                    x:Name="ExportCsvButton"
-                    Style="{StaticResource RpSubtleButtonStyle}"
-                    Click="OnExportCsvClick"
-                    ToolTipService.ToolTip="Exportar a CSV (Excel) la pestaña activa con la búsqueda aplicada"
-                    AutomationProperties.Name="Exportar CSV">
+                <!-- ORC-255: exportación unificada (CSV / PDF / JSON) de la pestaña activa. -->
+                <DropDownButton x:Uid="Resources_ExportMenu" x:Name="ExportCsvButton" Style="{StaticResource RpSubtleButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
-                        <TextBlock x:Uid="Resources_ExportCSV" Text="Exportar CSV" />
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox>
+                        <TextBlock x:Uid="Resources_ExportMenuText" />
                     </StackPanel>
-                </Button>
-                <Button x:Uid="Resources_ExportTheActiveTab2"
-                    x:Name="ExportPdfButton"
-                    Style="{StaticResource RpSubtleButtonStyle}"
-                    Click="OnExportPdfClick"
-                    ToolTipService.ToolTip="Exportar a PDF la pestaña activa con la búsqueda aplicada"
-                    AutomationProperties.Name="Exportar PDF">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEA90;" />
-                        <TextBlock x:Uid="Resources_ExportPDF" Text="Exportar PDF" />
-                    </StackPanel>
-                </Button>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="Resources_ExportMenuCsv" Click="OnExportCsvClick" />
+                            <MenuFlyoutItem x:Uid="Resources_ExportMenuPdf" Click="OnExportPdfClick" />
+                            <MenuFlyoutItem x:Uid="Resources_ExportMenuJson" Click="OnExportJsonClick" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
             </StackPanel>
         </Grid>
 

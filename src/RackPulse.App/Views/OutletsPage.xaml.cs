@@ -177,4 +177,32 @@ public sealed partial class OutletsPage : Page
 
     private async void ExportJson_Click(object sender, RoutedEventArgs e)
         => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Outlets);
+
+    // ORC-255: mover la roseta a otra sala/planta, exportar el elemento a JSON.
+    private async void MoveMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row || XamlRoot is null)
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        if (await presenter.MoveOutletToRoomAsync(XamlRoot, row.Outlet.Id, row.Code, null, StatusInfoBar) is not null)
+        {
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void ExportRowJson_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is { } row)
+        {
+            await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Outlets, row.Outlet.Id.Value);
+        }
+    }
 }

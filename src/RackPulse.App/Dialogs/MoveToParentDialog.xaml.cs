@@ -124,6 +124,9 @@ public sealed partial class MoveToParentDialog : ContentDialog
     {
         HierarchyMoveKind.RoomToFloor => "sala",
         HierarchyMoveKind.FloorToSite => "planta",
+        HierarchyMoveKind.RackToRoom => "rack",
+        HierarchyMoveKind.OutletToRoom => "roseta",
+        HierarchyMoveKind.ProjectToOrganization => "proyecto",
         _ => "local",
     };
 
@@ -134,6 +137,7 @@ public sealed partial class MoveToParentDialog : ContentDialog
     {
         HierarchyMoveKind.RoomToFloor => "planta",
         HierarchyMoveKind.FloorToSite => "local",
+        HierarchyMoveKind.RackToRoom or HierarchyMoveKind.OutletToRoom => "sala",
         _ => "organización",
     };
 
@@ -183,6 +187,32 @@ public sealed partial class MoveToParentDialog : ContentDialog
                 ConflictHintText.Text = "El nivel es único en cada local: si ya está ocupado en el destino, indica uno nuevo (y, si quieres, otro nombre).";
                 WarningBar.Title = "Cambio de local";
                 WarningBar.Message = "Los informes, la búsqueda y los permisos por local pasarán a reflejar el local destino. Si el destino es de otra organización, la planta pasa también a esa organización.";
+                break;
+            case HierarchyMoveKind.RackToRoom:
+            case HierarchyMoveKind.OutletToRoom:
+                var isRack = _kind == HierarchyMoveKind.RackToRoom;
+                Title = isRack ? "Mover rack a otra sala" : "Mover roseta a otra sala";
+                PrimaryButtonText = isRack ? "Mover rack" : "Mover roseta";
+                IntroText.Text = "El elemento pasa a la sala elegida (y a su planta). Si cambia de planta, se limpia su posición en el plano anterior.";
+                SourceLabel.Text = isRack ? "Rack" : "Roseta";
+                TargetLabel.Text = "Sala destino (Local › Planta › Sala) *";
+                TargetCombo.PlaceholderText = "Elige la sala destino";
+                ConflictGrid.Visibility = Visibility.Collapsed;
+                ConflictHintText.Visibility = Visibility.Collapsed;
+                WarningBar.Title = "Cambio de ubicación";
+                WarningBar.Message = "Los tendidos que crucen plantas tras el movimiento se borrarán.";
+                break;
+            case HierarchyMoveKind.ProjectToOrganization:
+                Title = "Mover proyecto a otra organización";
+                PrimaryButtonText = "Mover proyecto";
+                IntroText.Text = "El proyecto pasa a la organización destino. Los vínculos con locales y racks de otra organización se retiran.";
+                SourceLabel.Text = "Proyecto";
+                TargetLabel.Text = "Organización destino *";
+                TargetCombo.PlaceholderText = "Elige la organización destino";
+                ConflictGrid.Visibility = Visibility.Collapsed;
+                ConflictHintText.Visibility = Visibility.Collapsed;
+                WarningBar.Title = "Cambio de organización";
+                WarningBar.Message = "Si mueves el proyecto fuera de la organización activa dejará de verse aquí. Requiere permiso para gestionar usuarios.";
                 break;
             default:
                 Title = "Mover local a otra organización";
@@ -286,7 +316,7 @@ public sealed partial class MoveToParentDialog : ContentDialog
         var target = SelectedTarget;
         if (source is null)
         {
-            return $"Elige la {ElementNoun(_kind)} a mover.".Replace("la local", "el local", StringComparison.Ordinal);
+            return $"Elige la {ElementNoun(_kind)} a mover.".Replace("la local", "el local", StringComparison.Ordinal).Replace("la rack", "el rack", StringComparison.Ordinal).Replace("la proyecto", "el proyecto", StringComparison.Ordinal);
         }
 
         if (target is null)

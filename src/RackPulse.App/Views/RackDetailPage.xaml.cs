@@ -276,6 +276,8 @@ public sealed partial class RackDetailPage : Page
         ViewModel.Refreshed += ViewModel_Refreshed;
         DeviceInfo.EditDeviceRequested += DeviceInfo_EditDeviceRequested;
         DeviceInfo.DeleteDeviceRequested += DeviceInfo_DeleteDeviceRequested;
+        DeviceInfo.MoveDeviceRequested += DeviceInfo_MoveDeviceRequested;
+        DeviceInfo.ExportDeviceRequested += DeviceInfo_ExportDeviceRequested;
         Loaded += RackDetailPage_Loaded;
         Unloaded += RackDetailPage_Unloaded;
         AttachKeyRoot();
@@ -312,6 +314,8 @@ public sealed partial class RackDetailPage : Page
         ViewModel.Refreshed -= ViewModel_Refreshed;
         DeviceInfo.EditDeviceRequested -= DeviceInfo_EditDeviceRequested;
         DeviceInfo.DeleteDeviceRequested -= DeviceInfo_DeleteDeviceRequested;
+        DeviceInfo.MoveDeviceRequested -= DeviceInfo_MoveDeviceRequested;
+        DeviceInfo.ExportDeviceRequested -= DeviceInfo_ExportDeviceRequested;
         Loaded -= RackDetailPage_Loaded;
         Unloaded -= RackDetailPage_Unloaded;
         DetachKeyRoot();

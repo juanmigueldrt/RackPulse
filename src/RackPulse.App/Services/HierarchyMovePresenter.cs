@@ -414,6 +414,162 @@ public sealed class HierarchyMovePresenter
     }
 
     // =================================================================================================
+    // ORC-255 · Inventario: rack / roseta → sala, equipo → rack/U, proyecto → organización
+    // =================================================================================================
+
+    private static ElementTheme ThemeOf(XamlRoot root) => (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
+
+    /// <summary>Mueve un rack a otra sala (selector «Local › Planta › Sala»).</summary>
+    /// <param name="xamlRoot">Raíz XAML de la página.</param>
+    /// <param name="rackId">Rack.</param>
+    /// <param name="rackName">Nombre.</param>
+    /// <param name="currentRoomId">Sala actual si se conoce (se excluye de los destinos), o nulo.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <returns>Resultado aplicado, o nulo.</returns>
+    public Task<HierarchyMoveResultDto?> MoveRackToRoomAsync(XamlRoot xamlRoot, RackId rackId, string rackName, RoomId? currentRoomId = null, InfoBar? infoBar = null)
+        => MoveToRoomAsync(xamlRoot, infoBar, HierarchyMoveKind.RackToRoom, rackId.Value, rackName, currentRoomId, "rack",
+            (t, token) => _moves.MoveRackToRoomAsync(rackId, new RoomId(t), token));
+
+    /// <summary>Mueve una roseta a otra sala (selector «Local › Planta › Sala»).</summary>
+    /// <param name="xamlRoot">Raíz XAML de la página.</param>
+    /// <param name="outletId">Roseta.</param>
+    /// <param name="outletName">Nombre.</param>
+    /// <param name="currentRoomId">Sala actual si se conoce, o nulo.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <returns>Resultado aplicado, o nulo.</returns>
+    public Task<HierarchyMoveResultDto?> MoveOutletToRoomAsync(XamlRoot xamlRoot, OutletId outletId, string outletName, RoomId? currentRoomId = null, InfoBar? infoBar = null)
+        => MoveToRoomAsync(xamlRoot, infoBar, HierarchyMoveKind.OutletToRoom, outletId.Value, outletName, currentRoomId, "roseta",
+            (t, token) => _moves.MoveOutletToRoomAsync(outletId, new RoomId(t), token));
+
+    private async Task<HierarchyMoveResultDto?> MoveToRoomAsync(XamlRoot xamlRoot, InfoBar? infoBar, HierarchyMoveKind kind, Guid id, string name, RoomId? currentRoomId, string noun,
+        Func<Guid, CancellationToken, Task<CommandResult<HierarchyMoveResultDto>>> move)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        if (App.Services.GetService<IResourceQueryService>() is not { } resources)
+        {
+            ShowUnavailable(infoBar);
+            return null;
+        }
+
+        IReadOnlyList<RoomRowDto> rooms;
+        try
+        {
+            rooms = await resources.GetRoomRowsAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShowError(infoBar, "No se pudieron cargar las salas", ex.Message);
+            return null;
+        }
+
+        var current = currentRoomId is { } c ? rooms.FirstOrDefault(r => r.Id == c) : null;
+        var source = new MoveSourceOption(id, name, name, current?.Id.Value ?? Guid.Empty, current is null ? "Sala actual" : RoomLabel(current));
+        var targets = rooms.OrderBy(r => r.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.FloorName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new MoveTargetOption(r.Id.Value, RoomLabel(r))).ToList();
+        var dialog = new MoveToParentDialog(kind, new[] { source }, targets, (_, t, o, token) => o.DryRun ? Task.FromResult(CommandResult<HierarchyMoveResultDto>.Ok(DryRunPlaceholder(kind, id, t.Id))) : move(t.Id, token), ThemeOf(xamlRoot)) { XamlRoot = xamlRoot };
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Result is { } result && dialog.MovedTarget is { } target)
+        {
+            ShowSuccess(infoBar, $"{char.ToUpperInvariant(noun[0])}{noun[1..]} «{name}» movido a {target.Label}", MoveToParentDialog.DescribeImpact(result));
+        }
+
+        return dialog.Result;
+    }
+
+    private static string RoomLabel(RoomRowDto r) => $"{r.SiteName} › {r.FloorName} › {r.Name}";
+
+    // El servicio de inventario no tiene vista previa en seco: el diálogo solo ve un impacto vacío.
+    private static HierarchyMoveResultDto DryRunPlaceholder(HierarchyMoveKind kind, Guid id, Guid to)
+        => new(kind, id, Guid.Empty, to, 0, 0, 0, 0, 0, 0, false);
+
+    /// <summary>Mueve un equipo a otro rack y U inicial.</summary>
+    /// <param name="xamlRoot">Raíz XAML de la página.</param>
+    /// <param name="deviceId">Equipo.</param>
+    /// <param name="deviceName">Nombre.</param>
+    /// <param name="heightU">Altura en U.</param>
+    /// <param name="currentRackId">Rack actual (preseleccionado), o nulo.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <returns>Resultado aplicado, o nulo.</returns>
+    public async Task<HierarchyMoveResultDto?> MoveDeviceToRackAsync(XamlRoot xamlRoot, DeviceId deviceId, string deviceName, int heightU, RackId? currentRackId = null, InfoBar? infoBar = null)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        if (App.Services.GetService<IRackQueryService>() is not { } racksQuery)
+        {
+            ShowUnavailable(infoBar);
+            return null;
+        }
+
+        IReadOnlyList<RackSummaryDto> racks;
+        try
+        {
+            racks = await racksQuery.GetRacksAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShowError(infoBar, "No se pudieron cargar los racks", ex.Message);
+            return null;
+        }
+
+        var options = racks.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new MoveRackOption(r.Id, $"{r.Name} · {r.Location} · {r.HeightU} U", r.HeightU)).ToList();
+        var dialog = new MoveDeviceToRackDialog(deviceName, heightU, options, currentRackId, (rack, startU) => _moves.MoveDeviceToRackAsync(deviceId, rack, startU), ThemeOf(xamlRoot)) { XamlRoot = xamlRoot };
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Result is { } result)
+        {
+            ShowSuccess(infoBar, $"Equipo «{deviceName}» movido", MoveToParentDialog.DescribeImpact(result));
+        }
+
+        return dialog.Result;
+    }
+
+    /// <summary>Mueve un proyecto a otra organización.</summary>
+    /// <param name="xamlRoot">Raíz XAML de la página.</param>
+    /// <param name="projectId">Proyecto.</param>
+    /// <param name="projectName">Nombre.</param>
+    /// <param name="currentOrgId">Organización actual.</param>
+    /// <param name="infoBar">InfoBar de la página, o nulo.</param>
+    /// <returns>Resultado aplicado, o nulo.</returns>
+    public async Task<HierarchyMoveResultDto?> MoveProjectToOrganizationAsync(XamlRoot xamlRoot, ProjectId projectId, string projectName, OrganizationId currentOrgId, InfoBar? infoBar = null)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        if (_organizations is null)
+        {
+            ShowUnavailable(infoBar);
+            return null;
+        }
+
+        IReadOnlyList<OrganizationDto> organizations;
+        try
+        {
+            organizations = await _organizations.GetOrganizationsAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            ShowError(infoBar, "No se pudieron cargar las organizaciones", ex.Message);
+            return null;
+        }
+
+        var currentOrg = organizations.FirstOrDefault(o => o.Id == currentOrgId);
+        var source = new MoveSourceOption(projectId.Value, projectName, projectName, currentOrgId.Value, currentOrg?.Name ?? "Organización actual");
+        var targets = organizations.OrderBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).Select(o => new MoveTargetOption(o.Id.Value, o.Name)).ToList();
+        var dialog = new MoveToParentDialog(
+            HierarchyMoveKind.ProjectToOrganization,
+            new[] { source },
+            targets,
+            (_, t, o, token) => o.DryRun
+                ? Task.FromResult(CommandResult<HierarchyMoveResultDto>.Ok(DryRunPlaceholder(HierarchyMoveKind.ProjectToOrganization, projectId.Value, t.Id)))
+                : _moves.MoveProjectToOrganizationAsync(projectId, new OrganizationId(t.Id), token),
+            ThemeOf(xamlRoot)) { XamlRoot = xamlRoot };
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+        if (dialog.Result is { } result && dialog.MovedTarget is { } target)
+        {
+            ShowSuccess(infoBar, $"Proyecto «{projectName}» movido a {target.Label}", result.ElementsUnplaced > 0 ? $"{result.ElementsUnplaced} vínculos retirados." : "Sin vínculos afectados.");
+        }
+
+        return dialog.Result;
+    }
+
+    // =================================================================================================
     // Utilidades
     // =================================================================================================
 

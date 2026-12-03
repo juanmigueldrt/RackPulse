@@ -65,12 +65,45 @@
                     Text="{x:Bind ViewModel.TitleText, Mode=OneWay}" />
             </StackPanel>
 
-            <TextBlock
-                Grid.Column="2"
-                VerticalAlignment="Center"
-                Style="{StaticResource RpCaptionTextStyle}"
-                Foreground="{ThemeResource RpLinkUpBrush}"
-                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    Foreground="{ThemeResource RpLinkUpBrush}"
+                    Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+                <!-- ORC-255: los cambios se persisten al instante; el indicador confirma el último guardado. -->
+                <Border Padding="{StaticResource DsPaddingPill}" VerticalAlignment="Center" CornerRadius="{StaticResource RpCornerRadius}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource RpBorderThickness}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE73E;" Foreground="{ThemeResource RpLinkUpBrush}" /></Viewbox>
+                        <TextBlock x:Name="SavedStateText" x:Uid="Editor_SavedBadge" Style="{StaticResource RpCaptionTextStyle}" />
+                    </StackPanel>
+                </Border>
+                <Button x:Name="SaveButton" Style="{StaticResource DsZoomButtonStyle}" FontFamily="{StaticResource RpFontFamily}" Padding="{StaticResource DsPaddingInputHorizontal}" Loaded="GatedRackButton_Loaded" Click="SaveButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE74E;" /></Viewbox>
+                        <TextBlock x:Uid="Editor_SaveButtonText" />
+                    </StackPanel>
+                </Button>
+                <DropDownButton x:Uid="Editor_ExportMenu" Style="{StaticResource DsZoomButtonStyle}" FontFamily="{StaticResource RpFontFamily}" Padding="{StaticResource DsPaddingInputHorizontal}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox>
+                        <TextBlock x:Uid="Editor_ExportMenuText" />
+                    </StackPanel>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportPngItem" Click="ExportPng_Click" />
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportBomItem" Click="ExportBom_Click" />
+                            <MenuFlyoutItem x:Uid="RackDetail_ExportJsonItem" Click="ExportJson_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button Style="{StaticResource RpPrimaryButtonStyle}" Loaded="GatedRackButton_Loaded" Click="AddDeviceHeader_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                        <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE710;" /></Viewbox>
+                        <TextBlock x:Uid="Editor_AddDeviceText" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- ===================== Paleta de Rack ===================== -->
@@ -360,6 +393,12 @@
                                 </StackPanel>
                             </Button>
                         </Grid>
+                        <Button HorizontalAlignment="Stretch" Style="{StaticResource RpSubtleButtonStyle}" Loaded="GatedRackButton_Loaded" Click="MoveDeviceToRack_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE8DE;" /></Viewbox>
+                                <TextBlock x:Uid="Editor_MoveDeviceText" />
+                            </StackPanel>
+                        </Button>
                         <Button
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource RpSubtleButtonStyle}"
