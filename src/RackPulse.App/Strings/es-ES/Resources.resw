@@ -2635,4 +2635,16 @@
     <value>Copiado al portapapeles</value>
     <comment>ORC-253/ORC-256</comment>
   </data>
+  <data name="Inventory_Export.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Inventory_ExportText.Text" xml:space="preserve">
+    <value>Exportar</value>
+  </data>
+  <data name="Inventory_ExportCsv.Text" xml:space="preserve">
+    <value>CSV</value>
+  </data>
+  <data name="Inventory_ExportJson.Text" xml:space="preserve">
+    <value>JSON</value>
+  </data>
 </root>

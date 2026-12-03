@@ -23,7 +23,25 @@ public enum CsvExportEntityKind
     Users,
 
     /// <summary>Registro de actividad.</summary>
-    ActivityLog
+    ActivityLog,
+
+    /// <summary>Equipos finales (endpoints).</summary>
+    Endpoints,
+
+    /// <summary>Rosetas.</summary>
+    Outlets,
+
+    /// <summary>Proyectos.</summary>
+    Projects,
+
+    /// <summary>Plantillas de la librería de dispositivos.</summary>
+    Templates,
+
+    /// <summary>Organizaciones.</summary>
+    Organizations,
+
+    /// <summary>Locales (sitios).</summary>
+    Sites
 }
 
 /// <summary>Opciones de una exportación CSV.</summary>

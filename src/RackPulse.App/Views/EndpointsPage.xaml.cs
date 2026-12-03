@@ -170,4 +170,11 @@ public sealed partial class EndpointsPage : Page
     // P1 · ORC-210: conectar / editar / eliminar cada equipo final según su ámbito.
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)
         => _gate.AddRow(sender, Permission.EditCabling, t => t is EndpointRowItem r ? ResourceScopeTarget.Of(r.Endpoint.Id) : null, "modificar este equipo final");
+
+    // ORC-255: exportación del listado (CSV / JSON).
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, null, RackPulse.Contracts.Export.CsvExportEntityKind.Endpoints);
+
+    private async void ExportJson_Click(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Endpoints);
 }

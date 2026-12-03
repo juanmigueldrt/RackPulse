@@ -234,6 +234,12 @@ public sealed class CsvExportUiHelper
         CsvExportEntityKind.Wlans => "WLAN",
         CsvExportEntityKind.Users => "Usuarios",
         CsvExportEntityKind.ActivityLog => "Registro de actividad",
+        CsvExportEntityKind.Endpoints => "Equipos finales",
+        CsvExportEntityKind.Outlets => "Rosetas",
+        CsvExportEntityKind.Projects => "Proyectos",
+        CsvExportEntityKind.Templates => "Plantillas",
+        CsvExportEntityKind.Organizations => "Organizaciones",
+        CsvExportEntityKind.Sites => "Locales",
         _ => kind.ToString(),
     };
 

@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Hierarchy;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 using RackPulse.Data.Services;
 
@@ -27,23 +29,27 @@ namespace RackPulse.Data.Hierarchy;
 /// </list>
 /// Nunca lanza por errores de negocio: los fallos se devuelven como <see cref="CommandResult{T}"/>.
 /// </summary>
-public sealed class SqliteHierarchyMoveService : IHierarchyMoveService
+public sealed partial class SqliteHierarchyMoveService : IHierarchyMoveService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly ITraceabilityGraphService _graph;
     private readonly PermissionGate _gate;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="graph">Grafo de trazabilidad (se invalida tras mover).</param>
     /// <param name="permissions">Permisos, o nulo.</param>
     /// <param name="session">Sesión, o nula.</param>
+    /// <param name="activeOrg">Organización activa (ORC-255: el origen de rack/roseta/proyecto debe pertenecerle), o nula.</param>
     public SqliteHierarchyMoveService(
         IDbContextFactory<RackPulseDbContext> factory,
         ITraceabilityGraphService graph,
         IPermissionService? permissions = null,
-        ICurrentUserService? session = null)
+        ICurrentUserService? session = null,
+        IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _graph = graph ?? throw new ArgumentNullException(nameof(graph));
         _gate = new PermissionGate(permissions, session);

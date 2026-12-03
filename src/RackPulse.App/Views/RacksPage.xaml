@@ -170,18 +170,21 @@
                     Text="{x:Bind ViewModel.CountText, Mode=OneWay}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
-                <!-- P2 · ORC-213: exportación CSV del listado de racks. -->
-                <Button x:Uid="Racks_ExportTheRackList"
-                    x:Name="ExportCsvButton"
-                    VerticalAlignment="Bottom"
-                    Click="OnExportCsvClick"
-                    ToolTipService.ToolTip="Exportar el listado de racks a CSV"
-                    AutomationProperties.Name="Exportar CSV">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                        <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xEDE1;" />
-                        <TextBlock x:Uid="Racks_ExportCSV" Text="Exportar CSV" />
+                <!-- ORC-255: exportar listado (CSV / JSON). -->
+                <DropDownButton x:Uid="Inventory_Export" VerticalAlignment="Bottom">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="12" Height="12">
+                            <FontIcon Glyph="&#xEDE1;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="Inventory_ExportText" />
                     </StackPanel>
-                </Button>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" />
+                            <MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
                 <!-- ORC-198: alta real con IRackCommandService. Clic derecho en una tarjeta: editar / eliminar. -->
                 <Button x:Uid="Racks_NewRack"
                     Style="{StaticResource RpPrimaryButtonStyle}"

@@ -8,6 +8,7 @@ using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Export;
+using RackPulse.Data.Entities;
 using RackPulse.Data.Localization;
 using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
@@ -99,6 +100,12 @@ public sealed class SqliteCsvExportService : ICsvExportService
             CsvExportEntityKind.Wlans => ("wlan", await WlanRowsAsync(language, ct).ConfigureAwait(false)),
             CsvExportEntityKind.Users => ("usuarios", await UserRowsAsync(language, ct).ConfigureAwait(false)),
             CsvExportEntityKind.ActivityLog => ("actividad", await ActivityRowsAsync(take, language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Endpoints => ("endpoints", await EndpointRowsAsync(language, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Outlets => ("rosetas", await OutletRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Projects => ("proyectos", await ProjectRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Templates => ("plantillas", await TemplateRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Organizations => ("organizaciones", await OrganizationRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Sites => ("locales", await SiteRowsAsync(ct).ConfigureAwait(false)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Listado CSV no soportado."),
         };
         var headers = CsvExportColumns.Headers(kind, language);
@@ -189,6 +196,101 @@ public sealed class SqliteCsvExportService : ICsvExportService
                 CsvExportColumns.RackStatus(r.Placed, r.HeightU, r.UsedU, language),
             })
             .ToArray();
+    }
+
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> EndpointRowsAsync(string language, CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync(async (db, token) =>
+        {
+            var endpoints = await db.Endpoints.ForOrganization(db, scope).OrderBy(e => e.Name).ToListAsync(token).ConfigureAwait(false);
+            var ids = endpoints.Select(e => (Guid?)e.Id).ToList();
+            var drops = await db.Connections.Where(c => c.Kind == ConnectionKind.UserDrop && ids.Contains(c.ToEndpointId))
+                .Select(c => new { c.ToEndpointId, Outlet = c.FromOutlet!.Code }).ToListAsync(token).ConfigureAwait(false);
+            var outletOf = drops.GroupBy(d => d.ToEndpointId).ToDictionary(g => g.Key!.Value, g => g.First().Outlet);
+            return (IReadOnlyList<IReadOnlyList<string?>>)endpoints.Select(e => (IReadOnlyList<string?>)new string?[]
+            {
+                e.Name,
+                CsvExportColumns.EndpointKindLabel(e.Kind, language),
+                e.Ip,
+                e.Mac,
+                e.AssignedTo,
+                e.PoeDrawWatts?.ToString(CultureInfo.InvariantCulture),
+                e.Status,
+                outletOf.GetValueOrDefault(e.Id),
+            }).ToArray();
+        }, ct).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> OutletRowsAsync(CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync(async (db, token) =>
+        {
+            var outlets = await db.Outlets.ForOrganization(scope).OrderBy(o => o.Code)
+                .Select(o => new
+                {
+                    o.Code, o.Label, o.Location, o.Workstation,
+                    Site = o.Floor != null ? o.Floor.Site!.Name : null,
+                    Floor = o.Floor != null ? o.Floor.Name : null,
+                    Room = o.Room != null ? o.Room.Name : null,
+                }).ToListAsync(token).ConfigureAwait(false);
+            return (IReadOnlyList<IReadOnlyList<string?>>)outlets.Select(o => (IReadOnlyList<string?>)new string?[]
+            {
+                o.Code, o.Label, o.Location, o.Workstation, o.Site, o.Floor, o.Room,
+            }).ToArray();
+        }, ct).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> ProjectRowsAsync(CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync(async (db, token) =>
+        {
+            var projects = await db.Projects.ForOrganization(scope).OrderBy(p => p.Code)
+                .Select(p => new { p.Code, p.Name, p.Customer, p.Status, p.Created, Sites = p.Sites.Count }).ToListAsync(token).ConfigureAwait(false);
+            return (IReadOnlyList<IReadOnlyList<string?>>)projects.Select(p => (IReadOnlyList<string?>)new string?[]
+            {
+                p.Code, p.Name, p.Customer, p.Status, Date(p.Created), Int(p.Sites),
+            }).ToArray();
+        }, ct).ConfigureAwait(false);
+    }
+
+    // La librería de plantillas es común a todas las organizaciones (no lleva OrganizationId).
+    private Task<IReadOnlyList<IReadOnlyList<string?>>> TemplateRowsAsync(CancellationToken ct)
+        => _factory.ReadAsync(async (db, token) =>
+        {
+            var templates = await db.DeviceTemplates.OrderBy(t => t.Vendor).ThenBy(t => t.Model)
+                .Select(t => new { t.Vendor, t.Model, t.Kind, t.HeightU, t.DepthMm, t.PowerWatts, Ports = t.Ports.Count }).ToListAsync(token).ConfigureAwait(false);
+            return (IReadOnlyList<IReadOnlyList<string?>>)templates.Select(t => (IReadOnlyList<string?>)new string?[]
+            {
+                t.Vendor, t.Model, CsvExportColumns.KindLabel(t.Kind), Int(t.HeightU), Int(t.DepthMm), Int(t.PowerWatts), Int(t.Ports),
+            }).ToArray();
+        }, ct);
+
+    private Task<IReadOnlyList<IReadOnlyList<string?>>> OrganizationRowsAsync(CancellationToken ct)
+        => _factory.ReadAsync(async (db, token) =>
+        {
+            var orgs = await db.Organizations.OrderByDescending(o => o.IsDefault).ThenBy(o => o.Name)
+                .Select(o => new { o.Name, o.Slug, o.Description, o.IsDefault, Sites = o.Sites.Count }).ToListAsync(token).ConfigureAwait(false);
+            return (IReadOnlyList<IReadOnlyList<string?>>)orgs.Select(o => (IReadOnlyList<string?>)new string?[]
+            {
+                o.Name, o.Slug, o.Description, o.IsDefault ? "Sí" : "No", Int(o.Sites),
+            }).ToArray();
+        }, ct);
+
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> SiteRowsAsync(CancellationToken ct)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync(async (db, token) =>
+        {
+            var sites = await db.Sites.ForOrganization(scope).OrderBy(s => s.Name)
+                .Select(s => new { s.Name, s.Address, s.City, s.Status, Floors = s.Floors.Count }).ToListAsync(token).ConfigureAwait(false);
+            return (IReadOnlyList<IReadOnlyList<string?>>)sites.Select(s => (IReadOnlyList<string?>)new string?[]
+            {
+                s.Name, s.Address, s.City, s.Status, Int(s.Floors),
+            }).ToArray();
+        }, ct).ConfigureAwait(false);
     }
 
     private async Task<IReadOnlyList<IReadOnlyList<string?>>> VlanRowsAsync(CancellationToken ct)
@@ -331,9 +433,32 @@ internal static class CsvExportColumns
             CsvExportEntityKind.Wlans => WlanKeys,
             CsvExportEntityKind.Users => UserKeys,
             CsvExportEntityKind.ActivityLog => ActivityKeys,
+            _ when ExtraHeaders(kind, language) is { } extra => extra,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Listado CSV no soportado."),
         };
         return keys.Select(k => T(k, language)).ToArray();
+    }
+
+    // ORC-255: listados añadidos (cabeceras es/en fijas, sin pasar por ReportTextProvider).
+    private static string[]? ExtraHeaders(CsvExportEntityKind kind, string? language)
+    {
+        var en = language == SupportedLanguages.English;
+        return kind switch
+        {
+            CsvExportEntityKind.Endpoints => en ? new[] { "Name", "Type", "IP", "MAC", "Assigned to", "PoE draw (W)", "Status", "Outlet" }
+                : new[] { "Nombre", "Tipo", "IP", "MAC", "Asignado a", "Consumo PoE (W)", "Estado", "Roseta" },
+            CsvExportEntityKind.Outlets => en ? new[] { "Code", "Label", "Location", "Workstation", "Site", "Floor", "Room" }
+                : new[] { "Código", "Etiqueta", "Ubicación", "Puesto", "Local", "Planta", "Sala" },
+            CsvExportEntityKind.Projects => en ? new[] { "Code", "Name", "Customer", "Status", "Created", "Sites" }
+                : new[] { "Código", "Nombre", "Cliente", "Estado", "Creado", "Locales" },
+            CsvExportEntityKind.Templates => en ? new[] { "Vendor", "Model", "Category", "Height (U)", "Depth (mm)", "Power (W)", "Ports" }
+                : new[] { "Fabricante", "Modelo", "Categoría", "Altura (U)", "Fondo (mm)", "Potencia (W)", "Puertos" },
+            CsvExportEntityKind.Organizations => en ? new[] { "Name", "Slug", "Description", "Default", "Sites" }
+                : new[] { "Nombre", "Identificador", "Descripción", "Por defecto", "Locales" },
+            CsvExportEntityKind.Sites => en ? new[] { "Name", "Address", "City", "Status", "Floors" }
+                : new[] { "Nombre", "Dirección", "Ciudad", "Estado", "Plantas" },
+            _ => null,
+        };
     }
 
     private static string T(string key, string? language) => ReportTextProvider.Default.Get(key, language);
@@ -484,6 +609,12 @@ internal static class CsvExportColumns
         CsvExportEntityKind.Wlans => "WLAN",
         CsvExportEntityKind.Users => "Usuarios",
         CsvExportEntityKind.ActivityLog => "Registro de actividad",
+        CsvExportEntityKind.Endpoints => "Equipos finales",
+        CsvExportEntityKind.Outlets => "Rosetas",
+        CsvExportEntityKind.Projects => "Proyectos",
+        CsvExportEntityKind.Templates => "Plantillas",
+        CsvExportEntityKind.Organizations => "Organizaciones",
+        CsvExportEntityKind.Sites => "Locales",
         _ => kind.ToString(),
     };
 
@@ -492,6 +623,7 @@ internal static class CsvExportColumns
         CsvExportEntityKind.Resources or CsvExportEntityKind.Racks => ActivityCategory.Rack,
         CsvExportEntityKind.Vlans or CsvExportEntityKind.Wlans => ActivityCategory.Network,
         CsvExportEntityKind.Users => ActivityCategory.User,
+        CsvExportEntityKind.Endpoints or CsvExportEntityKind.Outlets or CsvExportEntityKind.Templates => ActivityCategory.Rack,
         _ => ActivityCategory.Settings,
     };
 }

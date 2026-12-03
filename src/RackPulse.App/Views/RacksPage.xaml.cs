@@ -81,6 +81,9 @@ public sealed partial class RacksPage : Page
     private async void OnExportCsvClick(object sender, RoutedEventArgs e)
         => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Racks);
 
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Racks);
+
     // P2 · ORC-215: imagen PNG de la tarjeta del rack (solo si está materializada en el ItemsRepeater).
     private async void ExportPngMenuItem_Click(object sender, RoutedEventArgs e)
     {

@@ -57,7 +57,19 @@ public enum HierarchyMoveKind
     FloorToSite,
 
     /// <summary>Sitio → organización.</summary>
-    SiteToOrganization
+    SiteToOrganization,
+
+    /// <summary>Rack → sala (y su planta).</summary>
+    RackToRoom,
+
+    /// <summary>Roseta → sala (y su planta).</summary>
+    OutletToRoom,
+
+    /// <summary>Equipo montado → otro rack / U.</summary>
+    DeviceToRack,
+
+    /// <summary>Proyecto → otra organización.</summary>
+    ProjectToOrganization
 }
 
 /// <summary>Impacto de un movimiento.</summary>
@@ -93,6 +105,12 @@ public static class HierarchyMoveErrorCode
 
     /// <summary>El destino es el padre actual.</summary>
     public const string SameParent = nameof(SameParent);
+
+    /// <summary>Origen y destino pertenecen a organizaciones distintas.</summary>
+    public const string CrossOrganization = nameof(CrossOrganization);
+
+    /// <summary>El equipo no cabe en el rack destino (fuera de rango de U).</summary>
+    public const string OutOfRackRange = nameof(OutOfRackRange);
 }
 
 /// <summary>Movimientos de jerarquía. Nunca lanza por errores de negocio.</summary>
@@ -121,4 +139,40 @@ public interface IHierarchyMoveService
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Impacto.</returns>
     Task<CommandResult<HierarchyMoveResultDto>> MoveSiteToOrganizationAsync(SiteId siteId, OrganizationId targetOrganizationId, HierarchyMoveOptions? options = null, CancellationToken ct = default);
+
+    // ORC-255 — mover elementos de inventario. Mismas reglas: PermissionGate (EditRacks sobre origen y destino),
+    // origen y destino en la misma organización (y la del origen dentro de la organización activa), Actividad y
+    // invalidación del grafo. Un equipo final (endpoint) no tiene sala propia: se traspasa moviendo su roseta.
+
+    /// <summary>Mueve un rack a otra sala (y a su planta). Si cambia de planta se limpia su posición en el plano anterior.</summary>
+    /// <param name="rackId">Rack.</param>
+    /// <param name="targetRoomId">Sala destino.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Impacto.</returns>
+    Task<CommandResult<HierarchyMoveResultDto>> MoveRackToRoomAsync(RackId rackId, RoomId targetRoomId, CancellationToken ct = default);
+
+    /// <summary>Mueve una roseta a otra sala (y a su planta). Si cambia de planta se limpia su posición en el plano anterior.</summary>
+    /// <param name="outletId">Roseta.</param>
+    /// <param name="targetRoomId">Sala destino.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Impacto.</returns>
+    Task<CommandResult<HierarchyMoveResultDto>> MoveOutletToRoomAsync(OutletId outletId, RoomId targetRoomId, CancellationToken ct = default);
+
+    /// <summary>Mueve un equipo a otro rack y U inicial. Rechaza rangos fuera del rack y colisiones de U.</summary>
+    /// <param name="deviceId">Equipo.</param>
+    /// <param name="targetRackId">Rack destino (puede ser el mismo).</param>
+    /// <param name="targetStartU">U más baja que ocupará.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Impacto.</returns>
+    Task<CommandResult<HierarchyMoveResultDto>> MoveDeviceToRackAsync(DeviceId deviceId, RackId targetRackId, int targetStartU, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reasigna un proyecto a otra organización. Los vínculos con locales y racks de otra organización se retiran
+    /// (se informan en <see cref="HierarchyMoveResultDto.ElementsUnplaced"/>). Requiere <c>ManageUsers</c>.
+    /// </summary>
+    /// <param name="projectId">Proyecto.</param>
+    /// <param name="targetOrganizationId">Organización destino.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Impacto.</returns>
+    Task<CommandResult<HierarchyMoveResultDto>> MoveProjectToOrganizationAsync(ProjectId projectId, OrganizationId targetOrganizationId, CancellationToken ct = default);
 }

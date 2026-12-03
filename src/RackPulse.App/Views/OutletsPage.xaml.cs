@@ -170,4 +170,11 @@ public sealed partial class OutletsPage : Page
     // P1 · ORC-210: cablear / editar / eliminar cada roseta según su ámbito.
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)
         => _gate.AddRow(sender, Permission.EditCabling, t => t is OutletRowItem r ? ResourceScopeTarget.Of(r.Outlet.Id) : null, "modificar esta roseta");
+
+    // ORC-255: exportación del listado (CSV / JSON).
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, null, RackPulse.Contracts.Export.CsvExportEntityKind.Outlets);
+
+    private async void ExportJson_Click(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Outlets);
 }
