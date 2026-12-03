@@ -2583,4 +2583,56 @@
     <value>New floor / plan</value>
     <comment>ORC-253/ORC-256</comment>
   </data>
+  <data name="Nav_Help.Content" xml:space="preserve">
+    <value>Help</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Title.Text" xml:space="preserve">
+    <value>Help and versions</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Subtitle.Text" xml:space="preserve">
+    <value>Application version, build and version history.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_VersionLabel.Text" xml:space="preserve">
+    <value>Application version</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_BuildLabel.Text" xml:space="preserve">
+    <value>Build</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_MilestoneLabel.Text" xml:space="preserve">
+    <value>Milestone</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_EnvironmentLabel.Text" xml:space="preserve">
+    <value>Environment</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_HistoryTitle.Text" xml:space="preserve">
+    <value>Version history</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_History_M2.Text" xml:space="preserve">
+    <value>M2 · Floor plans and editor, organizations, languages, exports and projects.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_History_M1.Text" xml:space="preserve">
+    <value>M1 · Racks, devices, physical traceability and sites.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_CopyVersion.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copy version information</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_CopyVersionText.Text" xml:space="preserve">
+    <value>Copy version information</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Copied.Text" xml:space="preserve">
+    <value>Copied to clipboard</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
 </root>

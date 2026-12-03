@@ -21,7 +21,13 @@
     <Nullable>enable</Nullable>
     <!-- P3 · ORC-222: idioma por defecto de los recursos (.resw) y del PRI. -->
     <DefaultLanguage>es-ES</DefaultLanguage>
+    <!-- ORC-256: la versión de la app es la fuente de verdad de la página Ayuda (AppVersionInfo). -->
+    <Version>0.2.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Milestone" Value="M2" />
+  </ItemGroup>
 
   <ItemGroup>
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />

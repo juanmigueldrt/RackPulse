@@ -29,6 +29,9 @@ public static class PageKeys
     public const string Settings = "Settings";
     public const string Billing = "Billing";
 
+    // ORC-256: Ayuda y versiones.
+    public const string Help = "Help";
+
     // P3 · ORC-229: gestión de organizaciones (tenants).
     public const string Organizations = "Organizations";
 

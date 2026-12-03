@@ -168,7 +168,6 @@
     <Thickness x:Key="RpShellSearchMargin">24,0</Thickness>
     <Thickness x:Key="RpShellPaneHeaderMargin">8,8,8,4</Thickness>
     <Thickness x:Key="RpShellPaneFooterMargin">8,4,8,12</Thickness>
-    <Thickness x:Key="RpShellVersionMargin">6,0</Thickness>
     <Thickness x:Key="RpShellUserChipPadding">6,4</Thickness>
     <Thickness x:Key="RpShellSuggestionItemPadding">10,0</Thickness>
     <Thickness x:Key="RpShellSuggestionHeaderMargin">0,8,0,2</Thickness>

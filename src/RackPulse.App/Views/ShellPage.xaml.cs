@@ -126,6 +126,7 @@ public sealed partial class ShellPage : Page
         }
 
         RefreshMenuTexts(NavView.MenuItems);
+        RefreshMenuTexts(NavView.FooterMenuItems);
         ManagementHeader.Content = Text("Nav_ManagementHeader.Content", "GESTIÓN Y CATÁLOGO");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(UserChipButton, Text("Shell_UserChip.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name", "Usuario activo"));
         UpdateUserChip();
@@ -195,7 +196,7 @@ public sealed partial class ShellPage : Page
             return;
         }
 
-        var item = FindItem(NavView.MenuItems, menuKey);
+        var item = FindItem(NavView.MenuItems, menuKey) ?? FindItem(NavView.FooterMenuItems, menuKey);
         if (item is not null && !ReferenceEquals(NavView.SelectedItem, item))
         {
             NavView.SelectedItem = item;

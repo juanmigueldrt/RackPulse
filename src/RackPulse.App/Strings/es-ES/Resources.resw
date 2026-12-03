@@ -2583,4 +2583,56 @@
     <value>Nueva planta / plano</value>
     <comment>ORC-253/ORC-256</comment>
   </data>
+  <data name="Nav_Help.Content" xml:space="preserve">
+    <value>Ayuda</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Title.Text" xml:space="preserve">
+    <value>Ayuda y versiones</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Subtitle.Text" xml:space="preserve">
+    <value>Versión de la aplicación, compilación e historial de versiones.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_VersionLabel.Text" xml:space="preserve">
+    <value>Versión de la aplicación</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_BuildLabel.Text" xml:space="preserve">
+    <value>Compilación / Build</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_MilestoneLabel.Text" xml:space="preserve">
+    <value>Hito</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_EnvironmentLabel.Text" xml:space="preserve">
+    <value>Entorno</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_HistoryTitle.Text" xml:space="preserve">
+    <value>Historial de versiones</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_History_M2.Text" xml:space="preserve">
+    <value>M2 · Planos y editor de planta, organizaciones, idiomas, exportaciones y proyectos.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_History_M1.Text" xml:space="preserve">
+    <value>M1 · Racks, equipos, trazabilidad física y locales.</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_CopyVersion.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar información de versión</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_CopyVersionText.Text" xml:space="preserve">
+    <value>Copiar información de versión</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
+  <data name="Help_Copied.Text" xml:space="preserve">
+    <value>Copiado al portapapeles</value>
+    <comment>ORC-253/ORC-256</comment>
+  </data>
 </root>

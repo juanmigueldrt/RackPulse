@@ -6,6 +6,7 @@ using RackPulse.App.Views;
 using RackPulse.App.Views.Activity;
 using RackPulse.App.Views.Billing;
 using RackPulse.App.Views.Dev;
+using RackPulse.App.Views.Help;
 using RackPulse.App.Views.Library;
 using RackPulse.App.Views.Networks;
 using RackPulse.App.Views.Organizations;
@@ -49,6 +50,7 @@ public sealed class NavigationService : INavigationService
         [PageKeys.ProjectDetail] = typeof(ProjectDetailPage),
         [PageKeys.Users] = typeof(UsersPage),
         [PageKeys.Settings] = typeof(SettingsPage),
+        [PageKeys.Help] = typeof(HelpPage),
         [PageKeys.Billing] = typeof(BillingPage),
         // P3 · ORC-229
         [PageKeys.Organizations] = typeof(OrganizationsPage),

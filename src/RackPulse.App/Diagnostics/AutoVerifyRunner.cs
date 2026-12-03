@@ -545,6 +545,8 @@ internal sealed partial class AutoVerifyRunner
             CheckAddUserDialogAsync);
         await VisitAsync("dark-20-settings", "Configuración", PageKeys.Settings, null, 1200);
         await VisitAsync("dark-21-billing", "Pagos y suscripciones", PageKeys.Billing, null, 1200);
+        // ORC-256: Ayuda y versiones (Oscuro) + pie del panel sin «v0.2 · M2».
+        await RunOrc256ChecksAsync("ui-orc256-help-dark");
 
         _theme.SetTheme(ElementTheme.Light);
         await DelayAsync(500);
@@ -558,6 +560,7 @@ internal sealed partial class AutoVerifyRunner
         await VisitAsync("light-03-sites-map", "Locales · mapa · Light", PageKeys.Sites, null, 6000);
         // ORC-252: la vista de planos unificada también en Claro (misma comprobación del cajón + captura).
         await RunOrc252LightAsync((object?)cpd?.Id);
+        await RunOrc256ChecksAsync("ui-orc256-help-light");
         await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
         await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
     }

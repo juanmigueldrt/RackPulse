@@ -113,19 +113,21 @@
             </NavigationViewItem>
         </NavigationView.MenuItems>
 
-        <!--  Pie: versión + ficha de perfil. El selector de tema vive en Configuración (iconos sol y luna).  -->
+        <!--  ORC-256: ítem «Ayuda» (versiones) en FooterMenuItems; el pie del panel solo lleva la ficha de perfil. El selector de tema vive en Configuración (iconos sol y luna).  -->
+        <NavigationView.FooterMenuItems>
+            <NavigationViewItem x:Uid="Nav_Help" Content="Ayuda" Tag="Help">
+                <NavigationViewItem.Icon>
+                    <FontIcon Glyph="&#xE897;" />
+                </NavigationViewItem.Icon>
+            </NavigationViewItem>
+        </NavigationView.FooterMenuItems>
+
+
         <NavigationView.PaneFooter>
             <StackPanel
                 Width="{StaticResource RpShellPaneContentWidth}"
                 Margin="{StaticResource RpShellPaneFooterMargin}"
                 Spacing="{StaticResource DsSpacingXS}">
-                <TextBlock
-                    Margin="{StaticResource RpShellVersionMargin}"
-                    HorizontalAlignment="Right"
-                    Foreground="{ThemeResource RpTextSecondaryBrush}"
-                    Style="{StaticResource RpMonoTextStyle}"
-                    Text="v0.2 · M2" />
-
                 <!--  P1 · ORC-210: chip de usuario activo (abre LoginDialog; se repinta con CurrentUserChanged)  -->
                 <Button x:Uid="Shell_UserChip"
                     x:Name="UserChipButton"
