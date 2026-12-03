@@ -142,11 +142,11 @@ public sealed partial class RackDetailPage
 
         var cascade = rack.Devices.Count > 0;
         if (!await ConfirmAsync(
-                "Eliminar rack",
+                UiText.Get("RackDetail_DeleteConfirmTitle", "Eliminar rack"),
                 cascade
-                    ? $"Se eliminará {rack.Name} con sus {rack.Devices.Count} equipos, sus puertos y todas sus conexiones. Esta acción no se puede deshacer."
-                    : $"Se eliminará {rack.Name}. Esta acción no se puede deshacer.",
-                "Eliminar"))
+                    ? string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.Get("RackDetail_DeleteConfirmCascade", "Se eliminará {0} con sus {1} equipos, sus puertos y todas sus conexiones. Esta acción no se puede deshacer."), rack.Name, rack.Devices.Count)
+                    : string.Format(System.Globalization.CultureInfo.CurrentCulture, UiText.Get("RackDetail_DeleteConfirmBody", "Se eliminará {0}. Esta acción no se puede deshacer."), rack.Name),
+                UiText.Get("Common_Delete", "Eliminar")))
         {
             return;
         }

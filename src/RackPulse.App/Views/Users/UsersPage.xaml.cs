@@ -465,9 +465,9 @@ public sealed partial class UsersPage : Page
         var confirmed = await RackPulse.App.Dialogs.CommandFeedback.ConfirmAsync(
             XamlRoot,
             ActualTheme,
-            "Eliminar usuario",
-            $"¿Eliminar a «{item.Name}»? Su actividad se conserva. Esta acción no se puede deshacer.",
-            "Eliminar");
+            RackPulse.App.Services.UiText.Get("Users_DeleteConfirmTitle", "Eliminar usuario"),
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, RackPulse.App.Services.UiText.Get("Users_DeleteConfirmBody", "¿Eliminar a «{0}»? Su actividad se conserva. Esta acción no se puede deshacer."), item.Name),
+            RackPulse.App.Services.UiText.Get("Common_Delete", "Eliminar"));
         if (!confirmed)
         {
             return;

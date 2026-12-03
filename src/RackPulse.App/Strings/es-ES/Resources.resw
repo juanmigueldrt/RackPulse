@@ -2641,6 +2641,18 @@
   <data name="Inventory_ExportText.Text" xml:space="preserve">
     <value>Exportar</value>
   </data>
+  <data name="Endpoints_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nuevo equipo final</value>
+  </data>
+  <data name="Endpoints_NewButtonText.Text" xml:space="preserve">
+    <value>Nuevo equipo final</value>
+  </data>
+  <data name="Outlets_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nueva roseta</value>
+  </data>
+  <data name="Outlets_NewButtonText.Text" xml:space="preserve">
+    <value>Nueva roseta</value>
+  </data>
   <data name="Inventory_ExportCsv.Text" xml:space="preserve">
     <value>CSV</value>
   </data>
@@ -2907,5 +2919,158 @@
   <data name="ProjectDetail_MoveText.Text" xml:space="preserve">
     <value>Mover</value>
     <comment>ORC-254/255</comment>
+  </data>
+  <data name="Common_Delete" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="MoveDevice_RangeHint" xml:space="preserve">
+    <value>U inicial entre 1 y {0:0} (el equipo ocupa {1} U; el rack tiene {2} U).</value>
+  </data>
+  <data name="MoveDevice_PickRack" xml:space="preserve">
+    <value>Elige el rack destino.</value>
+  </data>
+  <data name="MoveDevice_StartURange" xml:space="preserve">
+    <value>La U inicial debe estar entre 1 y {0}.</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmTitle" xml:space="preserve">
+    <value>Eliminar rack</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmCascade" xml:space="preserve">
+    <value>Se eliminará {0} con sus {1} equipos, sus puertos y todas sus conexiones. Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmBody" xml:space="preserve">
+    <value>Se eliminará {0}. Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="Users_DeleteConfirmTitle" xml:space="preserve">
+    <value>Eliminar usuario</value>
+  </data>
+  <data name="Users_DeleteConfirmBody" xml:space="preserve">
+    <value>¿Eliminar a «{0}»? Su actividad se conserva. Esta acción no se puede deshacer.</value>
+  </data>
+  <data name="MoveParent_Room_Title" xml:space="preserve">
+    <value>Mover sala a otra planta</value>
+  </data>
+  <data name="MoveParent_Room_Primary" xml:space="preserve">
+    <value>Mover sala</value>
+  </data>
+  <data name="MoveParent_Room_Intro" xml:space="preserve">
+    <value>La sala se lleva sus racks y rosetas (con sus tendidos y asignaciones) a la planta destino. Las salas DEFAULT no se pueden mover.</value>
+  </data>
+  <data name="MoveParent_Room_Source" xml:space="preserve">
+    <value>Sala</value>
+  </data>
+  <data name="MoveParent_Room_Target" xml:space="preserve">
+    <value>Planta destino *</value>
+  </data>
+  <data name="MoveParent_Room_TargetPlaceholder" xml:space="preserve">
+    <value>Elige la planta destino</value>
+  </data>
+  <data name="MoveParent_Room_ConflictHint" xml:space="preserve">
+    <value>Si la planta destino ya tiene una sala con ese nombre, indica uno nuevo.</value>
+  </data>
+  <data name="MoveParent_Room_WarningTitle" xml:space="preserve">
+    <value>Tendidos entre plantas</value>
+  </data>
+  <data name="MoveParent_Room_WarningMessage" xml:space="preserve">
+    <value>Los tendidos que unan la sala con elementos que se quedan en la planta actual se borrarán: un tendido no puede cruzar plantas.</value>
+  </data>
+  <data name="MoveParent_Floor_Title" xml:space="preserve">
+    <value>Mover planta a otro local</value>
+  </data>
+  <data name="MoveParent_Floor_Primary" xml:space="preserve">
+    <value>Mover planta</value>
+  </data>
+  <data name="MoveParent_Floor_Intro" xml:space="preserve">
+    <value>La planta se mueve completa: plano, salas (incluida su DEFAULT), racks, rosetas, tendidos y asignaciones. Las coordenadas no cambian.</value>
+  </data>
+  <data name="MoveParent_Floor_Source" xml:space="preserve">
+    <value>Planta</value>
+  </data>
+  <data name="MoveParent_Floor_Target" xml:space="preserve">
+    <value>Local destino *</value>
+  </data>
+  <data name="MoveParent_Floor_TargetPlaceholder" xml:space="preserve">
+    <value>Elige el local destino</value>
+  </data>
+  <data name="MoveParent_Floor_ConflictHint" xml:space="preserve">
+    <value>El nivel es único en cada local: si ya está ocupado en el destino, indica uno nuevo (y, si quieres, otro nombre).</value>
+  </data>
+  <data name="MoveParent_Floor_WarningTitle" xml:space="preserve">
+    <value>Cambio de local</value>
+  </data>
+  <data name="MoveParent_Floor_WarningMessage" xml:space="preserve">
+    <value>Los informes, la búsqueda y los permisos por local pasarán a reflejar el local destino. Si el destino es de otra organización, la planta pasa también a esa organización.</value>
+  </data>
+  <data name="MoveParent_Rack_Title" xml:space="preserve">
+    <value>Mover rack a otra sala</value>
+  </data>
+  <data name="MoveParent_Outlet_Title" xml:space="preserve">
+    <value>Mover roseta a otra sala</value>
+  </data>
+  <data name="MoveParent_Rack_Primary" xml:space="preserve">
+    <value>Mover rack</value>
+  </data>
+  <data name="MoveParent_Outlet_Primary" xml:space="preserve">
+    <value>Mover roseta</value>
+  </data>
+  <data name="MoveParent_ToRoom_Intro" xml:space="preserve">
+    <value>El elemento pasa a la sala elegida (y a su planta). Si cambia de planta, se limpia su posición en el plano anterior.</value>
+  </data>
+  <data name="MoveParent_Rack_Source" xml:space="preserve">
+    <value>Rack</value>
+  </data>
+  <data name="MoveParent_Outlet_Source" xml:space="preserve">
+    <value>Roseta</value>
+  </data>
+  <data name="MoveParent_ToRoom_Target" xml:space="preserve">
+    <value>Sala destino (Local › Planta › Sala) *</value>
+  </data>
+  <data name="MoveParent_ToRoom_TargetPlaceholder" xml:space="preserve">
+    <value>Elige la sala destino</value>
+  </data>
+  <data name="MoveParent_ToRoom_WarningTitle" xml:space="preserve">
+    <value>Cambio de ubicación</value>
+  </data>
+  <data name="MoveParent_ToRoom_WarningMessage" xml:space="preserve">
+    <value>Los tendidos que crucen plantas tras el movimiento se borrarán.</value>
+  </data>
+  <data name="MoveParent_Project_Title" xml:space="preserve">
+    <value>Mover proyecto a otra organización</value>
+  </data>
+  <data name="MoveParent_Project_Primary" xml:space="preserve">
+    <value>Mover proyecto</value>
+  </data>
+  <data name="MoveParent_Project_Intro" xml:space="preserve">
+    <value>El proyecto pasa a la organización destino. Los vínculos con locales y racks de otra organización se retiran.</value>
+  </data>
+  <data name="MoveParent_Project_Source" xml:space="preserve">
+    <value>Proyecto</value>
+  </data>
+  <data name="MoveParent_ToOrg_Target" xml:space="preserve">
+    <value>Organización destino *</value>
+  </data>
+  <data name="MoveParent_ToOrg_TargetPlaceholder" xml:space="preserve">
+    <value>Elige la organización destino</value>
+  </data>
+  <data name="MoveParent_ToOrg_WarningTitle" xml:space="preserve">
+    <value>Cambio de organización</value>
+  </data>
+  <data name="MoveParent_Project_WarningMessage" xml:space="preserve">
+    <value>Si mueves el proyecto fuera de la organización activa dejará de verse aquí. Requiere permiso para gestionar usuarios.</value>
+  </data>
+  <data name="MoveParent_Site_Title" xml:space="preserve">
+    <value>Mover local a otra organización</value>
+  </data>
+  <data name="MoveParent_Site_Primary" xml:space="preserve">
+    <value>Mover local</value>
+  </data>
+  <data name="MoveParent_Site_Intro" xml:space="preserve">
+    <value>El local se mueve con todas sus plantas, salas, racks y rosetas. Los proyectos vinculados solo a este local pasan también a la organización destino.</value>
+  </data>
+  <data name="MoveParent_Site_Source" xml:space="preserve">
+    <value>Local</value>
+  </data>
+  <data name="MoveParent_Site_WarningMessage" xml:space="preserve">
+    <value>Si mueves el local fuera de la organización activa dejará de verse aquí: cámbiate a la organización destino para seguir trabajando con él. Requiere permiso para gestionar usuarios.</value>
   </data>
 </root>

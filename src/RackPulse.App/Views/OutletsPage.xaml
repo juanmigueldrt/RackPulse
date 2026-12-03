@@ -211,12 +211,13 @@
             </DropDownButton>
             <Button VerticalAlignment="Bottom"
                 Style="{StaticResource RpPrimaryButtonStyle}"
+                x:Uid="Outlets_NewButton"
                 x:Name="NewOutletButton"
                 Click="NewButton_Click"
                 AutomationProperties.Name="Nueva roseta">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                     <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" />
-                    <TextBlock Text="Nueva roseta" />
+                    <TextBlock x:Uid="Outlets_NewButtonText" Text="Nueva roseta" />
                 </StackPanel>
             </Button>
         </StackPanel>

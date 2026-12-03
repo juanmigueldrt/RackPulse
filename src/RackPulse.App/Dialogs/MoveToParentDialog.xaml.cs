@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Hierarchy;
+using RackPulse.App.Services;
 
 namespace RackPulse.App.Dialogs;
 
@@ -163,68 +164,68 @@ public sealed partial class MoveToParentDialog : ContentDialog
         switch (_kind)
         {
             case HierarchyMoveKind.RoomToFloor:
-                Title = "Mover sala a otra planta";
-                PrimaryButtonText = "Mover sala";
-                IntroText.Text = "La sala se lleva sus racks y rosetas (con sus tendidos y asignaciones) a la planta destino. Las salas DEFAULT no se pueden mover.";
-                SourceLabel.Text = "Sala";
-                TargetLabel.Text = "Planta destino *";
-                TargetCombo.PlaceholderText = "Elige la planta destino";
+                Title = UiText.Get("MoveParent_Room_Title", "Mover sala a otra planta");
+                PrimaryButtonText = UiText.Get("MoveParent_Room_Primary", "Mover sala");
+                IntroText.Text = UiText.Get("MoveParent_Room_Intro", "La sala se lleva sus racks y rosetas (con sus tendidos y asignaciones) a la planta destino. Las salas DEFAULT no se pueden mover.");
+                SourceLabel.Text = UiText.Get("MoveParent_Room_Source", "Sala");
+                TargetLabel.Text = UiText.Get("MoveParent_Room_Target", "Planta destino *");
+                TargetCombo.PlaceholderText = UiText.Get("MoveParent_Room_TargetPlaceholder", "Elige la planta destino");
                 PolicyPanel.Visibility = Visibility.Visible;
                 PolicyRadios.SelectedIndex = 0;
                 LevelPanel.Visibility = Visibility.Collapsed;
                 LevelColumn.Width = new GridLength(0);
-                ConflictHintText.Text = "Si la planta destino ya tiene una sala con ese nombre, indica uno nuevo.";
-                WarningBar.Title = "Tendidos entre plantas";
-                WarningBar.Message = "Los tendidos que unan la sala con elementos que se quedan en la planta actual se borrarán: un tendido no puede cruzar plantas.";
+                ConflictHintText.Text = UiText.Get("MoveParent_Room_ConflictHint", "Si la planta destino ya tiene una sala con ese nombre, indica uno nuevo.");
+                WarningBar.Title = UiText.Get("MoveParent_Room_WarningTitle", "Tendidos entre plantas");
+                WarningBar.Message = UiText.Get("MoveParent_Room_WarningMessage", "Los tendidos que unan la sala con elementos que se quedan en la planta actual se borrarán: un tendido no puede cruzar plantas.");
                 break;
             case HierarchyMoveKind.FloorToSite:
-                Title = "Mover planta a otro local";
-                PrimaryButtonText = "Mover planta";
-                IntroText.Text = "La planta se mueve completa: plano, salas (incluida su DEFAULT), racks, rosetas, tendidos y asignaciones. Las coordenadas no cambian.";
-                SourceLabel.Text = "Planta";
-                TargetLabel.Text = "Local destino *";
-                TargetCombo.PlaceholderText = "Elige el local destino";
-                ConflictHintText.Text = "El nivel es único en cada local: si ya está ocupado en el destino, indica uno nuevo (y, si quieres, otro nombre).";
-                WarningBar.Title = "Cambio de local";
-                WarningBar.Message = "Los informes, la búsqueda y los permisos por local pasarán a reflejar el local destino. Si el destino es de otra organización, la planta pasa también a esa organización.";
+                Title = UiText.Get("MoveParent_Floor_Title", "Mover planta a otro local");
+                PrimaryButtonText = UiText.Get("MoveParent_Floor_Primary", "Mover planta");
+                IntroText.Text = UiText.Get("MoveParent_Floor_Intro", "La planta se mueve completa: plano, salas (incluida su DEFAULT), racks, rosetas, tendidos y asignaciones. Las coordenadas no cambian.");
+                SourceLabel.Text = UiText.Get("MoveParent_Floor_Source", "Planta");
+                TargetLabel.Text = UiText.Get("MoveParent_Floor_Target", "Local destino *");
+                TargetCombo.PlaceholderText = UiText.Get("MoveParent_Floor_TargetPlaceholder", "Elige el local destino");
+                ConflictHintText.Text = UiText.Get("MoveParent_Floor_ConflictHint", "El nivel es único en cada local: si ya está ocupado en el destino, indica uno nuevo (y, si quieres, otro nombre).");
+                WarningBar.Title = UiText.Get("MoveParent_Floor_WarningTitle", "Cambio de local");
+                WarningBar.Message = UiText.Get("MoveParent_Floor_WarningMessage", "Los informes, la búsqueda y los permisos por local pasarán a reflejar el local destino. Si el destino es de otra organización, la planta pasa también a esa organización.");
                 break;
             case HierarchyMoveKind.RackToRoom:
             case HierarchyMoveKind.OutletToRoom:
                 var isRack = _kind == HierarchyMoveKind.RackToRoom;
-                Title = isRack ? "Mover rack a otra sala" : "Mover roseta a otra sala";
-                PrimaryButtonText = isRack ? "Mover rack" : "Mover roseta";
-                IntroText.Text = "El elemento pasa a la sala elegida (y a su planta). Si cambia de planta, se limpia su posición en el plano anterior.";
-                SourceLabel.Text = isRack ? "Rack" : "Roseta";
-                TargetLabel.Text = "Sala destino (Local › Planta › Sala) *";
-                TargetCombo.PlaceholderText = "Elige la sala destino";
+                Title = isRack ? UiText.Get("MoveParent_Rack_Title", "Mover rack a otra sala") : UiText.Get("MoveParent_Outlet_Title", "Mover roseta a otra sala");
+                PrimaryButtonText = isRack ? UiText.Get("MoveParent_Rack_Primary", "Mover rack") : UiText.Get("MoveParent_Outlet_Primary", "Mover roseta");
+                IntroText.Text = UiText.Get("MoveParent_ToRoom_Intro", "El elemento pasa a la sala elegida (y a su planta). Si cambia de planta, se limpia su posición en el plano anterior.");
+                SourceLabel.Text = isRack ? UiText.Get("MoveParent_Rack_Source", "Rack") : UiText.Get("MoveParent_Outlet_Source", "Roseta");
+                TargetLabel.Text = UiText.Get("MoveParent_ToRoom_Target", "Sala destino (Local › Planta › Sala) *");
+                TargetCombo.PlaceholderText = UiText.Get("MoveParent_ToRoom_TargetPlaceholder", "Elige la sala destino");
                 ConflictGrid.Visibility = Visibility.Collapsed;
                 ConflictHintText.Visibility = Visibility.Collapsed;
-                WarningBar.Title = "Cambio de ubicación";
-                WarningBar.Message = "Los tendidos que crucen plantas tras el movimiento se borrarán.";
+                WarningBar.Title = UiText.Get("MoveParent_ToRoom_WarningTitle", "Cambio de ubicación");
+                WarningBar.Message = UiText.Get("MoveParent_ToRoom_WarningMessage", "Los tendidos que crucen plantas tras el movimiento se borrarán.");
                 break;
             case HierarchyMoveKind.ProjectToOrganization:
-                Title = "Mover proyecto a otra organización";
-                PrimaryButtonText = "Mover proyecto";
-                IntroText.Text = "El proyecto pasa a la organización destino. Los vínculos con locales y racks de otra organización se retiran.";
-                SourceLabel.Text = "Proyecto";
-                TargetLabel.Text = "Organización destino *";
-                TargetCombo.PlaceholderText = "Elige la organización destino";
+                Title = UiText.Get("MoveParent_Project_Title", "Mover proyecto a otra organización");
+                PrimaryButtonText = UiText.Get("MoveParent_Project_Primary", "Mover proyecto");
+                IntroText.Text = UiText.Get("MoveParent_Project_Intro", "El proyecto pasa a la organización destino. Los vínculos con locales y racks de otra organización se retiran.");
+                SourceLabel.Text = UiText.Get("MoveParent_Project_Source", "Proyecto");
+                TargetLabel.Text = UiText.Get("MoveParent_ToOrg_Target", "Organización destino *");
+                TargetCombo.PlaceholderText = UiText.Get("MoveParent_ToOrg_TargetPlaceholder", "Elige la organización destino");
                 ConflictGrid.Visibility = Visibility.Collapsed;
                 ConflictHintText.Visibility = Visibility.Collapsed;
-                WarningBar.Title = "Cambio de organización";
-                WarningBar.Message = "Si mueves el proyecto fuera de la organización activa dejará de verse aquí. Requiere permiso para gestionar usuarios.";
+                WarningBar.Title = UiText.Get("MoveParent_ToOrg_WarningTitle", "Cambio de organización");
+                WarningBar.Message = UiText.Get("MoveParent_Project_WarningMessage", "Si mueves el proyecto fuera de la organización activa dejará de verse aquí. Requiere permiso para gestionar usuarios.");
                 break;
             default:
-                Title = "Mover local a otra organización";
-                PrimaryButtonText = "Mover local";
-                IntroText.Text = "El local se mueve con todas sus plantas, salas, racks y rosetas. Los proyectos vinculados solo a este local pasan también a la organización destino.";
-                SourceLabel.Text = "Local";
-                TargetLabel.Text = "Organización destino *";
-                TargetCombo.PlaceholderText = "Elige la organización destino";
+                Title = UiText.Get("MoveParent_Site_Title", "Mover local a otra organización");
+                PrimaryButtonText = UiText.Get("MoveParent_Site_Primary", "Mover local");
+                IntroText.Text = UiText.Get("MoveParent_Site_Intro", "El local se mueve con todas sus plantas, salas, racks y rosetas. Los proyectos vinculados solo a este local pasan también a la organización destino.");
+                SourceLabel.Text = UiText.Get("MoveParent_Site_Source", "Local");
+                TargetLabel.Text = UiText.Get("MoveParent_ToOrg_Target", "Organización destino *");
+                TargetCombo.PlaceholderText = UiText.Get("MoveParent_ToOrg_TargetPlaceholder", "Elige la organización destino");
                 ConflictGrid.Visibility = Visibility.Collapsed;
                 ConflictHintText.Visibility = Visibility.Collapsed;
-                WarningBar.Title = "Cambio de organización";
-                WarningBar.Message = "Si mueves el local fuera de la organización activa dejará de verse aquí: cámbiate a la organización destino para seguir trabajando con él. Requiere permiso para gestionar usuarios.";
+                WarningBar.Title = UiText.Get("MoveParent_ToOrg_WarningTitle", "Cambio de organización");
+                WarningBar.Message = UiText.Get("MoveParent_Site_WarningMessage", "Si mueves el local fuera de la organización activa dejará de verse aquí: cámbiate a la organización destino para seguir trabajando con él. Requiere permiso para gestionar usuarios.");
                 break;
         }
     }

@@ -258,6 +258,9 @@
                                 <TextBlock Text="Editar / mover" />
                             </StackPanel>
                         </Button>
+                    </StackPanel>
+                    <!-- ORC-255: fila propia; «Mover a otro rack / U» no cabe junto a «Editar / mover» en la columna estrecha. -->
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Button x:Name="MoveDeviceButton" Style="{StaticResource RpSubtleButtonStyle}" Height="30" Padding="{StaticResource DsPaddingInputHorizontal}" Click="MoveDeviceButton_Click">
                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                                 <Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE8DE;" /></Viewbox>

@@ -2641,6 +2641,18 @@
   <data name="Inventory_ExportText.Text" xml:space="preserve">
     <value>Export</value>
   </data>
+  <data name="Endpoints_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>New end device</value>
+  </data>
+  <data name="Endpoints_NewButtonText.Text" xml:space="preserve">
+    <value>New end device</value>
+  </data>
+  <data name="Outlets_NewButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>New outlet</value>
+  </data>
+  <data name="Outlets_NewButtonText.Text" xml:space="preserve">
+    <value>New outlet</value>
+  </data>
   <data name="Inventory_ExportCsv.Text" xml:space="preserve">
     <value>CSV</value>
   </data>
@@ -2907,5 +2919,158 @@
   <data name="ProjectDetail_MoveText.Text" xml:space="preserve">
     <value>Move</value>
     <comment>ORC-254/255</comment>
+  </data>
+  <data name="Common_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="MoveDevice_RangeHint" xml:space="preserve">
+    <value>Starting U between 1 and {0:0} (the device takes {1} U; the rack has {2} U).</value>
+  </data>
+  <data name="MoveDevice_PickRack" xml:space="preserve">
+    <value>Choose the target rack.</value>
+  </data>
+  <data name="MoveDevice_StartURange" xml:space="preserve">
+    <value>The starting U must be between 1 and {0}.</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmTitle" xml:space="preserve">
+    <value>Delete rack</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmCascade" xml:space="preserve">
+    <value>{0} will be deleted with its {1} devices, their ports and all their connections. This action cannot be undone.</value>
+  </data>
+  <data name="RackDetail_DeleteConfirmBody" xml:space="preserve">
+    <value>{0} will be deleted. This action cannot be undone.</value>
+  </data>
+  <data name="Users_DeleteConfirmTitle" xml:space="preserve">
+    <value>Delete user</value>
+  </data>
+  <data name="Users_DeleteConfirmBody" xml:space="preserve">
+    <value>Delete “{0}”? Their activity is kept. This action cannot be undone.</value>
+  </data>
+  <data name="MoveParent_Room_Title" xml:space="preserve">
+    <value>Move room to another floor</value>
+  </data>
+  <data name="MoveParent_Room_Primary" xml:space="preserve">
+    <value>Move room</value>
+  </data>
+  <data name="MoveParent_Room_Intro" xml:space="preserve">
+    <value>The room takes its racks and outlets (with their cable runs and assignments) to the target floor. DEFAULT rooms cannot be moved.</value>
+  </data>
+  <data name="MoveParent_Room_Source" xml:space="preserve">
+    <value>Room</value>
+  </data>
+  <data name="MoveParent_Room_Target" xml:space="preserve">
+    <value>Target floor *</value>
+  </data>
+  <data name="MoveParent_Room_TargetPlaceholder" xml:space="preserve">
+    <value>Choose the target floor</value>
+  </data>
+  <data name="MoveParent_Room_ConflictHint" xml:space="preserve">
+    <value>If the target floor already has a room with that name, enter a new one.</value>
+  </data>
+  <data name="MoveParent_Room_WarningTitle" xml:space="preserve">
+    <value>Cable runs between floors</value>
+  </data>
+  <data name="MoveParent_Room_WarningMessage" xml:space="preserve">
+    <value>Cable runs linking the room to items that stay on the current floor will be deleted: a cable run cannot cross floors.</value>
+  </data>
+  <data name="MoveParent_Floor_Title" xml:space="preserve">
+    <value>Move floor to another site</value>
+  </data>
+  <data name="MoveParent_Floor_Primary" xml:space="preserve">
+    <value>Move floor</value>
+  </data>
+  <data name="MoveParent_Floor_Intro" xml:space="preserve">
+    <value>The whole floor moves: plan, rooms (including its DEFAULT room), racks, outlets, cable runs and assignments. Coordinates do not change.</value>
+  </data>
+  <data name="MoveParent_Floor_Source" xml:space="preserve">
+    <value>Floor</value>
+  </data>
+  <data name="MoveParent_Floor_Target" xml:space="preserve">
+    <value>Target site *</value>
+  </data>
+  <data name="MoveParent_Floor_TargetPlaceholder" xml:space="preserve">
+    <value>Choose the target site</value>
+  </data>
+  <data name="MoveParent_Floor_ConflictHint" xml:space="preserve">
+    <value>The level is unique within each site: if it is already taken at the target, enter a new one (and, if you like, another name).</value>
+  </data>
+  <data name="MoveParent_Floor_WarningTitle" xml:space="preserve">
+    <value>Site change</value>
+  </data>
+  <data name="MoveParent_Floor_WarningMessage" xml:space="preserve">
+    <value>Reports, search and per-site permissions will reflect the target site. If the target belongs to another organization, the floor moves to that organization too.</value>
+  </data>
+  <data name="MoveParent_Rack_Title" xml:space="preserve">
+    <value>Move rack to another room</value>
+  </data>
+  <data name="MoveParent_Outlet_Title" xml:space="preserve">
+    <value>Move outlet to another room</value>
+  </data>
+  <data name="MoveParent_Rack_Primary" xml:space="preserve">
+    <value>Move rack</value>
+  </data>
+  <data name="MoveParent_Outlet_Primary" xml:space="preserve">
+    <value>Move outlet</value>
+  </data>
+  <data name="MoveParent_ToRoom_Intro" xml:space="preserve">
+    <value>The item moves to the chosen room (and its floor). If the floor changes, its position on the previous plan is cleared.</value>
+  </data>
+  <data name="MoveParent_Rack_Source" xml:space="preserve">
+    <value>Rack</value>
+  </data>
+  <data name="MoveParent_Outlet_Source" xml:space="preserve">
+    <value>Outlet</value>
+  </data>
+  <data name="MoveParent_ToRoom_Target" xml:space="preserve">
+    <value>Target room (Site › Floor › Room) *</value>
+  </data>
+  <data name="MoveParent_ToRoom_TargetPlaceholder" xml:space="preserve">
+    <value>Choose the target room</value>
+  </data>
+  <data name="MoveParent_ToRoom_WarningTitle" xml:space="preserve">
+    <value>Location change</value>
+  </data>
+  <data name="MoveParent_ToRoom_WarningMessage" xml:space="preserve">
+    <value>Cable runs that cross floors after the move will be deleted.</value>
+  </data>
+  <data name="MoveParent_Project_Title" xml:space="preserve">
+    <value>Move project to another organization</value>
+  </data>
+  <data name="MoveParent_Project_Primary" xml:space="preserve">
+    <value>Move project</value>
+  </data>
+  <data name="MoveParent_Project_Intro" xml:space="preserve">
+    <value>The project moves to the target organization. Links to sites and racks of another organization are removed.</value>
+  </data>
+  <data name="MoveParent_Project_Source" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="MoveParent_ToOrg_Target" xml:space="preserve">
+    <value>Target organization *</value>
+  </data>
+  <data name="MoveParent_ToOrg_TargetPlaceholder" xml:space="preserve">
+    <value>Choose the target organization</value>
+  </data>
+  <data name="MoveParent_ToOrg_WarningTitle" xml:space="preserve">
+    <value>Organization change</value>
+  </data>
+  <data name="MoveParent_Project_WarningMessage" xml:space="preserve">
+    <value>If you move the project out of the active organization it will no longer show here. Requires permission to manage users.</value>
+  </data>
+  <data name="MoveParent_Site_Title" xml:space="preserve">
+    <value>Move site to another organization</value>
+  </data>
+  <data name="MoveParent_Site_Primary" xml:space="preserve">
+    <value>Move site</value>
+  </data>
+  <data name="MoveParent_Site_Intro" xml:space="preserve">
+    <value>The site moves with all its floors, rooms, racks and outlets. Projects linked only to this site also move to the target organization.</value>
+  </data>
+  <data name="MoveParent_Site_Source" xml:space="preserve">
+    <value>Site</value>
+  </data>
+  <data name="MoveParent_Site_WarningMessage" xml:space="preserve">
+    <value>If you move the site out of the active organization it will no longer show here: switch to the target organization to keep working with it. Requires permission to manage users.</value>
   </data>
 </root>

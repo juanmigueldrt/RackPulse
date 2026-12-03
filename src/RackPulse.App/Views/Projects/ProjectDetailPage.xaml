@@ -26,10 +26,8 @@
                             <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource RpLinkUpBrush}" VerticalAlignment="Center" Text="{x:Bind Status}" />
                         </StackPanel>
                         <TextBlock Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextTrimming="CharacterEllipsis" Text="{x:Bind AddressText}" />
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
-                            <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind StatsText}" />
-                            <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="{x:Bind CoordinatesText}" />
-                        </StackPanel>
+                        <TextBlock Style="{StaticResource RpCaptionTextStyle}" TextTrimming="CharacterEllipsis" Text="{x:Bind StatsText}" />
+                        <TextBlock Style="{StaticResource RpMonoTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" TextTrimming="CharacterEllipsis" Text="{x:Bind CoordinatesText}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Center">
                         <Button Style="{StaticResource RpSubtleButtonStyle}" Tag="{x:Bind}" Click="OpenPlan_Click">

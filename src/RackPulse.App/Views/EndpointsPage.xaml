@@ -246,12 +246,13 @@
             </DropDownButton>
             <Button VerticalAlignment="Bottom"
                 Style="{StaticResource RpPrimaryButtonStyle}"
+                x:Uid="Endpoints_NewButton"
                 x:Name="NewEndpointButton"
                 Click="NewButton_Click"
                 AutomationProperties.Name="Nuevo equipo final">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
                     <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE710;" />
-                    <TextBlock Text="Nuevo equipo final" />
+                    <TextBlock x:Uid="Endpoints_NewButtonText" Text="Nuevo equipo final" />
                 </StackPanel>
             </Button>
         </StackPanel>

@@ -66,7 +66,12 @@ public sealed partial class MoveDeviceToRackDialog : ContentDialog
             StartUBox.Value = 1;
         }
 
-        RangeHint.Text = $"U inicial entre 1 y {StartUBox.Maximum:0} (el equipo ocupa {_heightU} U; el rack tiene {rack.HeightU} U).";
+        RangeHint.Text = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            RackPulse.App.Services.UiText.Get("MoveDevice_RangeHint", "U inicial entre 1 y {0:0} (el equipo ocupa {1} U; el rack tiene {2} U)."),
+            StartUBox.Maximum,
+            _heightU,
+            rack.HeightU);
     }
 
     private void StartUBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => CommandFeedback.Clear(ErrorBar);
@@ -77,14 +82,14 @@ public sealed partial class MoveDeviceToRackDialog : ContentDialog
         if (SelectedRack is not { } rack)
         {
             args.Cancel = true;
-            CommandFeedback.ShowError(ErrorBar, "Elige el rack destino.");
+            CommandFeedback.ShowError(ErrorBar, RackPulse.App.Services.UiText.Get("MoveDevice_PickRack", "Elige el rack destino."));
             return;
         }
 
         if (double.IsNaN(StartUBox.Value) || StartUBox.Value < 1 || StartUBox.Value > MaxStart(rack))
         {
             args.Cancel = true;
-            CommandFeedback.ShowError(ErrorBar, $"La U inicial debe estar entre 1 y {MaxStart(rack)}.");
+            CommandFeedback.ShowError(ErrorBar, string.Format(System.Globalization.CultureInfo.CurrentCulture, RackPulse.App.Services.UiText.Get("MoveDevice_StartURange", "La U inicial debe estar entre 1 y {0}."), MaxStart(rack)));
             return;
         }
 
