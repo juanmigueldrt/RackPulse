@@ -222,6 +222,8 @@ public sealed partial class FloorPlanEditorPage : Page
 
         _attached = true;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.Floors.CollectionChanged += Floors_CollectionChanged;
+        RebuildFloorTabs();
         _cables.Tool.LiveRouteChanged += Tool_LiveRouteChanged;
         _cables.Tool.CableCompleted += Tool_CableCompleted;
         _cables.Tool.RoutingFailed += Tool_RoutingFailed;
@@ -233,6 +235,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _racks.ContextMenuRequested += Racks_ContextMenuRequested;
         _backdrop.SelectedOutletChanged += Backdrop_SelectedOutletChanged;
         _backdrop.OutletRemoveRequested += Backdrop_OutletRemoveRequested;
+        _backdrop.OutletRotateRequested += Backdrop_OutletRotateRequested;
         _backdrop.OutletContextMenuRequested += Backdrop_OutletContextMenuRequested;
         _calibration.PhaseChanged += Calibration_PhaseChanged;
         _calibration.Measured += Calibration_Measured;
@@ -266,6 +269,7 @@ public sealed partial class FloorPlanEditorPage : Page
 
         _attached = false;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.Floors.CollectionChanged -= Floors_CollectionChanged;
         _cables.Tool.LiveRouteChanged -= Tool_LiveRouteChanged;
         _cables.Tool.CableCompleted -= Tool_CableCompleted;
         _cables.Tool.RoutingFailed -= Tool_RoutingFailed;
@@ -277,6 +281,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _racks.ContextMenuRequested -= Racks_ContextMenuRequested;
         _backdrop.SelectedOutletChanged -= Backdrop_SelectedOutletChanged;
         _backdrop.OutletRemoveRequested -= Backdrop_OutletRemoveRequested;
+        _backdrop.OutletRotateRequested -= Backdrop_OutletRotateRequested;
         _backdrop.OutletContextMenuRequested -= Backdrop_OutletContextMenuRequested;
         _calibration.PhaseChanged -= Calibration_PhaseChanged;
         _calibration.Measured -= Calibration_Measured;
@@ -308,6 +313,12 @@ public sealed partial class FloorPlanEditorPage : Page
         if (e.PropertyName is nameof(FloorPlanEditorViewModel.IsSaving) or nameof(FloorPlanEditorViewModel.LastSaveFailed))
         {
             UpdateSavedBadge();
+            return;
+        }
+
+        if (e.PropertyName == nameof(FloorPlanEditorViewModel.SelectedFloor))
+        {
+            RebuildFloorTabs();
             return;
         }
 

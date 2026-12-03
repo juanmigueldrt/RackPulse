@@ -106,6 +106,7 @@ public sealed class PageGate
             var dialog = new ContentDialog
             {
                 XamlRoot = root,
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
                 RequestedTheme = owner.ActualTheme,
                 Title = "Permiso denegado",
                 Content = DeniedReason(required, action),

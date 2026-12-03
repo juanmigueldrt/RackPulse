@@ -101,8 +101,18 @@ internal sealed partial class AutoVerifyRunner
         await InvokeAsync(Named("SettingsRailButton")!);
         var w3 = host.ActualWidth;
         var rightClosed = !page.IsRightPaneOpen;
-        var toggleSynced = (page.FindName("ToggleSettingsPaneButton") as Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)?.IsChecked == false;
         await InvokeAsync(Named("SettingsRailButton")!);
+
+        // Botón neutro de cabecera (junto a «+ Device»): alterna el panel derecho cerrado → abierto → cerrado → abierto.
+        var headerToggle = Named("ToggleSettingsPaneButton");
+        var toggleSynced = false;
+        if (headerToggle is not null)
+        {
+            await InvokeAsync(headerToggle);
+            var closedByHeader = !page.IsRightPaneOpen;
+            await InvokeAsync(headerToggle);
+            toggleSynced = closedByHeader && page.IsRightPaneOpen;
+        }
         var w4 = host.ActualWidth;
         result["canvasWidths_right"] = $"{w0:0} → {w3:0} → {w4:0}";
 
@@ -138,7 +148,6 @@ internal sealed partial class AutoVerifyRunner
 
     private async Task<Dictionary<string, object?>> CheckOrc252FloorTabsAsync(Func<Task> capture)
     {
-        _ = capture;
         var result = new Dictionary<string, object?>();
         if (await PrepareOrc237Async(result) is not { } ctx || App.Services.GetService<ISiteCommandService>() is not { } commands)
         {
@@ -174,12 +183,16 @@ internal sealed partial class AutoVerifyRunner
             var switched = page.ViewModel.Plan?.FloorId == other.Floor.Id && other.IsActive && !original.IsActive;
             result["switchedTo"] = other.TabText;
             result["activeFlags"] = $"{other.IsActive}/{original.IsActive}";
+            var tabsAfterSwitch = FloorTabsMatchPlan(page, result, "afterSwitch");
+            await capture(); // captura con la otra planta abierta: su pestaña lleva la pastilla
 
             var back = page.ViewModel.Floors.First(f => f.Floor.Id == original.Floor.Id);
             await page.SelectFloorTabAsync(back);
             await WaitUntilAsync(() => page.ViewModel.Plan?.FloorId == original.Floor.Id && !page.ViewModel.IsLoading, 8000);
+            await PerfSweepButton.NextFrameAsync();
             var returned = page.ViewModel.Plan?.FloorId == original.Floor.Id;
-            result["pass"] = switched && returned;
+            var tabsAfterReturn = FloorTabsMatchPlan(page, result, "afterReturn");
+            result["pass"] = switched && returned && tabsAfterSwitch && tabsAfterReturn;
         }
         finally
         {
@@ -191,6 +204,36 @@ internal sealed partial class AutoVerifyRunner
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// ORC-252: las pestañas de planta muestran todas las plantas del local con texto visible y una sola pastilla de acento,
+    /// la de <c>ViewModel.Plan.FloorId</c>.
+    /// </summary>
+    private static bool FloorTabsMatchPlan(FloorPlanEditorPage page, Dictionary<string, object?> result, string stage)
+    {
+        var accent = Application.Current.Resources["DsAccentButtonStyle"];
+        var tabs = (page.FindName("FloorTabs") as Panel)?.Children.OfType<Button>().ToList() ?? new List<Button>();
+        var active = tabs.Where(b => ReferenceEquals(b.Style, accent)).ToList();
+        var texts = tabs.Select(b => b.Content as string ?? string.Empty).ToList();
+        var allVisible = tabs.All(b => b.Visibility == Visibility.Visible && b.ActualWidth > 0 && b.ActualHeight > 0)
+            && texts.All(t => t.Length > 0);
+        var expected = page.ViewModel.Floors.Select(f => f.TabText).ToList();
+        var planFloor = page.ViewModel.Plan?.FloorId;
+        var activeMatches = active.Count == 1 && (active[0].Tag as FloorOption)?.Floor.Id == planFloor
+            && ReferenceEquals(page.ActiveFloorTabOption, active[0].Tag);
+        // El resto de la cabecera y el lienzo muestran la misma planta que la pastilla.
+        var activeText = active.Count == 1 ? active[0].Content as string ?? string.Empty : string.Empty;
+        var header = (page.FindName("FloorHeaderText") as TextBlock)?.Text ?? string.Empty;
+        var idBox = (page.FindName("FloorIdBox") as TextBox)?.Text ?? string.Empty;
+        var canvasFloor = (page.FindName("PlanCanvas") as FloorPlanCanvas)?.CurrentPlan?.FloorId;
+        var restMatches = header.EndsWith("/" + activeText, StringComparison.Ordinal) && idBox == activeText && canvasFloor == planFloor;
+        result[$"tabs_{stage}"] = string.Join(",", texts);
+        result[$"activeTab_{stage}"] = activeText;
+        result[$"header_{stage}"] = $"{header} · id={idBox} · canvasMatches={canvasFloor == planFloor}";
+        var ok = tabs.Count == expected.Count && texts.SequenceEqual(expected) && allVisible && activeMatches && restMatches;
+        result[$"tabsOk_{stage}"] = ok;
+        return ok;
     }
 
     private async Task<Dictionary<string, object?>> CheckOrc252AppearanceAsync(Func<Task> capture)
@@ -211,6 +254,19 @@ internal sealed partial class AutoVerifyRunner
         var tempPng = Path.Combine(Path.GetTempPath(), $"rackpulse-orc252-{Guid.NewGuid():N}.png");
         try
         {
+            // Sin plano de fondo: opacidad / contraste siguen visibles pero deshabilitados, con la pista debajo.
+            var noImageLayoutOk = true;
+            if (!hadImage)
+            {
+                var row = (FrameworkElement)page.FindName("AppearanceRow");
+                var hint = (TextBlock)page.FindName("AppearanceHintText");
+                noImageLayoutOk = row.Visibility == Visibility.Visible
+                    && !((NumberBox)page.FindName("PlanOpacityBox")).IsEnabled
+                    && !((NumberBox)page.FindName("PlanContrastBox")).IsEnabled
+                    && hint.Visibility == Visibility.Visible && hint.Text.Length > 0;
+            }
+
+            result["noImageLayoutOk"] = noImageLayoutOk;
             if (!hadImage)
             {
                 await WriteGradientPngAsync(tempPng);
@@ -241,6 +297,9 @@ internal sealed partial class AutoVerifyRunner
             result["contrastSourceIsWriteableBitmap"] = processed;
             result["pixelsProcessed"] = pixelOk;
             await PerfSweepButton.NextFrameAsync();
+            var tabsOk = FloorTabsMatchPlan(page, result, "appearance");
+            var enabledWithImage = ((NumberBox)page.FindName("PlanOpacityBox")).IsEnabled && ((NumberBox)page.FindName("PlanContrastBox")).IsEnabled;
+            result["appearanceEnabledWithImage"] = enabledWithImage;
             await capture();
 
             // 2) Persistido: se guarda tras el debounce (aquí se fuerza) y se relee de la BD.
@@ -269,7 +328,7 @@ internal sealed partial class AutoVerifyRunner
             var direct = reCanvas.PlanImageSource is BitmapImage;
             result["contrast100UsesBitmapImage"] = direct;
 
-            result["pass"] = opacityLive && processed && pixelOk && persisted && reloaded && direct;
+            result["pass"] = opacityLive && processed && pixelOk && persisted && reloaded && direct && noImageLayoutOk && tabsOk && enabledWithImage;
         }
         finally
         {

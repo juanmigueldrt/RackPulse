@@ -31,7 +31,12 @@ public sealed partial class FloorPlanEditorPage
         ScaleBar.Zoom = PlanCanvasHost.Zoom;
         var image = plan.PlanImage;
         RemovePlanButton.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
-        AppearanceRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        // ORC-252: opacidad y contraste visibles siempre; deshabilitados sin plano de fondo.
+        PlanOpacityBox.IsEnabled = image is not null;
+        PlanContrastBox.IsEnabled = image is not null;
+        PlanImageInfoRow.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        AppearanceHintText.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+        AppearanceHintText.Text = FloorPlanBackgroundPresenter.Describe(null);
         PlanImageInfoText.Text = FloorPlanBackgroundPresenter.Describe(image);
         ToolTipService.SetToolTip(PlanImageInfoText, image?.ImagePath);
     }

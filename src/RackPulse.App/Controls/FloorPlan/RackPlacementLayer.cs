@@ -513,6 +513,9 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     /// <summary>ORC-251: Supr / Retroceso / botón sobre la roseta seleccionada: el llamador la quita del plano.</summary>
     public event EventHandler<OutletPlacementDto>? OutletRemoveRequested;
 
+    /// <summary>ORC-252: R sobre la roseta seleccionada: el llamador gira su chincheta 45° (paridad con el antiguo visor).</summary>
+    public event EventHandler<OutletPlacementDto>? OutletRotateRequested;
+
     /// <summary>ORC-251: clic derecho sobre una roseta; <c>Anchor</c> en coordenadas del lienzo.</summary>
     public event EventHandler<(OutletPlacementDto Outlet, Point Anchor)>? OutletContextMenuRequested;
 
@@ -593,6 +596,12 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         if (key is VirtualKey.Delete or VirtualKey.Back && SelectionActive && IsEditable && _selectedOutletId is not null)
         {
             return RequestRemoveSelected();
+        }
+
+        if (key == VirtualKey.R && SelectionActive && IsEditable && SelectedOutlet is OutletPlacementDto outlet)
+        {
+            OutletRotateRequested?.Invoke(this, outlet);
+            return true;
         }
 
         return false;

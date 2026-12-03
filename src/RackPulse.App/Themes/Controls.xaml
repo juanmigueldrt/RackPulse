@@ -87,16 +87,6 @@
         <Setter Property="Padding" Value="0,0,16,0" />
     </Style>
 
-    <Style x:Key="DsExpanderStyle" TargetType="Expander" BasedOn="{StaticResource DefaultExpanderStyle}">
-        <Setter Property="CornerRadius" Value="{StaticResource DsOverlayCornerRadius}" />
-        <Setter Property="MinHeight" Value="{StaticResource DsExpanderHeaderHeight}" />
-        <Setter Property="Background" Value="{ThemeResource DsBgCardDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource DsStrokeCardDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="{StaticResource DsBorderThickness}" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    </Style>
-
     <!-- ===== Entradas ===== -->
     <Style x:Key="DsTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
         <Setter Property="MinHeight" Value="{StaticResource DsControlHeight}" />

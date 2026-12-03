@@ -59,6 +59,7 @@ public sealed partial class NetworksPage : Page
         var confirm = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
             RequestedTheme = ActualTheme,
             Title = "Eliminar red",
             Content = row.IsVlan

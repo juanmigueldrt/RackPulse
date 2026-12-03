@@ -75,7 +75,6 @@ public sealed partial class FloorPlanEditorPage
     {
         _rightPaneOpen = open;
         RightPane.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        ToggleSettingsPaneButton.IsChecked = open;
     }
 
     internal void SetDrawerOpen(bool open)
@@ -97,7 +96,7 @@ public sealed partial class FloorPlanEditorPage
 
     private void SettingsRailButton_Click(object sender, RoutedEventArgs e) => SetRightPaneOpen(!_rightPaneOpen);
 
-    private void ToggleSettingsPaneButton_Click(object sender, RoutedEventArgs e) => SetRightPaneOpen(ToggleSettingsPaneButton.IsChecked == true);
+    private void ToggleSettingsPaneButton_Click(object sender, RoutedEventArgs e) => SetRightPaneOpen(!_rightPaneOpen);
 
     private void AddDeviceButton_Click(object sender, RoutedEventArgs e)
     {
@@ -106,7 +105,7 @@ public sealed partial class FloorPlanEditorPage
     }
 
     private void MoreToolsToggle_Click(object sender, RoutedEventArgs e) =>
-        MoreToolsPanel.Visibility = MoreToolsToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        MoreToolsPanel.Visibility = MoreToolsPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
 
     private void DrawerToggleButton_Click(object sender, RoutedEventArgs e) => SetDrawerOpen(!_drawerOpen);
 
@@ -126,11 +125,44 @@ public sealed partial class FloorPlanEditorPage
 
     // ===================== Pestañas de planta, migas y capas =====================
 
-    private async void FloorTabs_ItemClick(object sender, ItemClickEventArgs e)
+    /// <summary>
+    /// ORC-252: regenera las pestañas de planta (todas las plantas del local, en orden) y marca solo la abierta con la
+    /// pastilla de acento del sistema. Se llama al cambiar <see cref="FloorPlanEditorViewModel.Floors"/> o la planta.
+    /// </summary>
+    internal void RebuildFloorTabs()
+    {
+        var resources = Application.Current.Resources;
+        var accent = (Style)resources["DsAccentButtonStyle"];
+        var subtle = (Style)resources["DsSubtleButtonStyle"];
+        var pill = (CornerRadius)resources["DsPillCornerRadius"];
+        FloorTabs.Children.Clear();
+        foreach (var option in ViewModel.Floors)
+        {
+            var tab = new Button
+            {
+                Content = option.TabText,
+                Tag = option,
+                MinWidth = 36,
+                CornerRadius = pill,
+                Style = option == ViewModel.SelectedFloor ? accent : subtle,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tab, option.Name);
+            tab.Click += FloorTab_Click;
+            FloorTabs.Children.Add(tab);
+        }
+    }
+
+    /// <summary>ORC-252: pestaña de planta activa (la de la pastilla de acento), o nula.</summary>
+    internal FloorOption? ActiveFloorTabOption =>
+        FloorTabs.Children.OfType<Button>().FirstOrDefault(b => ReferenceEquals(b.Style, Application.Current.Resources["DsAccentButtonStyle"]))?.Tag as FloorOption;
+
+    private void Floors_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => RebuildFloorTabs();
+
+    private async void FloorTab_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            if (e.ClickedItem is not FloorOption option)
+            if ((sender as FrameworkElement)?.Tag is not FloorOption option)
             {
                 return;
             }
@@ -193,10 +225,14 @@ public sealed partial class FloorPlanEditorPage
         _cables.Visibility = LayerConnectionsItem.IsChecked ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    private const double FloatingToolbarBottomReserve = 88;
+
     // ===================== Insignia «Saved» =====================
 
     private void CanvasStage_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        FloatingToolbar.MaxHeight = Math.Max(120, e.NewSize.Height - 24); // la barra flotante nunca desborda el lienzo
+        // ORC-252: la barra flotante nunca desborda el lienzo ni toca la fila de escala / el cajón inferior: margen superior e
+        // inferior (DsPaddingM) más una franja reservada a la fila «Ajuste · zoom · escala»; si no cabe, se desplaza en vertical.
+        FloatingToolbar.MaxHeight = Math.Max(120, e.NewSize.Height - FloatingToolbarBottomReserve);
 
     private void UpdateSavedBadge()
     {
@@ -723,6 +759,9 @@ public sealed partial class FloorPlanEditorPage
     // ===================== Giro de chincheta (migrado desde el visor) =====================
 
     private async void RotatePinButton_Click(object sender, RoutedEventArgs e) => await RotateSelectedPinSafeAsync(automatic: false);
+
+    /// <summary>ORC-252: tecla R sobre la roseta seleccionada (la capa ya aplicó EditorKeyboardGuard vía RootGrid_PreviewKeyDown).</summary>
+    private async void Backdrop_OutletRotateRequested(object? sender, OutletPlacementDto outlet) => await RotateSelectedPinSafeAsync(automatic: false);
 
     private async void AutoPinButton_Click(object sender, RoutedEventArgs e) => await RotateSelectedPinSafeAsync(automatic: true);
 

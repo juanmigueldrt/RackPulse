@@ -506,6 +506,7 @@ public sealed partial class SettingsPage : Page
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
                 RequestedTheme = ActualTheme,
                 Title = "¿Restaurar la copia completa?",
                 Content = $"Se reemplazarán todos los datos actuales por el contenido de «{fileName}». Si quieres conservarlos, exporta antes una copia.",

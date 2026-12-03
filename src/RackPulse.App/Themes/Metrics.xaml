@@ -55,7 +55,6 @@
     <x:Double x:Key="DsListViewItemTwoLineHeight">56</x:Double>
     <x:Double x:Key="DsListViewItemThreeLineHeight">72</x:Double>
     <x:Double x:Key="DsInfoBarMinHeight">50</x:Double>
-    <x:Double x:Key="DsExpanderHeaderHeight">64</x:Double>
     <x:Double x:Key="DsTextBoxWithHeaderHeight">60</x:Double>
     <x:Double x:Key="DsToggleSwitchHeight">32</x:Double>
     <x:Double x:Key="DsButtonMinWidth">96</x:Double>

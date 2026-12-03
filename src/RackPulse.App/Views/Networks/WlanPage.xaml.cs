@@ -59,6 +59,7 @@ public sealed partial class WlanPage : Page
         var confirm = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
             RequestedTheme = ActualTheme,
             Title = "Eliminar WLAN",
             Content = $"¿Eliminar la WLAN «{row.Ssid}»? Los puntos de acceso dejarán de emitir este SSID.",

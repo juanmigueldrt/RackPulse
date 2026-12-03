@@ -112,19 +112,8 @@ public sealed class FloorOption : ObservableObject
     public bool IsActive
     {
         get => _isActive;
-        set
-        {
-            if (SetProperty(ref _isActive, value))
-            {
-                OnPropertyChanged(nameof(ActiveVisibility));
-                OnPropertyChanged(nameof(InactiveVisibility));
-            }
-        }
+        set => SetProperty(ref _isActive, value);
     }
-
-    public Microsoft.UI.Xaml.Visibility ActiveVisibility => _isActive ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-
-    public Microsoft.UI.Xaml.Visibility InactiveVisibility => _isActive ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
 
     public FloorDto Floor { get; }
 

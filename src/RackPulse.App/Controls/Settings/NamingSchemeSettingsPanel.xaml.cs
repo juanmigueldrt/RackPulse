@@ -131,6 +131,7 @@ public sealed partial class NamingSchemeSettingsPanel : UserControl
             var dialog = new ContentDialog
             {
                 XamlRoot = root,
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
                 RequestedTheme = ActualTheme,
                 Title = "Restablecer el esquema de nombres",
                 Content = new TextBlock

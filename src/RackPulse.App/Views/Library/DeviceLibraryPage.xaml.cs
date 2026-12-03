@@ -79,6 +79,7 @@ public sealed partial class DeviceLibraryPage : Page
                 : new ContentDialog
                 {
                     XamlRoot = XamlRoot,
+                    Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
                     RequestedTheme = ActualTheme,
                     Title = "Eliminar plantilla",
                     Content = $"¿Eliminar la plantilla «{row.Vendor} {row.Model}» de la librería? Los equipos ya colocados en racks no se modifican.",
