@@ -117,8 +117,35 @@ public sealed class SqliteJsonExportService : IJsonExportService
             JsonExportKind.Outlets => await OutletsAsync(db, id, scope, token).ConfigureAwait(false),
             JsonExportKind.Endpoints => await EndpointsAsync(db, id, scope, token).ConfigureAwait(false),
             JsonExportKind.Organizations => await OrganizationsAsync(db, id, token).ConfigureAwait(false),
+            JsonExportKind.Users => await UsersAsync(db, id, token).ConfigureAwait(false),
+            JsonExportKind.Projects => await ProjectsAsync(db, id, scope, token).ConfigureAwait(false),
+            JsonExportKind.ActivityLog => await ActivityAsync(db, id, token).ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Entidad JSON no soportada."),
         }, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<List<object>> UsersAsync(RackPulseDbContext db, Guid? id, CancellationToken ct)
+    {
+        var rows = await db.Users.Where(u => id == null || u.Id == id).OrderBy(u => u.Name)
+            .Select(u => new { id = u.Id, u.Name, u.Email, role = u.Role.ToString(), u.Active, u.Scope, u.LastSeen })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return rows.Cast<object>().ToList();
+    }
+
+    private static async Task<List<object>> ProjectsAsync(RackPulseDbContext db, Guid? id, OrganizationScope scope, CancellationToken ct)
+    {
+        var rows = await db.Projects.ForOrganization(scope).Where(p => id == null || p.Id == id).OrderBy(p => p.Code)
+            .Select(p => new { id = p.Id, p.Code, p.Name, p.Customer, p.Status, p.Summary, created = p.Created.ToString("yyyy-MM-dd") })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return rows.Cast<object>().ToList();
+    }
+
+    private static async Task<List<object>> ActivityAsync(RackPulseDbContext db, Guid? id, CancellationToken ct)
+    {
+        var rows = await db.ActivityEntries.Where(a => id == null || a.Id == id).OrderByDescending(a => a.At).Take(5000)
+            .Select(a => new { id = a.Id, a.At, severity = a.Severity.ToString(), category = a.Category.ToString(), a.UserName, a.Message, a.Target })
+            .ToListAsync(ct).ConfigureAwait(false);
+        return rows.Cast<object>().ToList();
     }
 
     private static async Task<List<object>> TemplatesAsync(RackPulseDbContext db, Guid? id, CancellationToken ct)

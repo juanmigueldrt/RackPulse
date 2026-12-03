@@ -8,7 +8,7 @@
     <!-- P3 · ORC-225: invitaciones reales (caducan a los 7 días; copiar enlace, reenviar y revocar). -->
     <UserControl.Resources>
         <DataTemplate x:Key="InvitationRowTemplate" x:DataType="vm:InvitationRowItem">
-            <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
+            <Grid Background="Transparent" Tag="{x:Bind}" RightTapped="Row_RightTapped" Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="200" />
                     <ColumnDefinition Width="130" />
@@ -75,29 +75,9 @@
                         AutomationProperties.Name="Copiar enlace">
                         <FontIcon Glyph="&#xE8C8;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
-                    <Button
-                        Padding="{StaticResource DsPaddingS}"
-                        Background="Transparent"
-                        BorderThickness="{StaticResource DsZeroThickness}"
-                        Tag="{x:Bind}"
-                        IsEnabled="{x:Bind CanResend}"
-                        Click="Resend_Click"
-                        ToolTipService.ToolTip="{x:Bind ResendTip}"
-                        AutomationProperties.Name="Reenviar invitación">
-                        <FontIcon Glyph="&#xE72C;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                    </Button>
-                    <Button
-                        Padding="{StaticResource DsPaddingS}"
-                        Background="Transparent"
-                        BorderThickness="{StaticResource DsZeroThickness}"
-                        Tag="{x:Bind}"
-                        IsEnabled="{x:Bind CanRevoke}"
-                        Click="Revoke_Click"
-                        ToolTipService.ToolTip="{x:Bind RevokeTip}"
-                        AutomationProperties.Name="Revocar invitación">
-                        <FontIcon Glyph="&#xE711;" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
-                    </Button>
-                </StackPanel>
+                    
+<Button x:Uid="Inventory_RowMore" Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Click="RowMore_Click"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox></Button>
+</StackPanel>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>

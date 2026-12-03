@@ -40,25 +40,9 @@ public sealed partial class DeviceLibraryPage : Page
 
     private async void OnNewTemplateClick(object sender, RoutedEventArgs e) => await ShowEditorAsync(null);
 
-    private async void OnEditClick(object sender, RoutedEventArgs e)
+    private async Task DeleteRowAsync(DeviceTemplateRowItem row)
     {
-        if (sender is FrameworkElement { Tag: DeviceTemplateRowItem row })
-        {
-            await ShowEditorAsync(row);
-        }
-    }
-
-    private async void OnDuplicateClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: DeviceTemplateRowItem row })
-        {
-            await ViewModel.DuplicateAsync(row);
-        }
-    }
-
-    private async void OnDeleteClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { Tag: DeviceTemplateRowItem row } || _dialogOpen || XamlRoot is null)
+        if (_dialogOpen || XamlRoot is null)
         {
             return;
         }
@@ -189,6 +173,55 @@ public sealed partial class DeviceLibraryPage : Page
             _dialogOpen = false;
         }
     }
+
+    // ===== ORC-254/255: cabecera (Exportar / Importar JSON) y menú ⋮ / clic derecho por plantilla =====
+
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, RackPulse.Contracts.Export.CsvExportEntityKind.Templates);
+
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ExportInfoBar, RackPulse.Contracts.Export.JsonExportKind.Templates);
+
+    private async void OnImportJsonClick(object sender, RoutedEventArgs e)
+    {
+        if (!await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, "importar plantillas"))
+        {
+            return;
+        }
+
+        if (await JsonExportUiHelper.ImportTemplatesAsync(this, ExportInfoBar))
+        {
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private IEnumerable<RowAction>? ActionsFor(object tag)
+    {
+        if (tag is not DeviceTemplateRowItem row)
+        {
+            return null;
+        }
+
+        return new[]
+        {
+            new RowAction("RowAction_Edit", "Editar…", "", () => Guard(() => ShowEditorAsync(row))),
+            new RowAction("RowAction_Duplicate", "Duplicar", "", () => Guard(() => ViewModel.DuplicateAsync(row))),
+            new RowAction("RowAction_ExportJson", "Exportar JSON…", "", () => JsonExportUiHelper.ExportAsync(this, ExportInfoBar, RackPulse.Contracts.Export.JsonExportKind.Templates, row.Template.Id.Value)),
+            new RowAction("RowAction_Delete", "Eliminar", "", () => Guard(() => DeleteRowAsync(row)), SeparatorBefore: true),
+        };
+    }
+
+    private async Task Guard(Func<Task> action)
+    {
+        if (await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, "modificar la librería de dispositivos"))
+        {
+            await action();
+        }
+    }
+
+    private void RowMore_Click(object sender, RoutedEventArgs e) => RowActionMenu.ShowAtButton(sender, ActionsFor, ExportInfoBar);
+
+    private void Row_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e) => RowActionMenu.ShowAtPointer(sender, e, ActionsFor, ExportInfoBar);
 
     // P1 · ORC-210: la librería es de la organización (EditRacks).
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)

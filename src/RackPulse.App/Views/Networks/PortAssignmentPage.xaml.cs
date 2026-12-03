@@ -49,6 +49,13 @@ public sealed partial class PortAssignmentPage : Page
         PlanCanvasHost.SizeChanged += PlanCanvasHost_SizeChanged;
     }
 
+    /// <summary>ORC-254: exporta las redes y sus asignaciones de puertos a CSV.</summary>
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, RackPulse.Contracts.Export.CsvExportEntityKind.Vlans);
+
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ExportInfoBar, RackPulse.Contracts.Export.JsonExportKind.Networks);
+
     public PortAssignmentViewModel ViewModel { get; }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)

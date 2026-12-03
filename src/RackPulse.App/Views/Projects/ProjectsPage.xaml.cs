@@ -119,6 +119,25 @@ public sealed partial class ProjectsPage : Page
                 await ProjectPresenter.NewPlanAsync(this, PageInfoBar, item.Project, null);
             }
         }));
+        flyout.Items.Add(Item("RowAction_MoveToOrg", "Mover a organización…", "", async () =>
+        {
+            if (XamlRoot is null || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, ManageProjects))
+            {
+                return;
+            }
+
+            if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+            {
+                HierarchyMovePresenter.ShowUnavailable(PageInfoBar);
+                return;
+            }
+
+            var currentOrg = App.Services.GetRequiredService<RackPulse.Contracts.Organizations.IActiveOrganizationContext>().CurrentId;
+            if (await presenter.MoveProjectToOrganizationAsync(XamlRoot, item.Project.Id, item.Project.Name, currentOrg, PageInfoBar) is not null)
+            {
+                await ViewModel.LoadCommand.ExecuteAsync(null);
+            }
+        }));
         var export = new MenuFlyoutSubItem { Text = UiText.Get("Projects_ExportMenu", "Exportar"), Icon = new FontIcon { Glyph = "" } };
         export.Items.Add(Item("Projects_ExportCsv", "CSV", null, () => ProjectPresenter.ExportAsync(PageInfoBar, item.Project, ProjectExportFormat.Csv)));
         export.Items.Add(Item("Projects_ExportJson", "JSON", null, () => ProjectPresenter.ExportAsync(PageInfoBar, item.Project, ProjectExportFormat.Json)));

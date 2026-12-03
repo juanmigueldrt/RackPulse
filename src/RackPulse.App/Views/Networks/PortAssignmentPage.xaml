@@ -155,7 +155,11 @@
                 <TextBlock Style="{StaticResource RpTitleTextStyle}" FontSize="{StaticResource DsPageTitleFontSize}" Text="{x:Bind ViewModel.PlanTitle, Mode=OneWay}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
-                <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+                <DropDownButton x:Uid="Inventory_Export" VerticalAlignment="Center">
+<StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox><TextBlock x:Uid="Inventory_ExportText" /></StackPanel>
+<DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" /></MenuFlyout></DropDownButton.Flyout>
+</DropDownButton>
+<ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
                 <FontIcon FontSize="{StaticResource DsIconSizeSmall}" Glyph="&#xE73E;" Foreground="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}" />
                 <TextBlock
                     MaxWidth="420"
@@ -166,12 +170,14 @@
             </StackPanel>
         </Grid>
 
-        <InfoBar
-            Grid.Row="1"
+        <StackPanel Grid.Row="1" Spacing="{StaticResource DsSpacingXS}">
+<InfoBar
             Severity="Error"
             Title="No se pudo completar la operación"
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+<InfoBar x:Name="ExportInfoBar" IsOpen="False" IsClosable="True" />
+</StackPanel>
 
         <Grid Grid.Row="2" ColumnSpacing="{StaticResource DsSpacingM}">
             <Grid.ColumnDefinitions>

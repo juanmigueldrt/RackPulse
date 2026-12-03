@@ -32,6 +32,9 @@ public sealed partial class ActivityPage : Page
     private async void OnExportCsvClick(object sender, RoutedEventArgs e)
         => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.ActivityLog);
 
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ExportInfoBar, JsonExportKind.ActivityLog);
+
     private async void OnPreviousClick(object sender, RoutedEventArgs e) =>
         await ViewModel.PreviousPageCommand.ExecuteAsync(null);
 

@@ -41,17 +41,9 @@ public sealed partial class WlanPage : Page
     private async void OnExportCsvClick(object sender, RoutedEventArgs e)
         => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, CsvExportEntityKind.Wlans);
 
-    private async void OnEditClick(object sender, RoutedEventArgs e)
+    private async Task DeleteRowAsync(WlanRowItem row)
     {
-        if (sender is FrameworkElement { Tag: WlanRowItem row })
-        {
-            await ShowEditorAsync(row);
-        }
-    }
-
-    private async void OnDeleteClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { Tag: WlanRowItem row } || _dialogOpen || XamlRoot is null)
+        if (_dialogOpen || XamlRoot is null)
         {
             return;
         }
@@ -111,6 +103,36 @@ public sealed partial class WlanPage : Page
             await ViewModel.LoadCommand.ExecuteAsync(null);
         }
     }
+
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ExportInfoBar, JsonExportKind.Wlans);
+
+    private IEnumerable<RowAction>? ActionsFor(object tag)
+    {
+        if (tag is not WlanRowItem row)
+        {
+            return null;
+        }
+
+        return new[]
+        {
+            new RowAction("RowAction_Edit", "Editar…", "\uE70F", () => Guard(() => ShowEditorAsync(row))),
+            new RowAction("RowAction_ExportJson", "Exportar JSON…", "\uEDE1", () => JsonExportUiHelper.ExportAsync(this, ExportInfoBar, JsonExportKind.Wlans, row.Wlan.Id.Value)),
+            new RowAction("RowAction_Delete", "Eliminar", "\uE74D", () => Guard(() => DeleteRowAsync(row)), SeparatorBefore: true),
+        };
+    }
+
+    private async Task Guard(Func<Task> action)
+    {
+        if (await _gate.EnsureAsync(this, Permission.EditNetworks, ResourceScopeTarget.Organization, "modificar redes WLAN"))
+        {
+            await action();
+        }
+    }
+
+    private void RowMore_Click(object sender, RoutedEventArgs e) => RowActionMenu.ShowAtButton(sender, ActionsFor, ExportInfoBar);
+
+    private void Row_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e) => RowActionMenu.ShowAtPointer(sender, e, ActionsFor, ExportInfoBar);
 
     // P1 · ORC-210: las redes son de la organización (EditNetworks).
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)

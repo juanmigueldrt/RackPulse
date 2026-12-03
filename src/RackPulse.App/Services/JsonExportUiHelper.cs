@@ -53,6 +53,43 @@ public static class JsonExportUiHelper
         }
     }
 
+    /// <summary>ORC-255: importa plantillas desde un JSON con selector de archivo. Devuelve verdadero si se importó algo. Nunca lanza.</summary>
+    public static async Task<bool> ImportTemplatesAsync(FrameworkElement page, InfoBar? infoBar)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        try
+        {
+            if (App.Services.GetService(typeof(IJsonExportService)) is not IJsonExportService service || App.MainWindow is not { } window)
+            {
+                Show(infoBar, InfoBarSeverity.Warning, "La importación JSON requiere la base de datos.");
+                return false;
+            }
+
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+            picker.FileTypeFilter.Add(".json");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return false;
+
+            var buffer = await FileIO.ReadBufferAsync(file);
+            var result = await service.ImportTemplatesAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(buffer));
+            if (result.Failed)
+            {
+                Show(infoBar, InfoBarSeverity.Error, result.ErrorMessage ?? "No se pudo importar el JSON.");
+                return false;
+            }
+
+            Show(infoBar, InfoBarSeverity.Success, $"Plantillas importadas desde {file.Name}: {result.Value}.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"JsonExportUiHelper.Import: {ex}");
+            Show(infoBar, InfoBarSeverity.Error, "No se pudo importar el JSON: " + ex.Message);
+            return false;
+        }
+    }
+
     private static void Show(InfoBar? infoBar, InfoBarSeverity severity, string message)
     {
         if (infoBar is null) return;

@@ -392,11 +392,14 @@ public sealed partial class UsersPage : Page
 
     private async void EditUser_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: UserRowItem item })
+        if (sender is FrameworkElement { Tag: UserRowItem item })
         {
-            return;
+            await EditUserAsync(item);
         }
+    }
 
+    private async Task EditUserAsync(UserRowItem item)
+    {
         if (!_canManageUsers)
         {
             ShowError(PermissionUiHelper.DeniedReason(_session?.CurrentUser, Permission.ManageUsers, "editar usuarios"));
@@ -412,11 +415,14 @@ public sealed partial class UsersPage : Page
 
     private async void ToggleActive_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: UserRowItem item })
+        if (sender is FrameworkElement { Tag: UserRowItem item })
         {
-            return;
+            await ToggleActiveRowAsync(item);
         }
+    }
 
+    private async Task ToggleActiveRowAsync(UserRowItem item)
+    {
         if (!_canManageUsers)
         {
             ShowError(PermissionUiHelper.DeniedReason(_session?.CurrentUser, Permission.ManageUsers, "activar o desactivar usuarios"));
@@ -425,6 +431,62 @@ public sealed partial class UsersPage : Page
 
         await RunSafeAsync(() => ToggleActiveAsync(item));
     }
+
+    // ===== ORC-254/255: cabecera (Exportar JSON) y menú ⋮ / clic derecho por usuario =====
+
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ErrorInfoBar, RackPulse.Contracts.Export.JsonExportKind.Users);
+
+    private IEnumerable<RowAction>? ActionsFor(object tag)
+    {
+        if (tag is not UserRowItem item)
+        {
+            return null;
+        }
+
+        var active = item.User.Active;
+        return new[]
+        {
+            new RowAction("RowAction_Edit", "Editar…", "", () => EditUserAsync(item), _canManageUsers),
+            new RowAction("RowAction_ExportJson", "Exportar JSON…", "", () => JsonExportUiHelper.ExportAsync(this, ErrorInfoBar, RackPulse.Contracts.Export.JsonExportKind.Users, item.User.Id.Value)),
+            new RowAction(active ? "RowAction_Deactivate" : "RowAction_Activate", active ? "Desactivar" : "Activar", active ? "" : "", () => ToggleActiveRowAsync(item), _canManageUsers, true),
+            new RowAction("RowAction_Delete", "Eliminar", "", () => DeleteUserAsync(item), _canManageUsers),
+        };
+    }
+
+    private async Task DeleteUserAsync(UserRowItem item)
+    {
+        if (!_canManageUsers || _userCommands is null || XamlRoot is null)
+        {
+            ShowError(PermissionUiHelper.DeniedReason(_session?.CurrentUser, Permission.ManageUsers, "eliminar usuarios"));
+            return;
+        }
+
+        var confirmed = await RackPulse.App.Dialogs.CommandFeedback.ConfirmAsync(
+            XamlRoot,
+            ActualTheme,
+            "Eliminar usuario",
+            $"¿Eliminar a «{item.Name}»? Su actividad se conserva. Esta acción no se puede deshacer.",
+            "Eliminar");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        // El servicio protege siempre al último propietario/administrador activo y devuelve el motivo.
+        await RunSafeAsync(async () =>
+        {
+            if (Ensure(await _userCommands.DeleteUserAsync(item.User.Id)))
+            {
+                ViewModel.StatusMessage = $"{item.Name} eliminado.";
+                await ViewModel.LoadCommand.ExecuteAsync(null);
+            }
+        });
+    }
+
+    private void RowMore_Click(object sender, RoutedEventArgs e) => RowActionMenu.ShowAtButton(sender, ActionsFor, ErrorInfoBar);
+
+    private void Row_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e) => RowActionMenu.ShowAtPointer(sender, e, ActionsFor, ErrorInfoBar);
 
     private async Task InviteAsync(UserDto user, string? password)
     {

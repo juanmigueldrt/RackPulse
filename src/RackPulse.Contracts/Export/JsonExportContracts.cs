@@ -33,7 +33,16 @@ public enum JsonExportKind
     Wlans,
 
     /// <summary>Organizaciones.</summary>
-    Organizations
+    Organizations,
+
+    /// <summary>Usuarios (sin contraseñas ni hashes).</summary>
+    Users,
+
+    /// <summary>Proyectos.</summary>
+    Projects,
+
+    /// <summary>Registro de actividad.</summary>
+    ActivityLog
 }
 
 /// <summary>Archivo JSON listo para guardar.</summary>

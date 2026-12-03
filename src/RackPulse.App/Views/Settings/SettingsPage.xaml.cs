@@ -61,6 +61,8 @@ public sealed partial class SettingsPage : Page
 
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.PropertyChanged -= ViewModel_FormChanged;
+        ViewModel.PropertyChanged += ViewModel_FormChanged;
         if (_themeService is null && App.Services.GetService<IThemeService>() is { } themeService)
         {
             _themeService = themeService;
@@ -77,6 +79,7 @@ public sealed partial class SettingsPage : Page
 
     private void SettingsPage_Unloaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.PropertyChanged -= ViewModel_FormChanged;
         if (_themeService is not null)
         {
             _themeService.ThemeChanged -= ThemeService_ThemeChanged;
@@ -115,6 +118,11 @@ public sealed partial class SettingsPage : Page
         try
         {
             await ViewModel.SaveMapSettingsCommand.ExecuteAsync(null);
+            if (!ViewModel.MapMessageIsError)
+            {
+                _pending.MarkSaved(FormSnapshot());
+                UpdateSavedState();
+            }
         }
         catch (Exception ex)
         {
@@ -139,6 +147,27 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private readonly RackPulse.Core.Settings.PendingChangesTracker _pending = new();
+
+    /// <summary>ORC-254: instantánea de los ajustes editables (mapa/proveedor) para detectar cambios pendientes.</summary>
+    private string FormSnapshot() => string.Join('|', ViewModel.TileUrlTemplate, ViewModel.Attribution, ViewModel.LatitudeText, ViewModel.LongitudeText, ViewModel.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private void ViewModel_FormChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SettingsViewModel.TileUrlTemplate) or nameof(SettingsViewModel.Attribution) or nameof(SettingsViewModel.LatitudeText) or nameof(SettingsViewModel.LongitudeText) or nameof(SettingsViewModel.Zoom))
+        {
+            UpdateSavedState();
+        }
+    }
+
+    private void UpdateSavedState()
+    {
+        var pending = _pending.IsPending(FormSnapshot());
+        SavedStateText.Text = UiText.Get(pending ? "Settings_PendingBadge" : "Editor_SavedBadge", pending ? "Cambios pendientes" : "Guardado");
+        SavedStateBox.Visibility = pending ? Visibility.Collapsed : Visibility.Visible;
+        PendingStateIcon.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public SettingsViewModel ViewModel { get; }
 
     /// <summary>Gravedad del InfoBar según haya error o no (función de x:Bind).</summary>
@@ -150,6 +179,8 @@ public sealed partial class SettingsPage : Page
         try
         {
             await ViewModel.LoadCommand.ExecuteAsync(null);
+            _pending.MarkSaved(FormSnapshot());
+            UpdateSavedState();
         }
         catch (Exception ex)
         {

@@ -25,7 +25,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="UserRowTemplate" x:DataType="vm:UserRowItem">
-            <Grid Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
+            <Grid Tag="{x:Bind}" RightTapped="Row_RightTapped" Padding="{StaticResource DsPaddingRowWide}" ColumnSpacing="{StaticResource DsSpacingS}" BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="240" />
                     <ColumnDefinition Width="*" />
@@ -121,6 +121,7 @@
                         AutomationProperties.Name="{x:Bind ToggleActiveLabel}">
                         <FontIcon Glyph="{x:Bind ToggleActiveGlyph}" FontSize="{StaticResource DsBodyFontSize}" Foreground="{ThemeResource RpTextSecondaryBrush}" />
                     </Button>
+<Button x:Uid="Inventory_RowMore" Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Click="RowMore_Click"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox></Button>
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -307,19 +308,10 @@
                     ItemsSource="{x:Bind ViewModel.RoleFilterOptions}"
                     SelectedIndex="{x:Bind ViewModel.RoleFilterIndex, Mode=TwoWay}"
                     AutomationProperties.Name="Filtrar por rol" />
-                <Button x:Uid="Users_ExportAllUsersTo"
-                    Grid.Column="2"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource RpSubtleButtonStyle}"
-                    Click="OnExportCsvClick"
-                    ToolTipService.ToolTip="Exportar todos los usuarios a CSV (sin contraseñas)"
-                    AutomationProperties.Name="Exportar CSV">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
-                        <TextBlock x:Uid="Users_ExportCSV" Text="Exportar CSV" />
-                    </StackPanel>
-                </Button>
+                <DropDownButton x:Uid="Inventory_Export" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+<StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox><TextBlock x:Uid="Inventory_ExportText" /></StackPanel>
+<DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" /></MenuFlyout></DropDownButton.Flyout>
+</DropDownButton>
                 <Button x:Name="AddUserButton" Grid.Column="3" Style="{StaticResource RpPrimaryButtonStyle}" Click="AddUser_Click">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <FontIcon Glyph="&#xE710;" FontSize="{StaticResource DsBodyFontSize}" />

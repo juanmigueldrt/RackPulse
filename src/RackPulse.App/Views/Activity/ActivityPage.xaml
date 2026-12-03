@@ -166,19 +166,10 @@
                         Text="Auditoría de cambios" />
                 </StackPanel>
             </StackPanel>
-            <Button
-                Grid.Column="1"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Bottom"
-                Style="{StaticResource RpSubtleButtonStyle}"
-                Click="OnExportCsvClick"
-                ToolTipService.ToolTip="Exportar el registro de actividad completo a CSV (máx. 10.000 filas)"
-                AutomationProperties.Name="Exportar CSV">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
-                    <TextBlock Text="Exportar CSV" />
-                </StackPanel>
-            </Button>
+            <DropDownButton x:Uid="Inventory_Export" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+<StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox><TextBlock x:Uid="Inventory_ExportText" /></StackPanel>
+<DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" /></MenuFlyout></DropDownButton.Flyout>
+</DropDownButton>
             <Border
                 Grid.Column="2"
                 Padding="{StaticResource DsPaddingBar}"
@@ -196,12 +187,14 @@
 
         <activity:ActivityFilterBar Grid.Row="1" ViewModel="{x:Bind ViewModel}" />
 
-        <InfoBar
-            Grid.Row="2"
+        <StackPanel Grid.Row="2" Spacing="{StaticResource DsSpacingXS}">
+<InfoBar
             Severity="Error"
             Title="No se pudo consultar la actividad"
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+<InfoBar x:Name="ExportInfoBar" IsOpen="False" IsClosable="True" />
+</StackPanel>
 
         <!-- Tabla de auditoría paginada -->
         <Border

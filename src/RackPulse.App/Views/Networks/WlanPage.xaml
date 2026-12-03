@@ -72,7 +72,7 @@
         </Style>
 
         <DataTemplate x:Key="WlanRowTemplate" x:DataType="vm:WlanRowItem">
-            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+            <Grid Background="Transparent" Tag="{x:Bind}" RightTapped="Row_RightTapped" ColumnSpacing="{StaticResource DsSpacingM}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="140" />
@@ -133,26 +133,7 @@
                     VerticalAlignment="Center"
                     Text="{x:Bind AccessPointsText}" />
 
-                <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" VerticalAlignment="Center">
-                    <Button
-                        Style="{StaticResource DsIconButtonStyle}"
-                        Tag="{x:Bind}"
-                        Loaded="GatedRow_Loaded"
-                        Click="OnEditClick"
-                        ToolTipService.ToolTip="Editar"
-                        AutomationProperties.Name="Editar WLAN">
-                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE70F;" />
-                    </Button>
-                    <Button
-                        Style="{StaticResource DsIconButtonStyle}"
-                        Tag="{x:Bind}"
-                        Loaded="GatedRow_Loaded"
-                        Click="OnDeleteClick"
-                        ToolTipService.ToolTip="Eliminar"
-                        AutomationProperties.Name="Eliminar WLAN">
-                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE74D;" />
-                    </Button>
-                </StackPanel>
+                <StackPanel Grid.Column="6" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button x:Uid="Inventory_RowMore" Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Click="RowMore_Click"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xE712;" /></Viewbox></Button></StackPanel>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -208,18 +189,10 @@
                 ItemsSource="{x:Bind ViewModel.BandFilters}"
                 SelectedIndex="{x:Bind ViewModel.BandFilterIndex, Mode=TwoWay}"
                 AutomationProperties.Name="Filtrar por banda" />
-            <Button
-                Grid.Column="2"
-                HorizontalAlignment="Right"
-                Style="{StaticResource RpSubtleButtonStyle}"
-                Click="OnExportCsvClick"
-                ToolTipService.ToolTip="Exportar el listado completo a CSV (Excel)"
-                AutomationProperties.Name="Exportar CSV">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
-                    <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xEDE1;" />
-                    <TextBlock Text="Exportar CSV" />
-                </StackPanel>
-            </Button>
+            <DropDownButton x:Uid="Inventory_Export" Grid.Column="2" HorizontalAlignment="Right">
+<StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox><TextBlock x:Uid="Inventory_ExportText" /></StackPanel>
+<DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" /></MenuFlyout></DropDownButton.Flyout>
+</DropDownButton>
             <Button
                 Grid.Column="3"
                 Style="{StaticResource RpPrimaryButtonStyle}"
@@ -228,17 +201,19 @@
                 AutomationProperties.Name="Nueva WLAN">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                     <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE710;" />
-                    <TextBlock Text="Nueva WLAN" />
+                    <TextBlock x:Uid="Wlan_NewWlanText" />
                 </StackPanel>
             </Button>
         </Grid>
 
-        <InfoBar
-            Grid.Row="2"
+        <StackPanel Grid.Row="2" Spacing="{StaticResource DsSpacingXS}">
+<InfoBar
             Severity="Error"
             Title="No se pudo completar la operación"
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+<InfoBar x:Name="ExportInfoBar" IsOpen="False" IsClosable="True" />
+</StackPanel>
 
         <!-- Tabla -->
         <Border

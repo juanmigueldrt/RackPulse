@@ -97,11 +97,14 @@ public sealed partial class OrganizationsPage : Page
 
     private async void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: OrganizationRowItem item })
+        if (sender is FrameworkElement { Tag: OrganizationRowItem item })
         {
-            return;
+            await EditAsync(item);
         }
+    }
 
+    private async Task EditAsync(OrganizationRowItem item)
+    {
         if (!await _gate.EnsureAsync(this, Permission.ManageUsers, ResourceScopeTarget.Organization, ManageAction))
         {
             return;
@@ -132,8 +135,20 @@ public sealed partial class OrganizationsPage : Page
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: OrganizationRowItem item } || !item.CanDelete)
+        if (sender is FrameworkElement { Tag: OrganizationRowItem item })
         {
+            await DeleteAsync(item);
+        }
+    }
+
+    private async Task DeleteAsync(OrganizationRowItem item)
+    {
+        if (!item.CanDelete)
+        {
+            // Protegida (por defecto, activa o con datos): feedback claro en lugar de silencio.
+            ExportInfoBar.Severity = InfoBarSeverity.Error;
+            ExportInfoBar.Message = item.DeleteToolTip;
+            ExportInfoBar.IsOpen = true;
             return;
         }
 
@@ -167,6 +182,33 @@ public sealed partial class OrganizationsPage : Page
             System.Diagnostics.Debug.WriteLine($"OrganizationsPage: error al eliminar la organización: {ex}");
         }
     }
+
+    // ===== ORC-254/255: cabecera (Exportar) y menú ⋮ / clic derecho =====
+
+    private async void OnExportCsvClick(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportFromPageAsync(this, sender as Control, RackPulse.Contracts.Export.CsvExportEntityKind.Organizations);
+
+    private async void OnExportJsonClick(object sender, RoutedEventArgs e)
+        => await JsonExportUiHelper.ExportAsync(this, ExportInfoBar, RackPulse.Contracts.Export.JsonExportKind.Organizations);
+
+    private IEnumerable<RowAction>? ActionsFor(object tag)
+    {
+        if (tag is not OrganizationRowItem item)
+        {
+            return null;
+        }
+
+        return new[]
+        {
+            new RowAction("RowAction_Edit", "Editar…", "", () => EditAsync(item)),
+            new RowAction("RowAction_ExportJson", "Exportar JSON…", "", () => JsonExportUiHelper.ExportAsync(this, ExportInfoBar, RackPulse.Contracts.Export.JsonExportKind.Organizations, item.Organization.Id.Value)),
+            new RowAction("RowAction_Delete", "Eliminar", "", () => DeleteAsync(item), SeparatorBefore: true),
+        };
+    }
+
+    private void RowMore_Click(object sender, RoutedEventArgs e) => RowActionMenu.ShowAtButton(sender, ActionsFor, ExportInfoBar);
+
+    private void Row_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e) => RowActionMenu.ShowAtPointer(sender, e, ActionsFor, ExportInfoBar);
 
     private void EditButton_Loaded(object sender, RoutedEventArgs e)
         => _gate.AddRow(sender, Permission.ManageUsers, _ => ResourceScopeTarget.Organization, ManageAction);

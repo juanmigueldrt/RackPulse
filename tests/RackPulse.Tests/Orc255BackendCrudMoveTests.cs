@@ -128,6 +128,22 @@ public sealed class Orc255BackendCrudMoveTests
     }
 
     [Fact]
+    public async Task Json_UsersProjectsActivity_Export_WithoutSecrets()
+    {
+        await using var fx = await SignedInAsync();
+        var json = fx.Get<IJsonExportService>();
+        foreach (var kind in new[] { JsonExportKind.Users, JsonExportKind.Projects, JsonExportKind.ActivityLog })
+        {
+            var file = await json.ExportListAsync(kind);
+            using var doc = JsonDocument.Parse(file.Content);
+            Assert.Equal("rackpulse." + kind.ToString().ToLowerInvariant(), doc.RootElement.GetProperty("format").GetString());
+            Assert.DoesNotContain("passwordHash", System.Text.Encoding.UTF8.GetString(file.Content), StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.True((await json.ExportListAsync(JsonExportKind.Users)).ItemCount >= 1);
+    }
+
+    [Fact]
     public async Task Json_Entities_AreScopedByOrganization()
     {
         await using var fx = await SignedInAsync();

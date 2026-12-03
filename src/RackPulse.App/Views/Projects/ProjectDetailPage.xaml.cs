@@ -23,6 +23,7 @@ public sealed partial class ProjectDetailPage : Page
         InitializeComponent();
         _gate = new PageGate(this)
             .Add(EditButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, ManageProjects)
+            .Add(MoveButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, ManageProjects)
             .Add(DeleteButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, "eliminar proyectos")
             .Add(NewPlanButton, Permission.EditRacks, () => ResourceScopeTarget.Organization, ManageProjects);
         ViewModel.PropertyChanged += (_, e) =>
@@ -97,6 +98,27 @@ public sealed partial class ProjectDetailPage : Page
             && await ProjectPresenter.EditAsync(this, PageInfoBar, project) is not null)
         {
             await ViewModel.ReloadAsync();
+        }
+    });
+
+    private async void MoveButton_Click(object sender, RoutedEventArgs e) => await GuardedAsync(async project =>
+    {
+        if (XamlRoot is null || !await _gate.EnsureAsync(this, Permission.EditRacks, ResourceScopeTarget.Organization, ManageProjects))
+        {
+            return;
+        }
+
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(PageInfoBar);
+            return;
+        }
+
+        var currentOrg = App.Services.GetRequiredService<RackPulse.Contracts.Organizations.IActiveOrganizationContext>().CurrentId;
+        if (await presenter.MoveProjectToOrganizationAsync(XamlRoot, project.Id, project.Name, currentOrg, PageInfoBar) is not null)
+        {
+            // El proyecto ya no pertenece a la organización activa: se vuelve al listado.
+            App.Services.GetRequiredService<INavigationService>().NavigateTo(PageKeys.Projects);
         }
     });
 

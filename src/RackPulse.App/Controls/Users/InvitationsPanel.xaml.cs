@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Users;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Security;
@@ -132,9 +133,9 @@ public sealed partial class InvitationsPanel : UserControl
         }
     }
 
-    private async void Resend_Click(object sender, RoutedEventArgs e)
+    private async Task ResendAsync(InvitationRowItem item)
     {
-        if (_busy || _viewModel is null || sender is not FrameworkElement { Tag: InvitationRowItem item })
+        if (_busy || _viewModel is null)
         {
             return;
         }
@@ -162,13 +163,8 @@ public sealed partial class InvitationsPanel : UserControl
         }
     }
 
-    private void Revoke_Click(object sender, RoutedEventArgs e)
+    private void ConfirmRevoke(InvitationRowItem item, FrameworkElement button)
     {
-        if (sender is not Button { Tag: InvitationRowItem item } button)
-        {
-            return;
-        }
-
         // Confirmación con Flyout (no ContentDialog: la página puede tener ya un modal abierto).
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         var confirm = new Button { Content = "Revocar invitación", Style = (Style)Application.Current.Resources["RpPrimaryButtonStyle"] };
@@ -201,6 +197,26 @@ public sealed partial class InvitationsPanel : UserControl
         };
         flyout.ShowAt(button);
     }
+
+    // ===== ORC-255: menú ⋮ / clic derecho por invitación (Reenviar, Revocar) =====
+
+    private IEnumerable<RowAction>? ActionsFor(object tag)
+    {
+        if (tag is not InvitationRowItem item)
+        {
+            return null;
+        }
+
+        return new[]
+        {
+            new RowAction("RowAction_Resend", "Reenviar", "", () => ResendAsync(item), item.CanResend),
+            new RowAction("RowAction_Revoke", "Revocar / eliminar", "", () => { ConfirmRevoke(item, InvitationsRepeater); return Task.CompletedTask; }, item.CanRevoke, true),
+        };
+    }
+
+    private void RowMore_Click(object sender, RoutedEventArgs e) => RowActionMenu.ShowAtButton(sender, ActionsFor, FeedbackInfoBar);
+
+    private void Row_RightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e) => RowActionMenu.ShowAtPointer(sender, e, ActionsFor, FeedbackInfoBar);
 
     private async Task RevokeAsync(InvitationRowItem item)
     {

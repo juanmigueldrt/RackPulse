@@ -169,6 +169,14 @@
                         <TextBlock x:Uid="ProjectDetail_EditText" />
                     </StackPanel>
                 </Button>
+                <Button x:Name="MoveButton" x:Uid="ProjectDetail_Move" Click="MoveButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <Viewbox Width="14" Height="14">
+                            <FontIcon Glyph="&#xE8DE;" />
+                        </Viewbox>
+                        <TextBlock x:Uid="ProjectDetail_MoveText" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="DeleteButton" x:Uid="ProjectDetail_Delete" Click="DeleteButton_Click">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
                         <Viewbox Width="14" Height="14">

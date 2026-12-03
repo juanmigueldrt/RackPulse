@@ -2836,4 +2836,76 @@
   <data name="Resources_ExportMenuJson.Text" xml:space="preserve">
     <value>JSON</value>
   </data>
+  <data name="RowAction_Edit" xml:space="preserve">
+    <value>Editar…</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Duplicate" xml:space="preserve">
+    <value>Duplicar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_ExportJson" xml:space="preserve">
+    <value>Exportar JSON…</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Delete" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Deactivate" xml:space="preserve">
+    <value>Desactivar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Activate" xml:space="preserve">
+    <value>Activar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Resend" xml:space="preserve">
+    <value>Reenviar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_Revoke" xml:space="preserve">
+    <value>Revocar / eliminar</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="RowAction_MoveToOrg" xml:space="preserve">
+    <value>Mover a organización…</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Settings_PendingBadge" xml:space="preserve">
+    <value>Cambios pendientes</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Library_ImportJson.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Importar JSON</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Library_ImportJsonText.Text" xml:space="preserve">
+    <value>Importar JSON</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Library_NewTemplateText.Text" xml:space="preserve">
+    <value>Nueva plantilla</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Networks_NewVlanText.Text" xml:space="preserve">
+    <value>Nueva VLAN</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Wlan_NewWlanText.Text" xml:space="preserve">
+    <value>Nueva WLAN</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="Organizations_NewOrganizationText.Text" xml:space="preserve">
+    <value>Nueva organización</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="ProjectDetail_Move.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Mover a otra organización</value>
+    <comment>ORC-254/255</comment>
+  </data>
+  <data name="ProjectDetail_MoveText.Text" xml:space="preserve">
+    <value>Mover</value>
+    <comment>ORC-254/255</comment>
+  </data>
 </root>
