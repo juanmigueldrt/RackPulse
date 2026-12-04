@@ -33,6 +33,11 @@ public sealed partial class FloorPlanEditorPage
         EditorShortcut.Undo => HandleUndoShortcut(isRepeat),
         EditorShortcut.Redo => RunShortcut(isRepeat || IsStrokeActive, () => _ = RedoAsync()),
 
+        // ORC-268: con un mueble seleccionado, Ctrl+D / Ctrl+C actúan sobre el mobiliario; Ctrl+V pega mobiliario si fue lo último copiado.
+        EditorShortcut.Duplicate when FurnitureShortcutsActive && _furnitureLayer.SelectedFurniture is not null => RunShortcut(isRepeat, () => _ = DuplicateSelectedFurnitureAsync()),
+        EditorShortcut.Copy when CanUseRoomClipboardShortcuts && _furnitureLayer.SelectedFurniture is not null => RunShortcut(isRepeat, CopySelectedFurniture),
+        EditorShortcut.Paste when FurnitureShortcutsActive && _furnitureClipboardActive && ViewModel.FurnitureClipboard.Count > 0 => RunShortcut(isRepeat, () => _ = PasteFurnitureAsync()),
+
         // ORC-237: Ctrl+D duplica, Ctrl+C copia y Ctrl+V pega salas (nunca la DEFAULT; con EditRacks).
         EditorShortcut.Duplicate when CanUseRoomClipboardShortcuts => RunShortcut(isRepeat, () => _ = DuplicateSelectedRoomsAsync()),
         EditorShortcut.Copy when CanUseRoomClipboardShortcuts => RunShortcut(isRepeat, CopySelectedRooms),

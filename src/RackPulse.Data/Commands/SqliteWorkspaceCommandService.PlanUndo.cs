@@ -159,6 +159,37 @@ public sealed partial class SqliteWorkspaceCommandService
                     assignment.PlanY = ta.PlanY;
                 }
 
+                // 10b) Mobiliario (ORC-268): actualizar/recrear por Id y quitar sobrantes, siempre antes de quitar salas.
+                var furniture = await db.Furniture.Where(x => x.FloorId == floor.Id).ToListAsync(token).ConfigureAwait(false);
+                var furnitureById = furniture.ToDictionary(x => x.Id);
+                var targetFurniture = (target.Furniture ?? Array.Empty<FurniturePlanSnapshotDto>()).ToList();
+                var targetFurnitureIds = targetFurniture.Select(x => x.Id.Value).ToHashSet();
+                foreach (var tf in targetFurniture)
+                {
+                    if (!furnitureById.TryGetValue(tf.Id.Value, out var item))
+                    {
+                        if (await db.Furniture.AnyAsync(x => x.Id == tf.Id.Value, token).ConfigureAwait(false))
+                            return CommandResult<FloorPlanSnapshotDto>.Fail(PlanUndoConflictCode, "El mueble a recrear existe en otra planta.", tf.Id.Value);
+                        item = new FurnitureEntity { Id = tf.Id.Value, FloorId = floor.Id, CreatedAtUtc = DateTimeOffset.UtcNow };
+                        db.Furniture.Add(item);
+                    }
+                    item.Kind = tf.Kind;
+                    item.Label = tf.Label ?? string.Empty;
+                    item.X = tf.X;
+                    item.Y = tf.Y;
+                    item.WidthPx = tf.WidthPx;
+                    item.DepthPx = tf.DepthPx;
+                    item.RotationDeg = tf.RotationDeg;
+                    item.FlipX = tf.FlipX;
+                    item.FlipY = tf.FlipY;
+                    item.ZOrder = tf.ZOrder;
+                    item.IsLocked = tf.IsLocked;
+                    item.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                    item.RoomId = tf.RoomId is { } frid && validRoomIds.Contains(frid.Value) ? frid.Value : null;
+                }
+                var furnitureToRemove = furniture.Where(x => !targetFurnitureIds.Contains(x.Id)).ToList();
+                if (furnitureToRemove.Count > 0) db.Furniture.RemoveRange(furnitureToRemove);
+
                 // 11) Quitar las salas sobrantes después de recolocar racks y rosetas (evita que el SetNull de la FK pise valores).
                 if (roomsToRemove.Count > 0) db.Rooms.RemoveRange(roomsToRemove);
 
@@ -226,12 +257,13 @@ public sealed partial class SqliteWorkspaceCommandService
         var outlets = await db.Outlets.AsNoTracking().Where(o => o.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
         var assignments = await db.PortAssignments.AsNoTracking().Where(a => a.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
         var runs = await db.CableRuns.AsNoTracking().Where(c => c.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
+        var furniture = await db.Furniture.AsNoTracking().Where(x => x.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
 
         return new FloorPlanSnapshotDto(
             floorId,
             rooms.OrderBy(r => r.Id).Select(r => new RoomSnapshotDto(
                 new RoomId(r.Id), r.Name, r.Category, r.ShapeKind, PlanGeometry.ToPoints(r.Outline).ToArray(),
-                r.SortOrder, r.IsDefault, r.ResponsiblePerson)).ToArray(),
+                r.SortOrder, r.IsDefault, r.ResponsiblePerson, r.Code ?? string.Empty, r.Notes ?? string.Empty)).ToArray(),
             racks.OrderBy(r => r.Id).Select(r => new RackPlanSnapshotDto(
                 new RackId(r.Id), r.FloorId is { } f ? new FloorId(f) : null, r.PlanX, r.PlanY, r.RotationDeg,
                 r.RoomId is { } rr ? new RoomId(rr) : null)).ToArray(),
@@ -241,7 +273,10 @@ public sealed partial class SqliteWorkspaceCommandService
             assignments.OrderBy(a => a.Id).Select(a => new AssignmentPlanSnapshotDto(a.Id, a.PlanX, a.PlanY)).ToArray(),
             runs.OrderBy(c => c.Id).Select(c => new CableRunSnapshotDto(
                 new CableRunId(c.Id), c.FromPortId is { } p ? new PortId(p) : null, c.ToOutletId is { } o ? new OutletId(o) : null,
-                PlanGeometry.ToPoints(c.Vertices).ToArray(), c.FirstBend, c.Label, c.Category, c.ColorTokenKey, c.SortOrder)).ToArray());
+                PlanGeometry.ToPoints(c.Vertices).ToArray(), c.FirstBend, c.Label, c.Category, c.ColorTokenKey, c.SortOrder)).ToArray(),
+            furniture.OrderBy(x => x.Id).Select(x => new FurniturePlanSnapshotDto(
+                new FurnitureId(x.Id), x.RoomId is { } fr ? new RoomId(fr) : null, x.Kind, x.Label, x.X, x.Y, x.WidthPx, x.DepthPx,
+                x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked)).ToArray());
     }
 
     private static void ApplyRoom(RoomEntity room, RoomSnapshotDto source)
@@ -252,6 +287,8 @@ public sealed partial class SqliteWorkspaceCommandService
         room.Outline = PlanGeometry.ToVertices(source.Outline ?? Array.Empty<PlanPoint>());
         room.SortOrder = source.SortOrder;
         room.ResponsiblePerson = source.ResponsiblePerson;
+        room.Code = source.Code ?? string.Empty;
+        room.Notes = source.Notes ?? string.Empty;
     }
 
     /// <summary>
@@ -279,5 +316,6 @@ public sealed partial class SqliteWorkspaceCommandService
         {
             Rooms = Array.Empty<RoomSnapshotDto>(),
             Racks = Array.Empty<RackPlanSnapshotDto>(),
+            Furniture = Array.Empty<FurniturePlanSnapshotDto>(),
         });
 }

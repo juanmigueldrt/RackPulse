@@ -129,6 +129,8 @@ public enum RoomShapeKind
 /// </param>
 /// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo si hereda de la planta.</param>
 /// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta), o nulo.</param>
+/// <param name="Code">Código corto de la sala (vacío = sin código; ORC-268, preparación de ORC-267).</param>
+/// <param name="Notes">Notas de la sala (vacío = sin notas).</param>
 public sealed record RoomDto(
     RoomId Id,
     FloorId FloorId,
@@ -138,7 +140,9 @@ public sealed record RoomDto(
     RoomShapeKind ShapeKind = RoomShapeKind.Polygon,
     bool IsDefault = false,
     string? ResponsiblePerson = null,
-    string? EffectiveResponsiblePerson = null)
+    string? EffectiveResponsiblePerson = null,
+    string Code = "",
+    string Notes = "")
 {
     /// <summary>Indica si el responsable efectivo viene heredado de la planta (P3 · ORC-228).</summary>
     public bool IsResponsibleInherited => string.IsNullOrWhiteSpace(ResponsiblePerson) && !string.IsNullOrWhiteSpace(EffectiveResponsiblePerson);

@@ -310,6 +310,17 @@
             <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
             <Color x:Key="RpPlanRoomBorderColor">#FFC97A2B</Color>
             <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <!-- ORC-268: mobiliario y elementos arquitectónicos del plano -->
+            <Color x:Key="RpPlanFurnitureFillColor">#FFF1EDE4</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureFillBrush" Color="{ThemeResource RpPlanFurnitureFillColor}" />
+            <Color x:Key="RpPlanFurnitureStrokeColor">#FF8A7F6B</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureStrokeBrush" Color="{ThemeResource RpPlanFurnitureStrokeColor}" />
+            <Color x:Key="RpPlanFurnitureDetailColor">#FFB5AC9A</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureDetailBrush" Color="{ThemeResource RpPlanFurnitureDetailColor}" />
+            <Color x:Key="RpPlanFurnitureArchitectureColor">#FF4B4B52</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
+            <Color x:Key="RpPlanFurnitureLabelColor">#FF5C5648</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4D6E747C</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FFFFF6D6</Color>
@@ -621,6 +632,17 @@
             <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
             <Color x:Key="RpPlanRoomBorderColor">#FFE0A060</Color>
             <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <!-- ORC-268: mobiliario y elementos arquitectónicos del plano -->
+            <Color x:Key="RpPlanFurnitureFillColor">#FF3A3730</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureFillBrush" Color="{ThemeResource RpPlanFurnitureFillColor}" />
+            <Color x:Key="RpPlanFurnitureStrokeColor">#FFA89F8C</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureStrokeBrush" Color="{ThemeResource RpPlanFurnitureStrokeColor}" />
+            <Color x:Key="RpPlanFurnitureDetailColor">#FF776F5F</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureDetailBrush" Color="{ThemeResource RpPlanFurnitureDetailColor}" />
+            <Color x:Key="RpPlanFurnitureArchitectureColor">#FFD6D2C8</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
+            <Color x:Key="RpPlanFurnitureLabelColor">#FFC9C2B1</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
@@ -933,6 +955,17 @@
             <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource RpPlanRoomFillColor}" />
             <Color x:Key="RpPlanRoomBorderColor">#FFE0A060</Color>
             <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource RpPlanRoomBorderColor}" />
+            <!-- ORC-268: mobiliario y elementos arquitectónicos del plano -->
+            <Color x:Key="RpPlanFurnitureFillColor">#FF3A3730</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureFillBrush" Color="{ThemeResource RpPlanFurnitureFillColor}" />
+            <Color x:Key="RpPlanFurnitureStrokeColor">#FFA89F8C</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureStrokeBrush" Color="{ThemeResource RpPlanFurnitureStrokeColor}" />
+            <Color x:Key="RpPlanFurnitureDetailColor">#FF776F5F</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureDetailBrush" Color="{ThemeResource RpPlanFurnitureDetailColor}" />
+            <Color x:Key="RpPlanFurnitureArchitectureColor">#FFD6D2C8</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
+            <Color x:Key="RpPlanFurnitureLabelColor">#FFC9C2B1</Color>
+            <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
@@ -1245,6 +1278,17 @@
             <SolidColorBrush x:Key="RpPlanRoomFillBrush" Color="{ThemeResource SystemColorWindowColor}" Opacity="0.2" />
             <StaticResource x:Key="RpPlanRoomBorderColor" ResourceKey="SystemColorWindowTextColor" />
             <SolidColorBrush x:Key="RpPlanRoomBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <!-- ORC-268: mobiliario y elementos arquitectónicos del plano -->
+            <StaticResource x:Key="RpPlanFurnitureFillColor" ResourceKey="SystemColorWindowColor" />
+            <SolidColorBrush x:Key="RpPlanFurnitureFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <StaticResource x:Key="RpPlanFurnitureStrokeColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanFurnitureStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanFurnitureDetailColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanFurnitureDetailBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanFurnitureArchitectureColor" ResourceKey="SystemColorHighlightColor" />
+            <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <StaticResource x:Key="RpPlanFurnitureLabelColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <StaticResource x:Key="RpPlanRoomForeignFillColor" ResourceKey="SystemColorGrayTextColor" />
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource SystemColorGrayTextColor}" Opacity="0.3" />
             <StaticResource x:Key="RpNoteBackgroundColor" ResourceKey="SystemColorWindowColor" />

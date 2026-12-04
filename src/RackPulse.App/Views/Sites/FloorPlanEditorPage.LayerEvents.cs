@@ -135,6 +135,11 @@ public sealed partial class FloorPlanEditorPage
             _backdrop.SelectedOutletId = null; // selección exclusiva (ORC-251)
         }
 
+        if (rack is not null)
+        {
+            _furnitureLayer.SelectedId = null; // ORC-268
+        }
+
         UpdatePinSelectionUi();
         if (rack is not null && ViewModel.IsSelectTool)
         {

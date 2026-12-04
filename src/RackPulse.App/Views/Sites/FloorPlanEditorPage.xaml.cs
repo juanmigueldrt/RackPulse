@@ -40,6 +40,7 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly RoomSelectionLayer _roomSelection;              // ORC-234: clic / marquee de salas.
     private readonly RoomRotationLayer _roomRotation;                // ORC-234: asa de giro y vista previa.
     private readonly RoomResizeLayer _roomResize;                    // ORC-237: 8 asas de redimensionado.
+    private readonly FurnitureLayer _furnitureLayer;                 // ORC-268: entrada y cromo del mobiliario.
     private readonly SnapIndicatorLayer _snapIndicator = new();      // ORC-237: cruz + anillo del punto acoplado.
     private bool _syncingRoomSelection;
     private bool _canRotateRooms;
@@ -74,8 +75,10 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomSelection = new RoomSelectionLayer(_roomSelectionModel);
         _roomRotation = new RoomRotationLayer(_roomSelectionModel);
         _roomResize = new RoomResizeLayer(_roomSelectionModel);
+        _furnitureLayer = new FurnitureLayer(_backdrop);
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_roomSelection); // ORC-234: resaltado + marquee de salas, bajo cables y racks.
+        PlanCanvas.AddLayer(_furnitureLayer); // ORC-268: mobiliario: gana a la selección de salas; chinchetas, cables y racks ganan al mueble.
         PlanCanvas.AddLayer(new OutletPinInputLayer(_backdrop)); // ORC-251: selección de rosetas antes que el marquee (solo clic sobre chincheta).
         _backdrop.IsSelectionEnabled = true;
         _backdrop.SelectionGate = () => _racks.IsInteractive;
@@ -252,6 +255,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _placement.PlacementRequested += Placement_PlacementRequested;
         _placement.Canceled += Placement_Canceled;
         _roomSelectionModel.Changed += RoomSelectionModel_Changed;
+        AttachFurniture();
         _roomRotation.PreviewChanged += RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested += RoomRotation_RotationRequested;
         _roomResize.ResizeRequested += RoomResize_ResizeRequested;
@@ -298,6 +302,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _placement.PlacementRequested -= Placement_PlacementRequested;
         _placement.Canceled -= Placement_Canceled;
         _roomSelectionModel.Changed -= RoomSelectionModel_Changed;
+        DetachFurniture();
         _roomRotation.PreviewChanged -= RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested -= RoomRotation_RotationRequested;
         _roomResize.ResizeRequested -= RoomResize_ResizeRequested;

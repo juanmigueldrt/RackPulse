@@ -70,6 +70,8 @@ internal sealed partial class PdfReportDataLoader
 
         ct.ThrowIfCancellationRequested();
 
+        var furniture = request.IncludeFurniture ? await LoadFurnitureAsync(db, ordered.Floors, ct).ConfigureAwait(false) : (IReadOnlyList<ReportFurniture>)Array.Empty<ReportFurniture>();
+
         var scopePorts = devices.SelectMany(d => d.Ports).ToList();
         var traces = request.IncludePhysicalTraces
             ? await LoadTracesAsync(db, ordered.Racks, devices, scopePorts, ct).ConfigureAwait(false)
@@ -93,6 +95,7 @@ internal sealed partial class PdfReportDataLoader
             Site = ToReportSite(scope.Site),
             Floors = ordered.Floors.Select(f => new ReportFloor(f.Id, f.SiteId, Clean(f.Name), f.Level)).ToList(),
             Rooms = ordered.Rooms.Select(r => new ReportRoom(r.Id, r.FloorId, Clean(r.Name), Clean(r.Category), r.IsDefault)).ToList(),
+            Furniture = furniture,
             Racks = reportRacks,
             Traces = traces,
             Vlans = vlans,
@@ -101,6 +104,16 @@ internal sealed partial class PdfReportDataLoader
         };
 
         return new LoadResult(model, null);
+    }
+
+    /// <summary>Mobiliario de las plantas del alcance, ordenado por (ZOrder, Id); medidas en metros según la escala de la planta.</summary>
+    private static async Task<IReadOnlyList<ReportFurniture>> LoadFurnitureAsync(RackPulseDbContext db, IReadOnlyList<FloorEntity> floors, CancellationToken ct)
+    {
+        var ids = floors.Select(f => f.Id).ToList();
+        if (ids.Count == 0) return Array.Empty<ReportFurniture>();
+        var scale = floors.ToDictionary(f => f.Id, f => f.PxPerMeter > 0 ? f.PxPerMeter : FurnitureCatalog.FallbackPxPerMeter);
+        var rows = await db.Furniture.AsNoTracking().Where(x => ids.Contains(x.FloorId)).OrderBy(x => x.ZOrder).ThenBy(x => x.Id).ToListAsync(ct).ConfigureAwait(false);
+        return rows.Select(x => new ReportFurniture(x.Id, x.FloorId, x.RoomId, x.Kind, Clean(x.Label), x.WidthPx / scale[x.FloorId], x.DepthPx / scale[x.FloorId])).ToList();
     }
 
     // ───────────────────────────── Jerarquía ─────────────────────────────

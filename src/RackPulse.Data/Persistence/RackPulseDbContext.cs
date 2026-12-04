@@ -47,6 +47,9 @@ public class RackPulseDbContext : DbContext
     /// <summary>Tendidos UTP en L del plano.</summary>
     public DbSet<CableRunEntity> CableRuns => Set<CableRunEntity>();
 
+    /// <summary>Mobiliario y elementos arquitectónicos del plano (ORC-268).</summary>
+    public DbSet<FurnitureEntity> Furniture => Set<FurnitureEntity>();
+
     // Redes
     /// <summary>Redes LAN/VLAN.</summary>
     public DbSet<NetworkEntity> Networks => Set<NetworkEntity>();

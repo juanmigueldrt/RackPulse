@@ -3478,4 +3478,300 @@
   <data name="Tags_Color_RpTextSecondaryBrush" xml:space="preserve">
     <value>Light gray</value>
   </data>
+  <data name="FloorPlanEditor_LibraryModeDevices.Text" xml:space="preserve">
+    <value>Devices</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_LibraryModeFurniture.Text" xml:space="preserve">
+    <value>Furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_LibrarySubtitleFurniture" xml:space="preserve">
+    <value>Drag a piece of furniture or a door onto the plan to place it.</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_LibrarySearchFurniture" xml:space="preserve">
+    <value>Search (table, bar, door…)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerFurniture.Text" xml:space="preserve">
+    <value>Furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureVisibilityButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Show or hide furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureVisibilityButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Show or hide furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Category_Architecture" xml:space="preserve">
+    <value>Architecture and access</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Category_Hospitality" xml:space="preserve">
+    <value>Hospitality (bars and restaurants)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Category_Office" xml:space="preserve">
+    <value>Office and common areas</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_PlaceHint" xml:space="preserve">
+    <value>Click on the plan or drag to place</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_DoorSingle" xml:space="preserve">
+    <value>Single door</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_DoorDouble" xml:space="preserve">
+    <value>Double door</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_DoorSliding" xml:space="preserve">
+    <value>Sliding door</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Window" xml:space="preserve">
+    <value>Window / glazing</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Column" xml:space="preserve">
+    <value>Pillar / column</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Stairs" xml:space="preserve">
+    <value>Stairs</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_PartitionWall" xml:space="preserve">
+    <value>Partition wall</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_BarStraight" xml:space="preserve">
+    <value>Straight bar counter</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_BarCorner" xml:space="preserve">
+    <value>L-shaped / corner bar</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TableRect2" xml:space="preserve">
+    <value>Rectangular table (2 seats)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TableRect4" xml:space="preserve">
+    <value>Rectangular table (4 seats)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TableRect6" xml:space="preserve">
+    <value>Rectangular table (6 seats)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TableRound" xml:space="preserve">
+    <value>Round table</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TableHigh" xml:space="preserve">
+    <value>High table</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Chair" xml:space="preserve">
+    <value>Chair</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Stool" xml:space="preserve">
+    <value>Stool</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Counter" xml:space="preserve">
+    <value>Counter / reception / POS desk</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_KitchenCounter" xml:space="preserve">
+    <value>Kitchen counter</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_TerraceUmbrella" xml:space="preserve">
+    <value>Terrace / umbrella</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Desk" xml:space="preserve">
+    <value>Desk / workstation</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_MeetingTable" xml:space="preserve">
+    <value>Meeting table</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_OfficeChair" xml:space="preserve">
+    <value>Office chair</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Sofa" xml:space="preserve">
+    <value>Sofa / armchair</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Cabinet" xml:space="preserve">
+    <value>Cabinet / shelving</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Plant" xml:space="preserve">
+    <value>Decorative plant</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="Furniture_Kind_Restroom" xml:space="preserve">
+    <value>Restroom (WC and sink)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureHeader.Text" xml:space="preserve">
+    <value>Furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureLabel.Header" xml:space="preserve">
+    <value>Label</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureWidth.Header" xml:space="preserve">
+    <value>Width (m)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureDepth.Header" xml:space="preserve">
+    <value>Depth (m)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureAngle.Header" xml:space="preserve">
+    <value>Angle (°)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureAngle.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Mouse wheel: ±5° · Shift ±15° · Ctrl ±1°</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureFlipH.Content" xml:space="preserve">
+    <value>Flip H</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureFlipV.Content" xml:space="preserve">
+    <value>Flip V</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureBringFront.Content" xml:space="preserve">
+    <value>Bring to front</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureSendBack.Content" xml:space="preserve">
+    <value>Send to back</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureLock.Header" xml:space="preserve">
+    <value>Lock position</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureDelete.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Delete furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureDeleteText.Text" xml:space="preserve">
+    <value>Delete</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureFailedTitle" xml:space="preserve">
+    <value>Could not save the furniture</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurniturePlacedTitle" xml:space="preserve">
+    <value>Furniture placed</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureDeletedTitle" xml:space="preserve">
+    <value>Furniture deleted</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureCopiedTitle" xml:space="preserve">
+    <value>Furniture copied</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureCopiedBody" xml:space="preserve">
+    <value>1 item on the clipboard · Ctrl+V to paste</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuDuplicate" xml:space="preserve">
+    <value>Duplicate</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuCopy" xml:space="preserve">
+    <value>Copy</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuFlipH" xml:space="preserve">
+    <value>Flip horizontally</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuFlipV" xml:space="preserve">
+    <value>Flip vertically</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuFront" xml:space="preserve">
+    <value>Bring to front</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuBack" xml:space="preserve">
+    <value>Send to back</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuLock" xml:space="preserve">
+    <value>Lock position</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuUnlock" xml:space="preserve">
+    <value>Unlock position</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_FurnitureMenuDelete" xml:space="preserve">
+    <value>Delete</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_AddFurniture" xml:space="preserve">
+    <value>Add “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MoveFurniture" xml:space="preserve">
+    <value>Move “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_ResizeFurniture" xml:space="preserve">
+    <value>Resize “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_RotateFurniture" xml:space="preserve">
+    <value>Rotate “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_FlipFurniture" xml:space="preserve">
+    <value>Flip “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_EditFurniture" xml:space="preserve">
+    <value>Edit “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_ReorderFurniture" xml:space="preserve">
+    <value>Reorder “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DuplicateFurniture" xml:space="preserve">
+    <value>Duplicate {0} item(s)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_PasteFurniture" xml:space="preserve">
+    <value>Paste {0} item(s)</value>
+    <comment>ORC-268</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DeleteFurniture" xml:space="preserve">
+    <value>Delete “{0}”</value>
+    <comment>ORC-268</comment>
+  </data>
 </root>

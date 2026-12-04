@@ -63,6 +63,36 @@ public sealed partial class FloorPlanEditorViewModel
     /// <summary>Clave de historial: quitar una roseta / endpoint del plano (ORC-251).</summary>
     public const string HistoryRemoveOutletFromPlan = "FloorPlanEditor_History_RemoveOutletFromPlan";
 
+    /// <summary>Clave de historial: añadir mobiliario (ORC-268).</summary>
+    public const string HistoryAddFurniture = "FloorPlanEditor_History_AddFurniture";
+
+    /// <summary>Clave de historial: mover mobiliario.</summary>
+    public const string HistoryMoveFurniture = "FloorPlanEditor_History_MoveFurniture";
+
+    /// <summary>Clave de historial: redimensionar mobiliario.</summary>
+    public const string HistoryResizeFurniture = "FloorPlanEditor_History_ResizeFurniture";
+
+    /// <summary>Clave de historial: girar mobiliario.</summary>
+    public const string HistoryRotateFurniture = "FloorPlanEditor_History_RotateFurniture";
+
+    /// <summary>Clave de historial: voltear mobiliario.</summary>
+    public const string HistoryFlipFurniture = "FloorPlanEditor_History_FlipFurniture";
+
+    /// <summary>Clave de historial: editar etiqueta, medidas o bloqueo de mobiliario.</summary>
+    public const string HistoryEditFurniture = "FloorPlanEditor_History_EditFurniture";
+
+    /// <summary>Clave de historial: traer al frente / enviar atrás.</summary>
+    public const string HistoryReorderFurniture = "FloorPlanEditor_History_ReorderFurniture";
+
+    /// <summary>Clave de historial: duplicar mobiliario.</summary>
+    public const string HistoryDuplicateFurniture = "FloorPlanEditor_History_DuplicateFurniture";
+
+    /// <summary>Clave de historial: pegar mobiliario.</summary>
+    public const string HistoryPasteFurniture = "FloorPlanEditor_History_PasteFurniture";
+
+    /// <summary>Clave de historial: eliminar mobiliario.</summary>
+    public const string HistoryDeleteFurniture = "FloorPlanEditor_History_DeleteFurniture";
+
     private FloorId? _historyFloorId;
     private bool _historyBusy;
 
@@ -108,6 +138,16 @@ public sealed partial class FloorPlanEditorViewModel
         HistoryMoveRack => "Mover rack «{0}»",
         HistoryRemoveRackFromPlan => "Quitar rack «{0}» del plano",
         HistoryRemoveOutletFromPlan => "Quitar roseta «{0}» del plano",
+        HistoryAddFurniture => "Añadir «{0}»",
+        HistoryMoveFurniture => "Mover «{0}»",
+        HistoryResizeFurniture => "Redimensionar «{0}»",
+        HistoryRotateFurniture => "Girar «{0}»",
+        HistoryFlipFurniture => "Voltear «{0}»",
+        HistoryEditFurniture => "Editar «{0}»",
+        HistoryReorderFurniture => "Reordenar «{0}»",
+        HistoryDuplicateFurniture => "Duplicar {0} mueble(s)",
+        HistoryPasteFurniture => "Pegar {0} mueble(s)",
+        HistoryDeleteFurniture => "Eliminar «{0}»",
         _ => "{0}",
     };
 

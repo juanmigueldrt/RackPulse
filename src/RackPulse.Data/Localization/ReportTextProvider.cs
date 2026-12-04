@@ -52,6 +52,10 @@ public sealed class ReportTextProvider : IReportTextProvider
         ["Pdf_Toc_Empty"] = ("Sin recursos contenidos en el alcance.", "No resources within the scope."),
         ["Pdf_City"] = ("Ciudad", "City"),
         ["Pdf_Status"] = ("Estado", "Status"),
+        ["Pdf_Furniture"] = ("Mobiliario", "Furniture"),
+        ["Pdf_FurnitureKind"] = ("Tipo", "Type"),
+        ["Pdf_FurnitureLabel"] = ("Etiqueta", "Label"),
+        ["Pdf_FurnitureSize"] = ("Medidas (m)", "Size (m)"),
         ["Pdf_FloorsAndRooms"] = ("Plantas y salas", "Floors and rooms"),
         ["Pdf_NotPlaced"] = ("El recurso no está colocado en ninguna planta.", "The resource is not placed on any floor."),
         ["Pdf_Floor"] = ("Planta", "Floor"),
@@ -250,6 +254,11 @@ public sealed class ReportTextProvider : IReportTextProvider
         {
             texts[info.PdfTextKey] = (info.LabelEs, info.LabelEn);
             texts[info.CsvTextKey] = (info.LabelEs, info.LabelEn);
+        }
+
+        foreach (var info in FurnitureCatalog.All)
+        {
+            texts["Pdf_Furn_" + info.Kind] = (info.LabelEs, info.LabelEn);
         }
 
         foreach (var info in SiteCategoryCatalog.All)

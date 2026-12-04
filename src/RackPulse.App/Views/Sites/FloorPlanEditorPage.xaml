@@ -166,9 +166,21 @@
                             <ToggleMenuFlyoutItem x:Name="LayerPlanItem" x:Uid="FloorPlanEditor_LayerPlan" Click="LayerItem_Click" IsChecked="True" />
                             <ToggleMenuFlyoutItem x:Name="LayerGridItem" x:Uid="FloorPlanEditor_LayerGrid" Click="LayerItem_Click" IsChecked="True" />
                             <ToggleMenuFlyoutItem x:Name="LayerConnectionsItem" x:Uid="FloorPlanEditor_LayerConnections" Click="LayerItem_Click" IsChecked="True" />
+                            <ToggleMenuFlyoutItem x:Name="LayerFurnitureItem" x:Uid="FloorPlanEditor_LayerFurniture" Click="LayerItem_Click" IsChecked="True" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
+                <!--  ORC-268: mostrar / ocultar mobiliario (misma capa que la entrada «Mobiliario» del menú de capas).  -->
+                <ToggleButton
+                    x:Name="FurnitureVisibilityButton"
+                    x:Uid="FloorPlanEditor_FurnitureVisibilityButton"
+                    Click="FurnitureVisibilityButton_Click"
+                    IsChecked="True"
+                    MinWidth="32" MinHeight="32" Padding="6">
+                    <Viewbox Width="16" Height="16">
+                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7C6;" />
+                    </Viewbox>
+                </ToggleButton>
                 <Button
                     x:Name="ShortcutsButton"
                     x:Uid="FloorPlanEditor_ShortcutsButton"
@@ -1016,6 +1028,124 @@
                                     Click="DeletePinButton_Click"
                                     Style="{StaticResource DsSubtleButtonStyle}">
                                     <TextBlock x:Uid="FloorPlanEditor_DeletePinText" Text="Eliminar definitivamente…" />
+                                </Button>
+                            </StackPanel>
+
+                            <!--  ORC-268: inspector del mobiliario seleccionado (etiqueta, medidas en metros, ángulo, volteo, orden, bloqueo).  -->
+                            <StackPanel
+                                x:Name="FurnitureSelectionPanel"
+                                Margin="{StaticResource DsPaddingBar}"
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource DsBgCardDefaultBrush}"
+                                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
+                                Spacing="{StaticResource DsSpacingTight}"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    x:Uid="FloorPlanEditor_FurnitureHeader"
+                                    Style="{StaticResource DsBodyStrongTextStyle}"
+                                    Text="Mobiliario" />
+                                <TextBlock x:Name="FurnitureKindText" Style="{StaticResource DsCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                                <TextBox
+                                    x:Name="FurnitureLabelBox"
+                                    x:Uid="FloorPlanEditor_FurnitureLabel"
+                                    Header="Etiqueta"
+                                    KeyDown="FurnitureLabelBox_KeyDown"
+                                    LostFocus="FurnitureLabelBox_LostFocus"
+                                    MaxLength="128"
+                                    Style="{StaticResource DsTextBoxStyle}" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox
+                                        x:Name="FurnitureWidthBox"
+                                        x:Uid="FloorPlanEditor_FurnitureWidth"
+                                        MinWidth="0"
+                                        Header="Ancho (m)"
+                                        Minimum="0.05"
+                                        SmallChange="0.05"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="FurnitureSizeBox_ValueChanged" />
+                                    <NumberBox
+                                        x:Name="FurnitureDepthBox"
+                                        x:Uid="FloorPlanEditor_FurnitureDepth"
+                                        Grid.Column="1"
+                                        MinWidth="0"
+                                        Header="Fondo (m)"
+                                        Minimum="0.05"
+                                        SmallChange="0.05"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="FurnitureSizeBox_ValueChanged" />
+                                </Grid>
+                                <NumberBox
+                                    x:Name="FurnitureAngleBox"
+                                    x:Uid="FloorPlanEditor_FurnitureAngle"
+                                    MinWidth="0"
+                                    Header="Ángulo (°)"
+                                    Maximum="360"
+                                    Minimum="-360"
+                                    SpinButtonPlacementMode="Hidden"
+                                    ValueChanged="FurnitureAngleBox_ValueChanged" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button
+                                        x:Name="FurnitureFlipHButton"
+                                        x:Uid="FloorPlanEditor_FurnitureFlipH"
+                                        HorizontalAlignment="Stretch"
+                                        Click="FurnitureFlipHButton_Click"
+                                        Content="Voltear H"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button
+                                        x:Name="FurnitureFlipVButton"
+                                        x:Uid="FloorPlanEditor_FurnitureFlipV"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="FurnitureFlipVButton_Click"
+                                        Content="Voltear V"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                </Grid>
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button
+                                        x:Name="FurnitureFrontButton"
+                                        x:Uid="FloorPlanEditor_FurnitureBringFront"
+                                        HorizontalAlignment="Stretch"
+                                        Click="FurnitureFrontButton_Click"
+                                        Content="Traer al frente"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button
+                                        x:Name="FurnitureBackButton"
+                                        x:Uid="FloorPlanEditor_FurnitureSendBack"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        Click="FurnitureBackButton_Click"
+                                        Content="Enviar atrás"
+                                        Style="{StaticResource DsSubtleButtonStyle}" />
+                                </Grid>
+                                <ToggleSwitch
+                                    x:Name="FurnitureLockSwitch"
+                                    x:Uid="FloorPlanEditor_FurnitureLock"
+                                    Header="Bloquear posición"
+                                    Toggled="FurnitureLockSwitch_Toggled" />
+                                <Button
+                                    x:Name="DeleteFurnitureButton"
+                                    x:Uid="FloorPlanEditor_FurnitureDelete"
+                                    HorizontalAlignment="Stretch"
+                                    Click="DeleteFurnitureButton_Click"
+                                    Style="{StaticResource DsButtonStyle}">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <SymbolIcon Symbol="Delete" />
+                                        <TextBlock x:Uid="FloorPlanEditor_FurnitureDeleteText" Text="Eliminar" />
+                                    </StackPanel>
                                 </Button>
                             </StackPanel>
 

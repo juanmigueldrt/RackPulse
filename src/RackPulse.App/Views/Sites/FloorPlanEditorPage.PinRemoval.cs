@@ -29,6 +29,11 @@ public sealed partial class FloorPlanEditorPage
             _racks.SelectedRackId = null;
         }
 
+        if (outlet is not null)
+        {
+            _furnitureLayer.SelectedId = null; // ORC-268: selección exclusiva con el mobiliario.
+        }
+
         if (outlet is not null && ViewModel.IsSelectTool)
         {
             ViewModel.StatusText = string.Create(

@@ -721,6 +721,8 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
     private const double DimmedRoomOpacity = 0.25;
 
     private readonly List<(RoomId Id, UIElement Element, double Opacity)> _roomVisuals = new();
+    private readonly Dictionary<FurnitureId, FurnitureVisual> _furnitureVisuals = new();
+    private bool _showFurniture = true;
     private IReadOnlyCollection<RoomId>? _dimmedRoomIds;
     private RoomId? _editingRoomId;
 
@@ -734,12 +736,46 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
     }
 
+    /// <summary>
+    /// ORC-268: capa «Mobiliario» visible. Se pinta tras las salas (y su atenuado) y antes de las rosetas; oculta, no se
+    /// crea ningún visual de mobiliario.
+    /// </summary>
+    public bool ShowFurniture
+    {
+        get => _showFurniture;
+        set
+        {
+            if (_showFurniture != value)
+            {
+                _showFurniture = value;
+                Render();
+            }
+        }
+    }
+
+    /// <summary>ORC-268: número de elementos de mobiliario pintados (AutoVerify).</summary>
+    internal int FurnitureVisualCount => _furnitureVisuals.Count;
+
+    /// <summary>
+    /// ORC-268: vista previa incremental (arrastre, redimensionado, giro): actualiza solo el visual del elemento, sin
+    /// reconstruir el fondo. No persiste nada.
+    /// </summary>
+    /// <param name="furniture">Estado provisional del elemento.</param>
+    internal void PreviewFurniture(FurnitureDto furniture)
+    {
+        if (_furnitureVisuals.TryGetValue(furniture.Id, out var visual))
+        {
+            visual.Update(furniture);
+        }
+    }
+
     private PortBrushPalette Palette => _palette ??= PortBrushPalette.Resolve(this);
 
     private void Render()
     {
         Children.Clear();
         _roomVisuals.Clear();
+        _furnitureVisuals.Clear();
         if (_plan is null)
         {
             return;
@@ -758,6 +794,18 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
 
         ApplyDimming();
+
+        // ORC-268: el mobiliario va por encima de salas y por debajo de rosetas/chinchetas (orden de ZOrder, Id).
+        if (_showFurniture && _plan.Furniture is { Count: > 0 } furniture)
+        {
+            foreach (var item in furniture)
+            {
+                var visual = new FurnitureVisual(item, palette);
+                _furnitureVisuals[item.Id] = visual;
+                Children.Add(visual.Root);
+                Children.Add(visual.Label);
+            }
+        }
 
         foreach (var outlet in _plan.Outlets)
         {

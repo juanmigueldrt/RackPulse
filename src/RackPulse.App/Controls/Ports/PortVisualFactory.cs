@@ -105,6 +105,21 @@ public sealed class PortBrushPalette
     /// <summary>Relleno de zonas ajenas / atenuadas (<c>RpPlanRoomForeignFillBrush</c>).</summary>
     public Brush RoomForeignFill { get; private set; } = null!;
 
+    /// <summary>Relleno del mobiliario del plano (<c>RpPlanFurnitureFillBrush</c>; ORC-268).</summary>
+    public Brush FurnitureFill { get; private set; } = null!;
+
+    /// <summary>Trazo del cuerpo del mobiliario (<c>RpPlanFurnitureStrokeBrush</c>).</summary>
+    public Brush FurnitureStroke { get; private set; } = null!;
+
+    /// <summary>Detalles del mobiliario: sillas, arcos de puerta, peldaños (<c>RpPlanFurnitureDetailBrush</c>).</summary>
+    public Brush FurnitureDetail { get; private set; } = null!;
+
+    /// <summary>Elementos arquitectónicos: muros, pilares, marcos (<c>RpPlanFurnitureArchitectureBrush</c>).</summary>
+    public Brush FurnitureArchitecture { get; private set; } = null!;
+
+    /// <summary>Etiqueta del mobiliario (<c>RpPlanFurnitureLabelBrush</c>).</summary>
+    public Brush FurnitureLabel { get; private set; } = null!;
+
     /// <summary>Pincel transparente (mantiene el hit-test del puerto sin resaltar).</summary>
     public Brush Transparent { get; private set; } = null!;
 
@@ -210,6 +225,11 @@ public sealed class PortBrushPalette
             RoomFill = ResolveBrush("RpPlanRoomFill", themeKeys, scope) ?? surface,
             RoomBorder = ResolveBrush("RpPlanRoomBorder", themeKeys, scope) ?? border,
             RoomForeignFill = ResolveBrush("RpPlanRoomForeignFill", themeKeys, scope) ?? surface,
+            FurnitureFill = ResolveBrush("RpPlanFurnitureFill", themeKeys, scope) ?? surface,
+            FurnitureStroke = ResolveBrush("RpPlanFurnitureStroke", themeKeys, scope) ?? border,
+            FurnitureDetail = ResolveBrush("RpPlanFurnitureDetail", themeKeys, scope) ?? portFree,
+            FurnitureArchitecture = ResolveBrush("RpPlanFurnitureArchitecture", themeKeys, scope) ?? textPrimary,
+            FurnitureLabel = ResolveBrush("RpPlanFurnitureLabel", themeKeys, scope) ?? textPrimary,
             Socket = ResolveBrush("RpSurface", darkKeys, scope) ?? surface,
             MonoFont = ResolveUntyped("RpMonoFontFamily", scope) as FontFamily ?? new FontFamily("Consolas"),
             UiFont = ResolveUntyped("RpFontFamily", scope) as FontFamily ?? new FontFamily("Segoe UI"),

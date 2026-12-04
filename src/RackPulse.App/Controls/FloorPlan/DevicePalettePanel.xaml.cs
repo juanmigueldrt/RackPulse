@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using RackPulse.App.Controls.Ports;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Catalogs;
@@ -28,6 +29,9 @@ public enum DevicePalettePlacement
 
     /// <summary>Equipo de rack (switch, router…): se monta en el rack sobre el que se suelta.</summary>
     RackDevice,
+
+    /// <summary>Mobiliario o elemento arquitectónico en el punto (ORC-268).</summary>
+    Furniture,
 }
 
 /// <summary>Elemento de la paleta de dispositivos del plano.</summary>
@@ -41,8 +45,9 @@ public sealed class DevicePaletteItem
 
     private DevicePaletteItem(string key, string group, string displayName, string description, string iconKey,
         DevicePalettePlacement placement, string namingCategory, DeviceKind? deviceKind = null, EndpointKind? endpointKind = null,
-        int heightU = 1, string keywords = "")
+        int heightU = 1, string keywords = "", FurnitureKind? furnitureKind = null)
     {
+        FurnitureKind = furnitureKind;
         Key = key;
         Group = group;
         DisplayName = displayName;
@@ -82,6 +87,12 @@ public sealed class DevicePaletteItem
 
     /// <summary>Tipo de equipo final, si aplica.</summary>
     public EndpointKind? EndpointKind { get; }
+
+    /// <summary>Tipo de mobiliario, si el elemento es de la pestaña «Mobiliario» (ORC-268).</summary>
+    public FurnitureKind? FurnitureKind { get; }
+
+    /// <summary>Elemento de la pestaña «Mobiliario».</summary>
+    public bool IsFurniture => FurnitureKind is not null;
 
     /// <summary>Altura en U (equipos de rack) o altura del rack (42U).</summary>
     public int HeightU { get; }
@@ -134,6 +145,28 @@ public sealed class DevicePaletteItem
             Contracts.Naming.NamingCategory.ForEndpoint(kind), endpointKind: kind, keywords: keywords);
     }
 
+    /// <summary>Texto del grupo de mobiliario de una categoría en el idioma activo (ORC-268).</summary>
+    /// <param name="category">Categoría.</param>
+    /// <returns>Nombre del grupo.</returns>
+    public static string FurnitureGroupName(FurnitureCategory category) => category switch
+    {
+        FurnitureCategory.Architecture => UiText.Get("Furniture_Category_Architecture", "Arquitectura y accesos"),
+        FurnitureCategory.Hospitality => UiText.Get("Furniture_Category_Hospitality", "Hostelería"),
+        _ => UiText.Get("Furniture_Category_Office", "Oficina y espacios comunes"),
+    };
+
+    private static IEnumerable<DevicePaletteItem> BuildFurniture()
+    {
+        var hint = UiText.Get("Furniture_PlaceHint", "Clic en el plano o arrastra para colocar");
+        foreach (var info in FurnitureCatalog.All)
+        {
+            var name = UiText.Get(info.ResourceKey, info.LabelEs);
+            yield return new DevicePaletteItem(info.Key, FurnitureGroupName(info.Category), name, hint, string.Empty,
+                DevicePalettePlacement.Furniture, string.Empty, furnitureKind: info.Kind,
+                keywords: info.Keywords + " " + info.LabelEs + " " + info.LabelEn);
+        }
+    }
+
     private static IReadOnlyList<DevicePaletteItem> Build()
     {
         const string net = "Red";
@@ -177,7 +210,7 @@ public sealed class DevicePaletteItem
                 Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Server), Contracts.DeviceKind.Server, heightU: 2, keywords: "srv servidor"),
             new DevicePaletteItem("ups", infra, "SAI / UPS", onRack, "RpIconDevices", DevicePalettePlacement.RackDevice,
                 Contracts.Naming.NamingCategory.ForDevice(Contracts.DeviceKind.Ups), Contracts.DeviceKind.Ups, heightU: 2, keywords: "ups sai bateria"),
-        };
+        }.Concat(BuildFurniture()).ToArray();
     }
 }
 
@@ -196,6 +229,8 @@ public sealed partial class DevicePalettePanel : UserControl
 
     /// <summary>Cabeceras de grupo construidas (ORC-236: comprobaciones de AutoVerify).</summary>
     internal IReadOnlyList<(string Group, TextBlock Header)> GroupHeaders => _headers;
+    private readonly List<(Viewbox Host, FurnitureKind Kind)> _thumbnails = new();
+    private bool _furnitureMode;
     private DevicePaletteItem? _selected;
     private bool _isPlacementEnabled = true;
     private bool _isExpanded = true;
@@ -205,7 +240,67 @@ public sealed partial class DevicePalettePanel : UserControl
     {
         InitializeComponent();
         BuildItems();
-        ActualThemeChanged += (_, _) => RefreshRowVisuals();
+        ActualThemeChanged += (_, _) =>
+        {
+            RefreshRowVisuals();
+            RefreshThumbnails();
+        };
+    }
+
+    /// <summary>Modo «Mobiliario» activo (ORC-268; AutoVerify).</summary>
+    internal bool IsFurnitureMode => _furnitureMode;
+
+    /// <summary>Cambia de modo (Dispositivos / Mobiliario) y reaplica el filtro de búsqueda.</summary>
+    /// <param name="furniture">Verdadero para «Mobiliario».</param>
+    internal void SetMode(bool furniture)
+    {
+        if (furniture)
+        {
+            FurnitureModeItem.IsSelected = true;
+        }
+        else
+        {
+            DevicesModeItem.IsSelected = true;
+        }
+
+        ApplyMode(furniture);
+    }
+
+    /// <summary>Escribe un texto de búsqueda (AutoVerify).</summary>
+    /// <param name="text">Texto.</param>
+    internal void SetSearchText(string text)
+    {
+        SearchBox.Text = text;
+        ApplyFilter(); // TextChanged llega de forma asíncrona: se aplica ya para que el estado sea determinista.
+    }
+
+    private void ModeBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+        ApplyMode(ReferenceEquals(sender.SelectedItem, FurnitureModeItem));
+
+    private void ApplyMode(bool furniture)
+    {
+        if (_furnitureMode == furniture)
+        {
+            return;
+        }
+
+        _furnitureMode = furniture;
+        LibrarySubtitleText.Text = furniture
+            ? UiText.Get("FloorPlanEditor_LibrarySubtitleFurniture", "Arrastra un mueble o puerta al plano para colocarlo.")
+            : UiText.Get("FloorPlanEditor_LibrarySubtitle.Text", "Arrastra un dispositivo a una sala para añadirlo.");
+        SearchBox.PlaceholderText = furniture
+            ? UiText.Get("FloorPlanEditor_LibrarySearchFurniture", "Buscar (mesa, barra, puerta…)")
+            : UiText.Get("FloorPlanEditor_LibrarySearch.PlaceholderText", "Buscar (switch, AP, rack…)");
+        ApplyFilter();
+    }
+
+    private void RefreshThumbnails()
+    {
+        var palette = PortBrushPalette.Resolve(this);
+        foreach (var (host, kind) in _thumbnails)
+        {
+            host.Child = FurnitureRenderer.CreateThumbnail(kind, palette, 24);
+        }
     }
 
     /// <summary>Cambia el elemento seleccionado (nulo = sin modo colocación).</summary>
@@ -287,6 +382,7 @@ public sealed partial class DevicePalettePanel : UserControl
         ItemsHost.Children.Clear();
         _rows.Clear();
         _headers.Clear();
+        _thumbnails.Clear();
         foreach (var group in DevicePaletteItem.All.GroupBy(i => i.Group))
         {
             var header = new TextBlock
@@ -307,6 +403,7 @@ public sealed partial class DevicePalettePanel : UserControl
             }
         }
         RefreshRowVisuals();
+        ApplyFilter();
     }
 
     private Border BuildRow(DevicePaletteItem item)
@@ -316,11 +413,23 @@ public sealed partial class DevicePalettePanel : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         // Iconos de 20x20 → < 20 px siempre dentro de Viewbox (ORC-232).
-        var icon = new Viewbox { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
-        if (CreateGeometry(item.IconKey) is { } geometry)
+        Viewbox icon;
+        if (item.FurnitureKind is { } furnitureKind)
         {
-            icon.Child = new PathIcon { Data = geometry };
+            // ORC-268: miniatura cenital generada con las mismas primitivas que el lienzo (un único renderer).
+            icon = new Viewbox { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
+            icon.Child = FurnitureRenderer.CreateThumbnail(furnitureKind, PortBrushPalette.Resolve(this), 24);
+            _thumbnails.Add((icon, furnitureKind));
         }
+        else
+        {
+            icon = new Viewbox { Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
+            if (CreateGeometry(item.IconKey) is { } geometry)
+            {
+                icon.Child = new PathIcon { Data = geometry };
+            }
+        }
+
         grid.Children.Add(icon);
 
         var name = new TextBlock { Text = item.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -434,14 +543,17 @@ public sealed partial class DevicePalettePanel : UserControl
         args.AllowedOperations = DataPackageOperation.Copy;
     }
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+    /// <summary>Muestra solo los elementos del modo activo que coinciden con la búsqueda (ORC-268).</summary>
+    private void ApplyFilter()
     {
         var filter = SearchBox.Text;
         var visibleGroups = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in _rows.Values)
         {
             var item = (DevicePaletteItem)row.Tag;
-            var match = item.Matches(filter);
+            var match = item.IsFurniture == _furnitureMode && item.Matches(filter);
             row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
             if (match) visibleGroups.Add(item.Group);
         }

@@ -165,7 +165,8 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     internal static async Task<FloorPlanDto?> BuildPlanAsync(RackPulseDbContext db, Guid floorId, CancellationToken ct)
     {
         var floor = await db.Floors.Where(f => f.Id == floorId)
-            .Select(f => new { Floor = f, SiteName = f.Site!.Name })
+            // ORC-268: el mobiliario viaja en la misma consulta (un solo comando SQL) para no superar el presupuesto de consultas del plano.
+            .Select(f => new { Floor = f, SiteName = f.Site!.Name, Furniture = db.Furniture.Where(x => x.FloorId == f.Id).ToList() })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         if (floor is null) return null;
 
@@ -192,6 +193,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             })
             .ToListAsync(ct).ConfigureAwait(false);
         var runs = await db.CableRuns.Where(r => r.FloorId == floorId).OrderBy(r => r.SortOrder).ToListAsync(ct).ConfigureAwait(false);
+        var furniture = floor.Furniture;
 
         // ORC-218: el tendido se pinta con el tipo/color/estado de la conexión estructurada de su roseta.
         var runOutlets = runs.Where(r => r.ToOutletId != null).Select(r => r.ToOutletId!.Value).Distinct().ToList();
@@ -228,8 +230,14 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             runs.Select(r => ToDto(r) with { Cable = r.ToOutletId is { } o ? cableByOutlet.GetValueOrDefault(o) : null }).ToArray(),
             PlanImageOf(f),
             rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null,
-            f.Code, f.Notes, f.PlanOpacity, f.PlanContrast);
+            f.Code, f.Notes, f.PlanOpacity, f.PlanContrast,
+            furniture.OrderBy(x => x.ZOrder).ThenBy(x => x.Id).Select(ToDto).ToArray());
     }
+
+    /// <summary>Mobiliario → DTO (ORC-268).</summary>
+    internal static FurnitureDto ToDto(FurnitureEntity x)
+        => new(new FurnitureId(x.Id), new FloorId(x.FloorId), x.RoomId is { } r ? new RoomId(r) : null, x.Kind, x.Label,
+            new PlanPoint(x.X, x.Y), x.WidthPx, x.DepthPx, x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked);
 
     /// <summary>Planta → DTO.</summary>
     internal static FloorDto ToDto(FloorEntity f)
@@ -249,7 +257,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     {
         var responsible = ResponsiblePersonResolver.Resolve(r.ResponsiblePerson, floorResponsible);
         return new(new RoomId(r.Id), new FloorId(r.FloorId), r.Name, r.Category, PlanGeometry.ToPoints(r.Outline), r.ShapeKind, r.IsDefault,
-            responsible.Own, responsible.Effective);
+            responsible.Own, responsible.Effective, r.Code ?? string.Empty, r.Notes ?? string.Empty);
     }
 
     /// <summary>Estado de conexión persistido → estado del contrato.</summary>

@@ -75,6 +75,7 @@ public sealed record CableRunDto(
 /// <param name="Notes">Notas de la planta, o nulo (ORC-252).</param>
 /// <param name="PlanOpacity">Opacidad del plano (0..1), o nulo = por defecto (ORC-252).</param>
 /// <param name="PlanContrast">Contraste del plano (0..2), o nulo = 1 (ORC-252).</param>
+/// <param name="Furniture">Mobiliario de la planta ordenado por (ZOrder, Id), o nulo (ORC-268).</param>
 public sealed record FloorPlanDto(
     FloorId FloorId,
     string SiteName,
@@ -91,4 +92,5 @@ public sealed record FloorPlanDto(
     string? Code = null,
     string? Notes = null,
     double? PlanOpacity = null,
-    double? PlanContrast = null);
+    double? PlanContrast = null,
+    IReadOnlyList<FurnitureDto>? Furniture = null);

@@ -170,6 +170,24 @@ internal static class RoomAssignment
         foreach (var outlet in await LoadTrackedAsync(db.Outlets, trackedOutlets, outletTargets.Keys, ct).ConfigureAwait(false))
             outlet.RoomId = outletTargets[outlet.Id];
 
+        // ORC-268: el mobiliario también sigue a su sala por el centro (sin tocar si no cambia).
+        var furnitureRows = await db.Furniture.AsNoTracking()
+            .Where(x => x.FloorId == floorId)
+            .Select(x => new PlacedRow(x.Id, x.RoomId, x.X, x.Y))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var trackedFurniture = db.ChangeTracker.Entries<FurnitureEntity>().ToDictionary(e => e.Entity.Id, e => e.Entity);
+        var furnitureTargets = new Dictionary<Guid, Guid>();
+        foreach (var row in furnitureRows)
+        {
+            var (roomId, x, y) = trackedFurniture.TryGetValue(row.Id, out var t)
+                ? (t.RoomId, t.X, t.Y)
+                : (row.RoomId, row.X, row.Y);
+            var target = Target(roomId, x, y);
+            if (roomId != target) furnitureTargets[row.Id] = target;
+        }
+        foreach (var item in await LoadTrackedAsync(db.Furniture, trackedFurniture, furnitureTargets.Keys, ct).ConfigureAwait(false))
+            item.RoomId = furnitureTargets[item.Id];
+
         var endpoints = changedOutlets.Count == 0 ? 0 : await db.Connections
             .CountAsync(c => c.Kind == ConnectionKind.UserDrop && c.FromOutletId != null && changedOutlets.Contains(c.FromOutletId.Value), ct)
             .ConfigureAwait(false);

@@ -62,6 +62,7 @@ public sealed partial class FloorPlanEditorPage
             return;
         }
 
+        _furnitureClipboardActive = false; // ORC-268: Ctrl+V vuelve a pegar salas
         var count = ViewModel.CopyRoomsToClipboard(CloneSources());
         if (count == 0)
         {

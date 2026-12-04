@@ -17,6 +17,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -33,6 +34,7 @@
                     Style="{StaticResource DsBodyStrongTextStyle}"
                     Text="Dispositivos" />
                 <TextBlock
+                    x:Name="LibrarySubtitleText"
                     x:Uid="FloorPlanEditor_LibrarySubtitle"
                     Foreground="{ThemeResource DsFillTextSecondaryBrush}"
                     Style="{StaticResource DsCaptionTextStyle}"
@@ -52,7 +54,23 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="1">
+        <!--  ORC-268: conmutador compacto Dispositivos | Mobiliario (la búsqueda filtra dentro del modo activo).  -->
+        <SelectorBar
+            x:Name="ModeBar"
+            Grid.Row="1"
+            SelectionChanged="ModeBar_SelectionChanged">
+            <SelectorBarItem
+                x:Name="DevicesModeItem"
+                x:Uid="FloorPlanEditor_LibraryModeDevices"
+                IsSelected="True"
+                Text="Dispositivos" />
+            <SelectorBarItem
+                x:Name="FurnitureModeItem"
+                x:Uid="FloorPlanEditor_LibraryModeFurniture"
+                Text="Mobiliario" />
+        </SelectorBar>
+
+        <Grid Grid.Row="2">
             <TextBox
                 x:Name="SearchBox"
                 x:Uid="FloorPlanEditor_LibrarySearch"
@@ -74,7 +92,7 @@
         <!-- Indicador de modo colocación activo -->
         <Border
             x:Name="PlacementBanner"
-            Grid.Row="2"
+            Grid.Row="3"
             Padding="{StaticResource DsPaddingRowCompact}"
             Background="{ThemeResource DsBgCardSecondaryBrush}"
             BorderBrush="{ThemeResource DsFillAccentDefaultBrush}"
@@ -107,7 +125,7 @@
         </Border>
 
         <ScrollViewer
-            Grid.Row="3"
+            Grid.Row="4"
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ItemsHost" Padding="0,0,6,0" Spacing="{StaticResource DsSpacingXS}" />
@@ -115,7 +133,7 @@
 
         <TextBlock
             x:Name="FooterText"
-            Grid.Row="4"
+            Grid.Row="5"
             Foreground="{ThemeResource DsFillTextSecondaryBrush}"
             Style="{StaticResource DsCaptionTextStyle}"
             TextWrapping="WrapWholeWords" />

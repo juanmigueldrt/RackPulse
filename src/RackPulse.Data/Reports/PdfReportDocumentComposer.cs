@@ -470,6 +470,43 @@ internal sealed class PdfReportDocumentComposer
                 });
             }
 
+            // Mobiliario por planta (ORC-268): solo si hay muebles.
+            if (_m.Furniture.Count > 0)
+            {
+                col.Item().PaddingTop(10).PaddingBottom(4).Text(T("Pdf_Furniture")).FontSize(11).Bold();
+                col.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(cd =>
+                    {
+                        cd.RelativeColumn(2);
+                        cd.RelativeColumn(2.4f);
+                        cd.RelativeColumn(2.4f);
+                        cd.RelativeColumn(2);
+                        cd.ConstantColumn(70);
+                    });
+                    table.Header(h =>
+                    {
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Floor"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_FurnitureKind"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_FurnitureLabel"));
+                        h.Cell().Element(HeaderCell).Text(T("Pdf_Room"));
+                        h.Cell().Element(HeaderCell).AlignRight().Text(T("Pdf_FurnitureSize"));
+                    });
+                    foreach (var floor in _m.Floors)
+                    {
+                        foreach (var item in _m.Furniture.Where(f => f.FloorId == floor.Id))
+                        {
+                            var room = item.RoomId is { } rid ? _m.Rooms.FirstOrDefault(r => r.Id == rid) : null;
+                            table.Cell().Element(BodyCell).Text(floor.Name);
+                            table.Cell().Element(BodyCell).Text(T("Pdf_Furn_" + item.Kind));
+                            table.Cell().Element(BodyCell).Text(string.IsNullOrWhiteSpace(item.Label) ? "—" : item.Label);
+                            table.Cell().Element(BodyCell).Text(room is null ? "—" : room.Name);
+                            table.Cell().Element(BodyCell).AlignRight().Text(string.Create(CultureInfo.InvariantCulture, $"{item.WidthM:0.##} × {item.DepthM:0.##}"));
+                        }
+                    }
+                });
+            }
+
             // Racks.
             col.Item().PaddingTop(14).PaddingBottom(4).Text(T("Pdf_IncludedRacks")).FontSize(11).Bold();
             if (_m.Racks.Count == 0)

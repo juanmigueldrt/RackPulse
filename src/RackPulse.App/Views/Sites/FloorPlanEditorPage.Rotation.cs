@@ -55,6 +55,11 @@ public sealed partial class FloorPlanEditorPage
             SyncRoomListFromSelection();
         }
 
+        if (_roomSelectionModel.HasSelection)
+        {
+            _furnitureLayer.SelectedId = null; // ORC-268: selección exclusiva con el mobiliario.
+        }
+
         UpdateRotatePanel();
         UpdateCloneUi();
         _ = UpdateEditRoomButtonAsync();

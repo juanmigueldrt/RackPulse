@@ -62,10 +62,29 @@ internal sealed class RoomConfiguration : IEntityTypeConfiguration<RoomEntity>
         b.Property(x => x.Outline).HasJsonListConversion().HasColumnName("OutlineJson");
         b.Property(x => x.ShapeKind).HasConversion<string>().HasMaxLength(16);
         b.Property(x => x.ResponsiblePerson).HasMaxLength(ResponsiblePersonResolver.MaxLength);
+        b.Property(x => x.Code).IsRequired().HasMaxLength(32).HasDefaultValue(string.Empty);
+        b.Property(x => x.Notes).IsRequired().HasMaxLength(1000).HasDefaultValue(string.Empty);
         b.HasIndex(x => new { x.FloorId, x.Name }).IsUnique();
         // Como mucho una sala DEFAULT por planta.
         b.HasIndex(x => x.FloorId).IsUnique().HasFilter("\"IsDefault\" = 1").HasDatabaseName("IX_Rooms_FloorId_Default");
         b.HasOne(x => x.Floor).WithMany(f => f.Rooms).HasForeignKey(x => x.FloorId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class FurnitureConfiguration : IEntityTypeConfiguration<FurnitureEntity>
+{
+    public void Configure(EntityTypeBuilder<FurnitureEntity> b)
+    {
+        b.ToTable("FloorFurniture");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.Label).IsRequired().HasMaxLength(128).HasDefaultValue(string.Empty);
+        b.HasIndex(x => x.FloorId);
+        b.HasIndex(x => x.RoomId);
+        b.HasIndex(x => new { x.FloorId, x.ZOrder });
+        b.HasOne(x => x.Floor).WithMany().HasForeignKey(x => x.FloorId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Room).WithMany().HasForeignKey(x => x.RoomId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 

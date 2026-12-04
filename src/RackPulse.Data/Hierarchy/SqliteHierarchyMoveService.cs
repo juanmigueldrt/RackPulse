@@ -209,6 +209,16 @@ public sealed partial class SqliteHierarchyMoveService : IHierarchyMoveService
                     }
                 }
 
+                // ORC-268: el mobiliario de la sala viaja con ella (siempre, también con la política «Unplace»).
+                var furniture = await db.Furniture.Where(x => x.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
+                foreach (var item in furniture)
+                {
+                    item.FloorId = target.Id;
+                    var p = map.Map(item.X, item.Y);
+                    item.X = p.X;
+                    item.Y = p.Y;
+                }
+
                 // La sala: planta, nombre, orden y geometría.
                 var order = await db.Rooms.Where(r => r.FloorId == target.Id && !r.IsDefault)
                     .Select(r => (int?)r.SortOrder).MaxAsync(token).ConfigureAwait(false) ?? -1;

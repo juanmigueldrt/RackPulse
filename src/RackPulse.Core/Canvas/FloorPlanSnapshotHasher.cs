@@ -30,6 +30,9 @@ public static class FloorPlanSnapshotHasher
             sb.Append((int)r.ShapeKind).Append('|').Append(r.SortOrder.ToString(CultureInfo.InvariantCulture)).Append('|');
             Str(sb, r.ResponsiblePerson);
             Points(sb, r.Outline);
+            // Solo si hay codigo o notas: las salas sin ellos conservan la huella que tenian (ORC-268).
+            if (!string.IsNullOrEmpty(r.Code)) { sb.Append("code:"); Str(sb, r.Code); }
+            if (!string.IsNullOrEmpty(r.Notes)) { sb.Append("notes:"); Str(sb, r.Notes); }
             sb.Append('\n');
         }
 
@@ -76,6 +79,20 @@ public static class FloorPlanSnapshotHasher
             Str(sb, c.ColorTokenKey);
             Points(sb, c.Vertices);
             sb.Append('\n');
+        }
+
+        // ORC-268: solo si hay mobiliario, para que la huella de una planta sin muebles no cambie.
+        foreach (var f in (snapshot.Furniture ?? Array.Empty<FurniturePlanSnapshotDto>()).OrderBy(f => Id(f.Id.Value), StringComparer.Ordinal))
+        {
+            sb.Append("furniture:").Append(Id(f.Id.Value)).Append('|')
+              .Append(OptId(f.RoomId?.Value)).Append('|')
+              .Append(f.Kind).Append('|');
+            Str(sb, f.Label);
+            sb.Append(Num(f.X)).Append('|').Append(Num(f.Y)).Append('|')
+              .Append(Num(f.WidthPx)).Append('|').Append(Num(f.DepthPx)).Append('|')
+              .Append(Num(f.RotationDeg)).Append('|')
+              .Append(f.FlipX ? '1' : '0').Append(f.FlipY ? '1' : '0').Append(f.IsLocked ? '1' : '0').Append('|')
+              .Append(f.ZOrder.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));

@@ -182,6 +182,13 @@ public static class OrganizationScopeQueryExtensions
         return query.Where(c => c.Floor!.Site!.OrganizationId == id);
     }
 
+    /// <summary>Mobiliario de las plantas de la organización (ORC-268; se deriva de Planta → Local).</summary>
+    public static IQueryable<FurnitureEntity> ForOrganization(this IQueryable<FurnitureEntity> query, OrganizationScope scope)
+    {
+        var id = Check(query, scope).Id;
+        return query.Where(f => f.Floor!.Site!.OrganizationId == id);
+    }
+
     /// <summary>Asignaciones de red de las plantas de la organización.</summary>
     public static IQueryable<PortAssignmentEntity> ForOrganization(this IQueryable<PortAssignmentEntity> query, OrganizationScope scope)
     {

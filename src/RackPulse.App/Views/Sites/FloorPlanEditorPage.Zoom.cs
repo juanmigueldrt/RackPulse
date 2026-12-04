@@ -56,6 +56,7 @@ public sealed partial class FloorPlanEditorPage
             _roomResize.Zoom = zoom;      // ORC-237
             _roomDrawing.Zoom = zoom;     // ORC-237
             _snapIndicator.Zoom = zoom;   // ORC-237
+            _furnitureLayer.Zoom = zoom;  // ORC-268
         }
     }
 

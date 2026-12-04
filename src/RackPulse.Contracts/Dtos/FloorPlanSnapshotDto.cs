@@ -12,13 +12,15 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="Outlets">Rosetas colocadas en la planta.</param>
 /// <param name="Assignments">Asignaciones de red mostradas en el plano de la planta.</param>
 /// <param name="CableRuns">Tendidos de cable de la planta.</param>
+/// <param name="Furniture">Mobiliario de la planta (ORC-268), o nulo si no hay.</param>
 public sealed record FloorPlanSnapshotDto(
     FloorId FloorId,
     IReadOnlyList<RoomSnapshotDto> Rooms,
     IReadOnlyList<RackPlanSnapshotDto> Racks,
     IReadOnlyList<OutletPlanSnapshotDto> Outlets,
     IReadOnlyList<AssignmentPlanSnapshotDto> Assignments,
-    IReadOnlyList<CableRunSnapshotDto> CableRuns);
+    IReadOnlyList<CableRunSnapshotDto> CableRuns,
+    IReadOnlyList<FurniturePlanSnapshotDto>? Furniture = null);
 
 /// <summary>Sala dentro de una instantánea del plano.</summary>
 /// <param name="Id">Sala.</param>
@@ -29,6 +31,8 @@ public sealed record FloorPlanSnapshotDto(
 /// <param name="SortOrder">Orden de presentación.</param>
 /// <param name="IsDefault">Sala DEFAULT.</param>
 /// <param name="ResponsiblePerson">Responsable propio, o nulo para heredar.</param>
+/// <param name="Code">Código corto de la sala (vacío = sin código).</param>
+/// <param name="Notes">Notas de la sala (vacío = sin notas).</param>
 public sealed record RoomSnapshotDto(
     RoomId Id,
     string Name,
@@ -37,7 +41,9 @@ public sealed record RoomSnapshotDto(
     IReadOnlyList<PlanPoint> Outline,
     int SortOrder,
     bool IsDefault,
-    string? ResponsiblePerson);
+    string? ResponsiblePerson,
+    string Code = "",
+    string Notes = "");
 
 /// <summary>Colocación de un rack dentro de una instantánea del plano.</summary>
 /// <param name="RackId">Rack.</param>
@@ -95,3 +101,32 @@ public sealed record CableRunSnapshotDto(
     string Category,
     string? ColorTokenKey,
     int SortOrder);
+
+/// <summary>Elemento de mobiliario dentro de una instantánea del plano (ORC-268).</summary>
+/// <param name="Id">Elemento.</param>
+/// <param name="RoomId">Sala, o nulo.</param>
+/// <param name="Kind">Tipo.</param>
+/// <param name="Label">Etiqueta.</param>
+/// <param name="X">Centro X.</param>
+/// <param name="Y">Centro Y.</param>
+/// <param name="WidthPx">Ancho en px.</param>
+/// <param name="DepthPx">Fondo en px.</param>
+/// <param name="RotationDeg">Giro en grados.</param>
+/// <param name="FlipX">Volteo horizontal.</param>
+/// <param name="FlipY">Volteo vertical.</param>
+/// <param name="ZOrder">Orden Z.</param>
+/// <param name="IsLocked">Bloqueado.</param>
+public sealed record FurniturePlanSnapshotDto(
+    FurnitureId Id,
+    RoomId? RoomId,
+    RackPulse.Contracts.Catalogs.FurnitureKind Kind,
+    string Label,
+    double X,
+    double Y,
+    double WidthPx,
+    double DepthPx,
+    double RotationDeg,
+    bool FlipX,
+    bool FlipY,
+    int ZOrder,
+    bool IsLocked);

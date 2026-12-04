@@ -404,16 +404,18 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 // (nunca quedan con RoomId nulo), tal como anuncia la confirmación de la UI.
                 var racksInRoom = await db.Racks.Where(r => r.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
                 var outletsInRoom = await db.Outlets.Where(o => o.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
-                if (racksInRoom.Count > 0 || outletsInRoom.Count > 0)
+                var furnitureInRoom = await db.Furniture.Where(x => x.RoomId == room.Id).ToListAsync(token).ConfigureAwait(false);
+                if (racksInRoom.Count > 0 || outletsInRoom.Count > 0 || furnitureInRoom.Count > 0)
                 {
                     var (fallback, _) = await RoomAssignment.EnsureDefaultRoomAsync(db, room.FloorId, token).ConfigureAwait(false);
                     foreach (var rack in racksInRoom) rack.RoomId = fallback.Id;
                     foreach (var outlet in outletsInRoom) outlet.RoomId = fallback.Id;
+                    foreach (var item in furnitureInRoom) item.RoomId = fallback.Id; // ORC-268
                 }
                 db.Rooms.Remove(room);
                 graphRelevant = racksInRoom.Count + outletsInRoom.Count > 0;
-                var moved = racksInRoom.Count + outletsInRoom.Count > 0
-                    ? $" ({racksInRoom.Count} rack(s) y {outletsInRoom.Count} roseta(s) pasan a DEFAULT)"
+                var moved = racksInRoom.Count + outletsInRoom.Count + furnitureInRoom.Count > 0
+                    ? $" ({racksInRoom.Count} rack(s), {outletsInRoom.Count} roseta(s) y {furnitureInRoom.Count} mueble(s) pasan a DEFAULT)"
                     : string.Empty;
                 await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings, $"Habitación eliminada: {room.Name}{moved}", floorName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);

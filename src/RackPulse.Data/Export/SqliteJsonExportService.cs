@@ -196,12 +196,16 @@ public sealed class SqliteJsonExportService : IJsonExportService
         var floorRefs = ids.Select(f => (Guid?)f).ToList();
         var racks = await db.Racks.Where(r => floorRefs.Contains(r.FloorId)).Select(r => new { r.Id, r.FloorId, r.RoomId, r.Name, r.PlanX, r.PlanY }).ToListAsync(ct).ConfigureAwait(false);
         var outlets = await db.Outlets.Where(o => floorRefs.Contains(o.FloorId)).Select(o => new { o.Id, o.FloorId, o.RoomId, o.Code, o.PlanX, o.PlanY }).ToListAsync(ct).ConfigureAwait(false);
+        var furniture = await db.Furniture.Where(x => ids.Contains(x.FloorId)).OrderBy(x => x.ZOrder).ThenBy(x => x.Id)
+            .Select(x => new { x.Id, x.FloorId, x.RoomId, kind = x.Kind.ToString(), x.Label, x.X, x.Y, x.WidthPx, x.DepthPx, x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked })
+            .ToListAsync(ct).ConfigureAwait(false);
         return floors.Select(f => (object)new
         {
             id = f.Id, siteId = f.SiteId, f.SiteName, f.Name, f.Level, f.PlanWidthPx, f.PlanHeightPx, f.PxPerMeter,
             rooms = rooms.Where(r => r.FloorId == f.Id),
             racks = racks.Where(r => r.FloorId == f.Id),
             outlets = outlets.Where(o => o.FloorId == f.Id),
+            furniture = furniture.Where(x => x.FloorId == f.Id),
         }).ToList();
     }
 

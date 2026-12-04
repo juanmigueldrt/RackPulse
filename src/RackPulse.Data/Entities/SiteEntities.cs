@@ -152,6 +152,12 @@ public class RoomEntity
     /// <summary>Persona responsable propia, o nulo para heredar la de la planta (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
     public string? ResponsiblePerson { get; set; }
 
+    /// <summary>Código corto de la sala (vacío = sin código; ORC-268).</summary>
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>Notas de la sala (vacío = sin notas; ORC-268).</summary>
+    public string Notes { get; set; } = string.Empty;
+
     /// <summary>Planta.</summary>
     public FloorEntity? Floor { get; set; }
 }

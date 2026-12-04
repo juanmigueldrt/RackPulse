@@ -223,6 +223,7 @@ public sealed partial class FloorPlanEditorPage
         PlanCanvas.PlanImageVisible = LayerPlanItem.IsChecked;
         PlanCanvasHost.ShowGrid = LayerGridItem.IsChecked;
         _cables.Visibility = LayerConnectionsItem.IsChecked ? Visibility.Visible : Visibility.Collapsed;
+        ApplyFurnitureVisibility(); // ORC-268
     }
 
     private const double FloatingToolbarBottomReserve = 88;

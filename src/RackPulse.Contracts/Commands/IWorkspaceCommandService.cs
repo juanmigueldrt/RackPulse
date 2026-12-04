@@ -232,6 +232,40 @@ public interface ISiteCommandService
     /// <returns>Salas creadas y salas existentes con las que solapan (si se admiten solapes).</returns>
     Task<CommandResult<RoomCloneResultDto>> CloneRoomsAsync(FloorId floorId, RoomCloneDraft draft, CancellationToken ct = default);
 
+    /// <summary>Coloca un elemento de mobiliario en el plano (ORC-268). Requiere <c>EditRacks</c>; la sala se calcula por el centro.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="draft">Datos.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El elemento creado.</returns>
+    Task<CommandResult<FurnitureDto>> CreateFurnitureAsync(FloorId floorId, FurnitureDraft draft, CancellationToken ct = default);
+
+    /// <summary>Coloca varios elementos de mobiliario en una sola transacción (duplicar y pegar; ORC-268).</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="drafts">Datos de cada elemento.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Los elementos creados, en el orden recibido.</returns>
+    Task<CommandResult<IReadOnlyList<FurnitureDto>>> CreateFurnitureBatchAsync(FloorId floorId, IReadOnlyList<FurnitureDraft> drafts, CancellationToken ct = default);
+
+    /// <summary>Edita un elemento de mobiliario. Si estaba bloqueado y sigue bloqueado, cambiar la geometría es <c>Invalid</c>.</summary>
+    /// <param name="id">Elemento.</param>
+    /// <param name="draft">Nuevos datos.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El elemento actualizado.</returns>
+    Task<CommandResult<FurnitureDto>> UpdateFurnitureAsync(FurnitureId id, FurnitureDraft draft, CancellationToken ct = default);
+
+    /// <summary>Borra elementos de mobiliario (el bloqueo no impide borrar).</summary>
+    /// <param name="ids">Elementos.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado.</returns>
+    Task<CommandResult> DeleteFurnitureAsync(IReadOnlyList<FurnitureId> ids, CancellationToken ct = default);
+
+    /// <summary>Trae al frente o envía atrás un elemento; renumera el orden Z de la planta de 0 a n−1.</summary>
+    /// <param name="id">Elemento.</param>
+    /// <param name="move">Movimiento.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>El elemento con su nuevo orden.</returns>
+    Task<CommandResult<FurnitureDto>> ReorderFurnitureAsync(FurnitureId id, FurnitureZMove move, CancellationToken ct = default);
+
     // ---------------------------------------------------------------- UX · ORC-238: Deshacer/Rehacer del editor de planos
 
     /// <summary>

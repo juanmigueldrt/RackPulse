@@ -142,6 +142,9 @@ public sealed partial class FloorPlanEditorPage
         _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
         _canRotateRooms = canRacks && ViewModel.CanEditRooms;
         _canEditPlan = canRacks && ViewModel.CanTrackHistory; // ORC-238: Deshacer/Rehacer.
+        _furnitureCanEdit = canRacks && ViewModel.CanEditRooms; // ORC-268: mobiliario = EditRacks + base de datos.
+        _furnitureLayer.IsEditable = _furnitureCanEdit;
+        UpdateFurnitureSelectionUi();
     }
 
     private void ShowReadOnlyStatusIfNeeded(bool canCable, bool canRacks)

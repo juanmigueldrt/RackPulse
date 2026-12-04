@@ -29,8 +29,26 @@ internal static class InfrastructureExportMapper
     {
         Id = e.Id, FloorId = e.FloorId, Name = e.Name, Category = e.Category,
         Outline = e.Outline.Select(v => new PlanPointExportDto(v.X, v.Y)).ToArray(), SortOrder = e.SortOrder,
-        ShapeKind = e.ShapeKind, IsDefault = e.IsDefault,
+        ShapeKind = e.ShapeKind, IsDefault = e.IsDefault, Code = e.Code, Notes = e.Notes,
     };
+
+    public static FurnitureExportDto ToDto(FurnitureEntity e) => new()
+    {
+        Id = e.Id, FloorId = e.FloorId, RoomId = e.RoomId, Kind = e.Kind, Label = e.Label, X = e.X, Y = e.Y,
+        WidthPx = e.WidthPx, DepthPx = e.DepthPx, RotationDeg = e.RotationDeg, FlipX = e.FlipX, FlipY = e.FlipY,
+        ZOrder = e.ZOrder, IsLocked = e.IsLocked,
+    };
+
+    public static FurnitureEntity ToEntity(FurnitureExportDto d)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new FurnitureEntity
+        {
+            Id = d.Id, FloorId = d.FloorId, RoomId = d.RoomId, Kind = d.Kind, Label = d.Label ?? string.Empty, X = d.X, Y = d.Y,
+            WidthPx = d.WidthPx, DepthPx = d.DepthPx, RotationDeg = d.RotationDeg, FlipX = d.FlipX, FlipY = d.FlipY,
+            ZOrder = d.ZOrder, IsLocked = d.IsLocked, CreatedAtUtc = now, UpdatedAtUtc = now,
+        };
+    }
 
     public static DeviceTemplateExportDto ToDto(DeviceTemplateEntity e) => new()
     {
@@ -134,7 +152,7 @@ internal static class InfrastructureExportMapper
         return new RoomEntity
         {
             Id = d.Id, FloorId = d.FloorId, Name = d.Name ?? string.Empty, Category = d.Category ?? string.Empty,
-            Outline = outline, SortOrder = d.SortOrder, IsDefault = d.IsDefault,
+            Outline = outline, SortOrder = d.SortOrder, IsDefault = d.IsDefault, Code = d.Code ?? string.Empty, Notes = d.Notes ?? string.Empty,
             ShapeKind = d.ShapeKind ?? RackPulse.Core.Geometry.RoomGeometryHelper.ShapeOf(outline.Select(v => new RackPulse.Contracts.Dtos.PlanPoint(v.X, v.Y)).ToArray()),
         };
     }

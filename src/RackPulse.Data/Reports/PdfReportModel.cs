@@ -1,4 +1,5 @@
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Reports;
 
 namespace RackPulse.Data.Reports;
@@ -37,6 +38,9 @@ internal sealed class PdfReportModel
     /// <summary>Habitaciones incluidas.</summary>
     public required IReadOnlyList<ReportRoom> Rooms { get; init; }
 
+    /// <summary>Mobiliario de las plantas incluidas (vacío si no hay o la petición lo excluye; ORC-268).</summary>
+    public IReadOnlyList<ReportFurniture> Furniture { get; init; } = Array.Empty<ReportFurniture>();
+
     /// <summary>Racks incluidos (con sus equipos).</summary>
     public required IReadOnlyList<ReportRack> Racks { get; init; }
 
@@ -67,6 +71,9 @@ internal sealed record ReportSite(Guid Id, string Name, string Address, string C
 
 /// <summary>Planta.</summary>
 internal sealed record ReportFloor(Guid Id, Guid SiteId, string Name, int Level);
+
+/// <summary>Mobiliario (ORC-268).</summary>
+internal sealed record ReportFurniture(Guid Id, Guid FloorId, Guid? RoomId, FurnitureKind Kind, string Label, double WidthM, double DepthM);
 
 /// <summary>Habitación.</summary>
 internal sealed record ReportRoom(Guid Id, Guid FloorId, string Name, string Category, bool IsDefault);

@@ -669,6 +669,73 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("Floors", (string)null);
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.FurnitureEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("DepthPx")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("FlipX")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("FlipY")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("FloorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsLocked")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("RotationDeg")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("WidthPx")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("X")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Y")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("ZOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FloorId");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("FloorId", "ZOrder");
+
+                    b.ToTable("FloorFurniture", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.InvoiceEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1243,6 +1310,13 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
                     b.Property<Guid>("FloorId")
                         .HasColumnType("TEXT");
 
@@ -1253,6 +1327,13 @@ namespace RackPulse.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
 
                     b.Property<string>("Outline")
                         .IsRequired()
@@ -1841,6 +1922,24 @@ namespace RackPulse.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.FurnitureEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.FloorEntity", "Floor")
+                        .WithMany()
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RackPulse.Data.Entities.RoomEntity", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Floor");
+
+                    b.Navigation("Room");
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.InvoiceEntity", b =>

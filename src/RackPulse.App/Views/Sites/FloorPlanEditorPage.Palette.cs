@@ -99,6 +99,27 @@ public sealed partial class FloorPlanEditorPage
             return;
         }
 
+        if (item.FurnitureKind is { } furnitureKind)
+        {
+            // ORC-268: el mobiliario va por su propio camino (historial + selección del elemento creado).
+            _placing = true;
+            try
+            {
+                await PlaceFurnitureAsync(furnitureKind, position);
+            }
+            finally
+            {
+                _placing = false;
+                if (_placement.IsActive)
+                {
+                    _cables.Tool.IsActive = false;
+                    _racks.IsInteractive = false;
+                }
+            }
+
+            return;
+        }
+
         var permission = item.Placement is DevicePalettePlacement.Rack or DevicePalettePlacement.RackDevice
             ? Permission.EditRacks
             : Permission.EditCabling;

@@ -204,6 +204,7 @@ internal static class InfrastructurePackageReader
             Sites = Clean(p.Sites, "Locales", errors),
             Floors = Clean(p.Floors, "Plantas", errors),
             Rooms = Clean(p.Rooms, "Habitaciones", errors),
+            Furniture = Clean(p.Furniture, "Mobiliario", errors),
             DeviceTemplates = Clean(p.DeviceTemplates, "Plantillas", errors),
             TemplatePorts = Clean(p.TemplatePorts, "Puertos de plantilla", errors),
             Networks = Clean(p.Networks, "Redes", errors),
@@ -232,6 +233,7 @@ internal static class InfrastructurePackageReader
             if (x.Face is { } face) CheckEnum(face, $"conexión {x.Id}", errors);
         }
 
+        foreach (var x in n.Furniture) CheckEnum(x.Kind, $"mueble {x.Id}", errors);
         foreach (var x in n.FloorPlanCables) CheckEnum(x.FirstBend, $"cable de plano {x.Id}", errors);
         return n;
     }

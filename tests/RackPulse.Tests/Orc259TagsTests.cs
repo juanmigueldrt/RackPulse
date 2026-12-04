@@ -370,7 +370,7 @@ public sealed class Orc259TagsTests
             await using (var db = new RackPulseDbContext(options))
             {
                 await db.GetService<IMigrator>().MigrateAsync(previous);
-                Assert.EndsWith("_Orc259Tags", (await db.Database.GetPendingMigrationsAsync()).Single());
+                Assert.EndsWith("_Orc259Tags", (await db.Database.GetPendingMigrationsAsync()).First());
                 var connection = db.Database.GetDbConnection();
                 await connection.OpenAsync();
                 await InsertAsync(connection, "Racks", ("Id", rack), ("Name", "R-UP"), ("HeightU", 42));

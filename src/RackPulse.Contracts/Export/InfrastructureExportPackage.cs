@@ -38,6 +38,9 @@ public sealed record InfrastructureExportPackage
     /// <summary>Habitaciones.</summary>
     public IReadOnlyList<RoomExportDto> Rooms { get; init; } = Array.Empty<RoomExportDto>();
 
+    /// <summary>Mobiliario del plano (ORC-268; opcional: ausente en paquetes anteriores, sin subir <see cref="SchemaVersion"/>).</summary>
+    public IReadOnlyList<FurnitureExportDto> Furniture { get; init; } = Array.Empty<FurnitureExportDto>();
+
     /// <summary>Plantillas de la librería de equipos.</summary>
     public IReadOnlyList<DeviceTemplateExportDto> DeviceTemplates { get; init; } = Array.Empty<DeviceTemplateExportDto>();
 
@@ -166,6 +169,43 @@ public sealed record RoomExportDto
     public Dtos.RoomShapeKind? ShapeKind { get; init; }
     /// <summary>Sala DEFAULT de la planta (P1).</summary>
     public bool IsDefault { get; init; }
+    /// <summary>Código corto (ORC-268; vacío en paquetes anteriores).</summary>
+    public string Code { get; init; } = string.Empty;
+    /// <summary>Notas (ORC-268; vacío en paquetes anteriores).</summary>
+    public string Notes { get; init; } = string.Empty;
+}
+
+/// <summary>Elemento de mobiliario del plano (ORC-268).</summary>
+public sealed record FurnitureExportDto
+{
+    /// <summary>ID.</summary>
+    public Guid Id { get; init; }
+    /// <summary>Planta.</summary>
+    public Guid FloorId { get; init; }
+    /// <summary>Sala, o nulo.</summary>
+    public Guid? RoomId { get; init; }
+    /// <summary>Tipo.</summary>
+    public Catalogs.FurnitureKind Kind { get; init; }
+    /// <summary>Etiqueta.</summary>
+    public string Label { get; init; } = string.Empty;
+    /// <summary>Centro X (px).</summary>
+    public double X { get; init; }
+    /// <summary>Centro Y (px).</summary>
+    public double Y { get; init; }
+    /// <summary>Ancho (px).</summary>
+    public double WidthPx { get; init; }
+    /// <summary>Fondo (px).</summary>
+    public double DepthPx { get; init; }
+    /// <summary>Giro (grados).</summary>
+    public double RotationDeg { get; init; }
+    /// <summary>Volteo horizontal.</summary>
+    public bool FlipX { get; init; }
+    /// <summary>Volteo vertical.</summary>
+    public bool FlipY { get; init; }
+    /// <summary>Orden Z.</summary>
+    public int ZOrder { get; init; }
+    /// <summary>Bloqueado.</summary>
+    public bool IsLocked { get; init; }
 }
 
 /// <summary>Plantilla de la librería de equipos.</summary>
