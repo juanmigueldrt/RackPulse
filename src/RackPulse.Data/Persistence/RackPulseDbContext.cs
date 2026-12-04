@@ -57,6 +57,9 @@ public class RackPulseDbContext : DbContext
     /// <summary>Propuestas de descubrimiento (ORC-257).</summary>
     public DbSet<DiscoveryProposalEntity> DiscoveryProposals => Set<DiscoveryProposalEntity>();
 
+    /// <summary>Perfiles SNMP (ORC-258; la community va cifrada con DPAPI).</summary>
+    public DbSet<SnmpProfileEntity> SnmpProfiles => Set<SnmpProfileEntity>();
+
     /// <summary>Redes inalámbricas.</summary>
     public DbSet<WlanEntity> Wlans => Set<WlanEntity>();
 

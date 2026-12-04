@@ -175,6 +175,12 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<RackPulse.Core.Discovery.IArpPingProbe>(_ => OperatingSystem.IsWindows()
             ? new RackPulse.Data.Discovery.WindowsArpPingProbe()
             : new RackPulse.Data.Discovery.NullArpPingProbe());
+        services.TryAddSingleton<RackPulse.Data.Snmp.ISecretProtector>(_ => OperatingSystem.IsWindows()
+            ? new RackPulse.Data.Snmp.DpapiSecretProtector()
+            : new RackPulse.Data.Snmp.UnsupportedSecretProtector());
+        services.TryAddSingleton<RackPulse.Core.Snmp.ISnmpTransport, RackPulse.Data.Snmp.UdpSnmpTransport>();
+        services.TryAddSingleton<RackPulse.Data.Snmp.SqliteSnmpTopologyImportService>();
+        services.TryAddSingleton<RackPulse.Contracts.Discovery.ISnmpTopologyImportService>(sp => sp.GetRequiredService<RackPulse.Data.Snmp.SqliteSnmpTopologyImportService>());
         services.TryAddSingleton<RackPulse.Data.Discovery.SqliteNetworkDiscoveryService>();
         services.TryAddSingleton<RackPulse.Contracts.Discovery.INetworkDiscoveryService>(sp => sp.GetRequiredService<RackPulse.Data.Discovery.SqliteNetworkDiscoveryService>());
         return services;

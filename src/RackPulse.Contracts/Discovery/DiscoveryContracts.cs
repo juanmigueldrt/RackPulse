@@ -45,6 +45,24 @@ public enum DiscoveryProposalKind
 
     /// <summary>La IP o MAC observada choca con otra documentada: solo se revisa.</summary>
     AddressConflict = 2,
+
+    /// <summary>Enlace visto por LLDP que no está documentado (ORC-258): se puede aceptar y crear el cable.</summary>
+    NewLink = 10,
+
+    /// <summary>El puerto ya tiene otra conexión documentada distinta de la observada (ORC-258): solo revisión.</summary>
+    PortMismatch = 11,
+
+    /// <summary>La VLAN de acceso observada difiere de la documentada (ORC-258): se puede aceptar y actualizar la etiqueta.</summary>
+    VlanMismatch = 12,
+
+    /// <summary>Vecino LLDP que no coincide con ningún equipo documentado (ORC-258): solo revisión.</summary>
+    UndocumentedNeighbor = 13,
+
+    /// <summary>Enlace documentado entre dos equipos consultados que ninguno ve por LLDP (ORC-258): solo revisión.</summary>
+    DocumentedLinkNotObserved = 14,
+
+    /// <summary>Un equipo final documentado se ha localizado en un puerto de acceso (ORC-258): informativo.</summary>
+    EndpointLocated = 15,
 }
 
 /// <summary>Estado de una propuesta (valores persistidos como entero).</summary>
@@ -123,6 +141,9 @@ public sealed record DiscoveryScanRunDto(
 /// <param name="Detail">Detalle o motivo del conflicto.</param>
 /// <param name="FirstSeenAt">Primera vez vista.</param>
 /// <param name="LastSeenAt">Última vez vista.</param>
+/// <param name="Source">Origen de la propuesta (deducido del tipo): ARP/ping o SNMP/LLDP.</param>
+/// <param name="ObservedVlan">VLAN observada (propuestas SNMP de VLAN).</param>
+/// <param name="DocumentedVlan">VLAN documentada (propuestas SNMP de VLAN).</param>
 public sealed record DiscoveryProposalDto(
     DiscoveryProposalId Id,
     DiscoveryScanRunId ScanRunId,
@@ -141,7 +162,20 @@ public sealed record DiscoveryProposalDto(
     bool IsLocallyAdministered,
     string? Detail,
     DateTimeOffset FirstSeenAt,
-    DateTimeOffset LastSeenAt);
+    DateTimeOffset LastSeenAt,
+    DiscoverySource Source = DiscoverySource.ArpPing,
+    int? ObservedVlan = null,
+    string? DocumentedVlan = null)
+{
+    /// <summary>Tipos de propuesta que nacen de la importación SNMP/LLDP.</summary>
+    /// <param name="kind">Tipo.</param>
+    /// <returns>Verdadero si es de origen SNMP.</returns>
+    public static bool IsSnmpKind(DiscoveryProposalKind kind) => (int)kind >= (int)DiscoveryProposalKind.NewLink;
+
+    /// <summary>Se puede aceptar con un clic (el resto solo se revisa, ignora o rechaza).</summary>
+    public bool IsAcceptable => Kind is not (DiscoveryProposalKind.AddressConflict or DiscoveryProposalKind.PortMismatch
+        or DiscoveryProposalKind.UndocumentedNeighbor or DiscoveryProposalKind.DocumentedLinkNotObserved or DiscoveryProposalKind.EndpointLocated);
+}
 
 /// <summary>Progreso de un barrido.</summary>
 /// <param name="Done">Hosts sondeados.</param>

@@ -53,6 +53,13 @@ public sealed partial class DiscoveryProposalsPage : Page
             return;
         }
 
+        // ORC-258: las propuestas SNMP (enlace nuevo / VLAN) se aceptan con el clic: no hay campos que editar.
+        if (row.IsSnmp)
+        {
+            await ViewModel.AcceptAsync(row, new RackPulse.Contracts.Discovery.DiscoveryAcceptOptions());
+            return;
+        }
+
         var dialog = new DiscoveryAcceptDialog(row.Proposal, ActualTheme) { XamlRoot = XamlRoot };
         _dialogOpen = true;
         try

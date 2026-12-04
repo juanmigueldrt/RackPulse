@@ -2,6 +2,9 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using Microsoft.Extensions.DependencyInjection;
+using RackPulse.App.Services;
+using RackPulse.Contracts.Discovery;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Hierarchy;
 using RackPulse.Contracts.Services;
@@ -51,6 +54,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
     private readonly RackId _currentRackId;
     private readonly string? _floorResponsible;
     private bool _templatesLoaded;
+    private bool _profilesLoaded;
 
     /// <param name="commands">Servicio de comandos de racks.</param>
     /// <param name="library">Biblioteca de plantillas (opcional, solo para el alta).</param>
@@ -121,6 +125,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
             PurchaseDatePicker.Date = ToPickerDate(inventory.PurchaseDate);
             CommissionDatePicker.Date = ToPickerDate(inventory.CommissionDate);
             ResponsibleBox.Text = existing.ResponsiblePerson ?? string.Empty;
+            ManagementIpBox.Text = existing.ManagementIp ?? string.Empty;
             SelectKind(existing.Kind);
             KindCombo.IsEnabled = false;
             StartUBox.Value = existing.PositionU;
@@ -141,7 +146,42 @@ public sealed partial class DeviceEditDialog : ContentDialog
 
         UpdatePoeState();
         UpdateResponsibleHint();
+        SnmpProfileCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("DeviceEdit_NoSnmpProfile", "DeviceEdit_NoSnmpProfile"), Tag = null });
+        SnmpProfileCombo.SelectedIndex = 0;
     }
+
+    /// <summary>Carga los perfiles SNMP de la organización (sin community) y selecciona el del equipo.</summary>
+    private async Task LoadSnmpProfilesAsync()
+    {
+        var service = App.Services.GetService<ISnmpTopologyImportService>();
+        if (service is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var profiles = await service.GetProfilesAsync().ConfigureAwait(true);
+            foreach (var p in profiles)
+            {
+                var item = new ComboBoxItem { Content = p.Name, Tag = p.Id.Value };
+                SnmpProfileCombo.Items.Add(item);
+                if (_existing?.SnmpProfileId == p.Id.Value)
+                {
+                    SnmpProfileCombo.SelectedItem = item;
+                }
+            }
+
+            _profilesLoaded = true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            System.Diagnostics.Debug.WriteLine($"DeviceEditDialog: no se pudieron cargar los perfiles SNMP: {ex.GetType().Name}");
+        }
+    }
+
+    // Si los perfiles no llegaron a cargarse se conserva el del equipo (nunca se quita por un fallo de carga).
+    private Guid? SelectedSnmpProfile => !_profilesLoaded ? _existing?.SnmpProfileId : (SnmpProfileCombo.SelectedItem as ComboBoxItem)?.Tag is Guid g ? g : null;
 
     /// <summary>Resultado del comando que tuvo éxito (alta, edición o movimiento), o nulo si se canceló.</summary>
     public CommandResult<RackDeviceDto>? Result { get; private set; }
@@ -238,6 +278,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
 
     private async void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
+        await LoadSnmpProfilesAsync().ConfigureAwait(true);
         if (_existing is not null || _library is null || _templatesLoaded)
         {
             return;
@@ -377,7 +418,9 @@ public sealed partial class DeviceEditDialog : ContentDialog
         RackId TargetRack,
         int? PoeBudget,
         string? Notes,
-        string Responsible);
+        string Responsible,
+        string ManagementIp,
+        Guid? SnmpProfile);
 
     /// <summary>Lee y normaliza el formulario; <c>false</c> si falta el nombre o la U inicial/altura no son válidas.</summary>
     private bool TryReadForm(out DeviceForm form)
@@ -402,7 +445,9 @@ public sealed partial class DeviceEditDialog : ContentDialog
             PoeToggle.IsOn ? ToInt(PoeBudgetBox) : null,
             NullIfEmpty(NotesBox.Text),
             // P3 · ORC-228: vacío = sin responsable propio (hereda de la planta del rack).
-            ResponsibleBox.Text?.Trim() ?? string.Empty);
+            ResponsibleBox.Text?.Trim() ?? string.Empty,
+            ManagementIpBox.Text?.Trim() ?? string.Empty,
+            SelectedSnmpProfile);
         return true;
     }
 
@@ -434,7 +479,9 @@ public sealed partial class DeviceEditDialog : ContentDialog
             form.PoeBudget,
             form.Notes,
             inventory,
-            NullIfEmpty(form.Responsible)));
+            NullIfEmpty(form.Responsible),
+            NullIfEmpty(form.ManagementIp),
+            form.SnmpProfile));
     }
 
     /// <summary>Edición: si solo cambia la posición o el rack, <c>MoveDeviceAsync</c>; si no, <c>UpdateDeviceAsync</c>.</summary>
@@ -456,7 +503,10 @@ public sealed partial class DeviceEditDialog : ContentDialog
             form.PoeBudget,
             form.Notes,
             form.Inventory,
-            form.Responsible));
+            form.Responsible,
+            form.ManagementIp,
+            form.SnmpProfile,
+            form.SnmpProfile is null && existing.SnmpProfileId is not null));
     }
 
     /// <summary>Nada salvo la posición U o el rack ha cambiado, y alguno de los dos sí.</summary>
@@ -468,7 +518,9 @@ public sealed partial class DeviceEditDialog : ContentDialog
             && form.HeightU == existing.HeightU
             && form.PoeBudget is null
             && form.Notes is null
-            && string.Equals(NullIfEmpty(form.Responsible), NullIfEmpty(existing.ResponsiblePerson), StringComparison.Ordinal);
+            && string.Equals(NullIfEmpty(form.Responsible), NullIfEmpty(existing.ResponsiblePerson), StringComparison.Ordinal)
+            && string.Equals(NullIfEmpty(form.ManagementIp), NullIfEmpty(existing.ManagementIp), StringComparison.Ordinal)
+            && form.SnmpProfile == existing.SnmpProfileId;
         var moved = form.StartU != existing.PositionU || form.TargetRack != _currentRackId;
         return unchangedOtherwise && moved;
     }

@@ -42,6 +42,7 @@ public sealed class SqliteNetworkDiscoveryService : INetworkDiscoveryService, IA
     private readonly object _lock = new();
     private Task? _consumer;
     private int _active;
+    private int _disposed;
     private Guid _currentRunId;
     private CancellationTokenSource? _currentCts;
 
@@ -377,6 +378,9 @@ public sealed class SqliteNetworkDiscoveryService : INetworkDiscoveryService, IA
             CommandResult applied;
             switch (p.Kind)
             {
+                case DiscoveryProposalKind kind when DiscoveryProposalDto.IsSnmpKind(kind):
+                    return CommandResult.Fail(CommandErrorCode.InvalidInput, "Las propuestas SNMP se aceptan con la importación SNMP.", id.Value);
+
                 case DiscoveryProposalKind.AddressConflict:
                     return CommandResult.Fail(CommandErrorCode.InvalidInput, "Un conflicto solo se puede revisar, ignorar o rechazar.", id.Value);
 
@@ -512,15 +516,25 @@ public sealed class SqliteNetworkDiscoveryService : INetworkDiscoveryService, IA
     private static DiscoveryProposalDto ToDto(DiscoveryProposalEntity p, string? networkName, string? targetName)
     {
         var payload = ReadPayload(p.PayloadJson);
+        var snmp = DiscoveryProposalDto.IsSnmpKind(p.Kind) ? ReadSnmpPayload(p.PayloadJson) : null;
         return new DiscoveryProposalDto(new DiscoveryProposalId(p.Id), new DiscoveryScanRunId(p.ScanRunId), p.Kind, p.Status,
             p.NetworkId is { } n ? new NetworkId(n) : null, networkName, p.Ip, p.Mac, p.Vendor,
             p.TargetEndpointId is { } e ? new EndpointId(e) : null, targetName, payload?.SuggestedName, payload?.CurrentIp, payload?.CurrentMac,
-            payload?.LocallyAdministered ?? false, p.Detail, p.FirstSeenAt, p.LastSeenAt);
+            payload?.LocallyAdministered ?? false, p.Detail, p.FirstSeenAt, p.LastSeenAt,
+            DiscoveryProposalDto.IsSnmpKind(p.Kind) ? DiscoverySource.Snmp : DiscoverySource.ArpPing, snmp?.ObservedVlan, snmp?.DocumentedVlan);
+    }
+
+    private static SnmpProposalPayload? ReadSnmpPayload(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<SnmpProposalPayload>(json); }
+        catch (JsonException) { return null; }
     }
 
     /// <summary>Cancela el barrido en curso y espera (hasta 3 s) a que el consumidor termine.</summary>
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _shutdown.Cancel();
         _queue.Writer.TryComplete();
         Task? consumer;

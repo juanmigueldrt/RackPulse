@@ -41,8 +41,10 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<DeviceEntit
         b.Property(x => x.Manufacturer).IsRequired().HasMaxLength(128);
         b.Property(x => x.SerialNumber).HasMaxLength(128);
         b.Property(x => x.ResponsiblePerson).HasMaxLength(RackPulse.Contracts.Hierarchy.ResponsiblePersonResolver.MaxLength);
+        b.Property(x => x.ManagementIp).HasMaxLength(45);
         b.HasIndex(x => new { x.RackId, x.Name }).IsUnique();
         b.HasIndex(x => x.TemplateId);
+        b.HasOne<SnmpProfileEntity>().WithMany().HasForeignKey(x => x.SnmpProfileId).OnDelete(DeleteBehavior.SetNull);
         b.HasOne(x => x.Rack).WithMany(r => r.Devices).HasForeignKey(x => x.RackId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.Template).WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.SetNull);
     }

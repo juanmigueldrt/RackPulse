@@ -302,6 +302,10 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ManagementIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Manufacturer")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -340,10 +344,15 @@ namespace RackPulse.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SnmpProfileId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("TemplateId")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SnmpProfileId");
 
                     b.HasIndex("TemplateId");
 
@@ -1323,6 +1332,42 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("Sites", (string)null);
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.SnmpProfileEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CommunityProtected")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Retries")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TimeoutMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "Name");
+
+                    b.ToTable("SnmpProfiles", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.SubscriptionEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1643,6 +1688,11 @@ namespace RackPulse.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RackPulse.Data.Entities.SnmpProfileEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SnmpProfileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("RackPulse.Data.Entities.DeviceTemplateEntity", "Template")
                         .WithMany()
                         .HasForeignKey("TemplateId")
@@ -1849,6 +1899,15 @@ namespace RackPulse.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.SnmpProfileEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.SubscriptionEntity", b =>

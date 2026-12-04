@@ -71,7 +71,9 @@ public sealed partial class NetworksViewModel : ObservableObject
     private readonly INetworkService _networkService;
     private readonly INavigationService _navigation;
     private readonly INetworkDiscoveryService? _discovery;
+    private readonly ISnmpTopologyImportService? _snmp;
     private DiscoveryScanRunId? _runId;
+    private bool _runIsSnmp;
     private List<NetworkRowItem> _all = new();
     private Func<string?, Brush?>? _brushResolver;
     private string _searchQuery = string.Empty;
@@ -81,9 +83,10 @@ public sealed partial class NetworksViewModel : ObservableObject
     private string? _errorMessage;
     private int _loadVersion;
 
-    public NetworksViewModel(INetworkService networkService, INavigationService navigation, INetworkDiscoveryService? discovery = null)
+    public NetworksViewModel(INetworkService networkService, INavigationService navigation, INetworkDiscoveryService? discovery = null, ISnmpTopologyImportService? snmp = null)
     {
         _discovery = discovery;
+        _snmp = snmp;
         _networkService = networkService ?? throw new ArgumentNullException(nameof(networkService));
         _navigation = navigation ?? throw new ArgumentNullException(nameof(navigation));
     }
@@ -273,6 +276,7 @@ public sealed partial class NetworksViewModel : ObservableObject
             if (SetProperty(ref _isDiscovering, value))
             {
                 OnPropertyChanged(nameof(CanDiscover));
+                OnPropertyChanged(nameof(CanImportSnmp));
             }
         }
     }
@@ -331,9 +335,30 @@ public sealed partial class NetworksViewModel : ObservableObject
     /// <summary>Se puede lanzar un barrido de la red seleccionada.</summary>
     public bool CanDiscover => _discovery is not null && !_isDiscovering && _selectedNetwork is not null;
 
+    /// <summary>Se puede lanzar la importación SNMP/LLDP (ORC-258).</summary>
+    public bool CanImportSnmp => _snmp is not null && !_isDiscovering;
+
+    /// <summary>Servicio de perfiles SNMP (lo usa la vista para abrir el diálogo de perfiles).</summary>
+    public ISnmpTopologyImportService? SnmpService => _snmp;
+
     /// <summary>Se suscribe a los eventos del servicio y recupera el estado (la suscripción se retira al salir; el barrido sigue).</summary>
     public void AttachDiscovery()
     {
+        if (_snmp is not null)
+        {
+            _snmp.ProgressChanged += OnSnmpProgress;
+            _snmp.RunCompleted += OnDiscoveryCompleted;
+            _snmp.ProposalsChanged += OnProposalsChanged;
+            if (_snmp.IsRunning && !_isDiscovering)
+            {
+                _runIsSnmp = true;
+                DiscoveryTitle = UiText.Get("Snmp_RunningTitleGeneric", "Snmp_RunningTitleGeneric");
+                DiscoveryMessage = string.Empty;
+                DiscoveryIndeterminate = true;
+                IsDiscovering = true;
+            }
+        }
+
         if (_discovery is null)
         {
             return;
@@ -356,6 +381,13 @@ public sealed partial class NetworksViewModel : ObservableObject
     /// <summary>Retira la suscripción (no cancela el barrido).</summary>
     public void DetachDiscovery()
     {
+        if (_snmp is not null)
+        {
+            _snmp.ProgressChanged -= OnSnmpProgress;
+            _snmp.RunCompleted -= OnDiscoveryCompleted;
+            _snmp.ProposalsChanged -= OnProposalsChanged;
+        }
+
         if (_discovery is null)
         {
             return;
@@ -381,13 +413,22 @@ public sealed partial class NetworksViewModel : ObservableObject
         DiscoveryMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_ProgressFormat", "Discovery_ProgressFormat"), p.Done, p.Total, p.Found);
     });
 
+    private void OnSnmpProgress(object? sender, DiscoveryProgress p) => Post(() =>
+    {
+        DiscoveryIndeterminate = false;
+        DiscoveryProgressValue = p.Total == 0 ? 0 : 100d * p.Done / p.Total;
+        DiscoveryMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Snmp_ProgressFormat", "Snmp_ProgressFormat"), p.Done, p.Total, p.Found);
+    });
+
     private void OnDiscoveryCompleted(object? sender, DiscoveryScanRunDto run) => Post(() =>
     {
         IsDiscovering = false;
         switch (run.Status)
         {
             case DiscoveryRunStatus.Completed:
-                DiscoveryDoneMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_DoneFormat", "Discovery_DoneFormat"), run.NewProposals, run.HostsResponded);
+                DiscoveryDoneMessage = string.Format(CultureInfo.CurrentCulture,
+                    run.Source == DiscoverySource.Snmp ? UiText.Get("Snmp_DoneFormat", "Snmp_DoneFormat") : UiText.Get("Discovery_DoneFormat", "Discovery_DoneFormat"),
+                    run.NewProposals, run.HostsResponded);
                 ShowDiscoveryDone = true;
                 break;
             case DiscoveryRunStatus.Cancelled:
@@ -440,6 +481,7 @@ public sealed partial class NetworksViewModel : ObservableObject
         }
 
         ErrorMessage = null;
+        _runIsSnmp = false;
         _runId = result.Value!.Id;
         DiscoveryProgressValue = 0;
         DiscoveryIndeterminate = false;
@@ -448,10 +490,46 @@ public sealed partial class NetworksViewModel : ObservableObject
         IsDiscovering = true;
     }
 
+    /// <summary>Lanza la importación SNMP/LLDP de todos los equipos configurados. En segundo plano y sin diálogos.</summary>
+    [RelayCommand]
+    private async Task ImportSnmpAsync()
+    {
+        if (_snmp is null || _isDiscovering)
+        {
+            return;
+        }
+
+        ShowDiscoveryDone = false;
+        var result = await _snmp.StartImportAsync().ConfigureAwait(true);
+        if (result.Failed)
+        {
+            ErrorMessage = result.ErrorMessage;
+            return;
+        }
+
+        ErrorMessage = null;
+        _runIsSnmp = true;
+        _runId = result.Value!.Id;
+        DiscoveryProgressValue = 0;
+        DiscoveryIndeterminate = false;
+        DiscoveryTitle = string.Format(CultureInfo.CurrentCulture, UiText.Get("Snmp_RunningTitle", "Snmp_RunningTitle"), result.Value.Target);
+        DiscoveryMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Snmp_ProgressFormat", "Snmp_ProgressFormat"), 0, result.Value.HostsPlanned, 0);
+        IsDiscovering = true;
+    }
+
     [RelayCommand]
     private async Task CancelDiscoveryAsync()
     {
-        if (_discovery is not null && _runId is { } id)
+        if (_runId is not { } id)
+        {
+            return;
+        }
+
+        if (_runIsSnmp && _snmp is not null)
+        {
+            await _snmp.CancelAsync(id).ConfigureAwait(true);
+        }
+        else if (_discovery is not null)
         {
             await _discovery.CancelAsync(id).ConfigureAwait(true);
         }

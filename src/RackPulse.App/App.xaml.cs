@@ -131,6 +131,7 @@ public partial class App : Application
         if (AutoVerifyRunner.IsRequested && PerfDatabasePath is not null)
         {
             services.AddSingleton<RackPulse.Core.Discovery.IArpPingProbe, SimulatedArpPingProbe>();
+            services.AddSingleton<RackPulse.Core.Snmp.ISnmpTransport, SimulatedSnmpTransport>(); // ORC-258: sin UDP real
         }
 
         services.AddSqliteData(PerfDatabasePath);

@@ -103,6 +103,12 @@ public class DeviceEntity
     /// <summary>Persona responsable propia, o nulo para heredar la de la planta del rack (P3 · ORC-228; ver <c>ResponsiblePersonResolver</c>).</summary>
     public string? ResponsiblePerson { get; set; }
 
+    /// <summary>IP de gestión (ORC-258), o nulo.</summary>
+    public string? ManagementIp { get; set; }
+
+    /// <summary>Perfil SNMP con el que se consulta el equipo (ORC-258), o nulo.</summary>
+    public Guid? SnmpProfileId { get; set; }
+
     /// <summary>Rack.</summary>
     public RackEntity? Rack { get; set; }
 

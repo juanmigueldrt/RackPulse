@@ -41,6 +41,8 @@ public sealed record RackDetailDto(
 /// <param name="Inventory">Datos de inventario (fabricante, n.º de serie, fechas), o nulo si no se han cargado (P1 · ORC-211).</param>
 /// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo si hereda.</param>
 /// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta del rack), o nulo.</param>
+/// <param name="ManagementIp">IP de gestión (ORC-258), o nulo.</param>
+/// <param name="SnmpProfileId">Perfil SNMP asignado (ORC-258), o nulo. Nunca expone la community.</param>
 public sealed record RackDeviceDto(
     DeviceId Id,
     string Name,
@@ -51,7 +53,9 @@ public sealed record RackDeviceDto(
     IReadOnlyList<PortDto> Ports,
     DeviceInventoryDto? Inventory = null,
     string? ResponsiblePerson = null,
-    string? EffectiveResponsiblePerson = null)
+    string? EffectiveResponsiblePerson = null,
+    string? ManagementIp = null,
+    Guid? SnmpProfileId = null)
 {
     /// <summary>Indica si el responsable efectivo viene heredado de la planta (P3 · ORC-228).</summary>
     public bool IsResponsibleInherited => string.IsNullOrWhiteSpace(ResponsiblePerson) && !string.IsNullOrWhiteSpace(EffectiveResponsiblePerson);

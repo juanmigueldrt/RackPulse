@@ -70,6 +70,30 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Gestión SNMP (ORC-258) -->
+            <TextBlock x:Uid="DeviceEdit_SnmpSection" Style="{StaticResource SectionTextStyle}" />
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="DeviceEdit_ManagementIpLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <TextBox
+                        x:Name="ManagementIpBox"
+                        x:Uid="DeviceEdit_ManagementIpBox"
+                        MaxLength="45"
+                        FontFamily="{StaticResource RpMonoFontFamily}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="DeviceEdit_SnmpProfileLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <ComboBox
+                        x:Name="SnmpProfileCombo"
+                        x:Uid="DeviceEdit_SnmpProfileCombo"
+                        HorizontalAlignment="Stretch" />
+                </StackPanel>
+            </Grid>
+
             <!-- Inventario (ORC-211) -->
             <TextBlock Style="{StaticResource SectionTextStyle}" Text="INVENTARIO" />
             <Grid ColumnSpacing="{StaticResource DsSpacingM}">

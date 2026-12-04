@@ -222,6 +222,9 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
             if (await _gate.CheckAsync<RackDeviceDto>(Permission.EditRacks, "montar equipos en este rack", ct, ResourceScopeTarget.Of(command.RackId)).ConfigureAwait(false) is { } denied)
                 return denied;
 
+            if (!TryNormalizeManagementIp(command.ManagementIp, out _))
+                return CommandGuard.Invalid<RackDeviceDto>("La IP de gestión no es una dirección IP válida.");
+
             // 1) Datos de partida: rack, plantilla y nombre.
             var plan = await LoadDevicePlanAsync(command, ct).ConfigureAwait(false);
             if (plan is null) return CommandResult<RackDeviceDto>.NotFound("El rack no existe.", command.RackId.Value);
@@ -330,6 +333,13 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 ResponsiblePerson = ResponsiblePersonResolver.Normalize(command.ResponsiblePerson),
                 Ports = ports,
             };
+            if (TryNormalizeManagementIp(command.ManagementIp, out var managementIp)) device.ManagementIp = managementIp;
+            if (command.SnmpProfileId is { } profileId)
+            {
+                if (!await db.SnmpProfiles.AnyAsync(p => p.Id == profileId, token).ConfigureAwait(false))
+                    throw new ArgumentException("El perfil SNMP no existe.");
+                device.SnmpProfileId = profileId;
+            }
             // P1 · ORC-211: el fabricante se persiste (antes solo se concatenaba en el modelo).
             DeviceInventory.Apply(device, command.Inventory ?? new DeviceInventoryDto(plan.Template?.Vendor ?? string.Empty));
             db.Devices.Add(device);
@@ -343,6 +353,17 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
             await db.SaveChangesAsync(token).ConfigureAwait(false);
             return ToDeviceDto(device, await SqliteRackQueryService.FloorResponsibleOfRackAsync(db, device.RackId, token).ConfigureAwait(false));
         }, ct);
+
+    /// <summary>Normaliza la IP de gestión: vacía → nulo; inválida → <c>false</c>.</summary>
+    private static bool TryNormalizeManagementIp(string? text, out string? normalized)
+    {
+        normalized = null;
+        var t = text?.Trim();
+        if (string.IsNullOrEmpty(t)) return true;
+        if (t.Length > 45 || !(t.Contains('.') || t.Contains(':')) || !System.Net.IPAddress.TryParse(t, out var ip)) return false;
+        normalized = ip.ToString();
+        return true;
+    }
 
     /// <inheritdoc />
     public Task<CommandResult<RackDeviceDto>> UpdateDeviceAsync(UpdateDeviceCommand command, CancellationToken ct = default)
@@ -359,6 +380,9 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                     .Select(d => new { d.RackId, d.Name })
                     .FirstOrDefaultAsync(token), ct).ConfigureAwait(false);
             if (current is null) return CommandResult<RackDeviceDto>.NotFound("El equipo no existe.", command.DeviceId.Value);
+
+            if (!TryNormalizeManagementIp(command.ManagementIp, out var managementIp))
+                return CommandGuard.Invalid<RackDeviceDto>("La IP de gestión no es una dirección IP válida.", command.DeviceId.Value);
 
             var name = CommandGuard.Clean(command.Name) ?? string.Empty;
             var targetRack = command.TargetRackId ?? new RackId(current.RackId);
@@ -393,6 +417,24 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 device.Notes = CommandGuard.Clean(command.Notes);
                 device.ResponsiblePerson = responsible;
                 if (command.Inventory is { } inventory) DeviceInventory.Apply(device, inventory);
+                // ORC-258: nulo = conservar; vacío = quitar; otro valor = IP normalizada. El perfil nunca viaja con su community.
+                if (command.ManagementIp is not null && device.ManagementIp != managementIp)
+                {
+                    changes.Add(managementIp is null ? "IP de gestión quitada" : $"IP de gestión {managementIp}");
+                    device.ManagementIp = managementIp;
+                }
+                if (command.ClearSnmpProfile && device.SnmpProfileId is not null)
+                {
+                    device.SnmpProfileId = null;
+                    changes.Add("perfil SNMP quitado");
+                }
+                else if (command.SnmpProfileId is { } profileId && device.SnmpProfileId != profileId)
+                {
+                    if (!await db.SnmpProfiles.AnyAsync(p => p.Id == profileId, token).ConfigureAwait(false))
+                        throw new ArgumentException("El perfil SNMP no existe.");
+                    device.SnmpProfileId = profileId;
+                    changes.Add("perfil SNMP asignado");
+                }
                 await CommandGuard.AddActivityAsync(db, ActivitySeverity.Info, ActivityCategory.Rack,
                     changes.Count == 0 ? $"{device.Name} editado" : $"{device.Name} {string.Join(", ", changes)}", toRack, validation, token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);

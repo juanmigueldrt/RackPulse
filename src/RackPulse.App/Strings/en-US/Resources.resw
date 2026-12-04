@@ -3259,4 +3259,124 @@
   <data name="DiscoveryAccept_NoFields" xml:space="preserve">
     <value>Tick at least one field to update.</value>
   </data>
+  <data name="Networks_SnmpProfiles.Text" xml:space="preserve">
+    <value>SNMP profiles</value>
+  </data>
+  <data name="Networks_ImportSnmp.Text" xml:space="preserve">
+    <value>Import SNMP topology</value>
+  </data>
+  <data name="Snmp_RunningTitle" xml:space="preserve">
+    <value>Importing SNMP topology: {0}</value>
+  </data>
+  <data name="Snmp_RunningTitleGeneric" xml:space="preserve">
+    <value>Importing SNMP topology…</value>
+  </data>
+  <data name="Snmp_ProgressFormat" xml:space="preserve">
+    <value>{0} of {1} devices queried · {2} answered</value>
+  </data>
+  <data name="Snmp_DoneFormat" xml:space="preserve">
+    <value>SNMP import finished: {0} new proposals · {1} devices queried</value>
+  </data>
+  <data name="Discovery_Source_All" xml:space="preserve">
+    <value>All sources</value>
+  </data>
+  <data name="Discovery_Source_ArpPing" xml:space="preserve">
+    <value>ARP · Ping</value>
+  </data>
+  <data name="Discovery_Source_Snmp" xml:space="preserve">
+    <value>SNMP · LLDP</value>
+  </data>
+  <data name="Discovery_SourceFilter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Filter by source</value>
+  </data>
+  <data name="Discovery_Kind_NewLink" xml:space="preserve">
+    <value>New link</value>
+  </data>
+  <data name="Discovery_Kind_PortMismatch" xml:space="preserve">
+    <value>Port mismatch</value>
+  </data>
+  <data name="Discovery_Kind_VlanMismatch" xml:space="preserve">
+    <value>VLAN mismatch</value>
+  </data>
+  <data name="Discovery_Kind_UndocumentedNeighbor" xml:space="preserve">
+    <value>Undocumented neighbor</value>
+  </data>
+  <data name="Discovery_Kind_DocumentedLinkNotObserved" xml:space="preserve">
+    <value>Link not observed</value>
+  </data>
+  <data name="Discovery_Kind_EndpointLocated" xml:space="preserve">
+    <value>Endpoint located</value>
+  </data>
+  <data name="SnmpProfiles_Title" xml:space="preserve">
+    <value>SNMP profiles</value>
+  </data>
+  <data name="SnmpProfiles_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="SnmpProfiles_RowFormat" xml:space="preserve">
+    <value>{0} · SNMP {1} · UDP {2} · {3} devices</value>
+  </data>
+  <data name="SnmpProfiles_Subtitle.Text" xml:space="preserve">
+    <value>Read-only (SNMP v1/v2c). The community is stored encrypted with your Windows account and is never shown or exported. SNMPv3 is not supported.</value>
+  </data>
+  <data name="SnmpProfiles_New.Content" xml:space="preserve">
+    <value>New profile</value>
+  </data>
+  <data name="SnmpProfiles_NameLabel.Text" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SnmpProfiles_VersionLabel.Text" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="SnmpProfiles_PortLabel.Text" xml:space="preserve">
+    <value>UDP port</value>
+  </data>
+  <data name="SnmpProfiles_TimeoutLabel.Text" xml:space="preserve">
+    <value>Timeout (ms)</value>
+  </data>
+  <data name="SnmpProfiles_RetriesLabel.Text" xml:space="preserve">
+    <value>Retries</value>
+  </data>
+  <data name="SnmpProfiles_CommunityLabel.Text" xml:space="preserve">
+    <value>Community</value>
+  </data>
+  <data name="SnmpProfiles_CommunityBox.PlaceholderText" xml:space="preserve">
+    <value>Community (hidden)</value>
+  </data>
+  <data name="SnmpProfiles_CommunityBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>SNMP community (hidden)</value>
+  </data>
+  <data name="SnmpProfiles_CommunityHintNew" xml:space="preserve">
+    <value>Required when creating the profile.</value>
+  </data>
+  <data name="SnmpProfiles_CommunityHintEdit" xml:space="preserve">
+    <value>Leave empty to keep the current community.</value>
+  </data>
+  <data name="SnmpProfiles_Save.Content" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SnmpProfiles_Delete.Content" xml:space="preserve">
+    <value>Delete profile</value>
+  </data>
+  <data name="DeviceEdit_SnmpSection.Text" xml:space="preserve">
+    <value>MANAGEMENT (SNMP)</value>
+  </data>
+  <data name="DeviceEdit_ManagementIpLabel.Text" xml:space="preserve">
+    <value>Management IP</value>
+  </data>
+  <data name="DeviceEdit_ManagementIpBox.PlaceholderText" xml:space="preserve">
+    <value>10.0.0.2</value>
+  </data>
+  <data name="DeviceEdit_ManagementIpBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Management IP</value>
+  </data>
+  <data name="DeviceEdit_SnmpProfileLabel.Text" xml:space="preserve">
+    <value>SNMP profile</value>
+  </data>
+  <data name="DeviceEdit_SnmpProfileCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>SNMP profile</value>
+  </data>
+  <data name="DeviceEdit_NoSnmpProfile" xml:space="preserve">
+    <value>No SNMP profile</value>
+  </data>
 </root>

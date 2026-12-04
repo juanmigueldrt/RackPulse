@@ -82,6 +82,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 | Jerarquía | Mover sala/planta/sitio a otro padre; persona responsable heredada | impl. | `Data/Hierarchy/`, `Contracts/Hierarchy/` |
 | Redes | LAN/VLAN, WLAN, asignación de puertos en plano | impl. | `Views/Networks/` |
 | Descubrimiento de red (ORC-257) | Barrido ICMP/ARP en segundo plano por subred, no modal; propuestas revisables (alta, actualización de IP/MAC, conflicto) que solo cambian lo que el usuario acepta; indicador pasivo en el menú Redes | impl. | `Views/Networks/DiscoveryProposalsPage.xaml`, `Data/Discovery/` |
+| Importación de topología SNMP + LLDP (ORC-258) | Perfiles SNMP v1/v2c (community cifrada, nunca visible), IP de gestión por equipo, importación en segundo plano y contraste con lo documentado: enlace nuevo, puerto distinto, VLAN distinta, vecino sin documentar, enlace no observado y equipo localizado, siempre como propuestas revisables (solo enlace nuevo y VLAN se aceptan con un clic). SNMPv3 fuera de alcance | impl. | `Core/Snmp/`, `Core/Discovery/TopologyDiffEngine.cs`, `Data/Snmp/`, `Dialogs/SnmpProfilesDialog.xaml` |
 | Recursos | 6 pestañas con filtro, acciones por fila, exportación CSV/PDF | impl. | `Views/Resources/`, `Data/Export/SqliteResourceExportService.cs` |
 | Actividad / Logs | Registro de escrituras filtrable con paginación | impl. | `Views/Activity/`, `Data/Services/ActivityRecorder.cs` |
 | Librería de dispositivos | Plantillas con editor de caras, aviso de impacto | impl. | `Views/Library/`, `Controls/Library/` |
@@ -100,7 +101,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 
 - Pasarela de pago, captura o almacenamiento de tarjetas (`ADR-002 §10`, comentarios de Billing).
 - Mapbox: descartado a propósito (`MapTileTemplateValidator`, `maplibre-host.js`). Solo teselas raster.
-- Telemetría de red real (SNMP, estado en vivo): no existe. El descubrimiento ICMP/ARP (ORC-257) solo propone altas y correcciones de IP/MAC; no monitoriza. El estado de enlace es un dato registrado a mano.
+- Telemetría de red en vivo: no existe (la importación SNMP/LLDP de ORC-258 es una lectura puntual bajo demanda, sin monitorización ni SNMPv3). El descubrimiento ICMP/ARP (ORC-257) solo propone altas y correcciones de IP/MAC; no monitoriza. El estado de enlace es un dato registrado a mano.
 - Sincronización multiusuario, servidor o nube: no existe. Los «usuarios» son filas de una base local.
 - Empaquetado MSIX y distribución: pospuesto (`ADR-001 §5`).
 - Contraseña de la sesión por defecto: la demo siembra una contraseña por rol (`LocalPasswordHasher.DemoHashFor`). No es un modelo de seguridad para producción **[Suposición]**.

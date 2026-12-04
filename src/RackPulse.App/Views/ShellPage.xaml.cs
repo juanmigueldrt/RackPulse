@@ -15,6 +15,7 @@ public sealed partial class ShellPage : Page
     private readonly RackPulse.Contracts.Localization.ILocalizationService? _localization;
     private PermissionUiHelper? _permissions;
     private RackPulse.Contracts.Discovery.INetworkDiscoveryService? _discovery;
+    private RackPulse.Contracts.Discovery.ISnmpTopologyImportService? _snmpImport;
 
     public ShellPage()
     {
@@ -77,6 +78,12 @@ public sealed partial class ShellPage : Page
             _discovery = null;
         }
 
+        if (_snmpImport is not null)
+        {
+            _snmpImport.ProposalsChanged -= Discovery_ProposalsChanged;
+            _snmpImport = null;
+        }
+
         if (_permissions is not null)
         {
             _permissions.Changed -= Permissions_Changed;
@@ -97,6 +104,12 @@ public sealed partial class ShellPage : Page
         if (_discovery is not null)
         {
             _discovery.ProposalsChanged += Discovery_ProposalsChanged;
+            _snmpImport = App.Services.GetService<RackPulse.Contracts.Discovery.ISnmpTopologyImportService>();
+            if (_snmpImport is not null)
+            {
+                _snmpImport.ProposalsChanged += Discovery_ProposalsChanged; // ORC-258: mismo indicador pasivo
+            }
+
             _ = RefreshDiscoveryBadgeAsync();
         }
     }

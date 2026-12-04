@@ -86,6 +86,8 @@ public enum DevicePortProfile
 /// se toma de <see cref="Dtos.DeviceTemplateDto.Vendor"/> (P1 · ORC-211).
 /// </param>
 /// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228), o nulo/vacío para heredar de la planta del rack.</param>
+/// <param name="ManagementIp">IP de gestión (ORC-258), o nulo/vacío si no tiene.</param>
+/// <param name="SnmpProfileId">Perfil SNMP (ORC-258), o nulo.</param>
 public sealed record CreateDeviceCommand(
     RackId RackId,
     DeviceKind Kind,
@@ -101,7 +103,9 @@ public sealed record CreateDeviceCommand(
     int? PoeBudgetWatts = null,
     string? Notes = null,
     Dtos.DeviceInventoryDto? Inventory = null,
-    string? ResponsiblePerson = null);
+    string? ResponsiblePerson = null,
+    string? ManagementIp = null,
+    Guid? SnmpProfileId = null);
 
 /// <summary>Edición de un equipo (datos y posición). Valida solapamiento de U y límites del rack.</summary>
 /// <param name="DeviceId">Equipo.</param>
@@ -114,6 +118,9 @@ public sealed record CreateDeviceCommand(
 /// <param name="Notes">Notas, o nulo.</param>
 /// <param name="Inventory">Inventario completo a guardar, o nulo para conservar el actual (P1 · ORC-211).</param>
 /// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla.</param>
+/// <param name="ManagementIp">IP de gestión (ORC-258): nulo = conservar; vacío = quitarla.</param>
+/// <param name="SnmpProfileId">Perfil SNMP (ORC-258): nulo = conservar (salvo <paramref name="ClearSnmpProfile"/>).</param>
+/// <param name="ClearSnmpProfile">Quita el perfil SNMP del equipo.</param>
 public sealed record UpdateDeviceCommand(
     DeviceId DeviceId,
     string Name,
@@ -124,7 +131,10 @@ public sealed record UpdateDeviceCommand(
     int? PoeBudgetWatts = null,
     string? Notes = null,
     Dtos.DeviceInventoryDto? Inventory = null,
-    string? ResponsiblePerson = null);
+    string? ResponsiblePerson = null,
+    string? ManagementIp = null,
+    Guid? SnmpProfileId = null,
+    bool ClearSnmpProfile = false);
 
 /// <summary>Edición de un puerto desde el panel de propiedades o el clic derecho en el rack.</summary>
 /// <param name="PortId">Puerto.</param>

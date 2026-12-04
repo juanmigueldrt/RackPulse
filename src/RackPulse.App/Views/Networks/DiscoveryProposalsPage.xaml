@@ -35,17 +35,17 @@
                 <!-- Tipo: alta (acento), actualización (precaución), conflicto (atención) -->
                 <Border Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" HorizontalAlignment="Left"
                         Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource DsFillSystemSuccessBrush}"
-                        Visibility="{x:Bind IsNew}">
+                        Visibility="{x:Bind BadgeSuccess}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource DsFillSystemSuccessBrush}" Text="{x:Bind KindText}" />
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" HorizontalAlignment="Left"
                         Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource DsFillSystemCautionBrush}"
-                        Visibility="{x:Bind IsUpdate}">
+                        Visibility="{x:Bind BadgeCaution}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource DsFillSystemCautionBrush}" Text="{x:Bind KindText}" />
                 </Border>
                 <Border Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" HorizontalAlignment="Left"
                         Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource DsFillSystemAttentionBrush}"
-                        Visibility="{x:Bind IsConflict}">
+                        Visibility="{x:Bind BadgeAttention}">
                     <TextBlock Style="{StaticResource RpCaptionTextStyle}" Foreground="{ThemeResource DsFillSystemAttentionBrush}" Text="{x:Bind KindText}" />
                 </Border>
 
@@ -103,6 +103,9 @@
             <ComboBox x:Name="StatusCombo" x:Uid="Discovery_StatusFilter" MinWidth="170"
                       ItemsSource="{x:Bind ViewModel.StatusFilters}"
                       SelectedIndex="{x:Bind ViewModel.StatusFilterIndex, Mode=TwoWay}" />
+            <ComboBox x:Name="SourceCombo" x:Uid="Discovery_SourceFilter" MinWidth="170"
+                      ItemsSource="{x:Bind ViewModel.SourceFilters}"
+                      SelectedIndex="{x:Bind ViewModel.SourceFilterIndex, Mode=TwoWay}" />
             <ComboBox x:Name="NetworkCombo" x:Uid="Discovery_NetworkFilter" MinWidth="200"
                       ItemsSource="{x:Bind ViewModel.NetworkFilters, Mode=OneWay}"
                       SelectedIndex="{x:Bind ViewModel.NetworkFilterIndex, Mode=TwoWay}" />

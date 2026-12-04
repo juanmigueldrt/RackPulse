@@ -199,7 +199,9 @@ public sealed class SqliteRackQueryService : IRackQueryService
             d.Ports.Select(p => cables is null ? ToPortDto(p) : ToPortDto(p) with { Cable = cables.For(p) }).ToArray(),
             DeviceInventory.ToDto(d),
             responsible.Own,
-            responsible.Effective);
+            responsible.Effective,
+            d.ManagementIp,
+            d.SnmpProfileId);
     }
 
     /// <summary>

@@ -64,7 +64,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Localization/`, `Naming/`, `Hierarchy/` | Idioma; reglas de nombres; mover en la jerarquía. |
 | `Export/`, `Reports/`, `Geocoding/` | JSON, CSV, PDF y geocodificación. |
 | `Search/`, `CommandPalette/`, `Navigation/`, `Validation/`, `Catalogs/`, `Resources/` | Búsqueda global, paleta, enlaces `rackpulse://`, validación, catálogos. |
-| `Discovery/` | ORC-257: contrato `INetworkDiscoveryService`, enums, DTO y opciones de aceptación de propuestas de descubrimiento. |
+| `Discovery/` | ORC-257/258: contratos `INetworkDiscoveryService` e `ISnmpTopologyImportService`, enums, DTO de propuestas y de perfiles SNMP (sin community en lectura). |
 
 ### `RackPulse.Core`
 
@@ -72,7 +72,8 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 |---|---|
 | `Traceability/` | Grafo en memoria (`GraphIndex`), resolución de cadenas, `GraphPortTraceTooltipService`. |
 | `Validation/` | Reglas de topología (PoE, IP, MAC). |
-| `Discovery/` | ORC-257: lógica pura del descubrimiento (`CidrExpander`, `DiscoveryProposalPlanner`, `DiscoveryLimits`, interfaces `IArpPingProbe` / `IOuiLookupService`). |
+| `Discovery/` | ORC-257: lógica pura del descubrimiento (`CidrExpander`, `DiscoveryProposalPlanner`, `DiscoveryLimits`, interfaces `IArpPingProbe` / `IOuiLookupService`) y ORC-258: `PortNameMatcher`, `TopologyDiffEngine` (contraste puro sobre `GraphIndex`). |
+| `Snmp/` | ORC-258: cliente SNMP v1/v2c propio en C# puro (`BerReader`/`BerWriter`, `SnmpMessage`, `SnmpClient`, `SnmpWalker`, `SnmpOids`, `ISnmpTransport`). SNMPv3 queda fuera de alcance. |
 | `Geometry/`, `Canvas/` | Matemática de planos, salas y lienzo infinito; deshacer/rehacer de planos. |
 | `Connections/` | Estilo de cables y arrastre de cableado. |
 | `CommandPalette/`, `Navigation/`, `Naming/`, `Export/`, `Maps/`, `Sites/`, `Collections/` | Paleta (Ctrl+K), parser de URI, formato de nombres, CSV, plantillas de mapa, localizador de plano. |
@@ -92,6 +93,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Security/`, `Users/`, `Organizations/` | Hash de contraseñas, sesión, permisos; invitaciones; organizaciones. |
 | `Hierarchy/`, `Naming/`, `Localization/`, `Geocoding/` | Mover nodos, reglas de nombres, idioma de perfil e informes, Nominatim. |
 | `Discovery/` | ORC-257: `SqliteNetworkDiscoveryService` (cola de fondo, propuestas), `WindowsArpPingProbe` (ICMP + `SendARP`), `StaticOuiLookupService`. |
+| `Snmp/` | ORC-258: `SqliteSnmpTopologyImportService` (importación SNMP/LLDP en segundo plano, propuestas), `UdpSnmpTransport` (UDP/161), `DpapiSecretProtector` (community cifrada con DPAPI CurrentUser por `DllImport crypt32`), `SnmpProfileStore`. |
 | `DependencyInjection/` | `AddSqliteData(...)` y métodos de arranque. |
 
 ### `RackPulse.App`
@@ -170,6 +172,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 | `SiteLocationOptional` | 20261202220003 |
 | `FloorSettings` | 20261202223644 |
 | `Orc257NetworkDiscovery` | 20261204100653 |
+| `Orc258SnmpTopology` | 20261204105014 |
 
 - Aplicación al arrancar (`RackPulseDatabaseInitializer.MigrateAndSeedAsync`, vía `PrepareRackPulseDatabaseAsync`):
   1. `Database.MigrateAsync()`.
@@ -181,6 +184,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 - Regla de migraciones: P2-0 y P3-0 dejan `InitialCreate` y `P1SchemaUpdate` intactas y añaden cambios solo de forma incremental. No edites migraciones ya publicadas: crea una nueva.
   P3-0 dice que "P3 no admite más migraciones"; `UxSiteCategory` es posterior a esa ola (suposición: pertenece a un trabajo de UX fuera de P3).
 - `Orc257NetworkDiscovery` (ORC-257, autorizada por el coordinador) añade `DiscoveryScanRuns`, `DiscoveryProposals` (índice único filtrado `(OrganizationId, Fingerprint) WHERE Status = 0`; `Source`, `Kind` y `PayloadJson` quedan extensibles para SNMP) y `Endpoints.Vendor`. Hay 32 tablas.
+- `Orc258SnmpTopology` (ORC-258) añade `SnmpProfiles` (`Id`, `OrganizationId`, `Name`, `Version`, `Port`, `TimeoutMs`, `Retries`, `CommunityProtected`; índice `(OrganizationId, Name)`) y `Devices.ManagementIp` / `Devices.SnmpProfileId` (FK `SetNull`). Reutiliza `DiscoveryScanRuns`/`DiscoveryProposals` (`Source = Snmp`; `Kind` 10-15: `NewLink`, `PortMismatch`, `VlanMismatch`, `UndocumentedNeighbor`, `DocumentedLinkNotObserved`, `EndpointLocated`). Hay 33 tablas. La exportación JSON de infraestructura no incluye perfiles SNMP.
 - Un test comprueba que snapshot y modelo no difieren (`P2FoundationTests.Schema_ModelMatchesLatestMigration_NoP2MigrationNeeded`, citado en P2-0).
 
 ## 5. Seguridad y datos sensibles (descripción, sin evaluar)
@@ -193,6 +197,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 - Auditoría: `ActivityRecorder` escribe la actividad de cada operación.
 - Red: `NominatimGeocodingService` consulta Nominatim/OSM para geocodificar. Los mosaicos del mapa dependen de la plantilla configurada (validada por `MapTileTemplateValidator`).
 - Red (descubrimiento, ORC-257): solo con una acción explícita del usuario sobre una red. `WindowsArpPingProbe` envía ICMP (`System.Net.NetworkInformation.Ping`, 750 ms) y ARP (`iphlpapi!SendARP` por `DllImport`; solo resuelve la misma L2 y no se intenta fuera de la subred de una interfaz local). Límites: IPv4, máximo 1024 hosts por barrido (se rechaza, no se recorta), 32 sondeos en paralelo y un barrido a la vez. Corre en segundo plano (`Channel` acotado, un consumidor); la interfaz solo recibe progreso por `DispatcherQueue.TryEnqueue`, sin diálogos. Todo hallazgo es una propuesta revisable (`DiscoveryProposals`): aceptar delega en `IInfrastructureCommandService` y solo cambia los campos que el usuario confirma. La actividad registra una entrada por inicio y fin de barrido y por acción del usuario, nunca por host. Sin red real en los tests (`IArpPingProbe` falsa) ni en AutoVerify (`SimulatedArpPingProbe`).
+- Red (importación SNMP/LLDP, ORC-258): solo con una acción explícita (botón «Importar topología SNMP» o un equipo concreto) y solo hacia equipos con IP de gestión y perfil SNMP. Salida: UDP/161 (puerto del perfil) con SNMP v1/v2c de solo lectura (GET, GETNEXT, GETBULK) desde un cliente propio sobre `UdpClient`; hasta 4 equipos a la vez, 10 000 filas por tabla, 60 s por equipo, una importación a la vez. En segundo plano, sin diálogos. La community se guarda solo cifrada con DPAPI CurrentUser (`CryptProtectData` por `DllImport`; otra cuenta de Windows no puede descifrarla), no aparece en actividad, propuestas, mensajes de error, `ToString()` (`[REDACTED]`) ni exportaciones, y `SnmpProfileDto` solo expone `HasCommunity`. Todo contraste (enlace nuevo, VLAN distinta, vecino sin documentar…) es una propuesta revisable; solo `NewLink` (delegando en `IConnectionCommandService`) y `VlanMismatch` (delegando en `UpdatePortAsync`) se aplican y solo al aceptar. Sin red real en los tests (`FakeSnmpTransport`) ni en AutoVerify (`SimulatedSnmpTransport`).
 - La base SQLite no está cifrada (no hay configuración de cifrado en el código leído).
 
 ## 6. Decisiones

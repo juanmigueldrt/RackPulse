@@ -536,6 +536,7 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc255ChecksAsync("dark");
         // ORC-257: descubrimiento simulado (sin red real) + propuestas + InfoBadge (Oscuro).
         await RunOrc257ChecksAsync("dark");
+        await RunOrc258ChecksAsync("dark");
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -569,6 +570,7 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc254ChecksAsync("light", (object?)cpd?.Id);
         await RunOrc255ChecksAsync("light");
         await RunOrc257ChecksAsync("light");
+        await RunOrc258ChecksAsync("light");
         await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
         await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
     }

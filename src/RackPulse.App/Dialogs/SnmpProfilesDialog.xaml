@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.SnmpProfilesDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    DefaultButton="Close">
+
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="520" Spacing="{StaticResource DsSpacing14}">
+            <TextBlock
+                x:Uid="SnmpProfiles_Subtitle"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="{StaticResource DsCaptionFontSize}"
+                TextWrapping="WrapWholeWords" />
+
+            <ListView
+                x:Name="ProfileList"
+                MaxHeight="150"
+                SelectionMode="Single"
+                SelectionChanged="OnProfileSelected"
+                AutomationProperties.AutomationId="SnmpProfileList" />
+
+            <Button x:Name="NewButton" x:Uid="SnmpProfiles_New" Style="{StaticResource RpSubtleButtonStyle}" Click="OnNewClick" />
+
+            <StackPanel x:Name="FormPanel" Spacing="{StaticResource DsSpacingM}">
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="SnmpProfiles_NameLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <TextBox x:Name="NameBox" MaxLength="100" />
+                </StackPanel>
+                <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                        <TextBlock x:Uid="SnmpProfiles_VersionLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                        <ComboBox x:Name="VersionCombo" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                        <TextBlock x:Uid="SnmpProfiles_PortLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                        <NumberBox x:Name="PortBox" Minimum="1" Maximum="65535" Value="161" SpinButtonPlacementMode="Hidden" />
+                    </StackPanel>
+                </Grid>
+                <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                        <TextBlock x:Uid="SnmpProfiles_TimeoutLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                        <NumberBox x:Name="TimeoutBox" Minimum="200" Maximum="30000" Value="2000" SpinButtonPlacementMode="Hidden" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                        <TextBlock x:Uid="SnmpProfiles_RetriesLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                        <NumberBox x:Name="RetriesBox" Minimum="0" Maximum="5" Value="2" SpinButtonPlacementMode="Hidden" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="SnmpProfiles_CommunityLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <PasswordBox x:Name="CommunityBox" x:Uid="SnmpProfiles_CommunityBox" MaxLength="255" />
+                    <TextBlock x:Name="CommunityHint" Style="{StaticResource RpCaptionTextStyle}" FontSize="{StaticResource DsCaptionFontSize}" TextWrapping="WrapWholeWords" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
+                    <Button x:Name="SaveButton" x:Uid="SnmpProfiles_Save" Style="{StaticResource RpPrimaryButtonStyle}" Click="OnSaveClick" />
+                    <Button x:Name="DeleteButton" x:Uid="SnmpProfiles_Delete" Style="{StaticResource RpSubtleButtonStyle}" Click="OnDeleteClick" />
+                </StackPanel>
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" Severity="Warning" IsOpen="False" IsClosable="True" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

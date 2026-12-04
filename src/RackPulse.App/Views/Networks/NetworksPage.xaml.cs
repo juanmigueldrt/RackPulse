@@ -23,7 +23,9 @@ public sealed partial class NetworksPage : Page
         ViewModel = App.Services.GetRequiredService<NetworksViewModel>();
         InitializeComponent();
         _gate = new PageGate(this).Add(NewNetworkButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "crear redes LAN / VLAN")
-            .Add(DiscoverButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "descubrir dispositivos en la red");
+            .Add(DiscoverButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "descubrir dispositivos en la red")
+            .Add(ImportSnmpButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "importar la topología SNMP")
+            .Add(SnmpProfilesButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "gestionar perfiles SNMP");
         ViewModel.BrushResolver = key => NetworkTokenBrushes.Resolve(key, this);
         ActualThemeChanged += (_, _) => ViewModel.RefreshBrushes();
     }
@@ -151,4 +153,25 @@ public sealed partial class NetworksPage : Page
     // P1 · ORC-210: las redes son de la organización (EditNetworks).
     private void GatedRow_Loaded(object sender, RoutedEventArgs e)
         => _gate.AddRow(sender, Permission.EditNetworks, _ => ResourceScopeTarget.Organization, "modificar redes LAN / VLAN");
+
+    private bool _snmpDialogOpen;
+
+    /// <summary>Abre los perfiles SNMP solo por clic explícito (nunca desde un evento de segundo plano).</summary>
+    private async void SnmpProfilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_snmpDialogOpen || XamlRoot is null || ViewModel.SnmpService is not { } service)
+        {
+            return;
+        }
+
+        _snmpDialogOpen = true;
+        try
+        {
+            await new RackPulse.App.Dialogs.SnmpProfilesDialog(service, ActualTheme) { XamlRoot = XamlRoot }.ShowAsync();
+        }
+        finally
+        {
+            _snmpDialogOpen = false;
+        }
+    }
 }

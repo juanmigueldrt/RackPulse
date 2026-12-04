@@ -173,6 +173,26 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
                 <Button
+                    x:Name="SnmpProfilesButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Click="SnmpProfilesButton_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE713;" />
+                        <TextBlock x:Uid="Networks_SnmpProfiles" />
+                    </StackPanel>
+                </Button>
+                <ContentControl IsTabStop="False" IsEnabled="{x:Bind ViewModel.CanImportSnmp, Mode=OneWay}">
+                    <Button
+                        x:Name="ImportSnmpButton"
+                        Style="{StaticResource RpSubtleButtonStyle}"
+                        Command="{x:Bind ViewModel.ImportSnmpCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE968;" />
+                            <TextBlock x:Uid="Networks_ImportSnmp" />
+                        </StackPanel>
+                    </Button>
+                </ContentControl>
+                <Button
                     x:Name="OpenProposalsButton"
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Command="{x:Bind ViewModel.OpenProposalsCommand}">
