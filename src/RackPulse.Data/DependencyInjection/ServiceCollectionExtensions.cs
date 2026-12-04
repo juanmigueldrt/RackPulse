@@ -15,6 +15,7 @@ using RackPulse.Contracts.Reports;
 using RackPulse.Contracts.Search;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Tags;
 using RackPulse.Contracts.Validation;
 using RackPulse.Core.Traceability;
 using RackPulse.Core.Validation;
@@ -111,6 +112,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFloorPlanEditService, SqliteFloorPlanEditService>();
         services.TryAddSingleton<IRackLayoutEditService, SqliteRackLayoutEditService>();
         services.TryAddSingleton<INetworkService, SqliteNetworkService>();
+        services.TryAddSingleton<ITagService, SqliteTagService>();
         services.TryAddSingleton<IResourceQueryService, SqliteResourceQueryService>();
         services.TryAddSingleton<IActivityLogService, SqliteActivityLogService>();
         services.TryAddSingleton<IDeviceLibraryService, SqliteDeviceLibraryService>();

@@ -26,6 +26,9 @@ public enum GlobalSearchCategory
 
     /// <summary>Salas / zonas (ORC-236: por nombre o categoría «cocina», «barra»…).</summary>
     Room = 6,
+
+    /// <summary>Redes LAN/VLAN (ORC-259: por nombre, VLAN ID, subred o etiqueta).</summary>
+    Network = 7,
 }
 
 /// <summary>Etiquetas visibles de <see cref="GlobalSearchCategory"/>.</summary>
@@ -43,6 +46,7 @@ public static class GlobalSearchCategoryLabels
         GlobalSearchCategory.Endpoint => "Equipos finales",
         GlobalSearchCategory.Site => "Locales",
         GlobalSearchCategory.Room => "Salas",
+        GlobalSearchCategory.Network => "Redes",
         _ => category.ToString(),
     };
 }

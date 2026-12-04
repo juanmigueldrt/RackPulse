@@ -51,6 +51,18 @@ public class RackPulseDbContext : DbContext
     /// <summary>Redes LAN/VLAN.</summary>
     public DbSet<NetworkEntity> Networks => Set<NetworkEntity>();
 
+    /// <summary>Etiquetas (ORC-259).</summary>
+    public DbSet<TagEntity> Tags => Set<TagEntity>();
+
+    /// <summary>Etiquetas de equipos (ORC-259).</summary>
+    public DbSet<DeviceTagEntity> DeviceTags => Set<DeviceTagEntity>();
+
+    /// <summary>Etiquetas de locales (ORC-259).</summary>
+    public DbSet<SiteTagEntity> SiteTags => Set<SiteTagEntity>();
+
+    /// <summary>Etiquetas de redes (ORC-259).</summary>
+    public DbSet<NetworkTagEntity> NetworkTags => Set<NetworkTagEntity>();
+
     /// <summary>Ejecuciones de descubrimiento (ORC-257).</summary>
     public DbSet<DiscoveryScanRunEntity> DiscoveryScanRuns => Set<DiscoveryScanRunEntity>();
 

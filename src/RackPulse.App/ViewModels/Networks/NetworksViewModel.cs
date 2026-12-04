@@ -3,13 +3,17 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml.Media;
+using RackPulse.App.Controls.Tags;
 using RackPulse.App.Services;
+using RackPulse.App.ViewModels.Resources;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Commands;
 using RackPulse.Contracts.Discovery;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Tags;
 using RackPulse.Core.Collections;
+using RackPulse.Core.Tags;
 
 namespace RackPulse.App.ViewModels.Networks;
 
@@ -18,9 +22,32 @@ public sealed class NetworkRowItem : ObservableObject
 {
     private Brush? _colorBrush;
 
-    public NetworkRowItem(NetworkDto network)
+    public NetworkRowItem(NetworkDto network, Microsoft.UI.Xaml.FrameworkElement? tagScope = null)
     {
         Network = network;
+        TagChips = TagChipItem.From(network.Tags, tagScope);
+        FoldedTags = network.Tags?.Select(t => TagQuery.Fold(t.Name)).ToArray() ?? Array.Empty<string>();
+    }
+
+    /// <summary>Chips de etiquetas de la red (ORC-259).</summary>
+    public IReadOnlyList<TagChipItem> TagChips { get; }
+
+    /// <summary>Tooltip con todas las etiquetas («#a #b»).</summary>
+    public string TagsTooltip => string.Join(' ', TagChips.Select(t => t.HashName));
+
+    /// <summary>Hay etiquetas que mostrar.</summary>
+    public bool HasTags => TagChips.Count > 0;
+
+    /// <summary>Nombres de etiqueta normalizados (filtro).</summary>
+    public IReadOnlyList<string> FoldedTags { get; }
+
+    /// <summary>Vuelve a resolver los colores de las etiquetas (cambio de tema).</summary>
+    public void RefreshTags(Microsoft.UI.Xaml.FrameworkElement? scope)
+    {
+        foreach (var chip in TagChips)
+        {
+            chip.Refresh(scope);
+        }
     }
 
     public NetworkDto Network { get; }
@@ -76,6 +103,7 @@ public sealed partial class NetworksViewModel : ObservableObject
     private bool _runIsSnmp;
     private List<NetworkRowItem> _all = new();
     private Func<string?, Brush?>? _brushResolver;
+    private IReadOnlyList<TagFilterChip> _tagChips = Array.Empty<TagFilterChip>();
     private string _searchQuery = string.Empty;
     private int _kindFilterIndex;
     private bool _isLoading;
@@ -99,6 +127,32 @@ public sealed partial class NetworksViewModel : ObservableObject
 
     /// <summary>Todas las redes cargadas (validación de VLAN ID única en el editor).</summary>
     public IReadOnlyList<NetworkDto> AllNetworks => _all.Select(r => r.Network).ToList();
+
+    /// <summary>Elemento cuyo tema resuelve el color de las etiquetas (lo fija la vista).</summary>
+    public Microsoft.UI.Xaml.FrameworkElement? TagScope { get; set; }
+
+    /// <summary>Chips de filtro por etiqueta (ORC-259; multi-selección AND).</summary>
+    public IReadOnlyList<TagFilterChip> TagChips
+    {
+        get => _tagChips;
+        private set
+        {
+            if (SetProperty(ref _tagChips, value))
+            {
+                OnPropertyChanged(nameof(HasTagChips));
+            }
+        }
+    }
+
+    public bool HasTagChips => _tagChips.Count > 0;
+
+    /// <summary>Marca o desmarca un chip y reaplica el filtro.</summary>
+    public void SetTagSelected(TagFilterChip chip, bool selected)
+    {
+        ArgumentNullException.ThrowIfNull(chip);
+        chip.IsSelected = selected;
+        ApplyFilter();
+    }
 
     /// <summary>Opciones del filtro por tipo.</summary>
     public IReadOnlyList<string> KindFilters { get; } = new[] { "Todas", "LAN", "VLAN" };
@@ -214,7 +268,8 @@ public sealed partial class NetworksViewModel : ObservableObject
                 return;
             }
 
-            _all = networks.Select(n => new NetworkRowItem(n)).ToList();
+            _all = networks.Select(n => new NetworkRowItem(n, TagScope)).ToList();
+            RebuildTagChips();
             RefreshBrushes();
             Networks.Clear();
             ApplyFilter();
@@ -550,12 +605,16 @@ public sealed partial class NetworksViewModel : ObservableObject
         foreach (var row in _all)
         {
             row.ColorBrush = _brushResolver?.Invoke(row.ColorTokenKey);
+            row.RefreshTags(TagScope);
         }
     }
 
     private void ApplyFilter()
     {
-        var query = _searchQuery.Trim();
+        // ORC-259: «#etiqueta», «tag:x» y los chips marcados se combinan en AND; el resto es texto libre.
+        var parsed = TagQuery.Parse(_searchQuery);
+        var wanted = parsed.Tags.Concat(_tagChips.Where(c => c.IsSelected).Select(c => c.Folded)).Distinct(StringComparer.Ordinal).ToArray();
+        var query = parsed.Text.Trim();
         var desired = _all
             .Where(r => _kindFilterIndex switch
             {
@@ -563,11 +622,29 @@ public sealed partial class NetworksViewModel : ObservableObject
                 2 => r.IsVlan,
                 _ => true,
             })
+            .Where(r => wanted.Length == 0 || TagQuery.Matches(wanted, r.FoldedTags))
             .Where(r => query.Length == 0 || r.Matches(query))
             .ToList();
 
         SyncCollection(Networks, desired);
         RaiseSummaryChanged();
+    }
+
+    /// <summary>Chips con las etiquetas que usan las redes cargadas; conserva las marcadas que siguen existiendo.</summary>
+    private void RebuildTagChips()
+    {
+        var keep = _tagChips.Where(c => c.IsSelected).Select(c => c.Folded).ToHashSet(StringComparer.Ordinal);
+        TagChips = _all
+            .SelectMany(r => r.Network.Tags ?? Array.Empty<TagRefDto>())
+            .GroupBy(t => t.Id)
+            .Select(g => g.First())
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(t => new TagFilterChip(t))
+            .ToArray();
+        foreach (var chip in _tagChips)
+        {
+            chip.IsSelected = keep.Contains(chip.Folded);
+        }
     }
 
     private void RaiseSummaryChanged()

@@ -1,10 +1,13 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Resources;
 using RackPulse.Contracts.Services;
+using RackPulse.Contracts.Tags;
+using RackPulse.Core.Tags;
 
 namespace RackPulse.App.ViewModels.Resources;
 
@@ -63,6 +66,35 @@ public sealed class ResourceTabItem : ObservableObject
     public double TitleOpacity => _isSelected ? 1.0 : 0.68;
 }
 
+/// <summary>Chip de filtro por etiqueta (ORC-259): multi-selección con semántica AND.</summary>
+public sealed class TagFilterChip : ObservableObject
+{
+    private bool _isSelected;
+
+    public TagFilterChip(TagRefDto tag)
+    {
+        Tag = tag;
+        Folded = TagQuery.Fold(tag.Name);
+        Brush = Controls.FloorPlan.NetworkTokenBrushes.Resolve(tag.ColorTokenKey, null);
+    }
+
+    /// <summary>Pincel del token de color de la etiqueta.</summary>
+    public Microsoft.UI.Xaml.Media.Brush Brush { get; }
+
+    public TagRefDto Tag { get; }
+
+    /// <summary>Nombre normalizado (el que compara <see cref="TagQuery"/>).</summary>
+    public string Folded { get; }
+
+    public string Name => Tag.Name;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
+}
+
 /// <summary>
 /// ViewModel de «Recursos» (ORC-189, D19/D20): seis pestañas (Locales, Pisos, Habitaciones, Dispositivos,
 /// Puertos y Conexiones) con contadores y búsqueda instantánea sobre la pestaña activa.
@@ -82,6 +114,7 @@ public sealed partial class ResourcesViewModel : ObservableObject
     private bool _hasLoaded;
     private string? _errorMessage;
     private int _loadVersion;
+    private IReadOnlyList<TagFilterChip> _tagChips = Array.Empty<TagFilterChip>();
 
     public ResourcesViewModel(IResourceQueryService resourceService, ISiteQueryService siteService)
     {
@@ -117,16 +150,47 @@ public sealed partial class ResourcesViewModel : ObservableObject
                 OnPropertyChanged(nameof(SearchPlaceholder));
                 OnPropertyChanged(nameof(CreateLabel));
                 OnPropertyChanged(nameof(CanCreate));
+                RebuildTagChips();
                 ApplyFilter();
             }
         }
+    }
+
+    /// <summary>Chips de filtro por etiqueta de la pestaña activa (solo Locales y Dispositivos; vacío en las demás).</summary>
+    public IReadOnlyList<TagFilterChip> TagChips
+    {
+        get => _tagChips;
+        private set
+        {
+            if (SetProperty(ref _tagChips, value))
+            {
+                OnPropertyChanged(nameof(HasTagChips));
+            }
+        }
+    }
+
+    public bool HasTagChips => _tagChips.Count > 0;
+
+    /// <summary>Nombres normalizados de las etiquetas marcadas en los chips.</summary>
+    public IReadOnlyList<string> SelectedTagNames => _tagChips.Where(c => c.IsSelected).Select(c => c.Folded).ToArray();
+
+    /// <summary>Marca o desmarca un chip y reaplica el filtro.</summary>
+    public void SetTagSelected(TagFilterChip chip, bool selected)
+    {
+        ArgumentNullException.ThrowIfNull(chip);
+        chip.IsSelected = selected;
+        ApplyFilter();
     }
 
     public string ActiveTitle => Tabs.First(t => t.Tab == _activeTab).Title;
 
     public string BreadcrumbText => $"Recursos  ›  {ActiveTitle}";
 
-    public string SearchPlaceholder => _activeTab switch
+    public string SearchPlaceholder => _activeTab is ResourceTab.Sites or ResourceTab.Devices
+        ? $"{BasePlaceholder} {UiText.Get("Resources_SearchTagHint", "Resources_SearchTagHint")}"
+        : BasePlaceholder;
+
+    private string BasePlaceholder => _activeTab switch
     {
         ResourceTab.Sites => "Buscar por nombre, dirección o ciudad",
         ResourceTab.Floors => "Buscar por local o planta",
@@ -357,12 +421,13 @@ public sealed partial class ResourcesViewModel : ObservableObject
                 return;
             }
 
-            Store(ResourceTab.Sites, sitesTask.Result.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase), SearchText);
+            Store(ResourceTab.Sites, sitesTask.Result.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase), SearchText, s => s.Tags);
             Store(ResourceTab.Floors, floorsTask.Result.OrderBy(f => f.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(f => f.Level), SearchText);
             Store(ResourceTab.Rooms, roomsTask.Result.OrderBy(r => r.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.FloorName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase), SearchText);
-            Store(ResourceTab.Devices, devicesTask.Result, SearchText);
+            Store(ResourceTab.Devices, devicesTask.Result, SearchText, d => d.Tags);
             Store(ResourceTab.Ports, portsTask.Result, SearchText);
             Store(ResourceTab.Connections, connectionsTask.Result, SearchText);
+            RebuildTagChips();
             ErrorMessage = null;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException)
@@ -487,16 +552,49 @@ public sealed partial class ResourcesViewModel : ObservableObject
     private static string Join(params string?[] parts) =>
         string.Join('\u001F', parts.Where(p => !string.IsNullOrEmpty(p)));
 
-    private void Store<T>(ResourceTab tab, IEnumerable<T> rows, Func<T, string> search)
+    private void Store<T>(ResourceTab tab, IEnumerable<T> rows, Func<T, string> search, Func<T, IReadOnlyList<TagRefDto>?>? tags = null)
         where T : class
     {
         var list = rows.ToList();
-        _data[tab] = new TabData(list.Cast<object>().ToList(), list.Select(search).ToList());
+        var rowTags = tags is null ? null : list.Select(r => tags(r)).ToList();
+        _data[tab] = new TabData(list.Cast<object>().ToList(), list.Select(search).ToList(), rowTags);
         var item = Tabs.First(t => t.Tab == tab);
         item.Count = list.Count;
         item.HasCount = true;
     }
 
+    /// <summary>
+    /// Chips de la pestaña activa: las etiquetas que usan sus filas (ORC-259). Conserva la selección de las que siguen
+    /// existiendo.
+    /// </summary>
+    private void RebuildTagChips()
+    {
+        if (!_data.TryGetValue(_activeTab, out var data) || data.Tags is null)
+        {
+            TagChips = Array.Empty<TagFilterChip>();
+            return;
+        }
+
+        var keep = _tagChips.Where(c => c.IsSelected).Select(c => c.Folded).ToHashSet(StringComparer.Ordinal);
+        TagChips = data.Tags
+            .Where(t => t is not null)
+            .SelectMany(t => t!)
+            .GroupBy(t => t.Id)
+            .Select(g => g.First())
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(t =>
+            {
+                var chip = new TagFilterChip(t);
+                chip.IsSelected = keep.Contains(chip.Folded);
+                return chip;
+            })
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Filtro de la pestaña activa: texto libre (subcadena) AND etiquetas (<c>#etiqueta</c>, <c>tag:</c>,
+    /// <c>etiqueta:</c> y chips seleccionados, todas deben cumplirse). Las pestañas sin etiquetas usan la búsqueda tal cual.
+    /// </summary>
     private void ApplyFilter()
     {
         if (!_data.TryGetValue(_activeTab, out var data))
@@ -505,8 +603,12 @@ public sealed partial class ResourcesViewModel : ObservableObject
             return;
         }
 
-        var query = _searchQuery.Trim();
-        if (query.Length == 0)
+        var raw = _searchQuery.Trim();
+        var tagged = data.Tags is not null;
+        var parsed = tagged ? TagQuery.Parse(raw) : new TagQueryResult(Array.Empty<string>(), raw);
+        var wanted = parsed.Tags.Concat(tagged ? SelectedTagNames : Array.Empty<string>()).Distinct(StringComparer.Ordinal).ToArray();
+        var text = parsed.Text.Trim();
+        if (text.Length == 0 && wanted.Length == 0)
         {
             VisibleRows = data.Rows;
             return;
@@ -515,7 +617,12 @@ public sealed partial class ResourcesViewModel : ObservableObject
         var visible = new List<object>();
         for (var i = 0; i < data.Rows.Count; i++)
         {
-            if (data.Search[i].Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            if (wanted.Length > 0 && !TagQuery.Matches(wanted, data.Tags![i]?.Select(t => TagQuery.Fold(t.Name))))
+            {
+                continue;
+            }
+
+            if (text.Length == 0 || data.Search[i].Contains(text, StringComparison.CurrentCultureIgnoreCase))
             {
                 visible.Add(data.Rows[i]);
             }
@@ -539,5 +646,5 @@ public sealed partial class ResourcesViewModel : ObservableObject
         OnPropertyChanged(nameof(CountText));
     }
 
-    private sealed record TabData(IReadOnlyList<object> Rows, IReadOnlyList<string> Search);
+    private sealed record TabData(IReadOnlyList<object> Rows, IReadOnlyList<string> Search, IReadOnlyList<IReadOnlyList<TagRefDto>?>? Tags = null);
 }

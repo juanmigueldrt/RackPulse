@@ -100,7 +100,9 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
         var portsTask = _ports.ListDetailedAsync(RackFace.Front, ct);
         var devicesTask = _factory.ReadAsync((db, token) => db.Devices.ForOrganization(scope).ToListAsync(token), ct);
         var allowedRacksTask = _factory.ReadAsync((db, token) => db.Racks.ForOrganization(scope).Select(r => r.Id).ToListAsync(token), ct);
-        await Task.WhenAll(racksTask, locationsTask, portsTask, devicesTask, allowedRacksTask).ConfigureAwait(false);
+        var tagsTask = _factory.ReadAsync((db, token) => TagLoader.ForDevicesAsync(db, scope.Id, token), ct); // ORC-259: una sola consulta
+        await Task.WhenAll(racksTask, locationsTask, portsTask, devicesTask, allowedRacksTask, tagsTask).ConfigureAwait(false);
+        var deviceTags = tagsTask.Result;
         var allowedRacks = allowedRacksTask.Result.ToHashSet();
 
         var layout = locationsTask.Result;
@@ -123,7 +125,8 @@ public sealed class SqliteResourceQueryService : IResourceQueryService
                 rows.Add(new DeviceRowDto(
                     new DeviceId(d.Id), $"{prefix}{n:00}", d.Name, d.Kind, d.Model, siteName, floorName, roomName, new RackId(rack.Id), rack.Name,
                     d.PositionU, d.HeightU, ports.Length, ports.Count(p => p.Port.State != PortLinkState.Free),
-                    d.Manufacturer, d.SerialNumber, d.PurchaseDate, d.CommissionDate, responsible.Own, responsible.Effective));
+                    d.Manufacturer, d.SerialNumber, d.PurchaseDate, d.CommissionDate, responsible.Own, responsible.Effective,
+                    TagLoader.Get(deviceTags, d.Id)));
             }
         }
         return rows;

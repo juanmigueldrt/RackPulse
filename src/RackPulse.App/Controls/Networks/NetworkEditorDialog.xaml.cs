@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.FloorPlan;
+using RackPulse.App.Dialogs;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
@@ -168,6 +169,9 @@ public sealed partial class NetworkEditorDialog : ContentDialog
         }
     }
 
+    private async void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+        => await TagsPicker.InitializeAsync(RackPulse.Contracts.Tags.TagTargetKind.Network, _existing?.Id.Value).ConfigureAwait(true);
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         var dto = Validate(out var error);
@@ -182,7 +186,15 @@ public sealed partial class NetworkEditorDialog : ContentDialog
         IsPrimaryButtonEnabled = false;
         try
         {
-            SavedNetwork = await _networkService.SaveNetworkAsync(dto).ConfigureAwait(true);
+            // Si la red ya se guardó y solo falló el guardado de etiquetas, el reintento actualiza la misma red.
+            SavedNetwork = await _networkService.SaveNetworkAsync(SavedNetwork is { } prior ? dto with { Id = prior.Id } : dto).ConfigureAwait(true);
+
+            // ORC-259: etiquetas de la red (las asignaciones son de la organización activa).
+            if (await TagsPicker.SaveAsync(SavedNetwork.Id.Value).ConfigureAwait(true) is { Failed: true } tagFailure)
+            {
+                args.Cancel = true;
+                ShowError(CommandFeedback.FormatErrors(tagFailure));
+            }
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException)
         {

@@ -368,6 +368,9 @@ public sealed partial class SiteEditDialog : ContentDialog
         GeoSearchButton.IsEnabled = _geocoding is not null;
     }
 
+    private async void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+        => await TagsPicker.InitializeAsync(RackPulse.Contracts.Tags.TagTargetKind.Site, _editing?.Id.Value).ConfigureAwait(true);
+
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         CommandFeedback.Clear(ErrorBar);
@@ -385,9 +388,12 @@ public sealed partial class SiteEditDialog : ContentDialog
         IsPrimaryButtonEnabled = false;
         try
         {
-            var result = _editing is { } editing
-                ? await _commands.UpdateSiteAsync(editing.Id, draft).ConfigureAwait(true)
-                : await _commands.CreateSiteAsync(draft).ConfigureAwait(true);
+            // Si el alta/edición ya se confirmó y solo falló el guardado de etiquetas, el reintento no repite el comando.
+            var result = (Created ?? Updated) is { } saved
+                ? CommandResult<SiteDto>.Ok(saved)
+                : _editing is { } editing
+                    ? await _commands.UpdateSiteAsync(editing.Id, draft).ConfigureAwait(true)
+                    : await _commands.CreateSiteAsync(draft).ConfigureAwait(true);
             if (result.Failed || result.Value is null)
             {
                 args.Cancel = true;
@@ -402,6 +408,13 @@ public sealed partial class SiteEditDialog : ContentDialog
             else
             {
                 Updated = result.Value;
+            }
+
+            // ORC-259: etiquetas del local (alta o edición).
+            if (await TagsPicker.SaveAsync(result.Value.Id.Value).ConfigureAwait(true) is { Failed: true } tagFailure)
+            {
+                args.Cancel = true;
+                CommandFeedback.ShowErrors(ErrorBar, tagFailure);
             }
         }
         catch (Exception ex)

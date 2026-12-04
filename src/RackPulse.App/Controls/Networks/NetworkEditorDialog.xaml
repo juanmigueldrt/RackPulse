@@ -3,6 +3,7 @@
     x:Class="RackPulse.App.Controls.Networks.NetworkEditorDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tags="using:RackPulse.App.Controls.Tags"
     Title="Añadir LAN / VLAN"
     PrimaryButtonText="Guardar"
     CloseButtonText="Cancelar"
@@ -11,6 +12,7 @@
     CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
     Background="{ThemeResource DsBgSolidBaseBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}"
+    Opened="OnOpened"
     PrimaryButtonClick="OnPrimaryButtonClick">
 
     <ContentDialog.Resources>
@@ -114,6 +116,12 @@
             <StackPanel Spacing="{StaticResource DsSpacingXS}">
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" FontWeight="SemiBold" Text="Color identificador" />
                 <StackPanel x:Name="ColorPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" />
+            </StackPanel>
+
+            <!-- Etiquetas (ORC-259) -->
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="Tags_Section" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <tags:TagPicker x:Name="TagsPicker" />
             </StackPanel>
 
             <!-- Notas -->

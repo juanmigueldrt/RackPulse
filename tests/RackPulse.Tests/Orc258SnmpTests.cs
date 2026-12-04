@@ -619,7 +619,7 @@ public sealed class Orc258SnmpTests
             await using (var db = new RackPulseDbContext(options))
             {
                 await db.GetService<IMigrator>().MigrateAsync(previous);
-                Assert.EndsWith("_Orc258SnmpTopology", (await db.Database.GetPendingMigrationsAsync()).Single());
+                Assert.EndsWith("_Orc258SnmpTopology", (await db.Database.GetPendingMigrationsAsync()).First()); // ORC-259 añade otra después
                 var connection = db.Database.GetDbConnection();
                 await connection.OpenAsync();
                 await InsertAsync(connection, "Racks", ("Id", rack), ("Name", "R-UP"), ("HeightU", 42));

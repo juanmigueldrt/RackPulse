@@ -87,3 +87,7 @@ public readonly record struct UserInvitationId(Guid Value);
 /// <summary>Identificador de una regla del esquema de nombres (P3 · ORC-224).</summary>
 /// <param name="Value">Valor GUID del identificador.</param>
 public readonly record struct NamingSchemeRuleId(Guid Value);
+
+/// <summary>Identificador de una etiqueta (ORC-259).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct TagId(Guid Value);

@@ -128,7 +128,7 @@ public sealed partial class ResourcesPage : Page
     /// Ancho mínimo de la tabla de Dispositivos (ORC-211: 11 columnas). Por debajo de él la tabla se desplaza en
     /// horizontal dentro de <c>TableScroller</c> en lugar de comprimir las columnas proporcionales a cero.
     /// </summary>
-    private const double DeviceTableMinWidth = 1500;
+    private const double DeviceTableMinWidth = 1700;
 
     private static readonly IReadOnlyList<ResourceColumn> PortColumns = new[]
     {
@@ -200,6 +200,15 @@ public sealed partial class ResourcesPage : Page
         }
 
         Table.Width = Math.Max(viewport, MinTableWidthFor(ViewModel.ActiveTab));
+    }
+
+    /// <summary>ORC-259: marca o desmarca un chip de etiqueta del filtro.</summary>
+    private void OnTagChipClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Tag: TagFilterChip chip } toggle)
+        {
+            ViewModel.SetTagSelected(chip, toggle.IsChecked == true);
+        }
     }
 
     private void OnTableScrollerSizeChanged(object sender, SizeChangedEventArgs e) => UpdateTableWidth();

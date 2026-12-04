@@ -153,6 +153,38 @@
         </Grid>
 
         <StackPanel Grid.Row="3" Spacing="{StaticResource DsSpacingXS}">
+            <!-- ORC-259: filtro por etiqueta (multi-selección, AND) en Locales y Dispositivos -->
+            <StackPanel
+                x:Name="TagFilterBar"
+                Orientation="Horizontal"
+                Spacing="{StaticResource DsSpacingXS}"
+                Visibility="{x:Bind ViewModel.HasTagChips, Mode=OneWay}">
+                <TextBlock
+                    x:Uid="Resources_TagFilterLabel"
+                    Style="{StaticResource RpCaptionTextStyle}"
+                    VerticalAlignment="Center" />
+                <ItemsRepeater x:Name="TagChipsRepeater" ItemsSource="{x:Bind ViewModel.TagChips, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TagFilterChip">
+                            <ToggleButton
+                                Tag="{x:Bind}"
+                                IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                Click="OnTagChipClick"
+                                Padding="{StaticResource DsPaddingPill}"
+                                AutomationProperties.Name="{x:Bind Name}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{x:Bind Brush}" />
+                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Name}" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </StackPanel>
+
             <InfoBar x:Uid="Resources_ResourcesCouldNotBe"
                 Severity="Error"
                 Title="No se pudieron cargar los recursos"

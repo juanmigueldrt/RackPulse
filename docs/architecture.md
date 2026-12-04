@@ -65,6 +65,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Export/`, `Reports/`, `Geocoding/` | JSON, CSV, PDF y geocodificación. |
 | `Search/`, `CommandPalette/`, `Navigation/`, `Validation/`, `Catalogs/`, `Resources/` | Búsqueda global, paleta, enlaces `rackpulse://`, validación, catálogos. |
 | `Discovery/` | ORC-257/258: contratos `INetworkDiscoveryService` e `ISnmpTopologyImportService`, enums, DTO de propuestas y de perfiles SNMP (sin community en lectura). |
+| `Tags/` | ORC-259: `ITagService`, `TagId`, `TagDto`/`TagRefDto`/`TagDraft` y la lista cerrada de tokens de color (`TagColorTokens`). `DeviceRowDto`, `SiteDto` y `NetworkDto` llevan `Tags` opcional al final. |
 
 ### `RackPulse.Core`
 
@@ -74,6 +75,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Validation/` | Reglas de topología (PoE, IP, MAC). |
 | `Discovery/` | ORC-257: lógica pura del descubrimiento (`CidrExpander`, `DiscoveryProposalPlanner`, `DiscoveryLimits`, interfaces `IArpPingProbe` / `IOuiLookupService`) y ORC-258: `PortNameMatcher`, `TopologyDiffEngine` (contraste puro sobre `GraphIndex`). |
 | `Snmp/` | ORC-258: cliente SNMP v1/v2c propio en C# puro (`BerReader`/`BerWriter`, `SnmpMessage`, `SnmpClient`, `SnmpWalker`, `SnmpOids`, `ISnmpTransport`). SNMPv3 queda fuera de alcance. |
+| `Tags/` | ORC-259: `TagQuery`, analizador puro de `#etiqueta`, `tag:` y `etiqueta:` (AND, sin mayúsculas ni diacríticos) compartido por Ctrl+K, Recursos y Redes. |
 | `Geometry/`, `Canvas/` | Matemática de planos, salas y lienzo infinito; deshacer/rehacer de planos. |
 | `Connections/` | Estilo de cables y arrastre de cableado. |
 | `CommandPalette/`, `Navigation/`, `Naming/`, `Export/`, `Maps/`, `Sites/`, `Collections/` | Paleta (Ctrl+K), parser de URI, formato de nombres, CSV, plantillas de mapa, localizador de plano. |
@@ -94,6 +96,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Hierarchy/`, `Naming/`, `Localization/`, `Geocoding/` | Mover nodos, reglas de nombres, idioma de perfil e informes, Nominatim. |
 | `Discovery/` | ORC-257: `SqliteNetworkDiscoveryService` (cola de fondo, propuestas), `WindowsArpPingProbe` (ICMP + `SendARP`), `StaticOuiLookupService`. |
 | `Snmp/` | ORC-258: `SqliteSnmpTopologyImportService` (importación SNMP/LLDP en segundo plano, propuestas), `UdpSnmpTransport` (UDP/161), `DpapiSecretProtector` (community cifrada con DPAPI CurrentUser por `DllImport crypt32`), `SnmpProfileStore`. |
+| `Services/` (etiquetas) | ORC-259: `SqliteTagService` (catálogo por organización y asignación a equipos, locales y redes; `PermissionGate`, `OrganizationScope`, `ActivityRecorder`, `WorkspaceDataVersion`) y `TagLoader` (carga en lote, una consulta por tipo). |
 | `DependencyInjection/` | `AddSqliteData(...)` y métodos de arranque. |
 
 ### `RackPulse.App`
@@ -173,6 +176,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 | `FloorSettings` | 20261202223644 |
 | `Orc257NetworkDiscovery` | 20261204100653 |
 | `Orc258SnmpTopology` | 20261204105014 |
+| `Orc259Tags` | 20261204113901 |
 
 - Aplicación al arrancar (`RackPulseDatabaseInitializer.MigrateAndSeedAsync`, vía `PrepareRackPulseDatabaseAsync`):
   1. `Database.MigrateAsync()`.
@@ -185,6 +189,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
   P3-0 dice que "P3 no admite más migraciones"; `UxSiteCategory` es posterior a esa ola (suposición: pertenece a un trabajo de UX fuera de P3).
 - `Orc257NetworkDiscovery` (ORC-257, autorizada por el coordinador) añade `DiscoveryScanRuns`, `DiscoveryProposals` (índice único filtrado `(OrganizationId, Fingerprint) WHERE Status = 0`; `Source`, `Kind` y `PayloadJson` quedan extensibles para SNMP) y `Endpoints.Vendor`. Hay 32 tablas.
 - `Orc258SnmpTopology` (ORC-258) añade `SnmpProfiles` (`Id`, `OrganizationId`, `Name`, `Version`, `Port`, `TimeoutMs`, `Retries`, `CommunityProtected`; índice `(OrganizationId, Name)`) y `Devices.ManagementIp` / `Devices.SnmpProfileId` (FK `SetNull`). Reutiliza `DiscoveryScanRuns`/`DiscoveryProposals` (`Source = Snmp`; `Kind` 10-15: `NewLink`, `PortMismatch`, `VlanMismatch`, `UndocumentedNeighbor`, `DocumentedLinkNotObserved`, `EndpointLocated`). Hay 33 tablas. La exportación JSON de infraestructura no incluye perfiles SNMP.
+- `Orc259Tags` (ORC-259) añade `Tags` (`Id`, `OrganizationId` FK `Cascade`, `Name` ≤48, `NormalizedName` ≤48, `ColorTokenKey` ≤64, `SortOrder`; índice único `(OrganizationId, NormalizedName)`) y los puentes explícitos `DeviceTags`, `SiteTags` y `NetworkTags` (PK `(TagId, EntidadId)`, ambas FK `Cascade`, índice por la entidad). Las redes son globales: una etiqueta pertenece a una organización y `NetworkTags` solo se lee y se edita con las etiquetas de la organización activa. Los nombres no llevan espacios, `#` ni `:` (el filtro `#etiqueta` no los admite). Con esta migración hay 37 tablas. `GlobalSearchCategory.Network = 7` (nueva categoría de Ctrl+K) y las etiquetas entran en la caché del catálogo de búsqueda, que se invalida con `WorkspaceDataVersion`. La exportación JSON no incluye etiquetas (`SchemaVersion` sigue en 1).
 - Un test comprueba que snapshot y modelo no difieren (`P2FoundationTests.Schema_ModelMatchesLatestMigration_NoP2MigrationNeeded`, citado en P2-0).
 
 ## 5. Seguridad y datos sensibles (descripción, sin evaluar)

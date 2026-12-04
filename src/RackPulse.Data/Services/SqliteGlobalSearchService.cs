@@ -6,6 +6,8 @@ using RackPulse.Contracts;
 using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Search;
+using RackPulse.Contracts.Tags;
+using RackPulse.Core.Tags;
 using RackPulse.Core.Traceability;
 using RackPulse.Data.Entities;
 using RackPulse.Data.Organizations;
@@ -71,7 +73,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         var snapshot = await LoadSnapshotAsync(parsed, scope, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
-        var groups = new List<GlobalSearchGroupDto>(7);
+        var groups = new List<GlobalSearchGroupDto>(8);
         AddGroup(groups, GlobalSearchCategory.Rack, Top(ScoreRacks(snapshot, parsed), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Device, Top(ScoreDevices(snapshot, parsed), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Port, Top(DedupePanelFaces(ScorePorts(snapshot, parsed)), maxPerCategory));
@@ -80,6 +82,8 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         // ORC-236: locales y salas por nombre y por categoría (etiqueta es/en y palabras clave del catálogo).
         AddGroup(groups, GlobalSearchCategory.Site, Top(ScoreSites(snapshot, parsed), maxPerCategory));
         AddGroup(groups, GlobalSearchCategory.Room, Top(ScoreRooms(snapshot, parsed), maxPerCategory));
+        // ORC-259: redes LAN/VLAN (globales) por nombre, VLAN ID, subred y etiqueta.
+        AddGroup(groups, GlobalSearchCategory.Network, Top(ScoreNetworks(snapshot, parsed), maxPerCategory));
         return groups;
     }
 
@@ -171,12 +175,25 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
             panelFront.TryAdd((f.DeviceId, f.Number), f.Id);
         }
 
-        return new Catalog(racks, devices, outlets, endpoints, dropByEndpoint, panelFront, sites, rooms);
+        // ORC-259: redes (globales) y etiquetas en lote (una consulta por tipo; solo las etiquetas de la organización activa).
+        var networks = await db.Networks.OrderBy(n => n.SortOrder)
+            .Select(n => new NetworkRow(n.Id, n.Kind, n.Name, n.VlanTag, n.Cidr, n.Gateway, n.Description))
+            .ToListAsync(ct).ConfigureAwait(false);
+        var deviceTags = ToTagSets(await TagLoader.ForDevicesAsync(db, scope.Id, ct).ConfigureAwait(false));
+        var siteTags = ToTagSets(await TagLoader.ForSitesAsync(db, scope.Id, ct).ConfigureAwait(false));
+        var networkTags = ToTagSets(await TagLoader.ForNetworksAsync(db, scope.Id, ct).ConfigureAwait(false));
+
+        return new Catalog(racks, devices, outlets, endpoints, dropByEndpoint, panelFront, sites, rooms, networks, deviceTags, siteTags, networkTags);
     }
 
     /// <summary>Prefiltro SQL de puertos: la palabra más larga (o el número de puerto) en cualquier campo.</summary>
     private static async Task<List<PortRow>> LoadPortCandidatesAsync(RackPulseDbContext db, ParsedQuery q, OrganizationScope scope, CancellationToken ct)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            return new List<PortRow>(); // los puertos no llevan etiquetas
+        }
+
         var baseQuery = db.Ports.AsNoTracking().ForOrganization(scope);
 
         var textToken = q.Tokens
@@ -221,6 +238,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private static IEnumerable<GlobalSearchResultDto> ScoreRacks(Snapshot s, ParsedQuery q)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            yield break; // sin etiquetas en esta categoría (ORC-259)
+        }
+
         const GlobalSearchCategory cat = GlobalSearchCategory.Rack;
         var deviceCount = s.Devices.GroupBy(d => d.RackId).ToDictionary(g => g.Key, g => g.Count());
         foreach (var r in s.Racks)
@@ -245,6 +267,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         var rackNames = s.Racks.ToDictionary(r => r.Id, r => r.Name);
         foreach (var d in s.Devices)
         {
+            if (!TagsOk(q, s.DeviceTags, d.Id))
+            {
+                continue;
+            }
+
             var rackName = rackNames.GetValueOrDefault(d.RackId) ?? string.Empty;
             var kind = DeviceKindLabel(d.Kind);
             var score = Score(q,
@@ -258,13 +285,18 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                 continue;
             }
 
-            var subtitle = Join(Join(d.Vendor, d.Model), $"{kind} · {rackName} · U{d.PositionU}");
+            var subtitle = Join(Join(Join(d.Vendor, d.Model), $"{kind} · {rackName} · U{d.PositionU}"), TagsLabel(s.DeviceTags, d.Id));
             yield return new GlobalSearchResultDto(cat, Label(cat), d.Id, d.Name, subtitle, rackName, d.RackId, d.Id, null, score);
         }
     }
 
     private static IEnumerable<GlobalSearchResultDto> ScorePorts(Snapshot s, ParsedQuery q)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            yield break; // sin etiquetas en esta categoría (ORC-259)
+        }
+
         const GlobalSearchCategory cat = GlobalSearchCategory.Port;
         foreach (var p in s.Ports)
         {
@@ -303,6 +335,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private static IEnumerable<GlobalSearchResultDto> ScoreOutlets(Snapshot s, ParsedQuery q)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            yield break; // sin etiquetas en esta categoría (ORC-259)
+        }
+
         const GlobalSearchCategory cat = GlobalSearchCategory.Outlet;
         foreach (var o in s.Outlets)
         {
@@ -324,6 +361,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private static IEnumerable<GlobalSearchResultDto> ScoreEndpoints(Snapshot s, ParsedQuery q)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            yield break; // sin etiquetas en esta categoría (ORC-259)
+        }
+
         const GlobalSearchCategory cat = GlobalSearchCategory.Endpoint;
         foreach (var e in s.Endpoints)
         {
@@ -362,6 +404,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         const GlobalSearchCategory cat = GlobalSearchCategory.Site;
         foreach (var site in s.Sites)
         {
+            if (!TagsOk(q, s.SiteTags, site.Id))
+            {
+                continue;
+            }
+
             var category = SiteCategoryCatalog.Get(site.Category);
             var categoryLabel = category?.LabelEs ?? site.Category;
             var score = Score(q,
@@ -375,7 +422,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                 continue;
             }
 
-            var subtitle = Join(categoryLabel, site.City);
+            var subtitle = Join(Join(categoryLabel, site.City), TagsLabel(s.SiteTags, site.Id));
             yield return new GlobalSearchResultDto(cat, Label(cat), site.Id, site.Name, subtitle, categoryLabel, null, null, null, score, TargetSiteId: site.Id);
         }
     }
@@ -383,6 +430,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     // ORC-236: salas por nombre y categoría (canónica, etiquetas es/en y palabras clave); contexto: planta.
     private static IEnumerable<GlobalSearchResultDto> ScoreRooms(Snapshot s, ParsedQuery q)
     {
+        if (q.TagFilters.Count > 0)
+        {
+            yield break; // sin etiquetas en esta categoría (ORC-259)
+        }
+
         const GlobalSearchCategory cat = GlobalSearchCategory.Room;
         foreach (var room in s.Rooms)
         {
@@ -402,6 +454,51 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                 null, null, null, score, TargetSiteId: room.SiteId, TargetFloorId: room.FloorId);
         }
     }
+
+    // ORC-259: redes por nombre, VLAN ID, subred, puerta de enlace y descripción; y por etiqueta (#etiqueta).
+    private static IEnumerable<GlobalSearchResultDto> ScoreNetworks(Snapshot s, ParsedQuery q)
+    {
+        const GlobalSearchCategory cat = GlobalSearchCategory.Network;
+        foreach (var n in s.Networks)
+        {
+            if (!TagsOk(q, s.NetworkTags, n.Id))
+            {
+                continue;
+            }
+
+            var vlan = n.VlanTag is { } t ? $"VLAN {t.ToString(CultureInfo.InvariantCulture)}" : "LAN";
+            var score = Score(q,
+                new[]
+                {
+                    new Field(n.Name, KeyField),
+                    new Field(vlan, NameField),
+                    new Field(n.Cidr, DetailField),
+                    new Field(n.Gateway, ContextField),
+                    new Field(n.Description, ContextField),
+                },
+                n.VlanTag,
+                null);
+            if (score <= 0)
+            {
+                continue;
+            }
+
+            var subtitle = Join(Join(vlan, n.Cidr), TagsLabel(s.NetworkTags, n.Id));
+            yield return new GlobalSearchResultDto(cat, Label(cat), n.Id, n.Name, subtitle, n.VlanTag is null ? null : vlan, null, null, null, score);
+        }
+    }
+
+    private static IReadOnlyDictionary<Guid, TagSet> ToTagSets(IReadOnlyDictionary<Guid, IReadOnlyList<TagRefDto>> map) =>
+        map.ToDictionary(
+            kv => kv.Key,
+            kv => new TagSet(kv.Value, kv.Value.Select(t => TagQuery.Fold(t.Name)).ToHashSet(StringComparer.Ordinal)));
+
+    /// <summary>Sin filtro de etiquetas pasa todo; con filtro, la entidad debe tener TODAS (AND).</summary>
+    private static bool TagsOk(ParsedQuery q, IReadOnlyDictionary<Guid, TagSet> map, Guid id) =>
+        q.TagFilters.Count == 0 || (map.TryGetValue(id, out var set) && TagQuery.Matches(q.TagFilters, set.Folded));
+
+    private static string? TagsLabel(IReadOnlyDictionary<Guid, TagSet> map, Guid id) =>
+        map.TryGetValue(id, out var set) ? string.Join(' ', set.Refs.Select(t => "#" + t.Name)) : null;
 
     /// <summary>
     /// Frontal y trasero de un mismo puerto de patch panel apuntan al mismo puerto del lienzo: se deja uno solo
@@ -500,6 +597,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     /// </summary>
     private static int Score(ParsedQuery q, Field[] fields, int? portNumber, string? mac)
     {
+        if (q.Tokens.Count == 0)
+        {
+            return 1; // solo etiquetas (#x): el filtro ya decidió; todas las etiquetadas entran
+        }
+
         var normalized = new string?[fields.Length];
         for (var i = 0; i < fields.Length; i++)
         {
@@ -689,7 +791,7 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private sealed record Token(string Text, int? PortNumber, string? Hex);
 
-    private sealed record ParsedQuery(string Full, string? FullHex, IReadOnlyList<Token> Tokens)
+    private sealed record ParsedQuery(string Full, string? FullHex, IReadOnlyList<Token> Tokens, IReadOnlyList<string> TagFilters)
     {
         public static ParsedQuery? Parse(string? query)
         {
@@ -698,7 +800,9 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                 return null;
             }
 
-            var full = Normalize(query);
+            // ORC-259: #etiqueta, tag:x y etiqueta:x son filtros AND; «#12» sigue siendo «puerto 12».
+            var tagQuery = TagQuery.Parse(query, numericHashIsText: true);
+            var full = Normalize(tagQuery.Text);
             var tokens = full
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
                 .Distinct(StringComparer.Ordinal)
@@ -711,13 +815,13 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
                 })
                 .ToArray();
 
-            if (tokens.Length == 0)
+            if (tokens.Length == 0 && !tagQuery.HasTags)
             {
                 return null;
             }
 
             var fullHex = MacLikeRegex().IsMatch(full) ? HexOnly(full) : null;
-            return new ParsedQuery(full, fullHex, tokens);
+            return new ParsedQuery(full, fullHex, tokens, tagQuery.Tags);
         }
     }
 
@@ -730,7 +834,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         IReadOnlyDictionary<Guid, (string Code, string? Workstation)> DropByEndpoint,
         IReadOnlyDictionary<(Guid DeviceId, int Number), Guid> PanelFront,
         IReadOnlyList<SiteRow> Sites,
-        IReadOnlyList<RoomRow> Rooms);
+        IReadOnlyList<RoomRow> Rooms,
+        IReadOnlyList<NetworkRow> Networks,
+        IReadOnlyDictionary<Guid, TagSet> DeviceTags,
+        IReadOnlyDictionary<Guid, TagSet> SiteTags,
+        IReadOnlyDictionary<Guid, TagSet> NetworkTags);
 
     /// <summary>Entrada de caché: clave estricta (organización + alcance + versiones) y catálogo.</summary>
     private sealed record CatalogCacheEntry(Guid OrganizationId, bool IncludesUnassigned, long DataVersion, long GraphVersion, Catalog Catalog)
@@ -760,6 +868,14 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
         public IReadOnlyList<SiteRow> Sites => Catalog.Sites;
 
         public IReadOnlyList<RoomRow> Rooms => Catalog.Rooms;
+
+        public IReadOnlyList<NetworkRow> Networks => Catalog.Networks;
+
+        public IReadOnlyDictionary<Guid, TagSet> DeviceTags => Catalog.DeviceTags;
+
+        public IReadOnlyDictionary<Guid, TagSet> SiteTags => Catalog.SiteTags;
+
+        public IReadOnlyDictionary<Guid, TagSet> NetworkTags => Catalog.NetworkTags;
     }
 
     private sealed record RackRow(Guid Id, string Name, string Location, int HeightU, string? FloorName);
@@ -775,6 +891,11 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
     private sealed record EndpointRow(Guid Id, string Name, EndpointKind Kind, string? Ip, string? Mac, string? AssignedTo, string? Status);
 
     private sealed record SiteRow(Guid Id, string Name, string City, string Address, string? Category);
+
+    private sealed record NetworkRow(Guid Id, NetworkKind Kind, string Name, int? VlanTag, string Cidr, string? Gateway, string? Description);
+
+    /// <summary>Etiquetas de una entidad: referencias para mostrar y nombres normalizados para filtrar.</summary>
+    private sealed record TagSet(IReadOnlyList<TagRefDto> Refs, HashSet<string> Folded);
 
     private sealed record RoomRow(Guid Id, Guid FloorId, string Name, string Category, string? FloorName, Guid? SiteId);
 }

@@ -3379,4 +3379,103 @@
   <data name="DeviceEdit_NoSnmpProfile" xml:space="preserve">
     <value>Sin perfil SNMP</value>
   </data>
+  <data name="Tags_ColumnHeader" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="Tags_RemoveFormat" xml:space="preserve">
+    <value>Quitar etiqueta {0}</value>
+  </data>
+  <data name="Tags_CreateFormat" xml:space="preserve">
+    <value>Crear «{0}»</value>
+  </data>
+  <data name="Tags_UsageFormat" xml:space="preserve">
+    <value>{0} equipos · {1} locales · {2} redes</value>
+  </data>
+  <data name="Tags_DeleteFormat" xml:space="preserve">
+    <value>Eliminar la etiqueta {0}</value>
+  </data>
+  <data name="Tags_DeleteWarningFormat" xml:space="preserve">
+    <value>¿Eliminar la etiqueta «{0}»? Se quitará de {1} elementos.</value>
+  </data>
+  <data name="Tags_PaletteSubtitle" xml:space="preserve">
+    <value>Filtrar por etiqueta</value>
+  </data>
+  <data name="Resources_SearchTagHint" xml:space="preserve">
+    <value>(#etiqueta)</value>
+  </data>
+  <data name="Resources_TagFilterLabel.Text" xml:space="preserve">
+    <value>Etiquetas:</value>
+  </data>
+  <data name="Networks_TagFilterLabel.Text" xml:space="preserve">
+    <value>Etiquetas:</value>
+  </data>
+  <data name="Networks_TagsHeader.Text" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="Tags_Section.Text" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="Tags_NoTags.Text" xml:space="preserve">
+    <value>Sin etiquetas</value>
+  </data>
+  <data name="Tags_Box.PlaceholderText" xml:space="preserve">
+    <value>Añadir o crear etiqueta…</value>
+  </data>
+  <data name="Tags_Box.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Añadir o crear etiqueta</value>
+  </data>
+  <data name="Tags_ColorButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Color de las etiquetas nuevas</value>
+  </data>
+  <data name="Tags_ColorButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Color de las etiquetas nuevas</value>
+  </data>
+  <data name="Tags_ManageButton.Content" xml:space="preserve">
+    <value>Gestionar</value>
+  </data>
+  <data name="Tags_ManageButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Gestionar el catálogo de etiquetas</value>
+  </data>
+  <data name="Tags_CatalogTitle.Text" xml:space="preserve">
+    <value>Catálogo de etiquetas</value>
+  </data>
+  <data name="Tags_CatalogHint.Text" xml:space="preserve">
+    <value>Renombra con Intro, cambia el color o elimina. Los nombres no llevan espacios.</value>
+  </data>
+  <data name="Tags_CatalogEmpty.Text" xml:space="preserve">
+    <value>Aún no hay etiquetas. Escribe un nombre en el selector para crear la primera.</value>
+  </data>
+  <data name="Tags_RowColor.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cambiar color</value>
+  </data>
+  <data name="Tags_RowName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Nombre de la etiqueta</value>
+  </data>
+  <data name="Tags_ConfirmDelete.Content" xml:space="preserve">
+    <value>Eliminar</value>
+  </data>
+  <data name="Tags_Color_RpPortFreeBrush" xml:space="preserve">
+    <value>Gris neutro</value>
+  </data>
+  <data name="Tags_Color_RpAccentBrush" xml:space="preserve">
+    <value>Azul acento</value>
+  </data>
+  <data name="Tags_Color_RpAccentHoverBrush" xml:space="preserve">
+    <value>Azul intenso</value>
+  </data>
+  <data name="Tags_Color_RpAccentPressedBrush" xml:space="preserve">
+    <value>Azul oscuro</value>
+  </data>
+  <data name="Tags_Color_RpLinkUpBrush" xml:space="preserve">
+    <value>Verde</value>
+  </data>
+  <data name="Tags_Color_RpPoeBrush" xml:space="preserve">
+    <value>Ámbar</value>
+  </data>
+  <data name="Tags_Color_RpLinkDownBrush" xml:space="preserve">
+    <value>Rojo</value>
+  </data>
+  <data name="Tags_Color_RpTextSecondaryBrush" xml:space="preserve">
+    <value>Gris claro</value>
+  </data>
 </root>

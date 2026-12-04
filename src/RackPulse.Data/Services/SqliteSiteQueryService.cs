@@ -53,7 +53,8 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             foreach (var o in outlets) if (siteOfFloor.TryGetValue(o.FloorId, out var s)) outletCount[s] = outletCount.GetValueOrDefault(s) + o.Count;
             var floorCount = floors.GroupBy(f => f.SiteId).ToDictionary(g => g.Key, g => g.Count());
 
-            return sites.Select(s => ToSiteDto(s, floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id))).ToArray();
+            var tags = await TagLoader.ForSitesAsync(db, scope.Id, token).ConfigureAwait(false); // ORC-259: una sola consulta
+            return sites.Select(s => ToSiteDto(s, floorCount.GetValueOrDefault(s.Id), rackCount.GetValueOrDefault(s.Id), outletCount.GetValueOrDefault(s.Id), TagLoader.Get(tags, s.Id))).ToArray();
         }, ct).ConfigureAwait(false);
     }
 
@@ -151,10 +152,10 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             .ThenBy(f => f.Level);
 
     /// <summary>Local → DTO con sus recuentos.</summary>
-    private static SiteDto ToSiteDto(SiteEntity s, int floorCount, int rackCount, int outletCount) => new(
+    private static SiteDto ToSiteDto(SiteEntity s, int floorCount, int rackCount, int outletCount, IReadOnlyList<Contracts.Tags.TagRefDto>? tags = null) => new(
         new SiteId(s.Id), s.Name, s.Address, s.City, s.Status, new GeoPoint(s.Latitude, s.Longitude),
         floorCount, rackCount, outletCount, s.Notes,
-        new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category, s.HasLocation);
+        new OrganizationId(s.OrganizationId), ResponsiblePersonResolver.Normalize(s.ResponsiblePerson), s.Category, s.HasLocation, tags);
 
     /// <summary>Construye el plano de una planta en el contexto dado (cinco consultas, sin N+1).</summary>
     /// <param name="db">Contexto.</param>

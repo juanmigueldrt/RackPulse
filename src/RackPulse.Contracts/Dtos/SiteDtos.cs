@@ -29,6 +29,7 @@ public readonly record struct PlanPoint(
 /// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228; el sitio no hereda), o nulo.</param>
 /// <param name="Category">Categoría del local (ORC-236; clave de <c>Catalogs.SiteCategoryCatalog</c>), o nula = sin categoría.</param>
 /// <param name="HasLocation">ORC-251: <c>false</c> = local sin pin en el mapa (<c>Location</c> conserva la ultima posicion).</param>
+/// <param name="Tags">Etiquetas del local (ORC-259), o nulo si la consulta no las informa.</param>
 public sealed record SiteDto(
     SiteId Id,
     string Name,
@@ -43,7 +44,8 @@ public sealed record SiteDto(
     OrganizationId? OrganizationId = null,
     string? ResponsiblePerson = null,
     string? Category = null,
-    bool HasLocation = true);
+    bool HasLocation = true,
+    IReadOnlyList<Tags.TagRefDto>? Tags = null);
 
 /// <summary>Planta de un local, con las dimensiones de su plano.</summary>
 /// <param name="Id">Identificador de la planta.</param>

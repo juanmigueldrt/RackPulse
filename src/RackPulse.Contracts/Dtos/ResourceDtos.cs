@@ -69,6 +69,7 @@ public sealed record RoomRowDto(
 /// <param name="CommissionDate">Fecha de puesta en servicio, o nulo.</param>
 /// <param name="ResponsiblePerson">Persona responsable propia (P3 · ORC-228), o nulo.</param>
 /// <param name="EffectiveResponsiblePerson">Responsable efectivo (propio o heredado de la planta), o nulo.</param>
+/// <param name="Tags">Etiquetas del equipo (ORC-259), o nulo si la consulta no las informa.</param>
 public sealed record DeviceRowDto(
     DeviceId Id,
     string Code,
@@ -89,7 +90,8 @@ public sealed record DeviceRowDto(
     DateOnly? PurchaseDate = null,
     DateOnly? CommissionDate = null,
     string? ResponsiblePerson = null,
-    string? EffectiveResponsiblePerson = null);
+    string? EffectiveResponsiblePerson = null,
+    IReadOnlyList<Tags.TagRefDto>? Tags = null);
 
 /// <summary>Fila de la pestaña Puertos de Recursos.</summary>
 /// <param name="Id">Identificador del puerto.</param>

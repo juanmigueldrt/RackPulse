@@ -3,6 +3,7 @@
     x:Class="RackPulse.App.Dialogs.DeviceEditDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tags="using:RackPulse.App.Controls.Tags"
     Title="Añadir equipo"
     PrimaryButtonText="Guardar"
     CloseButtonText="Cancelar"
@@ -285,6 +286,12 @@
                     AcceptsReturn="True"
                     TextWrapping="Wrap"
                     AutomationProperties.Name="Notas" />
+            </StackPanel>
+
+            <!-- Etiquetas (ORC-259) -->
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="Tags_Section" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <tags:TagPicker x:Name="TagsPicker" />
             </StackPanel>
 
             <InfoBar x:Name="ErrorBar" IsClosable="False" Severity="Error" />

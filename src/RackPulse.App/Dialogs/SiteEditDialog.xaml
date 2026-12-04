@@ -5,12 +5,14 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:RackPulse.App.Dialogs"
+    xmlns:tags="using:RackPulse.App.Controls.Tags"
     Title="Nuevo local"
     Background="{ThemeResource DsBgSolidBaseBrush}"
     BorderBrush="{ThemeResource RpBorderBrush}"
     CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
     CloseButtonText="Cancelar"
     DefaultButton="Primary"
+    Opened="OnOpened"
     PrimaryButtonClick="OnPrimaryButtonClick"
     PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
     PrimaryButtonText="Crear local">
@@ -217,6 +219,12 @@
                     MaxLength="1000"
                     PlaceholderText="Horario de acceso, contacto, observaciones…"
                     TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Etiquetas (ORC-259) -->
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="Tags_Section" Style="{StaticResource DsFieldLabelTextStyle}" />
+                <tags:TagPicker x:Name="TagsPicker" />
             </StackPanel>
 
             <InfoBar

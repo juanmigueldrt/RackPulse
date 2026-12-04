@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
 using RackPulse.Data.Commands;
 using RackPulse.Data.Entities;
+using RackPulse.Data.Organizations;
 using RackPulse.Data.Persistence;
 
 namespace RackPulse.Data.Services;
@@ -14,31 +16,38 @@ public sealed class SqliteNetworkService : INetworkService
 {
     private readonly IDbContextFactory<RackPulseDbContext> _factory;
     private readonly PermissionGate _gate;
+    private readonly IActiveOrganizationContext? _activeOrg;
 
     /// <summary>Crea el servicio.</summary>
     /// <param name="factory">Fábrica de contextos.</param>
     /// <param name="permissions">Permisos en cascada (P1 · ORC-210); nulo = sin restricciones.</param>
     /// <param name="session">Sesión actual.</param>
-    public SqliteNetworkService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null)
+    /// <param name="activeOrg">Organización activa (ORC-259: ámbito de las etiquetas de red); nulo = organización por defecto.</param>
+    public SqliteNetworkService(IDbContextFactory<RackPulseDbContext> factory, IPermissionService? permissions = null, ICurrentUserService? session = null, IActiveOrganizationContext? activeOrg = null)
     {
+        _activeOrg = activeOrg;
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _gate = new PermissionGate(permissions, session);
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<NetworkDto>> GetNetworksAsync(CancellationToken ct = default)
-        => _factory.ReadAsync<IReadOnlyList<NetworkDto>>(async (db, token) =>
+    public async Task<IReadOnlyList<NetworkDto>> GetNetworksAsync(CancellationToken ct = default)
+    {
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.ReadAsync<IReadOnlyList<NetworkDto>>(async (db, token) =>
         {
             var networks = await db.Networks.OrderBy(n => n.SortOrder).ToListAsync(token).ConfigureAwait(false);
             var wired = await db.PortAssignments.Where(a => !a.IsWireless)
                 .GroupBy(a => a.NetworkId)
                 .Select(g => new { NetworkId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.NetworkId, x => x.Count, token).ConfigureAwait(false);
+            var tags = await TagLoader.ForNetworksAsync(db, scope.Id, token).ConfigureAwait(false); // ORC-259: una sola consulta
             return networks
-                .Select(n => ToDto(n, wired.GetValueOrDefault(n.Id)))
+                .Select(n => ToDto(n, wired.GetValueOrDefault(n.Id), TagLoader.Get(tags, n.Id)))
                 .OrderBy(n => n.VlanTag ?? 0)
                 .ToArray();
-        }, ct);
+        }, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task<NetworkDto> SaveNetworkAsync(NetworkDto network, CancellationToken ct = default)
@@ -235,8 +244,8 @@ public sealed class SqliteNetworkService : INetworkService
             await db.SaveChangesAsync(token).ConfigureAwait(false);
         }, ct);
 
-    private static NetworkDto ToDto(NetworkEntity n, int assigned)
-        => new(new NetworkId(n.Id), n.Kind, n.Name, n.VlanTag, n.Cidr, n.Gateway, n.ColorTokenKey, assigned, n.Description);
+    private static NetworkDto ToDto(NetworkEntity n, int assigned, IReadOnlyList<Contracts.Tags.TagRefDto>? tags = null)
+        => new(new NetworkId(n.Id), n.Kind, n.Name, n.VlanTag, n.Cidr, n.Gateway, n.ColorTokenKey, assigned, n.Description, tags);
 
     private static WlanDto ToDto(WlanEntity w, string networkName, int accessPoints)
         => new(new WlanId(w.Id), w.Ssid, w.Security, w.Band, new NetworkId(w.NetworkId), networkName, w.Hidden, accessPoints);

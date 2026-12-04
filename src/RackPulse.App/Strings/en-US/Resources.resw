@@ -3379,4 +3379,103 @@
   <data name="DeviceEdit_NoSnmpProfile" xml:space="preserve">
     <value>No SNMP profile</value>
   </data>
+  <data name="Tags_ColumnHeader" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_RemoveFormat" xml:space="preserve">
+    <value>Remove tag {0}</value>
+  </data>
+  <data name="Tags_CreateFormat" xml:space="preserve">
+    <value>Create “{0}”</value>
+  </data>
+  <data name="Tags_UsageFormat" xml:space="preserve">
+    <value>{0} devices · {1} sites · {2} networks</value>
+  </data>
+  <data name="Tags_DeleteFormat" xml:space="preserve">
+    <value>Delete tag {0}</value>
+  </data>
+  <data name="Tags_DeleteWarningFormat" xml:space="preserve">
+    <value>Delete tag “{0}”? It will be removed from {1} items.</value>
+  </data>
+  <data name="Tags_PaletteSubtitle" xml:space="preserve">
+    <value>Filter by tag</value>
+  </data>
+  <data name="Resources_SearchTagHint" xml:space="preserve">
+    <value>(#tag)</value>
+  </data>
+  <data name="Resources_TagFilterLabel.Text" xml:space="preserve">
+    <value>Tags:</value>
+  </data>
+  <data name="Networks_TagFilterLabel.Text" xml:space="preserve">
+    <value>Tags:</value>
+  </data>
+  <data name="Networks_TagsHeader.Text" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_Section.Text" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Tags_NoTags.Text" xml:space="preserve">
+    <value>No tags</value>
+  </data>
+  <data name="Tags_Box.PlaceholderText" xml:space="preserve">
+    <value>Add or create a tag…</value>
+  </data>
+  <data name="Tags_Box.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Add or create a tag</value>
+  </data>
+  <data name="Tags_ColorButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Color for new tags</value>
+  </data>
+  <data name="Tags_ColorButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Color for new tags</value>
+  </data>
+  <data name="Tags_ManageButton.Content" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Tags_ManageButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Manage the tag catalog</value>
+  </data>
+  <data name="Tags_CatalogTitle.Text" xml:space="preserve">
+    <value>Tag catalog</value>
+  </data>
+  <data name="Tags_CatalogHint.Text" xml:space="preserve">
+    <value>Rename with Enter, change the color or delete. Names cannot contain spaces.</value>
+  </data>
+  <data name="Tags_CatalogEmpty.Text" xml:space="preserve">
+    <value>No tags yet. Type a name in the picker to create the first one.</value>
+  </data>
+  <data name="Tags_RowColor.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Change color</value>
+  </data>
+  <data name="Tags_RowName.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Tag name</value>
+  </data>
+  <data name="Tags_ConfirmDelete.Content" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Tags_Color_RpPortFreeBrush" xml:space="preserve">
+    <value>Neutral gray</value>
+  </data>
+  <data name="Tags_Color_RpAccentBrush" xml:space="preserve">
+    <value>Accent blue</value>
+  </data>
+  <data name="Tags_Color_RpAccentHoverBrush" xml:space="preserve">
+    <value>Strong blue</value>
+  </data>
+  <data name="Tags_Color_RpAccentPressedBrush" xml:space="preserve">
+    <value>Dark blue</value>
+  </data>
+  <data name="Tags_Color_RpLinkUpBrush" xml:space="preserve">
+    <value>Green</value>
+  </data>
+  <data name="Tags_Color_RpPoeBrush" xml:space="preserve">
+    <value>Amber</value>
+  </data>
+  <data name="Tags_Color_RpLinkDownBrush" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Tags_Color_RpTextSecondaryBrush" xml:space="preserve">
+    <value>Light gray</value>
+  </data>
 </root>

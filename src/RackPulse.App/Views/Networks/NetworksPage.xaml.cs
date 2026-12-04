@@ -26,6 +26,7 @@ public sealed partial class NetworksPage : Page
             .Add(DiscoverButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "descubrir dispositivos en la red")
             .Add(ImportSnmpButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "importar la topología SNMP")
             .Add(SnmpProfilesButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "gestionar perfiles SNMP");
+        ViewModel.TagScope = this;
         ViewModel.BrushResolver = key => NetworkTokenBrushes.Resolve(key, this);
         ActualThemeChanged += (_, _) => ViewModel.RefreshBrushes();
     }
@@ -37,6 +38,13 @@ public sealed partial class NetworksPage : Page
         base.OnNavigatedTo(e);
         ViewModel.UiDispatch = action => DispatcherQueue.TryEnqueue(() => action());
         ViewModel.AttachDiscovery();
+
+        // Ctrl+K (ORC-259): la red elegida llega como filtro de búsqueda ya aplicado (admite #etiqueta).
+        if (e.Parameter is ListFilterRequest filter)
+        {
+            ViewModel.SearchQuery = filter.Query;
+        }
+
         await ViewModel.LoadCommand.ExecuteAsync(null);
     }
 
@@ -46,6 +54,15 @@ public sealed partial class NetworksPage : Page
         ViewModel.DetachDiscovery();
         ViewModel.UiDispatch = null;
         base.OnNavigatedFrom(e);
+    }
+
+    /// <summary>ORC-259: marca o desmarca un chip de etiqueta del filtro.</summary>
+    private void OnTagChipClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Tag: RackPulse.App.ViewModels.Resources.TagFilterChip chip } toggle)
+        {
+            ViewModel.SetTagSelected(chip, toggle.IsChecked == true);
+        }
     }
 
     private async void OnNewNetworkClick(object sender, RoutedEventArgs e) => await ShowEditorAsync(null);

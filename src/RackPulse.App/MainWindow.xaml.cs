@@ -592,6 +592,8 @@ public sealed partial class MainWindow : Window
                 PageKeys.RackDetail,
                 RackNavigationRequest.FromIds(rackId, result.TargetPortId, result.TargetDeviceId, openTooltip: result.TargetPortId is not null)),
             { Category: GlobalSearchCategory.Outlet } => navigation.NavigateTo(PageKeys.Outlets, new ListFilterRequest(result.Title)),
+            // ORC-259: VLAN/LAN → página de redes con la búsqueda ya aplicada.
+            { Category: GlobalSearchCategory.Network } => navigation.NavigateTo(PageKeys.Networks, new ListFilterRequest(result.Title)),
             { Category: GlobalSearchCategory.Endpoint } => navigation.NavigateTo(PageKeys.Endpoints, new ListFilterRequest(result.Title)),
             // ORC-236: sala → plano de su planta; local → mapa de locales enfocando el local.
             { Category: GlobalSearchCategory.Room, TargetFloorId: Guid floorId } => navigation.NavigateTo(PageKeys.FloorPlan, new RackPulse.Contracts.FloorId(floorId)),
@@ -606,6 +608,29 @@ public sealed partial class MainWindow : Window
 
         ResetSearch();
         Shell.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>
+    /// ORC-259 — Escribe <paramref name="text"/> en la caja de Ctrl+K y lanza la búsqueda (la usa la acción «#etiqueta»:
+    /// el cambio programático de texto no dispara <c>TextChanged</c> de usuario). Hilo de UI.
+    /// </summary>
+    public async void ApplySearchText(string text)
+    {
+        try
+        {
+            GlobalSearchBox.Text = text;
+            GlobalSearchBox.Focus(FocusState.Programmatic);
+            var cts = RestartSearch();
+            var rows = await RunSearchAsync(text, cts.Token).ConfigureAwait(true);
+            if (!cts.IsCancellationRequested && GlobalSearchBox.Text == text)
+            {
+                ShowRows(rows, text);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Una consulta posterior sustituye a esta.
+        }
     }
 
     private void ResetSearch()

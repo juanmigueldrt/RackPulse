@@ -185,6 +185,7 @@ public sealed class GlobalSearchResultSuggestion : GlobalSearchSuggestion
             GlobalSearchCategory.Outlet => "RpIconWallOutlet",
             GlobalSearchCategory.Site => "RpIconPin", // ORC-236
             GlobalSearchCategory.Room => "RpIconDevices", // ORC-236
+            GlobalSearchCategory.Network => "RpIconRouter", // ORC-259
             _ => "RpIconEndpointPc",
         };
 
@@ -213,6 +214,7 @@ public sealed class GlobalSearchActionSuggestion : GlobalSearchSuggestion
         ["Floor"] = "\uE80F",
         ["Room"] = "\uE8A1",
         ["Network"] = "\uE839",
+        ["Tag"] = "\uE8EC",
         ["Resources"] = "\uE8FD",
         ["Activity"] = "\uE81C",
         ["Library"] = "\uE8F1",

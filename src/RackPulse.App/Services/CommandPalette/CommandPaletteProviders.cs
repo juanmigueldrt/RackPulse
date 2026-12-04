@@ -165,6 +165,12 @@ public static class CommandPaletteRegistration
                 : new OrganizationActionProvider(organizations, active, () => navigation.NavigateTo(PageKeys.Organizations));
         });
 
+        // ORC-259: sugerencias «#etiqueta» (elegir una rellena la caja de Ctrl+K con ese filtro).
+        services.AddSingleton<ICommandPaletteActionProvider>(sp =>
+            sp.GetService<RackPulse.Contracts.Tags.ITagService>() is { } tags
+                ? new TagActionProvider(tags, text => (App.MainWindow as MainWindow)?.ApplySearchText(text))
+                : new StaticCommandPaletteProvider("tag.", Array.Empty<CommandPaletteCommand>()));
+
         services.AddSingleton<ICommandPaletteActionProvider>(sp => new CreateActionProvider(sp.GetRequiredService<INavigationService>()));
         services.AddSingleton<ICommandPaletteActionProvider>(sp => new ExportActionProvider(sp.GetRequiredService<INavigationService>()));
 

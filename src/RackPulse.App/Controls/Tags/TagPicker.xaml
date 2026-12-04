@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="RackPulse.App.Controls.Tags.TagPicker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tags="using:RackPulse.App.Controls.Tags">
+
+    <StackPanel Spacing="{StaticResource DsSpacingXS}">
+        <!-- Chips seleccionados -->
+        <ItemsRepeater x:Name="Chips" AutomationProperties.AutomationId="TagPickerChips">
+            <ItemsRepeater.Layout>
+                <StackLayout Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" />
+            </ItemsRepeater.Layout>
+            <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="tags:TagChipItem">
+                    <Border
+                        Style="{StaticResource DsPillBorderStyle}"
+                        Background="{ThemeResource RpElevatedBrush}"
+                        BorderBrush="{ThemeResource RpBorderBrush}">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{x:Bind Brush, Mode=OneWay}" />
+                            <TextBlock
+                                Style="{StaticResource RpCaptionTextStyle}"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource RpTextPrimaryBrush}"
+                                Text="{x:Bind Name}" />
+                            <Button
+                                Style="{StaticResource DsIconButtonStyle}"
+                                Width="20"
+                                Height="20"
+                                Padding="0"
+                                Tag="{x:Bind}"
+                                Click="OnRemoveClick"
+                                AutomationProperties.Name="{x:Bind RemoveLabel}"
+                                ToolTipService.ToolTip="{x:Bind RemoveLabel}">
+                                <FontIcon FontSize="9" Glyph="&#xE711;" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsRepeater.ItemTemplate>
+        </ItemsRepeater>
+
+        <TextBlock
+            x:Name="NoTagsText"
+            x:Uid="Tags_NoTags"
+            Style="{StaticResource RpCaptionTextStyle}"
+            Foreground="{ThemeResource RpTextSecondaryBrush}" />
+
+        <!-- Añadir / crear -->
+        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <AutoSuggestBox
+                x:Name="Box"
+                x:Uid="Tags_Box"
+                TextChanged="OnBoxTextChanged"
+                SuggestionChosen="OnSuggestionChosen"
+                QuerySubmitted="OnQuerySubmitted" />
+            <Button
+                x:Name="ColorButton"
+                Grid.Column="1"
+                x:Uid="Tags_ColorButton"
+                Style="{StaticResource RpSubtleButtonStyle}">
+                <Ellipse x:Name="ColorDot" Width="12" Height="12" />
+                <Button.Flyout>
+                    <MenuFlyout x:Name="ColorFlyout" />
+                </Button.Flyout>
+            </Button>
+            <Button
+                x:Name="ManageButton"
+                Grid.Column="2"
+                x:Uid="Tags_ManageButton"
+                Style="{StaticResource RpSubtleButtonStyle}">
+                <Button.Flyout>
+                    <Flyout x:Name="ManageFlyout" Placement="BottomEdgeAlignedRight" Opening="OnManageOpening">
+                        <tags:TagCatalogEditor x:Name="CatalogEditor" Width="420" />
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <TextBlock
+            x:Name="ErrorText"
+            Visibility="Collapsed"
+            Style="{StaticResource RpCaptionTextStyle}"
+            Foreground="{ThemeResource RpLinkDownBrush}"
+            TextWrapping="WrapWholeWords" />
+    </StackPanel>
+</UserControl>

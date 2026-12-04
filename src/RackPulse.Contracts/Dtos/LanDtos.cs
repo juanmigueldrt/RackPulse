@@ -10,6 +10,7 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="ColorTokenKey">Clave del token de color del tema (Rp*Brush).</param>
 /// <param name="AssignedPorts">Número de puertos y rosetas asignados.</param>
 /// <param name="Description">Descripción o notas, o nulo.</param>
+/// <param name="Tags">Etiquetas de la organización activa (ORC-259), o nulo si la consulta no las informa.</param>
 public sealed record NetworkDto(
     NetworkId Id,
     NetworkKind Kind,
@@ -19,7 +20,8 @@ public sealed record NetworkDto(
     string? Gateway,
     string ColorTokenKey,
     int AssignedPorts = 0,
-    string? Description = null);
+    string? Description = null,
+    IReadOnlyList<Tags.TagRefDto>? Tags = null);
 
 /// <summary>Red inalámbrica (SSID) vinculada a una red cableada.</summary>
 /// <param name="Id">Identificador de la WLAN.</param>

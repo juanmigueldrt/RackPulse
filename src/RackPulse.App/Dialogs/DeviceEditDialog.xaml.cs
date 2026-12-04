@@ -278,6 +278,7 @@ public sealed partial class DeviceEditDialog : ContentDialog
 
     private async void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
+        await TagsPicker.InitializeAsync(RackPulse.Contracts.Tags.TagTargetKind.Device, _existing?.Id.Value).ConfigureAwait(true);
         await LoadSnmpProfilesAsync().ConfigureAwait(true);
         if (_existing is not null || _library is null || _templatesLoaded)
         {
@@ -388,9 +389,12 @@ public sealed partial class DeviceEditDialog : ContentDialog
         IsPrimaryButtonEnabled = false;
         try
         {
-            var result = _existing is null
-                ? await CreateAsync(form).ConfigureAwait(true)
-                : await UpdateOrMoveAsync(_existing, form).ConfigureAwait(true);
+            // Si el alta/edición ya se confirmó y solo falló el guardado de etiquetas, el reintento no repite el comando.
+            var result = Result is { Succeeded: true } done
+                ? done
+                : _existing is null
+                    ? await CreateAsync(form).ConfigureAwait(true)
+                    : await UpdateOrMoveAsync(_existing, form).ConfigureAwait(true);
 
             if (result.Failed)
             {
@@ -400,6 +404,15 @@ public sealed partial class DeviceEditDialog : ContentDialog
             }
 
             Result = result;
+
+            // ORC-259: etiquetas del equipo (alta o edición).
+            var deviceId = result.Value?.Id.Value ?? _existing?.Id.Value;
+            if (deviceId is { } id && await TagsPicker.SaveAsync(id).ConfigureAwait(true) is { Failed: true } tagFailure)
+            {
+                args.Cancel = true;
+                CommandFeedback.ShowErrors(ErrorBar, tagFailure);
+                return;
+            }
         }
         finally
         {

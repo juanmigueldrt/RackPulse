@@ -28,6 +28,9 @@ public enum ResourceCellKind
     /// «· heredado de planta» en <c>RpTextSecondaryBrush</c>.
     /// </summary>
     Responsible,
+
+    /// <summary>Chips de etiquetas (ORC-259): hasta tres y «+N».</summary>
+    Tags,
 }
 
 /// <summary>Tono semántico de una pill o barra; se traduce a un token <c>Rp*Brush</c>.</summary>
@@ -63,7 +66,8 @@ public sealed class ResourceColumn
         Func<object, ResourceTone>? tone,
         Func<object, double>? ratio,
         Type? rowType = null,
-        Func<object, bool>? inherited = null)
+        Func<object, bool>? inherited = null,
+        Func<object, IReadOnlyList<RackPulse.Contracts.Tags.TagRefDto>?>? tags = null)
     {
         Header = header;
         Width = width;
@@ -73,6 +77,45 @@ public sealed class ResourceColumn
         Ratio = ratio;
         RowType = rowType;
         Inherited = inherited;
+        TagList = tags;
+    }
+
+    /// <summary>Etiquetas de la fila (solo <see cref="ResourceCellKind.Tags"/>).</summary>
+    public Func<object, IReadOnlyList<RackPulse.Contracts.Tags.TagRefDto>?>? TagList { get; }
+
+    /// <summary>Clave localizada de la cabecera de la columna de etiquetas.</summary>
+    public const string TagsHeaderKey = "Tags_ColumnHeader";
+
+    /// <summary>Columna «Etiquetas» (ORC-259) para filas que las exponen.</summary>
+    public static ResourceColumn Tags<T>(Func<T, IReadOnlyList<RackPulse.Contracts.Tags.TagRefDto>?> tags, GridLength? width = null)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        return new ResourceColumn(
+            RackPulse.App.Services.UiText.Get(TagsHeaderKey, TagsHeaderKey),
+            width ?? Star(1.2),
+            ResourceCellKind.Tags,
+            row => row is T typed && tags(typed) is { Count: > 0 } list ? string.Join(' ', list.Select(t => "#" + t.Name)) : string.Empty,
+            null,
+            null,
+            typeof(T),
+            null,
+            row => row is T typed ? tags(typed) : null);
+    }
+
+    /// <summary>Añade la columna «Etiquetas» al final para locales y dispositivos (ORC-259).</summary>
+    public static IReadOnlyList<ResourceColumn>? WithTags(IReadOnlyList<ResourceColumn>? columns)
+    {
+        if (columns is null || columns.Count == 0 || columns.Any(c => c.Kind == ResourceCellKind.Tags))
+        {
+            return columns;
+        }
+
+        var rowType = columns.Select(c => c.RowType).FirstOrDefault(t => t is not null);
+        ResourceColumn? column = rowType == typeof(SiteDto)
+            ? Tags<SiteDto>(s => s.Tags)
+            : rowType == typeof(DeviceRowDto) ? Tags<DeviceRowDto>(d => d.Tags) : null;
+        return column is null ? columns : columns.Append(column).ToArray();
     }
 
     /// <summary>Cabecera de la columna de persona responsable (P3 · ORC-228).</summary>
@@ -379,7 +422,7 @@ public sealed partial class ResourceTable : Grid
     private void OnColumnsChanged()
     {
         // P3 · ORC-228: columna «Responsable» automática en Locales, Plantas, Habitaciones y Dispositivos.
-        _effectiveColumns = ResourceColumn.WithResponsible(Columns);
+        _effectiveColumns = ResourceColumn.WithTags(ResourceColumn.WithResponsible(Columns));
         _layoutVersion++;
         BuildHeader();
         RefreshRealizedRows();
@@ -476,6 +519,9 @@ public sealed partial class ResourceTable : Grid
             var text = column.Text(item);
             switch (state.Cells[i])
             {
+                case StackPanel tagPanel when column.Kind == ResourceCellKind.Tags:
+                    RenderTags(tagPanel, column.TagList?.Invoke(item), palette);
+                    break;
                 case TextBlock block when column.Kind == ResourceCellKind.Responsible:
                     RenderResponsible(block, text, column.Inherited?.Invoke(item) == true, palette);
                     break;
@@ -550,6 +596,7 @@ public sealed partial class ResourceTable : Grid
                 ResourceCellKind.Mono => CreateText(monoStyle),
                 ResourceCellKind.Badge => CreateBadge(captionStyle),
                 ResourceCellKind.Usage => CreateUsage(monoStyle),
+                ResourceCellKind.Tags => new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center },
                 _ => CreateText(bodyStyle),
             };
             SetColumn(cell, i);
@@ -629,6 +676,56 @@ public sealed partial class ResourceTable : Grid
             System.Diagnostics.Debug.WriteLine($"ResourceTable.ShowRowMenu: {ex.Message}");
             return false;
         }
+    }
+
+    private const int MaxTagChips = 3;
+
+    /// <summary>Celda «Etiquetas» (ORC-259): chips con punto de color del token, hasta tres y «+N»; tooltip con todas.</summary>
+    private void RenderTags(StackPanel panel, IReadOnlyList<RackPulse.Contracts.Tags.TagRefDto>? tags, Palette palette)
+    {
+        panel.Children.Clear();
+        if (tags is not { Count: > 0 })
+        {
+            ToolTipService.SetToolTip(panel, null);
+            return;
+        }
+
+        var pill = AppStyle("DsPillBorderStyle");
+        var caption = AppStyle("RpCaptionTextStyle");
+        var primary = NetworkTokenBrushes.Resolve("RpTextPrimaryBrush", this);
+        foreach (var tag in tags.Take(MaxTagChips))
+        {
+            var text = CreateText(caption);
+            text.Text = tag.Name;
+            text.Foreground = primary;
+            text.MaxWidth = 90;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            content.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = NetworkTokenBrushes.Resolve(tag.ColorTokenKey, this),
+            });
+            content.Children.Add(text);
+            var chip = new Border { Background = palette.Elevated, BorderBrush = palette.Border, Child = content };
+            if (pill is not null)
+            {
+                chip.Style = pill;
+            }
+
+            panel.Children.Add(chip);
+        }
+
+        if (tags.Count > MaxTagChips)
+        {
+            var more = CreateText(caption);
+            more.Text = "+" + (tags.Count - MaxTagChips).ToString(System.Globalization.CultureInfo.CurrentCulture);
+            more.Foreground = palette.Neutral;
+            panel.Children.Add(more);
+        }
+
+        ToolTipService.SetToolTip(panel, string.Join(' ', tags.Select(t => "#" + t.Name)));
     }
 
     /// <summary>Celda «Responsable»: nombre + marca sutil si es heredado (tooltip con el texto completo).</summary>

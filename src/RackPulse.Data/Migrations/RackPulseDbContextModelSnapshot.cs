@@ -367,6 +367,21 @@ namespace RackPulse.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.DeviceTagEntity", b =>
+                {
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TagId", "DeviceId");
+
+                    b.HasIndex("DeviceId");
+
+                    b.ToTable("DeviceTags", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.DeviceTemplateEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -793,6 +808,21 @@ namespace RackPulse.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_Networks_VlanTag", "\"VlanTag\" IS NULL OR (\"VlanTag\" BETWEEN 1 AND 4094)");
                         });
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.NetworkTagEntity", b =>
+                {
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("NetworkId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TagId", "NetworkId");
+
+                    b.HasIndex("NetworkId");
+
+                    b.ToTable("NetworkTags", (string)null);
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.OrganizationEntity", b =>
@@ -1332,6 +1362,21 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("Sites", (string)null);
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.SiteTagEntity", b =>
+                {
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("TagId", "SiteId");
+
+                    b.HasIndex("SiteId");
+
+                    b.ToTable("SiteTags", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.SnmpProfileEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1399,6 +1444,40 @@ namespace RackPulse.Data.Migrations
                     b.HasIndex("Plan");
 
                     b.ToTable("Subscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.TagEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColorTokenKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("Tags", (string)null);
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.TemplatePortEntity", b =>
@@ -1703,6 +1782,21 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Template");
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.DeviceTagEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.DeviceEntity", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RackPulse.Data.Entities.TagEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.DiscoveryProposalEntity", b =>
                 {
                     b.HasOne("RackPulse.Data.Entities.NetworkEntity", null)
@@ -1768,6 +1862,21 @@ namespace RackPulse.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.NetworkTagEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.NetworkEntity", null)
+                        .WithMany()
+                        .HasForeignKey("NetworkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RackPulse.Data.Entities.TagEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.OutletEntity", b =>
@@ -1901,6 +2010,21 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Organization");
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.SiteTagEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.SiteEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RackPulse.Data.Entities.TagEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.SnmpProfileEntity", b =>
                 {
                     b.HasOne("RackPulse.Data.Entities.OrganizationEntity", null)
@@ -1927,6 +2051,15 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("PlanInfo");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.TagEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.TemplatePortEntity", b =>
