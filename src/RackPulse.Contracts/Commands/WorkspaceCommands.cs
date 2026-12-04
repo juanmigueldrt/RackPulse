@@ -48,8 +48,10 @@ public sealed record FloorSettingsDraft(string? Code, string Name, int Level, st
 /// <param name="Category">Categoría («Oficina», «CPD»…).</param>
 /// <param name="Outline">Contorno (al menos 3 vértices, en px).</param>
 /// <param name="ResponsiblePerson">Persona responsable (P3 · ORC-228): nulo = conservar la actual; vacío = quitarla.</param>
+/// <param name="Code">Código corto (≤ 32; ORC-267): nulo = conservar el actual.</param>
+/// <param name="Notes">Notas (≤ 1000; ORC-267): nulo = conservar las actuales.</param>
 public sealed record RoomDraft(FloorId FloorId, string Name, string Category, IReadOnlyList<Dtos.PlanPoint> Outline,
-    string? ResponsiblePerson = null);
+    string? ResponsiblePerson = null, string? Code = null, string? Notes = null);
 
 /// <summary>
 /// Trazado de cable UTP en el plano. Si <paramref name="Vertices"/> es nulo se genera una L ortogonal de

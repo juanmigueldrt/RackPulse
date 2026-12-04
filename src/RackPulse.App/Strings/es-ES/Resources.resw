@@ -3774,4 +3774,148 @@
     <value>Eliminar «{0}»</value>
     <comment>ORC-268</comment>
   </data>
+  <data name="FloorPlanEditor_MergeSelectionButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fusionar las salas seleccionadas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Fusionar las salas seleccionadas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsText.Text" xml:space="preserve">
+    <value>Fusionar salas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsText2.Text" xml:space="preserve">
+    <value>Fusionar salas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsMenu" xml:space="preserve">
+    <value>Fusionar salas…</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeNeedTwo" xml:space="preserve">
+    <value>Selecciona al menos dos salas (la sala DEFAULT nunca se fusiona).</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeFailedTitle" xml:space="preserve">
+    <value>No se pudieron fusionar las salas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeDoneTitle" xml:space="preserve">
+    <value>{0} sala(s) fusionada(s) en «{1}»</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeDoneDetail" xml:space="preserve">
+    <value>{0} rack(s), {1} roseta(s) y {2} mueble(s) reasignado(s)</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MergeRooms" xml:space="preserve">
+    <value>Fusionar {0} sala(s)</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomEdit_CodeLabel.Text" xml:space="preserve">
+    <value>Código</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomEdit_NotesLabel.Text" xml:space="preserve">
+    <value>Notas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Title" xml:space="preserve">
+    <value>Fusionar salas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Primary" xml:space="preserve">
+    <value>Fusionar</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Close" xml:space="preserve">
+    <value>Cancelar</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Description" xml:space="preserve">
+    <value>Las salas seleccionadas se unen en una sola. La sala base conserva su identidad y recibe todos los racks, rosetas y mobiliario de las demás.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_BaseRoom" xml:space="preserve">
+    <value>Sala base</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Name" xml:space="preserve">
+    <value>Nombre *</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Code" xml:space="preserve">
+    <value>Código</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Category" xml:space="preserve">
+    <value>Categoría / uso</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Responsible" xml:space="preserve">
+    <value>Persona responsable</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Notes" xml:space="preserve">
+    <value>Notas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Summary" xml:space="preserve">
+    <value>Se conservarán y reasignarán a la sala resultante</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Rooms" xml:space="preserve">
+    <value>Salas a fusionar</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Area" xml:space="preserve">
+    <value>Área resultante</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Racks" xml:space="preserve">
+    <value>Racks</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Outlets" xml:space="preserve">
+    <value>Rosetas / chinchetas</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Endpoints" xml:space="preserve">
+    <value>Dispositivos / endpoints</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Furniture" xml:space="preserve">
+    <value>Mobiliario</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_DefaultRule" xml:space="preserve">
+    <value>La sala DEFAULT nunca se fusiona ni se elimina.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_GeometryTitle" xml:space="preserve">
+    <value>Las salas no se pueden fusionar</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Holes" xml:space="preserve">
+    <value>La fusión dejaría un hueco interior. Las salas deben tocarse o solaparse formando un único espacio continuo sin huecos.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Disjoint" xml:space="preserve">
+    <value>Las salas deben tocarse o solaparse formando un único espacio continuo sin huecos.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameRequired" xml:space="preserve">
+    <value>El nombre de la sala es obligatorio.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameReserved" xml:space="preserve">
+    <value>Ese nombre está reservado para la sala DEFAULT.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameTaken" xml:space="preserve">
+    <value>Ya existe otra sala con ese nombre en la planta.</value>
+    <comment>ORC-267</comment>
+  </data>
 </root>

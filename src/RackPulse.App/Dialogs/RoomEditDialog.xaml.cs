@@ -146,6 +146,8 @@ public sealed partial class RoomEditDialog : ContentDialog
 
         NameBox.Text = room.Name ?? string.Empty;
         ResponsibleBox.Text = room.ResponsiblePerson ?? string.Empty;
+        CodeBox.Text = room.Code ?? string.Empty;
+        NotesBox.Text = room.Notes ?? string.Empty;
         // ORC-236: categoría conocida → su etiqueta localizada; valor personalizado desconocido → tal cual (se conserva).
         var category = RoomCategoryCatalog.Label(room.Category, RackPulse.App.Services.UiCulture.CurrentLanguage).Trim();
         if (category.Length > 0 && !CategoryCombo.Items.OfType<string>().Contains(category, StringComparer.CurrentCultureIgnoreCase))
@@ -190,6 +192,8 @@ public sealed partial class RoomEditDialog : ContentDialog
             NameBox.IsEnabled = false;
             CategoryCombo.IsEnabled = false;
             ResponsibleBox.IsEnabled = false;
+            CodeBox.IsEnabled = false;
+            NotesBox.IsEnabled = false;
             IsPrimaryButtonEnabled = false;
             CommandFeedback.Show(ErrorBar, InfoBarSeverity.Warning, "Sala protegida",
                 $"La sala «{ReservedDefaultName}» recoge los racks y rosetas sin sala de la planta y no se puede editar.");
@@ -499,7 +503,7 @@ public sealed partial class RoomEditDialog : ContentDialog
         }
 
         // P3 · ORC-228: vacío = quitar el responsable propio (vuelve a heredar el de la planta).
-        var draft = new RoomDraft(room.FloorId, name, category, room.Outline!.ToArray(), ResponsibleBox.Text?.Trim() ?? string.Empty);
+        var draft = new RoomDraft(room.FloorId, name, category, room.Outline!.ToArray(), ResponsibleBox.Text?.Trim() ?? string.Empty, CodeBox.Text?.Trim() ?? string.Empty, NotesBox.Text?.Trim() ?? string.Empty);
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try
@@ -571,7 +575,7 @@ public sealed partial class RoomEditDialog : ContentDialog
             return;
         }
 
-        var draft = new RoomDraft(_floor.Id, name, category, outline, ResponsibleBox.Text?.Trim() ?? string.Empty);
+        var draft = new RoomDraft(_floor.Id, name, category, outline, ResponsibleBox.Text?.Trim() ?? string.Empty, CodeBox.Text?.Trim() ?? string.Empty, NotesBox.Text?.Trim() ?? string.Empty);
         var deferral = args.GetDeferral();
         IsPrimaryButtonEnabled = false;
         try

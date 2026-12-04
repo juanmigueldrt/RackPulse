@@ -81,6 +81,25 @@
                 </StackPanel>
             </Grid>
 
+            <!--  ORC-267: código corto y notas de la sala (se conservan al fusionar salas).  -->
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Uid="RoomEdit_CodeLabel" Style="{StaticResource FieldLabelStyle}" Text="Código" />
+                <TextBox
+                    x:Name="CodeBox"
+
+                    MaxLength="32"
+                    AutomationProperties.Name="Código de la sala" />
+                <TextBlock x:Uid="RoomEdit_NotesLabel" Style="{StaticResource FieldLabelStyle}" Text="Notas" />
+                <TextBox
+                    x:Name="NotesBox"
+
+                    MaxHeight="96"
+                    AcceptsReturn="True"
+                    AutomationProperties.Name="Notas de la sala"
+                    MaxLength="1000"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
             <!--  P3 · ORC-228: responsable propio; vacío = hereda el de la planta.  -->
             <StackPanel Spacing="{StaticResource DsSpacingTight}">
                 <TextBlock Style="{StaticResource FieldLabelStyle}" Text="Persona responsable" />

@@ -232,6 +232,18 @@ public interface ISiteCommandService
     /// <returns>Salas creadas y salas existentes con las que solapan (si se admiten solapes).</returns>
     Task<CommandResult<RoomCloneResultDto>> CloneRoomsAsync(FloorId floorId, RoomCloneDraft draft, CancellationToken ct = default);
 
+    /// <summary>
+    /// Fusiona salas contiguas o solapadas en una sola (ORC-267): la sala base recibe el contorno unificado, los metadatos
+    /// elegidos y todos los racks, rosetas y mobiliario de las absorbidas, que se eliminan. Atómico: un fallo geométrico
+    /// (<c>RoomMergeDisjoint</c>, <c>RoomMergeHoles</c>, <c>RoomMergeInvalid</c>) no modifica nada. La sala DEFAULT nunca se
+    /// fusiona (<c>InUse</c>). Requiere <c>EditRacks</c>.
+    /// </summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="draft">Petición.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Sala resultante y recuentos.</returns>
+    Task<CommandResult<RoomMergeResultDto>> MergeRoomsAsync(FloorId floorId, RoomMergeDraft draft, CancellationToken ct = default);
+
     /// <summary>Coloca un elemento de mobiliario en el plano (ORC-268). Requiere <c>EditRacks</c>; la sala se calcula por el centro.</summary>
     /// <param name="floorId">Planta.</param>
     /// <param name="draft">Datos.</param>

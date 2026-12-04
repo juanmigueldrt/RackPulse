@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--  ORC-267: fusionar salas seleccionadas en una sola. ContentDialog opaco Fluent 2 (DsBgSolidBaseBrush), solo tokens Ds*/Rp*.  -->
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.RoomMergeDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}">
+
+    <ContentDialog.Resources>
+        <Style
+            x:Key="FieldLabelStyle"
+            BasedOn="{StaticResource RpBodyTextStyle}"
+            TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </ContentDialog.Resources>
+
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="480" Spacing="{StaticResource DsSpacingM}">
+            <TextBlock
+                x:Name="DescriptionText"
+                FontSize="{StaticResource DsCaptionFontSize}"
+                Style="{StaticResource RpCaptionTextStyle}"
+                TextWrapping="WrapWholeWords" />
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Name="BaseLabel" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox
+                    x:Name="BaseCombo"
+                    HorizontalAlignment="Stretch"
+                    SelectionChanged="BaseCombo_SelectionChanged" />
+            </StackPanel>
+
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Name="NameLabel" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="NameBox" MaxLength="64" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Name="CodeLabel" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="CodeBox" MaxLength="32" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Name="CategoryLabel" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox
+                        x:Name="CategoryCombo"
+                        HorizontalAlignment="Stretch"
+                        IsEditable="True" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Name="ResponsibleLabel" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox x:Name="ResponsibleBox" MaxLength="128" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                <TextBlock x:Name="NotesLabel" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox
+                    x:Name="NotesBox"
+                    MaxHeight="96"
+                    AcceptsReturn="True"
+                    MaxLength="1000"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!--  Resumen de lo que se conserva y reasigna a la sala resultante.  -->
+            <Border
+                Padding="{StaticResource DsPaddingCardS}"
+                Background="{ThemeResource DsBgCardDefaultBrush}"
+                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                BorderThickness="{StaticResource DsBorderThickness}"
+                CornerRadius="{StaticResource DsControlCornerRadius}">
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Name="SummaryHeader" Style="{StaticResource DsBodyStrongTextStyle}" />
+                    <Grid ColumnSpacing="{StaticResource DsSpacingM}" RowSpacing="{StaticResource DsSpacingXXS}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="RoomsLabel" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="RoomsValue" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                        <TextBlock x:Name="AreaLabel" Grid.Row="1" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="AreaValue" Grid.Row="1" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                        <TextBlock x:Name="RacksLabel" Grid.Row="2" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="RacksValue" Grid.Row="2" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                        <TextBlock x:Name="OutletsLabel" Grid.Row="3" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="OutletsValue" Grid.Row="3" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                        <TextBlock x:Name="EndpointsLabel" Grid.Row="4" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="EndpointsValue" Grid.Row="4" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                        <TextBlock x:Name="FurnitureLabel" Grid.Row="5" Style="{StaticResource DsCaptionTextStyle}" />
+                        <TextBlock x:Name="FurnitureValue" Grid.Row="5" Grid.Column="1" Style="{StaticResource DsBodyStrongTextStyle}" />
+                    </Grid>
+                    <TextBlock
+                        x:Name="DefaultRuleText"
+                        Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                        Style="{StaticResource DsCaptionTextStyle}"
+                        TextWrapping="WrapWholeWords" />
+                </StackPanel>
+            </Border>
+
+            <InfoBar
+                x:Name="GeometryBar"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Warning" />
+            <InfoBar
+                x:Name="ErrorBar"
+                IsClosable="False"
+                Severity="Error" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

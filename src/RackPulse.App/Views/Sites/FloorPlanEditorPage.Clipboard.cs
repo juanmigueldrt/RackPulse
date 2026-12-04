@@ -32,7 +32,11 @@ public sealed partial class FloorPlanEditorPage
             .ToArray();
 
     /// <summary>«Duplicar» solo con EditRacks + base de datos y al menos una sala no DEFAULT seleccionada.</summary>
-    private void UpdateCloneUi() => DuplicateRoomButton.IsEnabled = _canRotateRooms && CloneSources().Count > 0;
+    private void UpdateCloneUi()
+    {
+        DuplicateRoomButton.IsEnabled = _canRotateRooms && CloneSources().Count > 0;
+        UpdateMergeUi(); // ORC-267
+    }
 
     private async void DuplicateRoomButton_Click(object sender, RoutedEventArgs e) => await DuplicateSelectedRoomsAsync();
 
@@ -270,6 +274,9 @@ public sealed partial class FloorPlanEditorPage
         flyout.Items.Add(duplicate);
         flyout.Items.Add(copy);
         flyout.Items.Add(paste);
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(Item("FloorPlanEditor_MergeRoomsMenu", "Fusionar salas…", "", CanMergeSelection, (_, _) => _ = MergeSelectedRoomsAsync()));
+        LastRoomContextMenu = flyout;
         flyout.ShowAt(target, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = position });
     }
 }

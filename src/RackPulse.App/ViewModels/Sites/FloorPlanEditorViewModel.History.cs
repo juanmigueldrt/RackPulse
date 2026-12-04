@@ -54,6 +54,9 @@ public sealed partial class FloorPlanEditorViewModel
     /// <summary>Clave de historial: girar salas.</summary>
     public const string HistoryRotateRooms = "FloorPlanEditor_History_RotateRooms";
 
+    /// <summary>Clave de historial: fusionar salas (ORC-267).</summary>
+    public const string HistoryMergeRooms = "FloorPlanEditor_History_MergeRooms";
+
     /// <summary>Clave de historial: mover rack.</summary>
     public const string HistoryMoveRack = "FloorPlanEditor_History_MoveRack";
 
@@ -135,6 +138,7 @@ public sealed partial class FloorPlanEditorViewModel
         HistoryEditRoomGeometry => "Editar sala «{0}»",
         HistoryResizeRoom => "Redimensionar sala «{0}»",
         HistoryRotateRooms => "Girar {0} sala(s)",
+        HistoryMergeRooms => "Fusionar {0} sala(s)",
         HistoryMoveRack => "Mover rack «{0}»",
         HistoryRemoveRackFromPlan => "Quitar rack «{0}» del plano",
         HistoryRemoveOutletFromPlan => "Quitar roseta «{0}» del plano",

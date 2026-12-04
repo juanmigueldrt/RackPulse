@@ -899,6 +899,26 @@ public sealed partial class FloorPlanEditorViewModel : ObservableObject
 
     // ===================== ORC-237: duplicar / pegar y redimensionar salas =====================
 
+    /// <summary>ORC-267 · Fusiona salas en una sola con <see cref="ISiteCommandService.MergeRoomsAsync"/> (atómico; la DEFAULT nunca se fusiona).</summary>
+    /// <param name="draft">Petición de fusión.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado del comando.</returns>
+    public async Task<CommandResult<RoomMergeResultDto>> MergeRoomsAsync(RoomMergeDraft draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        if (_plan is null)
+        {
+            return CommandResult<RoomMergeResultDto>.Fail(CommandErrorCode.NotFound, "No hay planta cargada.");
+        }
+
+        if (_siteCommands is not { } commands)
+        {
+            return CommandResult<RoomMergeResultDto>.Fail(CommandErrorCode.InvalidInput, "Fusionar salas requiere la base de datos SQLite activa.");
+        }
+
+        return await commands.MergeRoomsAsync(_plan.FloorId, draft, ct).ConfigureAwait(true);
+    }
+
     /// <summary>ORC-237 · Portapapeles interno de salas (en memoria, por sesión del editor); nunca contiene la DEFAULT.</summary>
     public RoomClipboard? Clipboard { get; private set; }
 

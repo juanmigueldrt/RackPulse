@@ -337,6 +337,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
             if (IsReservedRoomName(name))
                 return CommandGuard.Invalid<RoomDto>($"El nombre '{name}' está reservado para la sala por defecto de la planta. Elige otro nombre para la habitación.");
             if (draft.Outline is null || draft.Outline.Count < 3) return CommandGuard.Invalid<RoomDto>("El contorno de la habitación necesita al menos 3 vértices.");
+            if (draft.Code is { Length: > 32 }) return CommandGuard.Invalid<RoomDto>("El código de la sala admite hasta 32 caracteres.");
+            if (draft.Notes is { Length: > 1000 }) return CommandGuard.Invalid<RoomDto>("Las notas de la sala admiten hasta 1000 caracteres.");
 
             // B6: este comando no reasigna racks ni rosetas (RoomId) ni toca cables; solo un cambio de nombre de una sala
             // existente (o de planta) se considera relevante para el grafo y lo invalida (criterio conservador).
@@ -369,6 +371,8 @@ public sealed partial class SqliteWorkspaceCommandService : IWorkspaceCommandSer
                 room.FloorId = draft.FloorId.Value;
                 room.Name = name;
                 room.Category = draft.Category?.Trim() ?? string.Empty;
+                if (draft.Code is not null) room.Code = draft.Code.Trim();
+                if (draft.Notes is not null) room.Notes = draft.Notes.Trim();
                 room.Outline = PlanGeometry.ToVertices(draft.Outline);
                 room.ShapeKind = Core.Geometry.RoomGeometryHelper.ShapeOf(draft.Outline);
                 // P3 · ORC-228: vacío = hereda el responsable de la planta.

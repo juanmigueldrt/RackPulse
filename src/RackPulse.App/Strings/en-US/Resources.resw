@@ -3774,4 +3774,148 @@
     <value>Delete “{0}”</value>
     <comment>ORC-268</comment>
   </data>
+  <data name="FloorPlanEditor_MergeSelectionButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Merge the selected rooms</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Merge the selected rooms</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsText.Text" xml:space="preserve">
+    <value>Merge rooms</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsText2.Text" xml:space="preserve">
+    <value>Merge rooms</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeRoomsMenu" xml:space="preserve">
+    <value>Merge rooms…</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeNeedTwo" xml:space="preserve">
+    <value>Select at least two rooms (the DEFAULT room is never merged).</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeFailedTitle" xml:space="preserve">
+    <value>The rooms could not be merged</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeDoneTitle" xml:space="preserve">
+    <value>{0} room(s) merged into “{1}”</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_MergeDoneDetail" xml:space="preserve">
+    <value>{0} rack(s), {1} outlet(s) and {2} furniture item(s) reassigned</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MergeRooms" xml:space="preserve">
+    <value>Merge {0} room(s)</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomEdit_CodeLabel.Text" xml:space="preserve">
+    <value>Code</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomEdit_NotesLabel.Text" xml:space="preserve">
+    <value>Notes</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Title" xml:space="preserve">
+    <value>Merge rooms</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Primary" xml:space="preserve">
+    <value>Merge</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Close" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Description" xml:space="preserve">
+    <value>The selected rooms are joined into one. The base room keeps its identity and receives all racks, outlets and furniture from the others.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_BaseRoom" xml:space="preserve">
+    <value>Base room</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Name" xml:space="preserve">
+    <value>Name *</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Code" xml:space="preserve">
+    <value>Code</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Category" xml:space="preserve">
+    <value>Category / use</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Responsible" xml:space="preserve">
+    <value>Responsible person</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Notes" xml:space="preserve">
+    <value>Notes</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Summary" xml:space="preserve">
+    <value>Kept and reassigned to the resulting room</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Rooms" xml:space="preserve">
+    <value>Rooms to merge</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Area" xml:space="preserve">
+    <value>Resulting area</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Racks" xml:space="preserve">
+    <value>Racks</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Outlets" xml:space="preserve">
+    <value>Outlets / pins</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Endpoints" xml:space="preserve">
+    <value>Devices / endpoints</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Furniture" xml:space="preserve">
+    <value>Furniture</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_DefaultRule" xml:space="preserve">
+    <value>The DEFAULT room is never merged or deleted.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_GeometryTitle" xml:space="preserve">
+    <value>The rooms cannot be merged</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Holes" xml:space="preserve">
+    <value>Merging would leave an inner hole. The rooms must touch or overlap to form a single continuous space without holes.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_Disjoint" xml:space="preserve">
+    <value>The rooms must touch or overlap to form a single continuous space without holes.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameRequired" xml:space="preserve">
+    <value>The room name is required.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameReserved" xml:space="preserve">
+    <value>That name is reserved for the DEFAULT room.</value>
+    <comment>ORC-267</comment>
+  </data>
+  <data name="RoomMerge_NameTaken" xml:space="preserve">
+    <value>Another room with that name already exists on this floor.</value>
+    <comment>ORC-267</comment>
+  </data>
 </root>

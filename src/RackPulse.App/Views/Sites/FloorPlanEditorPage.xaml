@@ -1223,6 +1223,19 @@
                                         Text="Rueda: ±5° · Shift ±15° · Ctrl ±1°"
                                         TextWrapping="WrapWholeWords" />
                                 </StackPanel>
+                                <!--  ORC-267: fusionar las salas seleccionadas (≥ 2; nunca la DEFAULT; requiere EditRacks).  -->
+                                <Button
+                                    x:Name="MergeSelectionButton"
+                                    x:Uid="FloorPlanEditor_MergeSelectionButton"
+                                    HorizontalAlignment="Stretch"
+                                    Click="MergeRoomsButton_Click"
+                                    Style="{StaticResource DsAccentButtonStyle}"
+                                    Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                        <SymbolIcon Symbol="Link" />
+                                        <TextBlock x:Uid="FloorPlanEditor_MergeRoomsText" Text="Fusionar salas" />
+                                    </StackPanel>
+                                </Button>
                             </StackPanel>
 
                         <!-- Acordeón Settings -->
@@ -1454,6 +1467,7 @@
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <Button
                                         x:Name="NewRoomButton"
@@ -1530,6 +1544,21 @@
                                                 <PathIcon Data="M4,0 L16,0 L16,12 L14,12 L14,2 L4,2 Z M0,4 L12,4 L12,16 L0,16 Z M2,6 L2,14 L10,14 L10,6 Z" />
                                             </Viewbox>
                                             <TextBlock x:Uid="FloorPlanEditor_DuplicateText" Text="Duplicar" />
+                                        </StackPanel>
+                                    </Button>
+                                    <!--  ORC-267: fusionar salas (≥ 2 seleccionadas).  -->
+                                    <Button
+                                        x:Name="MergeRoomButton"
+                                        x:Uid="FloorPlanEditor_MergeRoomButton"
+                                        Grid.Row="4"
+                                        Grid.ColumnSpan="2"
+                                        HorizontalAlignment="Stretch"
+                                        Click="MergeRoomsButton_Click"
+                                        IsEnabled="False"
+                                        Style="{StaticResource DsSubtleButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                            <SymbolIcon Symbol="Link" />
+                                            <TextBlock x:Uid="FloorPlanEditor_MergeRoomsText2" Text="Fusionar salas" />
                                         </StackPanel>
                                     </Button>
                                 </Grid>
