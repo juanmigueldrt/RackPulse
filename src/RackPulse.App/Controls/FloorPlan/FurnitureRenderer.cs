@@ -51,7 +51,7 @@ internal sealed class FurnitureVisual
     /// <summary>Contenedor con las formas (se gira y voltea alrededor de su centro).</summary>
     public Canvas Root { get; }
 
-    /// <summary>Etiqueta, siempre horizontal y centrada.</summary>
+    /// <summary>Etiqueta, siempre horizontal, centrada bajo la forma.</summary>
     public TextBlock Label { get; }
 
     /// <summary>Aplica el estado del elemento; solo reconstruye las formas si cambia el tipo o el tamaño.</summary>
@@ -87,8 +87,13 @@ internal sealed class FurnitureVisual
         Label.Visibility = Visibility.Visible;
         Label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(Label, f.Center.X - (Label.DesiredSize.Width / 2));
-        Canvas.SetTop(Label, f.Center.Y - (Label.DesiredSize.Height / 2));
+        // Bajo la caja girada: centrada sobre la forma tapaba los muebles pequeños (revisión ORC-268).
+        var rad = f.RotationDeg * Math.PI / 180;
+        var halfHeight = ((Math.Abs(f.WidthPx * Math.Sin(rad)) + Math.Abs(f.DepthPx * Math.Cos(rad))) / 2) + LabelGap;
+        Canvas.SetTop(Label, f.Center.Y + halfHeight);
     }
+
+    private const double LabelGap = 2;
 }
 
 /// <summary>Construcción de formas a partir de <see cref="FurnitureGeometry"/>.</summary>

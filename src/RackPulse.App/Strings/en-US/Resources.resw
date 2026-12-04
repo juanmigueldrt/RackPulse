@@ -3807,7 +3807,7 @@
     <comment>ORC-267</comment>
   </data>
   <data name="FloorPlanEditor_MergeDoneDetail" xml:space="preserve">
-    <value>{0} rack(s), {1} outlet(s) and {2} furniture item(s) reassigned</value>
+    <value>Moved to the merged room: {0} rack(s), {1} outlet(s) and {2} furniture item(s)</value>
     <comment>ORC-267</comment>
   </data>
   <data name="FloorPlanEditor_History_MergeRooms" xml:space="preserve">

@@ -133,7 +133,7 @@ public sealed partial class FloorPlanEditorPage
         var title = string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_MergeDoneTitle", "{0} sala(s) fusionada(s) en «{1}»"), draft.RoomIds.Count, merge.Merged.Name);
         var detail = string.Format(
             CultureInfo.CurrentCulture,
-            UiText.Get("FloorPlanEditor_MergeDoneDetail", "{0} rack(s), {1} roseta(s) y {2} mueble(s) reasignado(s)"),
+            UiText.Get("FloorPlanEditor_MergeDoneDetail", "Movidos a la sala resultante: {0} rack(s), {1} roseta(s) y {2} mueble(s)"),
             merge.RacksMoved,
             merge.OutletsMoved,
             merge.FurnitureMoved);

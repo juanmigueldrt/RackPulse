@@ -35,6 +35,7 @@ Fuente de los tokens de color Fluent 2. Si este documento y el XAML difieren, ma
 - `RpLinkDownBrush` conserva `StaticResource` sobre su color.
 - `RpSurfaceBrush` es translúcido (capa de tarjeta sobre Mica): sirve para tarjetas, nunca para superficies flotantes. Los `ContentDialog` (XAML y los creados en código) usan `DsBgSolidBaseBrush`, opaco, para que el contenido de la página no se transparente (ORC-250).
 - Filas de píldoras cuyo ancho creció con el mínimo de 12 px (IP + MAC en `PortTraceTooltip`, estado + coordenadas en la tarjeta de local) usan `Controls/WrapPanel` y bajan de línea en lugar de recortarse (ORC-250).
+- Mobiliario del plano (ORC-268): `RpPlanFurnitureFill`, `RpPlanFurnitureStroke`, `RpPlanFurnitureDetail`, `RpPlanFurnitureArchitecture` y `RpPlanFurnitureLabel` (`Color` y `Brush`, en los cuatro temas; en `HighContrast` apuntan a `SystemColor*`). Tamaño de su etiqueta: `RpPlanFurnitureLabelFontSize` en `Typography.xaml`.
 - El kit no trae estilos de barra de título activa/inactiva. Accent Acrylic (azul fijo) no se incluye.
 
 ## Sistema anterior (UniFi, retirado en ORC-247)
@@ -144,6 +145,8 @@ Todos en `src/RackPulse.App/Controls/`.
 | `RackFaceEditorCanvas`, `USlotDropTarget` | `RackEditor/` | Editor frontal/trasero con arrastrar plantillas y cablear puerto a puerto |
 | `InfiniteCanvasHost` y capas | `Canvas/` | Lienzo infinito con pan/zoom y rejilla mundial |
 | `FloorPlanCanvas`, capas de sala, cable, rack y asignación | `FloorPlan/` | Plano de planta por capas; `DevicePalettePanel` |
+| `DevicePalettePanel` (modos), `FurnitureLayer`, `FurnitureRenderer` | `FloorPlan/` | ORC-268: `SelectorBar` Dispositivos \| Mobiliario (la búsqueda filtra el modo activo). El mobiliario es una capa intermedia: se pinta en `RackPlanBackdropLayer` sobre fondo y salas y bajo rosetas/chinchetas, cables y racks; su capa de entrada gana a la selección de salas y pierde ante chinchetas, cables y racks. Etiqueta horizontal bajo la forma girada. Los atajos del mueble respetan el foco de texto (`EditorKeyboardGuard`) |
+| `RoomMergeDialog`, `RoomEditDialog` | `Dialogs/` | ORC-267: fusión de salas (sala base, nombre, código, categoría, responsable, notas y recuento de lo que se reasigna) y edición con `Code`/`Notes`. Fondo opaco `DsBgSolidBaseBrush` y `RpDialogScrollViewerStyle` |
 | `MapLibreHost` | `Map/` | `WebView2` con MapLibre GL JS; comunicación solo por mensajes web |
 | `DeviceFaceEditorCanvas`, `DeviceTemplateEditorDialog` | `Library/` | Editor de caras de plantillas |
 | `OrganizationSwitcher`, `NamingSchemeSettingsPanel`, `ActivityFilterBar`, `CustomerCardPanel`, `ResourceTable`, diálogos de red/WLAN | `Shell/`, `Settings/`, `Activity/`, `Billing/`, `Resources/`, `Networks/` | Piezas de módulos |
