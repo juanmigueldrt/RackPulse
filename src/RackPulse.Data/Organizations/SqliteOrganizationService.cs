@@ -11,14 +11,15 @@ using RackPulse.Data.Services;
 namespace RackPulse.Data.Organizations;
 
 /// <summary>
-/// Organizaciones sobre SQLite (P3 · ORC-229): lecturas, organización activa persistida y CRUD completo.
+/// Organizaciones sobre SQLite (P3 · ORC-229 / ORC-269): lecturas, organización activa persistida y CRUD completo.
 /// <list type="bullet">
 /// <item>Altas, ediciones y borrados exigen <see cref="Permission.ManageUsers"/> sobre
 /// <see cref="ResourceScopeTarget.Organization"/> (<see cref="PermissionGate"/>) antes de abrir la unidad de trabajo.</item>
 /// <item>Nombre obligatorio y único (sin distinguir mayúsculas), slug normalizado con
 /// <see cref="OrganizationDefaults.Slugify"/> y único; el slug autogenerado se desambigua con <c>-2</c>, <c>-3</c>…</item>
-/// <item>La organización por defecto, la activa y cualquier organización con sitios, proyectos o racks sin colocar no se
-/// pueden borrar (<see cref="CommandResult"/> fallido con mensaje en español, nunca excepciones de negocio).</item>
+/// <item>El borrado es en cascada (ORC-269): se eliminan todos los datos de la organización en una transacción atómica.
+/// Solo se bloquea si es la última organización (<see cref="CommandErrorCode.InvalidInput"/>).
+/// Si es la organización por defecto se promueve otra; si es la activa se reconfigura <c>AppSettings</c>.</item>
 /// <item>Cada escritura (y cada cambio de organización activa) deja su entrada de Actividad en el mismo
 /// <c>SaveChanges</c> (<see cref="ActivityRecorder.Add"/>).</item>
 /// </list>
@@ -220,45 +221,148 @@ public sealed class SqliteOrganizationService : IOrganizationService
     }
 
     /// <inheritdoc />
+    public async Task<OrganizationDeleteSummary?> GetDeleteSummaryAsync(OrganizationId id, CancellationToken ct = default)
+        => await _factory.ReadAsync(async (db, token) =>
+        {
+            var entity = await db.Organizations.FirstOrDefaultAsync(o => o.Id == id.Value, token).ConfigureAwait(false);
+            if (entity is null) return null;
+
+            var siteIds = await db.Sites.Where(s => s.OrganizationId == entity.Id).Select(s => s.Id).ToListAsync(token).ConfigureAwait(false);
+            var floorIds = await db.Floors.Where(f => siteIds.Contains(f.SiteId)).Select(f => f.Id).ToListAsync(token).ConfigureAwait(false);
+            var placedRackIds = await db.Racks.Where(r => r.FloorId.HasValue && floorIds.Contains(r.FloorId!.Value)).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false);
+            var unplacedRackIds = await db.Racks.Where(r => !r.FloorId.HasValue && r.OrganizationId == entity.Id).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false);
+            var allRackIds = placedRackIds.Concat(unplacedRackIds).ToList();
+            var deviceIds = await db.Devices.Where(d => allRackIds.Contains(d.RackId)).Select(d => d.Id).ToListAsync(token).ConfigureAwait(false);
+            var portIds = await db.Ports.Where(p => deviceIds.Contains(p.DeviceId)).Select(p => p.Id).ToListAsync(token).ConfigureAwait(false);
+            var outletIds = await db.Outlets.Where(o => o.FloorId.HasValue && floorIds.Contains(o.FloorId!.Value)).Select(o => o.Id).ToListAsync(token).ConfigureAwait(false);
+
+            var rooms = await db.Rooms.CountAsync(r => floorIds.Contains(r.FloorId), token).ConfigureAwait(false);
+            var furniture = await db.Furniture.CountAsync(f => floorIds.Contains(f.FloorId), token).ConfigureAwait(false);
+            var cableRuns = await db.CableRuns.CountAsync(c => floorIds.Contains(c.FloorId), token).ConfigureAwait(false);
+            var portAssignments = await db.PortAssignments.CountAsync(a => floorIds.Contains(a.FloorId), token).ConfigureAwait(false);
+            var connections = await db.Connections.CountAsync(c =>
+                (c.FromPortId.HasValue && portIds.Contains(c.FromPortId.Value)) ||
+                (c.ToPortId.HasValue && portIds.Contains(c.ToPortId.Value)) ||
+                (c.FromOutletId.HasValue && outletIds.Contains(c.FromOutletId.Value)) ||
+                (c.ToOutletId.HasValue && outletIds.Contains(c.ToOutletId.Value)),
+                token).ConfigureAwait(false);
+            var projects = await db.Projects.CountAsync(
+                p => p.OrganizationId == entity.Id || (entity.IsDefault && p.OrganizationId == null), token).ConfigureAwait(false);
+            var tags = await db.Tags.CountAsync(t => t.OrganizationId == entity.Id, token).ConfigureAwait(false);
+            var discoveryRuns = await db.DiscoveryScanRuns.CountAsync(r => r.OrganizationId == entity.Id, token).ConfigureAwait(false);
+            var snmpProfiles = await db.SnmpProfiles.CountAsync(p => p.OrganizationId == entity.Id, token).ConfigureAwait(false);
+            var invitations = await db.UserInvitations.CountAsync(i => i.OrganizationId == entity.Id, token).ConfigureAwait(false);
+            var floorPlans = await db.Floors.CountAsync(f => floorIds.Contains(f.Id) && f.FloorPlanImagePath != null, token).ConfigureAwait(false);
+
+            return (OrganizationDeleteSummary?)new OrganizationDeleteSummary(
+                Sites: siteIds.Count, Floors: floorIds.Count, Rooms: rooms, Furniture: furniture,
+                Racks: allRackIds.Count, Devices: deviceIds.Count, Ports: portIds.Count,
+                Outlets: outletIds.Count, Connections: connections, CableRuns: cableRuns, PortAssignments: portAssignments,
+                Projects: projects, Tags: tags,
+                DiscoveryRuns: discoveryRuns, SnmpProfiles: snmpProfiles, Invitations: invitations,
+                FloorPlans: floorPlans);
+        }, ct).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public async Task<CommandResult> DeleteOrganizationAsync(OrganizationId id, CancellationToken ct = default)
     {
         if (await _gate.CheckAsync(Permission.ManageUsers, ManageAction, ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
             return denied;
 
-        return await CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
+        List<string>? floorPlanPaths = null;
+        var result = await CommandGuard.RunAsync(() => _factory.WriteAsync(async (db, token) =>
         {
             var entity = await db.Organizations.FirstOrDefaultAsync(o => o.Id == id.Value, token).ConfigureAwait(false);
             if (entity is null) return CommandResult.NotFound("No existe la organización.", id.Value);
-            if (entity.IsDefault || entity.Id == OrganizationDefaults.DefaultOrganizationGuid)
+
+            var orgCount = await db.Organizations.CountAsync(token).ConfigureAwait(false);
+            if (orgCount <= 1)
                 return CommandResult.Fail(CommandErrorCode.InvalidInput,
-                    $"«{entity.Name}» es la organización por defecto y no se puede eliminar.", id.Value);
+                    "No se puede eliminar la única organización.", id.Value);
 
-            var active = await db.AppSettings.Where(s => s.Id == AppSettingsEntity.SingletonId)
-                .Select(s => s.ActiveOrganizationId).FirstOrDefaultAsync(token).ConfigureAwait(false);
-            if (active == entity.Id)
-                return CommandResult.Fail(CommandErrorCode.InUse,
-                    $"«{entity.Name}» es la organización activa. Activa otra organización antes de eliminarla.", id.Value);
+            await using var tx = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
 
-            var sites = await db.Sites.CountAsync(s => s.OrganizationId == entity.Id, token).ConfigureAwait(false);
-            var projects = await db.Projects.CountAsync(p => p.OrganizationId == entity.Id, token).ConfigureAwait(false);
-            var racks = await db.Racks.CountAsync(r => r.FloorId == null && r.OrganizationId == entity.Id, token).ConfigureAwait(false);
-            if (sites + projects + racks > 0)
+            // Recoger IDs antes de borrar nada.
+            var siteIds = await db.Sites.Where(s => s.OrganizationId == entity.Id).Select(s => s.Id).ToListAsync(token).ConfigureAwait(false);
+            var floorIds = await db.Floors.Where(f => siteIds.Contains(f.SiteId)).Select(f => f.Id).ToListAsync(token).ConfigureAwait(false);
+            var placedRackIds = await db.Racks.Where(r => r.FloorId.HasValue && floorIds.Contains(r.FloorId!.Value)).Select(r => r.Id).ToListAsync(token).ConfigureAwait(false);
+            floorPlanPaths = await db.Floors
+                .Where(f => floorIds.Contains(f.Id) && f.FloorPlanImagePath != null)
+                .Select(f => f.FloorPlanImagePath!).ToListAsync(token).ConfigureAwait(false);
+
+            // Rosetas: SetNull en Floor/Room → quedarían huérfanas tras borrar los pisos; borrar antes.
+            var outlets = await db.Outlets.Where(o => o.FloorId.HasValue && floorIds.Contains(o.FloorId!.Value)).ToListAsync(token).ConfigureAwait(false);
+            db.Outlets.RemoveRange(outlets); // → Connections en cascada (EF + SQLite FK)
+
+            // Racks colocados: FloorId → SetNull al borrar el piso → quedarían huérfanos; borrar antes.
+            if (placedRackIds.Count > 0)
             {
-                var parts = new List<string>();
-                if (sites > 0) parts.Add(Plural(sites, "local", "locales"));
-                if (racks > 0) parts.Add(Plural(racks, "rack sin colocar", "racks sin colocar"));
-                if (projects > 0) parts.Add(Plural(projects, "proyecto", "proyectos"));
-                return CommandResult.Fail(CommandErrorCode.InUse,
-                    $"No se puede eliminar «{entity.Name}»: todavía tiene {JoinSpanish(parts)}. Muévelos a otra organización antes de eliminarla.",
-                    id.Value);
+                var placedRacks = await db.Racks.Where(r => placedRackIds.Contains(r.Id)).ToListAsync(token).ConfigureAwait(false);
+                db.Racks.RemoveRange(placedRacks); // → Devices → Ports → Connections en cascada
             }
 
+            // Racks sueltos (sin piso) de esta organización.
+            var unplacedRacks = await db.Racks.Where(r => !r.FloorId.HasValue && r.OrganizationId == entity.Id).ToListAsync(token).ConfigureAwait(false);
+            db.Racks.RemoveRange(unplacedRacks);
+
+            // Ejecuciones de descubrimiento (FK Restrict con la org) → propuestas en cascada.
+            var scanRuns = await db.DiscoveryScanRuns.Where(r => r.OrganizationId == entity.Id).ToListAsync(token).ConfigureAwait(false);
+            db.DiscoveryScanRuns.RemoveRange(scanRuns);
+
+            // Perfiles SNMP (FK Restrict con la org).
+            var snmpProfiles = await db.SnmpProfiles.Where(p => p.OrganizationId == entity.Id).ToListAsync(token).ConfigureAwait(false);
+            db.SnmpProfiles.RemoveRange(snmpProfiles);
+
+            // Proyectos (sin FK a org; nulo = org por defecto).
+            var projects = await db.Projects.Where(
+                p => p.OrganizationId == entity.Id || (entity.IsDefault && p.OrganizationId == null)).ToListAsync(token).ConfigureAwait(false);
+            db.Projects.RemoveRange(projects); // → ProjectSites / ProjectRacks en cascada
+
+            // Locales (FK Restrict con la org) → pisos → salas / mobiliario / cable runs / asignaciones de puerto en cascada.
+            var sites = await db.Sites.Where(s => s.OrganizationId == entity.Id).ToListAsync(token).ConfigureAwait(false);
+            db.Sites.RemoveRange(sites);
+
+            // Si es la organización por defecto, promover otra.
+            if (entity.IsDefault)
+            {
+                var promoted = await db.Organizations.Where(o => o.Id != entity.Id).OrderBy(o => o.Name).FirstOrDefaultAsync(token).ConfigureAwait(false);
+                if (promoted is not null)
+                {
+                    promoted.IsDefault = true;
+                    promoted.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                    await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Settings,
+                        $"Organización por defecto: {promoted.Name}", promoted.Name, ct: token).ConfigureAwait(false);
+                }
+            }
+
+            // Si es la organización activa, actualizar AppSettings a la por defecto (u otra cualquiera).
+            var settings = await db.AppSettings.FirstOrDefaultAsync(s => s.Id == AppSettingsEntity.SingletonId, token).ConfigureAwait(false);
+            if (settings?.ActiveOrganizationId == entity.Id)
+            {
+                var newActiveId = await db.Organizations.Where(o => o.IsDefault && o.Id != entity.Id).Select(o => (Guid?)o.Id).FirstOrDefaultAsync(token).ConfigureAwait(false)
+                    ?? await db.Organizations.Where(o => o.Id != entity.Id).Select(o => (Guid?)o.Id).FirstOrDefaultAsync(token).ConfigureAwait(false);
+                settings.ActiveOrganizationId = newActiveId;
+            }
+
+            // Borrar la organización (NamingSchemeRules / Tags en cascada; UserInvitations → SetNull).
             db.Organizations.Remove(entity);
             await ActivityRecorder.Add(db, ActivitySeverity.Warning, ActivityCategory.Settings,
                 $"Organización eliminada: {entity.Name}", entity.Name, ct: token).ConfigureAwait(false);
             await db.SaveChangesAsync(token).ConfigureAwait(false);
+            await tx.CommitAsync(token).ConfigureAwait(false);
             return CommandResult.Ok();
         }, ct)).ConfigureAwait(false);
+
+        // Limpieza post-commit de ficheros de plano de planta.
+        if (result.Succeeded && floorPlanPaths is { Count: > 0 })
+        {
+            foreach (var path in floorPlanPaths)
+            {
+                try { System.IO.File.Delete(path); } catch { /* mejor esfuerzo */ }
+            }
+        }
+
+        return result;
     }
 
     // ───────────────────────────── Organización activa ─────────────────────────────

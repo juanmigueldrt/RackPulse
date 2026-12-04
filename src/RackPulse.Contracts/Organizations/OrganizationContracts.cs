@@ -124,6 +124,15 @@ public sealed record CreateOrganizationRequest(string Name, string? Slug = null,
 /// <param name="MakeDefault">Convertirla en la organización por defecto (no se puede «desmarcar» la por defecto).</param>
 public sealed record UpdateOrganizationRequest(string Name, string? Slug = null, string? Description = null, bool MakeDefault = false);
 
+/// <summary>Conteos de los datos que se borrarían en cascada al eliminar una organización (ORC-269).</summary>
+public sealed record OrganizationDeleteSummary(
+    int Sites, int Floors, int Rooms, int Furniture,
+    int Racks, int Devices, int Ports,
+    int Outlets, int Connections, int CableRuns, int PortAssignments,
+    int Projects, int Tags,
+    int DiscoveryRuns, int SnmpProfiles, int Invitations,
+    int FloorPlans);
+
 /// <summary>
 /// Lecturas y comandos de organizaciones. Igual que el resto de comandos: nunca lanza por errores de negocio, valida
 /// permisos con <c>PermissionGate</c> (<see cref="Permission.ManageUsers"/> para crear/editar/borrar) y registra
@@ -161,9 +170,18 @@ public interface IOrganizationService
     Task<CommandResult<OrganizationDto>> UpdateOrganizationAsync(OrganizationId id, UpdateOrganizationRequest request, CancellationToken ct = default);
 
     /// <summary>
-    /// Borra una organización. Falla con <see cref="CommandErrorCode.InUse"/> si tiene sitios (moverlos antes con
-    /// <c>IHierarchyMoveService.MoveSiteToOrganizationAsync</c>) y con <see cref="CommandErrorCode.InvalidInput"/> si es la
-    /// organización por defecto.
+    /// Conteos de los datos que se borrarían en cascada al eliminar <paramref name="id"/> (ORC-269). Devuelve nulo si
+    /// la organización no existe.
+    /// </summary>
+    /// <param name="id">Organización.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resumen de datos, o nulo.</returns>
+    Task<OrganizationDeleteSummary?> GetDeleteSummaryAsync(OrganizationId id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Borra una organización en cascada (ORC-269): elimina todos sus datos (sitios, equipos, proyectos, etc.) sin
+    /// necesidad de traspaso previo. Falla solo si es la última organización
+    /// (<see cref="CommandErrorCode.InvalidInput"/>).
     /// </summary>
     /// <param name="id">Organización.</param>
     /// <param name="ct">Token de cancelación.</param>
@@ -214,4 +232,12 @@ public interface IActiveOrganizationContext
     /// <param name="ct">Token de cancelación.</param>
     /// <returns>Resultado (<see cref="CommandErrorCode.NotFound"/> si no existe).</returns>
     Task<CommandResult<OrganizationDto>> SwitchAsync(OrganizationId id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Recarga la organización activa desde la base de datos (p. ej. tras borrar otra organización). Si la actual ya
+    /// no existe, cambia a la por defecto y la persiste.
+    /// </summary>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La organización activa actualizada.</returns>
+    Task<OrganizationDto> RefreshAsync(CancellationToken ct = default);
 }

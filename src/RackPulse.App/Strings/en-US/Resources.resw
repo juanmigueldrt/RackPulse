@@ -375,6 +375,12 @@
   <data name="Organizations_WorkWithThisOrganization.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Work with this organization</value>
   </data>
+  <data name="Organizations_DeleteLastOrg.Text" xml:space="preserve">
+    <value>Cannot delete the only organization.</value>
+  </data>
+  <data name="Organizations_DeleteWithContents.Text" xml:space="preserve">
+    <value>All its sites, equipment and projects will also be deleted.</value>
+  </data>
   <data name="Organizations_WorkingIn.Text" xml:space="preserve">
     <value>Working in </value>
   </data>

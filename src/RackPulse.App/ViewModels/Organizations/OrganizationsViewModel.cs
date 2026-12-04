@@ -14,7 +14,7 @@ namespace RackPulse.App.ViewModels.Organizations;
 /// <summary>Fila de organización con los textos ya resueltos (P3 · ORC-229).</summary>
 public sealed class OrganizationRowItem
 {
-    public OrganizationRowItem(OrganizationDto organization, OrganizationUsage? usage, bool isActive, bool usageKnown)
+    public OrganizationRowItem(OrganizationDto organization, OrganizationUsage? usage, bool isActive, bool usageKnown, bool isLast = false)
     {
         Organization = organization;
         IsActive = isActive;
@@ -25,13 +25,7 @@ public sealed class OrganizationRowItem
         DescriptionText = string.IsNullOrWhiteSpace(organization.Description) ? "Sin descripción" : organization.Description!.Trim();
         UpdatedText = "Actualizada " + organization.UpdatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
         IsInUse = u.IsInUse;
-        DeleteBlockedReason = organization.IsDefault
-            ? "La organización por defecto no se puede eliminar."
-            : isActive
-                ? "Es la organización activa: activa otra antes de eliminarla."
-                : u.IsInUse
-                    ? "Tiene locales, racks o proyectos: muévelos a otra organización antes de eliminarla."
-                    : null;
+        DeleteBlockedReason = isLast ? "No se puede eliminar la única organización." : null;
     }
 
     public OrganizationDto Organization { get; }
@@ -255,6 +249,7 @@ public sealed partial class OrganizationsViewModel : ObservableObject
                 return result;
             }
 
+            await _active.RefreshAsync().ConfigureAwait(true);
             ShowStatus($"Organización «{item.Name}» eliminada.", isError: false);
             await LoadAsync().ConfigureAwait(true);
             return result;
@@ -317,7 +312,7 @@ public sealed partial class OrganizationsViewModel : ObservableObject
             {
                 OrganizationUsage? usage = null;
                 _usage?.TryGetValue(o.Id, out usage);
-                row = new OrganizationRowItem(o, usage, o.Id == activeId, _usage is not null);
+                row = new OrganizationRowItem(o, usage, o.Id == activeId, _usage is not null, _all.Count <= 1);
             }
 
             rows[o] = row;

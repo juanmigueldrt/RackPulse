@@ -173,65 +173,41 @@ public sealed class P3OrganizationTests
     // =====================================================================================================
 
     [Fact]
-    public async Task Delete_ProtectsDefaultActiveAndInUseOrganizations_AndDeletesEmptyOnes()
+    public async Task Delete_BlocksLastOrganization_AndCascadeDeletesAll()
     {
         await using var fx = await SqliteTestFixture.CreateAsync();
         var orgs = fx.Get<IOrganizationService>();
         var active = fx.Get<IActiveOrganizationContext>();
         await active.InitializeAsync();
 
-        // Por defecto → InvalidInput (aunque no fuera la activa).
+        // Única organización → InvalidInput; inexistente → NotFound.
         AssertFails(await orgs.DeleteOrganizationAsync(OrganizationDefaults.DefaultOrganizationId), CommandErrorCode.InvalidInput);
         AssertFails(await orgs.DeleteOrganizationAsync(new OrganizationId(Guid.NewGuid())), CommandErrorCode.NotFound);
 
-        // Activa → InUse.
+        // Con ≥ 2 orgs: borrar la activa, con sitio, con proyecto y con rack suelto → todo en cascada.
         var beta = await fx.NewOrganizationAsync("Beta");
         Assert.True((await active.SwitchAsync(beta.Id)).Succeeded);
-        var activeDelete = await orgs.DeleteOrganizationAsync(beta.Id);
-        AssertFails(activeDelete, CommandErrorCode.InUse);
-        Assert.Contains("activa", activeDelete.ErrorMessage, StringComparison.OrdinalIgnoreCase);
 
-        // Con un sitio → InUse.
         var site = await fx.Get<ISiteCommandService>().CreateSiteAsync(new SiteDraft("Sede Beta", "C/ 1", "Valencia", "Operativo", new GeoPoint(39.4, -0.3)));
         Assert.True(site.Succeeded, site.ToString());
+
         Assert.True((await active.SwitchAsync(OrganizationDefaults.DefaultOrganizationId)).Succeeded);
-        var withSite = await orgs.DeleteOrganizationAsync(beta.Id);
-        AssertFails(withSite, CommandErrorCode.InUse);
-        Assert.Contains("1 local", withSite.ErrorMessage, StringComparison.Ordinal);
 
-        // Con un proyecto → InUse.
+        var deletedBeta = await orgs.DeleteOrganizationAsync(beta.Id);
+        Assert.True(deletedBeta.Succeeded, deletedBeta.ToString());
+        Assert.Null(await orgs.GetOrganizationAsync(beta.Id));
+        Assert.Contains("Organización eliminada: Beta", await fx.ActivityMessagesAsync());
+
+        // La organización por defecto se puede borrar si hay otra (se promueve).
         var gamma = await fx.NewOrganizationAsync("Gamma");
-        await using (var db = fx.CreateDbContext())
-        {
-            db.Projects.Add(new ProjectEntity { Id = Guid.NewGuid(), Code = "PRJ-G", Name = "Proyecto Gamma", Customer = "C", Status = "Activo", Created = new DateOnly(2026, 11, 1), OrganizationId = gamma.Id.Value });
-            await db.SaveChangesAsync();
-        }
-        var withProject = await orgs.DeleteOrganizationAsync(gamma.Id);
-        AssertFails(withProject, CommandErrorCode.InUse);
-        Assert.Contains("1 proyecto", withProject.ErrorMessage, StringComparison.Ordinal);
-
-        // Con un rack sin colocar → InUse.
-        var delta = await fx.NewOrganizationAsync("Delta");
-        await using (var db = fx.CreateDbContext())
-        {
-            db.Racks.Add(new RackEntity { Id = Guid.NewGuid(), Name = "RACK-DELTA", Location = "Almacén", HeightU = 12, OrganizationId = delta.Id.Value });
-            await db.SaveChangesAsync();
-        }
-        var withRack = await orgs.DeleteOrganizationAsync(delta.Id);
-        AssertFails(withRack, CommandErrorCode.InUse);
-        Assert.Contains("1 rack sin colocar", withRack.ErrorMessage, StringComparison.Ordinal);
-
-        // Vacía y no activa → se borra y deja Actividad.
-        var empty = await fx.NewOrganizationAsync("Vacía");
-        var deleted = await orgs.DeleteOrganizationAsync(empty.Id);
-        Assert.True(deleted.Succeeded, deleted.ToString());
-        Assert.Null(await orgs.GetOrganizationAsync(empty.Id));
-        Assert.Contains("Organización eliminada: Vacía", await fx.ActivityMessagesAsync());
+        var deleteDefault = await orgs.DeleteOrganizationAsync(OrganizationDefaults.DefaultOrganizationId);
+        Assert.True(deleteDefault.Succeeded, deleteDefault.ToString());
 
         await using (var db = fx.CreateDbContext())
         {
-            Assert.Equal(4, await db.Organizations.CountAsync()); // Acme, Beta, Gamma, Delta
+            Assert.Equal(1, await db.Organizations.CountAsync());
             Assert.Equal(1, await db.Organizations.CountAsync(o => o.IsDefault));
+            Assert.Equal(gamma.Id.Value, (await db.Organizations.SingleAsync(o => o.IsDefault)).Id);
         }
     }
 
@@ -400,10 +376,11 @@ public sealed class P3OrganizationTests
         }
         Assert.Contains(await fx.Get<IRackQueryService>().GetRacksAsync(), r => r.Id == placed.Value.Id);
 
-        // Con el rack, Beta queda «en uso» y no se puede borrar.
+        // Con el rack, Beta sigue siendo borrable en cascada (ORC-269).
         await fx.SwitchOrganizationAsync(OrganizationDefaults.DefaultOrganizationId);
         Assert.DoesNotContain(await fx.Get<IRackQueryService>().GetRacksAsync(), r => r.Id == rack.Value!.Id || r.Id == placed.Value.Id);
-        AssertFails(await fx.Get<IOrganizationService>().DeleteOrganizationAsync(beta.Id), CommandErrorCode.InUse);
+        Assert.True((await fx.Get<IOrganizationService>().DeleteOrganizationAsync(beta.Id)).Succeeded);
+        Assert.Null(await fx.Get<IOrganizationService>().GetOrganizationAsync(beta.Id));
     }
 
     // =====================================================================================================

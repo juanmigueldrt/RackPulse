@@ -8,6 +8,7 @@ using RackPulse.App.Services;
 using RackPulse.App.Services.CommandPalette;
 using RackPulse.App.ViewModels.Organizations;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Organizations;
 using RackPulse.Contracts.Security;
 
 namespace RackPulse.App.Views.Organizations;
@@ -145,7 +146,7 @@ public sealed partial class OrganizationsPage : Page
     {
         if (!item.CanDelete)
         {
-            // Protegida (por defecto, activa o con datos): feedback claro en lugar de silencio.
+            // Protegida (última organización): feedback claro en lugar de silencio.
             ExportInfoBar.Severity = InfoBarSeverity.Error;
             ExportInfoBar.Message = item.DeleteToolTip;
             ExportInfoBar.IsOpen = true;
@@ -162,12 +163,7 @@ public sealed partial class OrganizationsPage : Page
             return;
         }
 
-        var confirmed = await CommandFeedback.ConfirmAsync(
-            XamlRoot,
-            ActualTheme,
-            "Eliminar organización",
-            $"¿Eliminar «{item.Name}»? Esta acción no se puede deshacer.",
-            "Eliminar");
+        var confirmed = await ConfirmDeleteOrgAsync(item);
         if (!confirmed)
         {
             return;
@@ -182,6 +178,66 @@ public sealed partial class OrganizationsPage : Page
             System.Diagnostics.Debug.WriteLine($"OrganizationsPage: error al eliminar la organización: {ex}");
         }
     }
+
+    private async Task<bool> ConfirmDeleteOrgAsync(OrganizationRowItem item)
+    {
+        OrganizationDeleteSummary? summary = null;
+        try
+        {
+            summary = await ViewModel.Service.GetDeleteSummaryAsync(item.Id);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"OrganizationsPage: error al obtener resumen de borrado: {ex}");
+        }
+
+        var message = BuildDeleteMessage(item.Name, summary);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
+            Title = "Eliminar organización",
+            Content = new ScrollViewer
+            {
+                MaxHeight = 360,
+                Content = new TextBlock
+                {
+                    Text = message,
+                    TextWrapping = TextWrapping.WrapWholeWords,
+                    Style = (Style)Application.Current.Resources["RpBodyTextStyle"],
+                },
+                Style = (Style)Application.Current.Resources["RpDialogScrollViewerStyle"],
+            },
+            PrimaryButtonText = "Eliminar",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Close,
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DsBgSolidBaseBrush"],
+            PrimaryButtonStyle = (Style)Application.Current.Resources["RpPrimaryButtonStyle"],
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private static string BuildDeleteMessage(string orgName, OrganizationDeleteSummary? s)
+    {
+        if (s is null || (s.Sites == 0 && s.Racks == 0 && s.Projects == 0 && s.Tags == 0 && s.DiscoveryRuns == 0 && s.SnmpProfiles == 0))
+            return $"¿Eliminar «{orgName}»? Esta acción no se puede deshacer.";
+
+        var parts = new System.Text.StringBuilder();
+        parts.AppendLine($"¿Eliminar «{orgName}»? Se borrarán también:");
+        if (s.Sites > 0) parts.AppendLine($"  · {Pl(s.Sites, "local", "locales")}");
+        if (s.Floors > 0) parts.AppendLine($"  · {Pl(s.Floors, "planta", "plantas")}");
+        if (s.Racks > 0) parts.AppendLine($"  · {Pl(s.Racks, "rack", "racks")}");
+        if (s.Devices > 0) parts.AppendLine($"  · {Pl(s.Devices, "equipo", "equipos")}");
+        if (s.Projects > 0) parts.AppendLine($"  · {Pl(s.Projects, "proyecto", "proyectos")}");
+        if (s.Tags > 0) parts.AppendLine($"  · {Pl(s.Tags, "etiqueta", "etiquetas")}");
+        if (s.SnmpProfiles > 0) parts.AppendLine($"  · {Pl(s.SnmpProfiles, "perfil SNMP", "perfiles SNMP")}");
+        if (s.DiscoveryRuns > 0) parts.AppendLine($"  · {Pl(s.DiscoveryRuns, "ejecución de descubrimiento", "ejecuciones de descubrimiento")}");
+        parts.Append("Esta acción no se puede deshacer.");
+        return parts.ToString();
+    }
+
+    private static string Pl(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
 
     // ===== ORC-254/255: cabecera (Exportar) y menú ⋮ / clic derecho =====
 

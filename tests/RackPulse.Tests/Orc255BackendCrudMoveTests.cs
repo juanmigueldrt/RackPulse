@@ -312,7 +312,7 @@ public sealed class Orc255BackendCrudMoveTests
         AssertFails(await orgs.DeleteOrganizationAsync(OrganizationDefaults.DefaultOrganizationId), CommandErrorCode.InvalidInput);
         var beta = await fx.NewOrganizationAsync("Org Activa");
         await fx.SwitchOrganizationAsync(beta.Id);
-        Assert.True((await orgs.DeleteOrganizationAsync(beta.Id)).Failed); // la organización activa no se borra
+        Assert.True((await orgs.DeleteOrganizationAsync(beta.Id)).Succeeded); // ORC-269: se permite borrar la org activa
 
         await fx.SwitchOrganizationAsync(OrganizationDefaults.DefaultOrganizationId);
         var (_, floor) = await fx.NewSiteWithFloorAsync("Sede DEFAULT");
