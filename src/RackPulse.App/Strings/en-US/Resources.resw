@@ -3074,7 +3074,7 @@
     <value>If you move the site out of the active organization it will no longer show here: switch to the target organization to keep working with it. Requires permission to manage users.</value>
   </data>
   <data name="Nav_DiscoveryProposals.Content" xml:space="preserve">
-    <value>Discovery proposals</value>
+    <value>Discovery</value>
   </data>
   <data name="Networks_DiscoveryProposals.Text" xml:space="preserve">
     <value>Discovery proposals</value>

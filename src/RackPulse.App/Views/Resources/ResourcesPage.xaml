@@ -177,7 +177,8 @@
                                 AutomationProperties.Name="{x:Bind Name}">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}">
                                     <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{x:Bind Brush}" />
-                                    <TextBlock Style="{StaticResource RpCaptionTextStyle}" Text="{x:Bind Name}" />
+                                    <!-- Sin RpCaptionTextStyle: su Foreground secundario no contrasta con el fondo de acento del chip marcado. -->
+                                    <TextBlock FontFamily="{StaticResource RpFontFamily}" FontSize="{StaticResource DsCaptionFontSize}" Text="{x:Bind Name}" />
                                 </StackPanel>
                             </ToggleButton>
                         </DataTemplate>

@@ -3074,7 +3074,7 @@
     <value>Si mueves el local fuera de la organización activa dejará de verse aquí: cámbiate a la organización destino para seguir trabajando con él. Requiere permiso para gestionar usuarios.</value>
   </data>
   <data name="Nav_DiscoveryProposals.Content" xml:space="preserve">
-    <value>Propuestas de descubrimiento</value>
+    <value>Descubrimiento</value>
   </data>
   <data name="Networks_DiscoveryProposals.Text" xml:space="preserve">
     <value>Propuestas de descubrimiento</value>

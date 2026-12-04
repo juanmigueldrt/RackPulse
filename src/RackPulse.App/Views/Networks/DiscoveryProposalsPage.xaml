@@ -22,12 +22,12 @@
                     <ColumnDefinition Width="92" />
                     <ColumnDefinition Width="150" />
                     <ColumnDefinition Width="110" />
-                    <ColumnDefinition Width="210" />
+                    <ColumnDefinition Width="1.2*" MinWidth="140" />
+                    <ColumnDefinition Width="*" MinWidth="80" />
+                    <ColumnDefinition Width="*" MinWidth="80" />
+                    <ColumnDefinition Width="1.4*" MinWidth="80" />
                     <ColumnDefinition Width="120" />
-                    <ColumnDefinition Width="160" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="130" />
-                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="104" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Style="{StaticResource RpBodyTextStyle}" VerticalAlignment="Center" Text="{x:Bind StatusText}" />
@@ -131,12 +131,12 @@
                             <ColumnDefinition Width="92" />
                             <ColumnDefinition Width="150" />
                             <ColumnDefinition Width="110" />
-                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="1.2*" MinWidth="140" />
+                            <ColumnDefinition Width="*" MinWidth="80" />
+                            <ColumnDefinition Width="*" MinWidth="80" />
+                            <ColumnDefinition Width="1.4*" MinWidth="80" />
                             <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="130" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="104" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Uid="Discovery_ColStatus" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
                         <TextBlock x:Uid="Discovery_ColKind" Grid.Column="1" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
@@ -146,7 +146,7 @@
                         <TextBlock x:Uid="Discovery_ColNetwork" Grid.Column="5" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
                         <TextBlock x:Uid="Discovery_ColTarget" Grid.Column="6" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
                         <TextBlock x:Uid="Discovery_ColLastSeen" Grid.Column="7" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
-                        <TextBlock x:Uid="Discovery_ColActions" Grid.Column="8" Width="92" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Uid="Discovery_ColActions" Grid.Column="8" TextTrimming="CharacterEllipsis" Style="{StaticResource DsTableHeaderTextStyle}" VerticalAlignment="Center" />
                     </Grid>
                 </Border>
 

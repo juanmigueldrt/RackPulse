@@ -46,7 +46,11 @@ internal sealed partial class AutoVerifyRunner
         if (perf)
         {
             await SeedOrc258Async();
-            await App.Services.GetRequiredService<INetworkDiscoveryService>().CountPendingAsync(); // el servicio re-emite ProposalsChanged al resolver
+            // La semilla escribe directo en la base (sin ProposalsChanged): el indicador del menú se refresca a mano.
+            if (FindDescendant<Views.ShellPage>(_window.Content, _ => true) is { } shell)
+            {
+                await shell.RefreshDiscoveryBadgeAsync();
+            }
         }
 
         try

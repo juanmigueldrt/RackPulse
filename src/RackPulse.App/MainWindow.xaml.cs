@@ -62,6 +62,8 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => _uiSettings.ColorValuesChanged -= UiSettings_ColorValuesChanged;
         // ORC-257: al cerrar la app se cancela el barrido de descubrimiento en curso (sin bloquear el hilo de interfaz).
         Closed += (_, _) => _ = App.Services.GetService<RackPulse.Data.Discovery.SqliteNetworkDiscoveryService>()?.DisposeAsync();
+        // ORC-258: igual con la importación SNMP en curso (sin esto la tarea seguiría viva hasta su propio timeout).
+        Closed += (_, _) => _ = App.Services.GetService<RackPulse.Data.Snmp.SqliteSnmpTopologyImportService>()?.DisposeAsync();
 
         // P3 · ORC-222: LanguageChanged llega en este hilo; la caja Ctrl+K (x:Uid «Shell_Search») se repinta en caliente.
         if (App.Services.GetService<LocalizationService>() is { } localization)
