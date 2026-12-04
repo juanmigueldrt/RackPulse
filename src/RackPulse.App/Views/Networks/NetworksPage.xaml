@@ -37,7 +37,11 @@
                                             <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
-                                    <VisualState x:Name="Selected" />
+                                    <VisualState x:Name="Selected">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
                                     <VisualState x:Name="PointerOverSelected">
                                         <VisualState.Setters>
                                             <Setter Target="Root.Background" Value="{ThemeResource RpElevatedBrush}" />
@@ -169,6 +173,16 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" VerticalAlignment="Bottom">
                 <Button
+                    x:Name="OpenProposalsButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.OpenProposalsCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE721;" />
+                        <TextBlock x:Uid="Networks_DiscoveryProposals" />
+                        <TextBlock Text="{x:Bind ViewModel.PendingProposalsText, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button
                     Style="{StaticResource RpSubtleButtonStyle}"
                     Command="{x:Bind ViewModel.OpenWlanCommand}"
                     AutomationProperties.Name="Ir a WLAN (Wi-Fi)">
@@ -220,6 +234,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid>
                 <TextBox
@@ -246,8 +261,21 @@
 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}"><Viewbox Width="12" Height="12"><FontIcon Glyph="&#xEDE1;" /></Viewbox><TextBlock x:Uid="Inventory_ExportText" /></StackPanel>
 <DropDownButton.Flyout><MenuFlyout Placement="BottomEdgeAlignedRight"><MenuFlyoutItem x:Uid="Inventory_ExportCsv" Click="OnExportCsvClick" /><MenuFlyoutItem x:Uid="Inventory_ExportJson" Click="OnExportJsonClick" /></MenuFlyout></DropDownButton.Flyout>
 </DropDownButton>
+            <!-- «Descubrir dispositivos» de la red seleccionada: el contenedor se deshabilita sin selección o con barrido en curso. -->
+            <ContentControl Grid.Column="3" IsTabStop="False" IsEnabled="{x:Bind ViewModel.CanDiscover, Mode=OneWay}">
+                <Button
+                    x:Name="DiscoverButton"
+                    Style="{StaticResource RpSubtleButtonStyle}"
+                    Command="{x:Bind ViewModel.DiscoverCommand}"
+                    CommandParameter="{x:Bind ViewModel.SelectedNetwork, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <FontIcon FontSize="{StaticResource DsBodyFontSize}" Glyph="&#xE721;" />
+                        <TextBlock x:Uid="Networks_DiscoverText" />
+                    </StackPanel>
+                </Button>
+            </ContentControl>
             <Button
-                Grid.Column="3"
+                Grid.Column="4"
                 Style="{StaticResource RpPrimaryButtonStyle}"
                 x:Name="NewNetworkButton"
                 Click="OnNewNetworkClick"
@@ -266,6 +294,36 @@
             IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
 <InfoBar x:Name="ExportInfoBar" IsOpen="False" IsClosable="True" />
+<!-- ORC-257: descubrimiento en segundo plano, siempre no modal. -->
+<InfoBar
+            x:Name="DiscoveryRunningBar"
+            Severity="Informational"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.IsDiscovering, Mode=OneWay}"
+            Title="{x:Bind ViewModel.DiscoveryTitle, Mode=OneWay}"
+            Message="{x:Bind ViewModel.DiscoveryMessage, Mode=OneWay}">
+            <InfoBar.Content>
+                <ProgressBar
+                    Maximum="100"
+                    Margin="{StaticResource DsMarginBottomS}"
+                    Value="{x:Bind ViewModel.DiscoveryProgressValue, Mode=OneWay}"
+                    IsIndeterminate="{x:Bind ViewModel.DiscoveryIndeterminate, Mode=OneWay}" />
+            </InfoBar.Content>
+            <InfoBar.ActionButton>
+                <Button x:Uid="Discovery_Cancel" Command="{x:Bind ViewModel.CancelDiscoveryCommand}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+<InfoBar
+            x:Name="DiscoveryDoneBar"
+            x:Uid="Discovery_DoneBar"
+            Severity="Success"
+            IsClosable="True"
+            IsOpen="{x:Bind ViewModel.ShowDiscoveryDone, Mode=TwoWay}"
+            Message="{x:Bind ViewModel.DiscoveryDoneMessage, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button x:Uid="Discovery_Review" Command="{x:Bind ViewModel.OpenProposalsCommand}" />
+            </InfoBar.ActionButton>
+        </InfoBar>
 </StackPanel>
 
         <!-- Tabla -->
@@ -306,8 +364,9 @@
 
                 <ListView
                     Grid.Row="1"
-                    SelectionMode="None"
+                    SelectionMode="Single"
                     IsItemClickEnabled="False"
+                    SelectedItem="{x:Bind ViewModel.SelectedNetwork, Mode=TwoWay}"
                     ItemsSource="{x:Bind ViewModel.Networks}"
                     ItemTemplate="{StaticResource NetworkRowTemplate}"
                     ItemContainerStyle="{StaticResource NetworkRowContainerStyle}"

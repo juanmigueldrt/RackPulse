@@ -3073,4 +3073,190 @@
   <data name="MoveParent_Site_WarningMessage" xml:space="preserve">
     <value>Si mueves el local fuera de la organización activa dejará de verse aquí: cámbiate a la organización destino para seguir trabajando con él. Requiere permiso para gestionar usuarios.</value>
   </data>
+  <data name="Nav_DiscoveryProposals.Content" xml:space="preserve">
+    <value>Propuestas de descubrimiento</value>
+  </data>
+  <data name="Networks_DiscoveryProposals.Text" xml:space="preserve">
+    <value>Propuestas de descubrimiento</value>
+  </data>
+  <data name="Networks_DiscoverText.Text" xml:space="preserve">
+    <value>Descubrir dispositivos</value>
+  </data>
+  <data name="Networks_DiscoverRow" xml:space="preserve">
+    <value>Descubrir dispositivos</value>
+  </data>
+  <data name="Discovery_Cancel.Content" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="Discovery_DoneBar.Title" xml:space="preserve">
+    <value>Descubrimiento terminado</value>
+  </data>
+  <data name="Discovery_Review.Content" xml:space="preserve">
+    <value>Revisar propuestas</value>
+  </data>
+  <data name="Discovery_RunningTitle" xml:space="preserve">
+    <value>Descubriendo dispositivos en {0}</value>
+  </data>
+  <data name="Discovery_RunningTitleGeneric" xml:space="preserve">
+    <value>Descubrimiento en curso</value>
+  </data>
+  <data name="Discovery_ProgressFormat" xml:space="preserve">
+    <value>{0} de {1} hosts sondeados · {2} respuestas</value>
+  </data>
+  <data name="Discovery_DoneFormat" xml:space="preserve">
+    <value>{0} propuestas nuevas pendientes de revisión · {1} hosts respondieron.</value>
+  </data>
+  <data name="Discovery_CancelledMessage" xml:space="preserve">
+    <value>Descubrimiento cancelado. No se ha creado ninguna propuesta.</value>
+  </data>
+  <data name="Discovery_FailedMessage" xml:space="preserve">
+    <value>El descubrimiento ha fallado.</value>
+  </data>
+  <data name="Discovery_Breadcrumb.Text" xml:space="preserve">
+    <value>Redes  ›  Propuestas de descubrimiento</value>
+  </data>
+  <data name="Discovery_PageTitle.Text" xml:space="preserve">
+    <value>Propuestas de descubrimiento</value>
+  </data>
+  <data name="Discovery_BackToNetworks.Text" xml:space="preserve">
+    <value>Volver a Redes</value>
+  </data>
+  <data name="Discovery_StatusFilter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar por estado</value>
+  </data>
+  <data name="Discovery_NetworkFilter.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar por red</value>
+  </data>
+  <data name="Discovery_ErrorBar.Title" xml:space="preserve">
+    <value>No se pudo completar la operación</value>
+  </data>
+  <data name="Discovery_ColStatus.Text" xml:space="preserve">
+    <value>Estado</value>
+  </data>
+  <data name="Discovery_ColKind.Text" xml:space="preserve">
+    <value>Tipo</value>
+  </data>
+  <data name="Discovery_ColIp.Text" xml:space="preserve">
+    <value>IP</value>
+  </data>
+  <data name="Discovery_ColMac.Text" xml:space="preserve">
+    <value>MAC</value>
+  </data>
+  <data name="Discovery_ColVendor.Text" xml:space="preserve">
+    <value>Fabricante</value>
+  </data>
+  <data name="Discovery_ColNetwork.Text" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="Discovery_ColTarget.Text" xml:space="preserve">
+    <value>Equipo documentado</value>
+  </data>
+  <data name="Discovery_ColLastSeen.Text" xml:space="preserve">
+    <value>Visto por última vez</value>
+  </data>
+  <data name="Discovery_ColActions.Text" xml:space="preserve">
+    <value>Acciones</value>
+  </data>
+  <data name="Discovery_Empty.Text" xml:space="preserve">
+    <value>No hay propuestas con este filtro</value>
+  </data>
+  <data name="Discovery_RowAccept.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Aceptar propuesta</value>
+  </data>
+  <data name="Discovery_RowAccept.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Aceptar… (revisas los campos antes de guardar)</value>
+  </data>
+  <data name="Discovery_RowReject.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rechazar propuesta</value>
+  </data>
+  <data name="Discovery_RowReject.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rechazar (puede volver a proponerse si cambian los datos)</value>
+  </data>
+  <data name="Discovery_RowIgnore.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Ignorar propuesta</value>
+  </data>
+  <data name="Discovery_RowIgnore.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ignorar (no se vuelve a proponer)</value>
+  </data>
+  <data name="Discovery_Kind_NewEndpoint" xml:space="preserve">
+    <value>Equipo nuevo</value>
+  </data>
+  <data name="Discovery_Kind_EndpointAddressUpdate" xml:space="preserve">
+    <value>Actualizar dirección</value>
+  </data>
+  <data name="Discovery_Kind_AddressConflict" xml:space="preserve">
+    <value>Conflicto</value>
+  </data>
+  <data name="Discovery_Status_Pending" xml:space="preserve">
+    <value>Pendiente</value>
+  </data>
+  <data name="Discovery_Status_Accepted" xml:space="preserve">
+    <value>Aceptada</value>
+  </data>
+  <data name="Discovery_Status_Rejected" xml:space="preserve">
+    <value>Rechazada</value>
+  </data>
+  <data name="Discovery_Status_Ignored" xml:space="preserve">
+    <value>Ignorada</value>
+  </data>
+  <data name="Discovery_Status_Superseded" xml:space="preserve">
+    <value>Caducada</value>
+  </data>
+  <data name="Discovery_Status_All" xml:space="preserve">
+    <value>Todas</value>
+  </data>
+  <data name="Discovery_AllNetworks" xml:space="preserve">
+    <value>Todas las redes</value>
+  </data>
+  <data name="Discovery_PrivateMac" xml:space="preserve">
+    <value>MAC privada</value>
+  </data>
+  <data name="Discovery_CountFormat" xml:space="preserve">
+    <value>{0} propuestas</value>
+  </data>
+  <data name="DiscoveryAccept_NameLabel.Text" xml:space="preserve">
+    <value>Nombre *</value>
+  </data>
+  <data name="DiscoveryAccept_KindLabel.Text" xml:space="preserve">
+    <value>Tipo *</value>
+  </data>
+  <data name="DiscoveryAccept_Primary" xml:space="preserve">
+    <value>Aceptar</value>
+  </data>
+  <data name="DiscoveryAccept_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="DiscoveryAccept_TitleNew" xml:space="preserve">
+    <value>Añadir equipo descubierto</value>
+  </data>
+  <data name="DiscoveryAccept_TitleUpdate" xml:space="preserve">
+    <value>Actualizar equipo documentado</value>
+  </data>
+  <data name="DiscoveryAccept_SubtitleNew" xml:space="preserve">
+    <value>Se creará un equipo final nuevo con los datos observados. Puedes cambiar el nombre y el tipo.</value>
+  </data>
+  <data name="DiscoveryAccept_SubtitleUpdate" xml:space="preserve">
+    <value>Marca solo los campos que quieres sobrescribir. Los demás datos del equipo no se tocan.</value>
+  </data>
+  <data name="DiscoveryAccept_NewSummary" xml:space="preserve">
+    <value>Observado: IP {0} · MAC {1} · Fabricante {2}</value>
+  </data>
+  <data name="DiscoveryAccept_FieldIp" xml:space="preserve">
+    <value>IP: {0} → {1}</value>
+  </data>
+  <data name="DiscoveryAccept_FieldMac" xml:space="preserve">
+    <value>MAC: {0} → {1}</value>
+  </data>
+  <data name="DiscoveryAccept_FieldVendor" xml:space="preserve">
+    <value>Fabricante: {0} → {1}</value>
+  </data>
+  <data name="DiscoveryAccept_Empty" xml:space="preserve">
+    <value>(vacío)</value>
+  </data>
+  <data name="DiscoveryAccept_NameRequired" xml:space="preserve">
+    <value>El nombre es obligatorio.</value>
+  </data>
+  <data name="DiscoveryAccept_NoFields" xml:space="preserve">
+    <value>Marca al menos un campo para actualizar.</value>
+  </data>
 </root>

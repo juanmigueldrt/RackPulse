@@ -20,6 +20,7 @@ public static class PageKeys
     public const string Networks = "Networks";
     public const string Wlan = "Wlan";
     public const string PortAssignment = "PortAssignment";
+    public const string DiscoveryProposals = "DiscoveryProposals";
     public const string Resources = "Resources";
     public const string Activity = "Activity";
     public const string Library = "Library";

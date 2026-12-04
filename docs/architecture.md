@@ -64,6 +64,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Localization/`, `Naming/`, `Hierarchy/` | Idioma; reglas de nombres; mover en la jerarquía. |
 | `Export/`, `Reports/`, `Geocoding/` | JSON, CSV, PDF y geocodificación. |
 | `Search/`, `CommandPalette/`, `Navigation/`, `Validation/`, `Catalogs/`, `Resources/` | Búsqueda global, paleta, enlaces `rackpulse://`, validación, catálogos. |
+| `Discovery/` | ORC-257: contrato `INetworkDiscoveryService`, enums, DTO y opciones de aceptación de propuestas de descubrimiento. |
 
 ### `RackPulse.Core`
 
@@ -71,6 +72,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 |---|---|
 | `Traceability/` | Grafo en memoria (`GraphIndex`), resolución de cadenas, `GraphPortTraceTooltipService`. |
 | `Validation/` | Reglas de topología (PoE, IP, MAC). |
+| `Discovery/` | ORC-257: lógica pura del descubrimiento (`CidrExpander`, `DiscoveryProposalPlanner`, `DiscoveryLimits`, interfaces `IArpPingProbe` / `IOuiLookupService`). |
 | `Geometry/`, `Canvas/` | Matemática de planos, salas y lienzo infinito; deshacer/rehacer de planos. |
 | `Connections/` | Estilo de cables y arrastre de cableado. |
 | `CommandPalette/`, `Navigation/`, `Naming/`, `Export/`, `Maps/`, `Sites/`, `Collections/` | Paleta (Ctrl+K), parser de URI, formato de nombres, CSV, plantillas de mapa, localizador de plano. |
@@ -89,6 +91,7 @@ RackPulse.Tests ► Contracts, Core, Data, Mock
 | `Export/`, `Reports/` | JSON versionado, CSV; PDF con QuestPDF y QR. |
 | `Security/`, `Users/`, `Organizations/` | Hash de contraseñas, sesión, permisos; invitaciones; organizaciones. |
 | `Hierarchy/`, `Naming/`, `Localization/`, `Geocoding/` | Mover nodos, reglas de nombres, idioma de perfil e informes, Nominatim. |
+| `Discovery/` | ORC-257: `SqliteNetworkDiscoveryService` (cola de fondo, propuestas), `WindowsArpPingProbe` (ICMP + `SendARP`), `StaticOuiLookupService`. |
 | `DependencyInjection/` | `AddSqliteData(...)` y métodos de arranque. |
 
 ### `RackPulse.App`
@@ -166,6 +169,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 | `OutletPinAngle` | 20261202090000 |
 | `SiteLocationOptional` | 20261202220003 |
 | `FloorSettings` | 20261202223644 |
+| `Orc257NetworkDiscovery` | 20261204100653 |
 
 - Aplicación al arrancar (`RackPulseDatabaseInitializer.MigrateAndSeedAsync`, vía `PrepareRackPulseDatabaseAsync`):
   1. `Database.MigrateAsync()`.
@@ -176,6 +180,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 - CSV y PDF: `SqliteCsvExportService`, `SqliteResourceExportService`, `PdfReportService`.
 - Regla de migraciones: P2-0 y P3-0 dejan `InitialCreate` y `P1SchemaUpdate` intactas y añaden cambios solo de forma incremental. No edites migraciones ya publicadas: crea una nueva.
   P3-0 dice que "P3 no admite más migraciones"; `UxSiteCategory` es posterior a esa ola (suposición: pertenece a un trabajo de UX fuera de P3).
+- `Orc257NetworkDiscovery` (ORC-257, autorizada por el coordinador) añade `DiscoveryScanRuns`, `DiscoveryProposals` (índice único filtrado `(OrganizationId, Fingerprint) WHERE Status = 0`; `Source`, `Kind` y `PayloadJson` quedan extensibles para SNMP) y `Endpoints.Vendor`. Hay 32 tablas.
 - Un test comprueba que snapshot y modelo no difieren (`P2FoundationTests.Schema_ModelMatchesLatestMigration_NoP2MigrationNeeded`, citado en P2-0).
 
 ## 5. Seguridad y datos sensibles (descripción, sin evaluar)
@@ -187,6 +192,7 @@ Variables auxiliares: `RACKPULSE_CAPTURE_DIR`, `RACKPULSE_REPORT_DIR`, `RACKPULS
 - Invitaciones: `SqliteUserInvitationService`. Token único, caducidad de 7 días, reenviar rota el token, crear revoca la pendiente. Se aceptan con `rackpulse://invite?token=...` (`AcceptInvitationDialog`).
 - Auditoría: `ActivityRecorder` escribe la actividad de cada operación.
 - Red: `NominatimGeocodingService` consulta Nominatim/OSM para geocodificar. Los mosaicos del mapa dependen de la plantilla configurada (validada por `MapTileTemplateValidator`).
+- Red (descubrimiento, ORC-257): solo con una acción explícita del usuario sobre una red. `WindowsArpPingProbe` envía ICMP (`System.Net.NetworkInformation.Ping`, 750 ms) y ARP (`iphlpapi!SendARP` por `DllImport`; solo resuelve la misma L2 y no se intenta fuera de la subred de una interfaz local). Límites: IPv4, máximo 1024 hosts por barrido (se rechaza, no se recorta), 32 sondeos en paralelo y un barrido a la vez. Corre en segundo plano (`Channel` acotado, un consumidor); la interfaz solo recibe progreso por `DispatcherQueue.TryEnqueue`, sin diálogos. Todo hallazgo es una propuesta revisable (`DiscoveryProposals`): aceptar delega en `IInfrastructureCommandService` y solo cambia los campos que el usuario confirma. La actividad registra una entrada por inicio y fin de barrido y por acción del usuario, nunca por host. Sin red real en los tests (`IArpPingProbe` falsa) ni en AutoVerify (`SimulatedArpPingProbe`).
 - La base SQLite no está cifrada (no hay configuración de cifrado en el código leído).
 
 ## 6. Decisiones

@@ -123,6 +123,7 @@ public static class CommandPaletteRegistration
                 new(PageKeys.Networks, p("Redes LAN / VLAN", "LAN / VLAN networks"), "Network", ["redes", "vlan", "lan", "networks"]),
                 new(PageKeys.Wlan, "WLAN (Wi-Fi)", "RpIconEndpointAp", ["wifi", "ssid", "redes"]),
                 new(PageKeys.PortAssignment, p("Asignación de puertos", "Port assignment"), "RpIconPatchPanel", ["puertos", "ports", "redes"]),
+                new(PageKeys.DiscoveryProposals, p("Propuestas de descubrimiento", "Discovery proposals"), "Network", ["descubrimiento", "discovery", "arp", "propuestas"]),
                 new(PageKeys.Resources, p("Recursos", "Resources"), "Resources", ["inventario", "tabla", "inventory"]),
                 new(PageKeys.Activity, p("Actividad / Logs", "Activity / Logs"), "Activity", ["logs", "historial", "auditoria", "history"]),
                 new(PageKeys.Library, p("Librería de dispositivos", "Device library"), "Library", ["plantillas", "catalogo", "libreria", "templates"]),

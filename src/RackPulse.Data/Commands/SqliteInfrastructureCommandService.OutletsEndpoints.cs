@@ -301,6 +301,7 @@ public sealed partial class SqliteInfrastructureCommandService
         e.AssignedTo = CommandGuard.Clean(d.AssignedTo);
         e.PoeDrawWatts = d.PoeDrawWatts is > 0 ? d.PoeDrawWatts : null;
         e.Status = CommandGuard.Clean(d.Status);
+        if (d.Vendor is not null) e.Vendor = CommandGuard.Clean(d.Vendor); // nulo = conservar (ediciones sin campo Fabricante)
     }
 
     private static ConnectionEntity NewDrop(Guid outletId, Guid endpointId, string label) => new()
@@ -315,7 +316,7 @@ public sealed partial class SqliteInfrastructureCommandService
     };
 
     private static EndpointDeviceDto ToEndpointDto(EndpointEntity e, string? outletCode)
-        => new(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, outletCode);
+        => new(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, outletCode, e.Vendor);
 
     /// <summary>Roseta → DTO con su panel (cableado estructurado) y su equipo final (conexión de usuario).</summary>
     private static async Task<WallOutletDto> OutletDtoAsync(RackPulseDbContext db, OutletEntity outlet, CancellationToken ct)

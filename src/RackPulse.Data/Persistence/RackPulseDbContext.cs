@@ -51,6 +51,12 @@ public class RackPulseDbContext : DbContext
     /// <summary>Redes LAN/VLAN.</summary>
     public DbSet<NetworkEntity> Networks => Set<NetworkEntity>();
 
+    /// <summary>Ejecuciones de descubrimiento (ORC-257).</summary>
+    public DbSet<DiscoveryScanRunEntity> DiscoveryScanRuns => Set<DiscoveryScanRunEntity>();
+
+    /// <summary>Propuestas de descubrimiento (ORC-257).</summary>
+    public DbSet<DiscoveryProposalEntity> DiscoveryProposals => Set<DiscoveryProposalEntity>();
+
     /// <summary>Redes inalámbricas.</summary>
     public DbSet<WlanEntity> Wlans => Set<WlanEntity>();
 

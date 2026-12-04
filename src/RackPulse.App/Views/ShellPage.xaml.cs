@@ -14,6 +14,7 @@ public sealed partial class ShellPage : Page
     private readonly INavigationService _navigation;
     private readonly RackPulse.Contracts.Localization.ILocalizationService? _localization;
     private PermissionUiHelper? _permissions;
+    private RackPulse.Contracts.Discovery.INetworkDiscoveryService? _discovery;
 
     public ShellPage()
     {
@@ -49,6 +50,7 @@ public sealed partial class ShellPage : Page
         }
 
         UpdateUserChip();
+        AttachDiscoveryBadge();
 
         // P2 · ORC-216: si un enlace rackpulse:// llegó antes de que el Frame estuviera listo, se navega ahora.
         if (App.Services.GetService<DeepLinkRouter>() is { PendingLink: not null } router)
@@ -69,11 +71,56 @@ public sealed partial class ShellPage : Page
     {
         _navigation.Navigated -= Navigation_Navigated;
         ViewModel.LanguageApplied -= ViewModel_LanguageApplied;
+        if (_discovery is not null)
+        {
+            _discovery.ProposalsChanged -= Discovery_ProposalsChanged;
+            _discovery = null;
+        }
+
         if (_permissions is not null)
         {
             _permissions.Changed -= Permissions_Changed;
             _permissions.Dispose();
             _permissions = null;
+        }
+    }
+
+    // ORC-257: el indicador es pasivo (sin diálogos ni avisos): solo muestra cuántas propuestas esperan revisión.
+    private void AttachDiscoveryBadge()
+    {
+        if (_discovery is not null)
+        {
+            return;
+        }
+
+        _discovery = App.Services.GetService<RackPulse.Contracts.Discovery.INetworkDiscoveryService>();
+        if (_discovery is not null)
+        {
+            _discovery.ProposalsChanged += Discovery_ProposalsChanged;
+            _ = RefreshDiscoveryBadgeAsync();
+        }
+    }
+
+    private void Discovery_ProposalsChanged(object? sender, EventArgs e)
+        => DispatcherQueue.TryEnqueue(() => _ = RefreshDiscoveryBadgeAsync());
+
+    /// <summary>Actualiza el número del indicador; también lo usa AutoVerify tras sembrar propuestas.</summary>
+    internal async Task RefreshDiscoveryBadgeAsync()
+    {
+        if (_discovery is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var count = await _discovery.CountPendingAsync();
+            DiscoveryBadge.Value = count;
+            DiscoveryBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            System.Diagnostics.Debug.WriteLine($"ShellPage: no se pudo contar propuestas: {ex.GetType().Name}");
         }
     }
 

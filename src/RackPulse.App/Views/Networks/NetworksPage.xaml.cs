@@ -22,7 +22,8 @@ public sealed partial class NetworksPage : Page
     {
         ViewModel = App.Services.GetRequiredService<NetworksViewModel>();
         InitializeComponent();
-        _gate = new PageGate(this).Add(NewNetworkButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "crear redes LAN / VLAN");
+        _gate = new PageGate(this).Add(NewNetworkButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "crear redes LAN / VLAN")
+            .Add(DiscoverButton, Permission.EditNetworks, () => ResourceScopeTarget.Organization, "descubrir dispositivos en la red");
         ViewModel.BrushResolver = key => NetworkTokenBrushes.Resolve(key, this);
         ActualThemeChanged += (_, _) => ViewModel.RefreshBrushes();
     }
@@ -32,7 +33,17 @@ public sealed partial class NetworksPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        ViewModel.UiDispatch = action => DispatcherQueue.TryEnqueue(() => action());
+        ViewModel.AttachDiscovery();
         await ViewModel.LoadCommand.ExecuteAsync(null);
+    }
+
+    // Solo se retira la suscripción: un barrido en curso sigue en segundo plano (ORC-257).
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        ViewModel.DetachDiscovery();
+        ViewModel.UiDispatch = null;
+        base.OnNavigatedFrom(e);
     }
 
     private async void OnNewNetworkClick(object sender, RoutedEventArgs e) => await ShowEditorAsync(null);
@@ -119,6 +130,7 @@ public sealed partial class NetworksPage : Page
         return new[]
         {
             new RowAction("RowAction_Edit", "Editar…", "\uE70F", () => Guard(() => ShowEditorAsync(row))),
+            new RowAction("Networks_DiscoverRow", "Networks_DiscoverRow", "\uE721", () => Guard(() => ViewModel.DiscoverCommand.ExecuteAsync(row)), Enabled: !ViewModel.IsDiscovering),
             new RowAction("RowAction_ExportJson", "Exportar JSON…", "\uEDE1", () => JsonExportUiHelper.ExportAsync(this, ExportInfoBar, JsonExportKind.Networks, row.Network.Id.Value)),
             new RowAction("RowAction_Delete", "Eliminar", "\uE74D", () => Guard(() => DeleteRowAsync(row)), SeparatorBefore: true),
         };

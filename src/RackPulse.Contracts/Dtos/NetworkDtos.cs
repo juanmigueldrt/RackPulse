@@ -23,6 +23,7 @@ public sealed record WallOutletDto(
 /// <param name="Mac">Dirección MAC, o nulo si no se conoce.</param>
 /// <param name="AssignedTo">Persona o área a la que está asignado, o nulo.</param>
 /// <param name="OutletCode">Código de la roseta a la que está conectado, o nulo.</param>
+/// <param name="Vendor">Fabricante, o nulo.</param>
 public sealed record EndpointDeviceDto(
     EndpointId Id,
     string Name,
@@ -30,4 +31,5 @@ public sealed record EndpointDeviceDto(
     string? Ip,
     string? Mac,
     string? AssignedTo,
-    string? OutletCode);
+    string? OutletCode,
+    string? Vendor = null);

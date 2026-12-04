@@ -401,6 +401,135 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("DeviceTemplates", (string)null);
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.DiscoveryProposalEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Mac")
+                        .HasMaxLength(17)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("NetworkId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayloadJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ScanRunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("TargetEndpointId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Vendor")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NetworkId");
+
+                    b.HasIndex("ScanRunId");
+
+                    b.HasIndex("TargetEndpointId");
+
+                    b.HasIndex("OrganizationId", "Fingerprint")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("OrganizationId", "Status");
+
+                    b.ToTable("DiscoveryProposals", (string)null);
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.DiscoveryScanRunEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HostsPlanned")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HostsResponded")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("NetworkId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NetworkId");
+
+                    b.HasIndex("OrganizationId", "StartedAt");
+
+                    b.ToTable("DiscoveryScanRuns", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.EndpointEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -433,6 +562,10 @@ namespace RackPulse.Data.Migrations
 
                     b.Property<string>("Status")
                         .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Vendor")
+                        .HasMaxLength(128)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -1518,6 +1651,41 @@ namespace RackPulse.Data.Migrations
                     b.Navigation("Rack");
 
                     b.Navigation("Template");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.DiscoveryProposalEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.NetworkEntity", null)
+                        .WithMany()
+                        .HasForeignKey("NetworkId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RackPulse.Data.Entities.DiscoveryScanRunEntity", "ScanRun")
+                        .WithMany()
+                        .HasForeignKey("ScanRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RackPulse.Data.Entities.EndpointEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TargetEndpointId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ScanRun");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.DiscoveryScanRunEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.NetworkEntity", null)
+                        .WithMany()
+                        .HasForeignKey("NetworkId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("RackPulse.Data.Entities.OrganizationEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.FloorEntity", b =>

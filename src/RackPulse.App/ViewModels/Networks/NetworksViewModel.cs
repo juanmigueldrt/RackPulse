@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml.Media;
 using RackPulse.App.Services;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Discovery;
 using RackPulse.Contracts.Services;
 using RackPulse.Core.Collections;
 
@@ -68,6 +70,8 @@ public sealed partial class NetworksViewModel : ObservableObject
 {
     private readonly INetworkService _networkService;
     private readonly INavigationService _navigation;
+    private readonly INetworkDiscoveryService? _discovery;
+    private DiscoveryScanRunId? _runId;
     private List<NetworkRowItem> _all = new();
     private Func<string?, Brush?>? _brushResolver;
     private string _searchQuery = string.Empty;
@@ -77,8 +81,9 @@ public sealed partial class NetworksViewModel : ObservableObject
     private string? _errorMessage;
     private int _loadVersion;
 
-    public NetworksViewModel(INetworkService networkService, INavigationService navigation)
+    public NetworksViewModel(INetworkService networkService, INavigationService navigation, INetworkDiscoveryService? discovery = null)
     {
+        _discovery = discovery;
         _networkService = networkService ?? throw new ArgumentNullException(nameof(networkService));
         _navigation = navigation ?? throw new ArgumentNullException(nameof(navigation));
     }
@@ -243,6 +248,217 @@ public sealed partial class NetworksViewModel : ObservableObject
             return false;
         }
     }
+
+    // ------------------------------------------------------------------ Descubrimiento (ORC-257)
+
+    private bool _isDiscovering;
+    private bool _discoveryIndeterminate;
+    private double _discoveryProgressValue;
+    private string _discoveryTitle = string.Empty;
+    private string _discoveryMessage = string.Empty;
+    private bool _showDiscoveryDone;
+    private string _discoveryDoneMessage = string.Empty;
+    private int _pendingProposals;
+    private NetworkRowItem? _selectedNetwork;
+
+    /// <summary>Entrega una acción en el hilo de interfaz (la fija la vista): los eventos del servicio llegan de otro hilo.</summary>
+    public Func<Action, bool>? UiDispatch { get; set; }
+
+    /// <summary>Hay un barrido en curso.</summary>
+    public bool IsDiscovering
+    {
+        get => _isDiscovering;
+        private set
+        {
+            if (SetProperty(ref _isDiscovering, value))
+            {
+                OnPropertyChanged(nameof(CanDiscover));
+            }
+        }
+    }
+
+    /// <summary>Barra de progreso sin valor (barrido recuperado al volver a la página).</summary>
+    public bool DiscoveryIndeterminate { get => _discoveryIndeterminate; private set => SetProperty(ref _discoveryIndeterminate, value); }
+
+    /// <summary>Progreso 0-100.</summary>
+    public double DiscoveryProgressValue { get => _discoveryProgressValue; private set => SetProperty(ref _discoveryProgressValue, value); }
+
+    /// <summary>Título del aviso de progreso.</summary>
+    public string DiscoveryTitle { get => _discoveryTitle; private set => SetProperty(ref _discoveryTitle, value); }
+
+    /// <summary>Mensaje del aviso de progreso.</summary>
+    public string DiscoveryMessage { get => _discoveryMessage; private set => SetProperty(ref _discoveryMessage, value); }
+
+    /// <summary>Aviso final visible.</summary>
+    public bool ShowDiscoveryDone
+    {
+        get => _showDiscoveryDone;
+        set => SetProperty(ref _showDiscoveryDone, value);
+    }
+
+    /// <summary>Mensaje del aviso final.</summary>
+    public string DiscoveryDoneMessage { get => _discoveryDoneMessage; private set => SetProperty(ref _discoveryDoneMessage, value); }
+
+    /// <summary>Propuestas pendientes.</summary>
+    public int PendingProposals
+    {
+        get => _pendingProposals;
+        private set
+        {
+            if (SetProperty(ref _pendingProposals, value))
+            {
+                OnPropertyChanged(nameof(PendingProposalsText));
+            }
+        }
+    }
+
+    /// <summary>«(3)» o vacío.</summary>
+    public string PendingProposalsText => _pendingProposals > 0 ? string.Create(CultureInfo.CurrentCulture, $"({_pendingProposals})") : string.Empty;
+
+    /// <summary>Red seleccionada en la tabla (acción de la barra de herramientas).</summary>
+    public NetworkRowItem? SelectedNetwork
+    {
+        get => _selectedNetwork;
+        set
+        {
+            if (SetProperty(ref _selectedNetwork, value))
+            {
+                OnPropertyChanged(nameof(CanDiscover));
+            }
+        }
+    }
+
+    /// <summary>Se puede lanzar un barrido de la red seleccionada.</summary>
+    public bool CanDiscover => _discovery is not null && !_isDiscovering && _selectedNetwork is not null;
+
+    /// <summary>Se suscribe a los eventos del servicio y recupera el estado (la suscripción se retira al salir; el barrido sigue).</summary>
+    public void AttachDiscovery()
+    {
+        if (_discovery is null)
+        {
+            return;
+        }
+
+        _discovery.ProgressChanged += OnDiscoveryProgress;
+        _discovery.RunCompleted += OnDiscoveryCompleted;
+        _discovery.ProposalsChanged += OnProposalsChanged;
+        if (_discovery.IsRunning && !_isDiscovering)
+        {
+            DiscoveryTitle = UiText.Get("Discovery_RunningTitleGeneric", "Discovery_RunningTitleGeneric");
+            DiscoveryMessage = string.Empty;
+            DiscoveryIndeterminate = true;
+            IsDiscovering = true;
+        }
+
+        _ = RefreshPendingAsync();
+    }
+
+    /// <summary>Retira la suscripción (no cancela el barrido).</summary>
+    public void DetachDiscovery()
+    {
+        if (_discovery is null)
+        {
+            return;
+        }
+
+        _discovery.ProgressChanged -= OnDiscoveryProgress;
+        _discovery.RunCompleted -= OnDiscoveryCompleted;
+        _discovery.ProposalsChanged -= OnProposalsChanged;
+    }
+
+    private void Post(Action action)
+    {
+        if (UiDispatch is null || !UiDispatch(action))
+        {
+            return; // sin hilo de interfaz (vista descargada): nada que actualizar
+        }
+    }
+
+    private void OnDiscoveryProgress(object? sender, DiscoveryProgress p) => Post(() =>
+    {
+        DiscoveryIndeterminate = false;
+        DiscoveryProgressValue = p.Total == 0 ? 0 : 100d * p.Done / p.Total;
+        DiscoveryMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_ProgressFormat", "Discovery_ProgressFormat"), p.Done, p.Total, p.Found);
+    });
+
+    private void OnDiscoveryCompleted(object? sender, DiscoveryScanRunDto run) => Post(() =>
+    {
+        IsDiscovering = false;
+        switch (run.Status)
+        {
+            case DiscoveryRunStatus.Completed:
+                DiscoveryDoneMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_DoneFormat", "Discovery_DoneFormat"), run.NewProposals, run.HostsResponded);
+                ShowDiscoveryDone = true;
+                break;
+            case DiscoveryRunStatus.Cancelled:
+                DiscoveryDoneMessage = UiText.Get("Discovery_CancelledMessage", "Discovery_CancelledMessage");
+                ShowDiscoveryDone = true;
+                break;
+            default:
+                ErrorMessage = run.ErrorMessage ?? UiText.Get("Discovery_FailedMessage", "Discovery_FailedMessage");
+                break;
+        }
+
+        _ = RefreshPendingAsync();
+    });
+
+    private void OnProposalsChanged(object? sender, EventArgs e) => Post(() => _ = RefreshPendingAsync());
+
+    private async Task RefreshPendingAsync()
+    {
+        if (_discovery is null)
+        {
+            return;
+        }
+
+        try
+        {
+            PendingProposals = await _discovery.CountPendingAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Microsoft.EntityFrameworkCore.DbUpdateException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            System.Diagnostics.Debug.WriteLine($"NetworksViewModel: no se pudo contar propuestas: {ex.GetType().Name}");
+        }
+    }
+
+    /// <summary>Lanza el barrido de la red indicada (o la seleccionada). Nunca abre diálogos.</summary>
+    [RelayCommand]
+    private async Task DiscoverAsync(NetworkRowItem? row)
+    {
+        var target = row ?? _selectedNetwork;
+        if (_discovery is null || target is null || _isDiscovering)
+        {
+            return;
+        }
+
+        ShowDiscoveryDone = false;
+        var result = await _discovery.StartArpScanAsync(target.Network.Id).ConfigureAwait(true);
+        if (result.Failed)
+        {
+            ErrorMessage = result.ErrorMessage;
+            return;
+        }
+
+        ErrorMessage = null;
+        _runId = result.Value!.Id;
+        DiscoveryProgressValue = 0;
+        DiscoveryIndeterminate = false;
+        DiscoveryTitle = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_RunningTitle", "Discovery_RunningTitle"), target.Cidr);
+        DiscoveryMessage = string.Format(CultureInfo.CurrentCulture, UiText.Get("Discovery_ProgressFormat", "Discovery_ProgressFormat"), 0, result.Value.HostsPlanned, 0);
+        IsDiscovering = true;
+    }
+
+    [RelayCommand]
+    private async Task CancelDiscoveryAsync()
+    {
+        if (_discovery is not null && _runId is { } id)
+        {
+            await _discovery.CancelAsync(id).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenProposals() => _navigation.NavigateTo(PageKeys.DiscoveryProposals);
 
     [RelayCommand]
     private void OpenWlan() => _navigation.NavigateTo(PageKeys.Wlan);

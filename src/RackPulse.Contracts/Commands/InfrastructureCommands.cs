@@ -170,6 +170,7 @@ public sealed record OutletDraft(
 /// <param name="AssignedTo">Persona/puesto, o nulo.</param>
 /// <param name="PoeDrawWatts">Consumo PoE (si &gt; 0 se considera alimentado por PoE), o nulo.</param>
 /// <param name="Status">Estado legible («Online»), o nulo.</param>
+/// <param name="Vendor">Fabricante, o nulo (al editar, nulo conserva el valor actual).</param>
 public sealed record EndpointDraft(
     string Name,
     EndpointKind Kind,
@@ -177,7 +178,8 @@ public sealed record EndpointDraft(
     string? Mac = null,
     string? AssignedTo = null,
     double? PoeDrawWatts = null,
-    string? Status = null);
+    string? Status = null,
+    string? Vendor = null);
 
 /// <summary>Cambio de roseta de un equipo final al editarlo.</summary>
 public enum EndpointOutletChange

@@ -60,10 +60,15 @@
                 <NavigationViewItem.Icon>
                     <FontIcon Glyph="&#xE839;" />
                 </NavigationViewItem.Icon>
+                <!-- ORC-257: indicador pasivo de propuestas de descubrimiento pendientes. -->
+                <NavigationViewItem.InfoBadge>
+                    <InfoBadge x:Name="DiscoveryBadge" Value="0" Visibility="Collapsed" AutomationProperties.AutomationId="DiscoveryBadge" />
+                </NavigationViewItem.InfoBadge>
                 <NavigationViewItem.MenuItems>
                     <NavigationViewItem x:Uid="Nav_Networks" Content="LAN / VLAN" Tag="Networks" />
                     <NavigationViewItem x:Uid="Nav_Wlan" Content="WLAN (Wi-Fi)" Tag="Wlan" />
                     <NavigationViewItem x:Uid="Nav_PortAssignment" Content="Asignación puertos" Tag="PortAssignment" />
+                    <NavigationViewItem x:Uid="Nav_DiscoveryProposals" Tag="DiscoveryProposals" />
                 </NavigationViewItem.MenuItems>
             </NavigationViewItem>
 

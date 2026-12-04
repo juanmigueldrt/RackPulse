@@ -222,6 +222,9 @@ public class EndpointEntity
 
     /// <summary>Estado legible (p. ej. «Online»), o nulo si no se monitoriza.</summary>
     public string? Status { get; set; }
+
+    /// <summary>Fabricante (deducido de la MAC por el descubrimiento), o nulo.</summary>
+    public string? Vendor { get; set; }
 }
 
 /// <summary>

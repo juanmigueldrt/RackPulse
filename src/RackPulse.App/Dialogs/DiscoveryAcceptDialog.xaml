@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentDialog
+    x:Class="RackPulse.App.Dialogs.DiscoveryAcceptDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    DefaultButton="Primary"
+    PrimaryButtonStyle="{StaticResource RpPrimaryButtonStyle}"
+    CloseButtonStyle="{StaticResource RpSubtleButtonStyle}"
+    Background="{ThemeResource DsBgSolidBaseBrush}"
+    BorderBrush="{ThemeResource RpBorderBrush}"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <ScrollViewer Style="{StaticResource RpDialogScrollViewerStyle}">
+        <StackPanel Width="460" Spacing="{StaticResource DsSpacing14}">
+            <TextBlock
+                x:Name="SubtitleText"
+                Style="{StaticResource RpCaptionTextStyle}"
+                FontSize="{StaticResource DsCaptionFontSize}"
+                TextWrapping="WrapWholeWords" />
+
+            <!-- Alta: nombre y tipo editables -->
+            <StackPanel x:Name="NewPanel" Spacing="{StaticResource DsSpacingM}">
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="DiscoveryAccept_NameLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <TextBox x:Name="NameBox" MaxLength="64" FontFamily="{StaticResource RpMonoFontFamily}" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource DsSpacingTight}">
+                    <TextBlock x:Uid="DiscoveryAccept_KindLabel" Style="{StaticResource DsFieldLabelTextStyle}" />
+                    <ComboBox x:Name="KindCombo" HorizontalAlignment="Stretch" />
+                </StackPanel>
+                <TextBlock x:Name="NewSummaryText" Style="{StaticResource RpCaptionTextStyle}" TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <!-- Actualización: solo se sobrescribe lo que se marque -->
+            <StackPanel x:Name="UpdatePanel" Spacing="{StaticResource DsSpacingS}">
+                <CheckBox x:Name="IpCheck" />
+                <CheckBox x:Name="MacCheck" />
+                <CheckBox x:Name="VendorCheck" />
+            </StackPanel>
+
+            <InfoBar x:Name="ErrorBar" Severity="Warning" IsOpen="False" IsClosable="False" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

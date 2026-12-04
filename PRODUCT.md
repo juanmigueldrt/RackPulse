@@ -81,6 +81,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 | Planos | Dibujo de salas, escala, cableado, undo/redo, rotación, duplicado | impl. | `Views/Sites/FloorPlanEditorPage.*` |
 | Jerarquía | Mover sala/planta/sitio a otro padre; persona responsable heredada | impl. | `Data/Hierarchy/`, `Contracts/Hierarchy/` |
 | Redes | LAN/VLAN, WLAN, asignación de puertos en plano | impl. | `Views/Networks/` |
+| Descubrimiento de red (ORC-257) | Barrido ICMP/ARP en segundo plano por subred, no modal; propuestas revisables (alta, actualización de IP/MAC, conflicto) que solo cambian lo que el usuario acepta; indicador pasivo en el menú Redes | impl. | `Views/Networks/DiscoveryProposalsPage.xaml`, `Data/Discovery/` |
 | Recursos | 6 pestañas con filtro, acciones por fila, exportación CSV/PDF | impl. | `Views/Resources/`, `Data/Export/SqliteResourceExportService.cs` |
 | Actividad / Logs | Registro de escrituras filtrable con paginación | impl. | `Views/Activity/`, `Data/Services/ActivityRecorder.cs` |
 | Librería de dispositivos | Plantillas con editor de caras, aviso de impacto | impl. | `Views/Library/`, `Controls/Library/` |
@@ -99,7 +100,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 
 - Pasarela de pago, captura o almacenamiento de tarjetas (`ADR-002 §10`, comentarios de Billing).
 - Mapbox: descartado a propósito (`MapTileTemplateValidator`, `maplibre-host.js`). Solo teselas raster.
-- Telemetría de red real (SNMP, estado en vivo): no existe. El estado de enlace es un dato registrado a mano.
+- Telemetría de red real (SNMP, estado en vivo): no existe. El descubrimiento ICMP/ARP (ORC-257) solo propone altas y correcciones de IP/MAC; no monitoriza. El estado de enlace es un dato registrado a mano.
 - Sincronización multiusuario, servidor o nube: no existe. Los «usuarios» son filas de una base local.
 - Empaquetado MSIX y distribución: pospuesto (`ADR-001 §5`).
 - Contraseña de la sesión por defecto: la demo siembra una contraseña por rol (`LocalPasswordHasher.DemoHashFor`). No es un modelo de seguridad para producción **[Suposición]**.
@@ -119,7 +120,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 
 ### Servicios externos a los que llama la app (privacidad)
 
-No hay telemetría, analítica ni servicios propios (búsqueda de `AppCenter|Sentry|ApplicationInsights|analytics`: sin resultados). Todo lo demás es local. Hay tres destinos de red, todos opcionales y activados por el uso de una función:
+No hay telemetría, analítica ni servicios propios (búsqueda de `AppCenter|Sentry|ApplicationInsights|analytics`: sin resultados). Todo lo demás es local. Hay tres destinos de red externos y un barrido local, todos opcionales y activados por el uso de una función (el descubrimiento ORC-257 envía ICMP/ARP únicamente a la subred elegida por el usuario):
 
 | Destino | Quién llama | Cuándo | Qué sale |
 |---|---|---|---|

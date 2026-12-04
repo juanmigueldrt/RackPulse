@@ -102,6 +102,7 @@ internal sealed class EndpointConfiguration : IEntityTypeConfiguration<EndpointE
         b.Property(x => x.Mac).HasMaxLength(32);
         b.Property(x => x.AssignedTo).HasMaxLength(128);
         b.Property(x => x.Status).HasMaxLength(32);
+        b.Property(x => x.Vendor).HasMaxLength(128);
         b.HasIndex(x => x.Name).IsUnique();
     }
 }

@@ -169,6 +169,14 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IResourceExportService, SqliteResourceExportService>();                                   // ORC-227
         services.TryAddSingleton<IUserLanguagePreferenceService, RackPulse.Data.Localization.SqliteUserLanguagePreferenceService>(); // ORC-222
         services.TryAddSingleton<IReportTextProvider>(_ => RackPulse.Data.Localization.ReportTextProvider.Default);                 // ORC-222
+
+        // ORC-257: descubrimiento ICMP/ARP en segundo plano con propuestas revisables.
+        services.TryAddSingleton<RackPulse.Core.Discovery.IOuiLookupService, RackPulse.Data.Discovery.StaticOuiLookupService>();
+        services.TryAddSingleton<RackPulse.Core.Discovery.IArpPingProbe>(_ => OperatingSystem.IsWindows()
+            ? new RackPulse.Data.Discovery.WindowsArpPingProbe()
+            : new RackPulse.Data.Discovery.NullArpPingProbe());
+        services.TryAddSingleton<RackPulse.Data.Discovery.SqliteNetworkDiscoveryService>();
+        services.TryAddSingleton<RackPulse.Contracts.Discovery.INetworkDiscoveryService>(sp => sp.GetRequiredService<RackPulse.Data.Discovery.SqliteNetworkDiscoveryService>());
         return services;
     }
 

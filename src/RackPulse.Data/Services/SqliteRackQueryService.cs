@@ -176,7 +176,7 @@ public sealed class SqliteRackQueryService : IRackQueryService
 
         return endpointsTask.Result
             .Where(e => allowed is null || allowed.Contains(e.Id))
-            .Select(e => new EndpointDeviceDto(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, outletByEndpoint.GetValueOrDefault(e.Id)))
+            .Select(e => new EndpointDeviceDto(new EndpointId(e.Id), e.Name, e.Kind, e.Ip, e.Mac, e.AssignedTo, outletByEndpoint.GetValueOrDefault(e.Id), e.Vendor))
             .ToArray();
     }
 

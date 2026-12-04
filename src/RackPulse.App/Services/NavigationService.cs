@@ -40,6 +40,7 @@ public sealed class NavigationService : INavigationService
         [PageKeys.Networks] = typeof(NetworksPage),
         [PageKeys.Wlan] = typeof(WlanPage),
         [PageKeys.PortAssignment] = typeof(PortAssignmentPage),
+        [PageKeys.DiscoveryProposals] = typeof(DiscoveryProposalsPage), // ORC-257
         // ORC-189
         [PageKeys.Resources] = typeof(ResourcesPage),
         [PageKeys.Activity] = typeof(ActivityPage),

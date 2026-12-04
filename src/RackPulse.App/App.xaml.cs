@@ -127,6 +127,12 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         // Fuente de datos (ADR-001): SQLite en %LocalApplicationData%\RackPulse\rackpulse.db (ORC-194).
+        // ORC-257: AutoVerify nunca barre la red real: sonda simulada (el TryAdd de AddSqliteData respeta este registro).
+        if (AutoVerifyRunner.IsRequested && PerfDatabasePath is not null)
+        {
+            services.AddSingleton<RackPulse.Core.Discovery.IArpPingProbe, SimulatedArpPingProbe>();
+        }
+
         services.AddSqliteData(PerfDatabasePath);
 
         // Navegación, tema y ViewModels (ORC-160).
@@ -152,6 +158,7 @@ public partial class App : Application
         services.AddTransient<NetworksViewModel>();          // ORC-188
         services.AddTransient<WlanViewModel>();              // ORC-188
         services.AddTransient<PortAssignmentViewModel>();    // ORC-188
+        services.AddTransient<DiscoveryProposalsViewModel>(); // ORC-257
         services.AddTransient<ResourcesViewModel>();         // ORC-189
         services.AddTransient<ActivityViewModel>();          // ORC-189
         services.AddTransient<DeviceLibraryViewModel>();     // ORC-190
