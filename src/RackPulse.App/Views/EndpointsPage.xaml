@@ -105,6 +105,7 @@
                     </MenuFlyout>
                 </Grid.ContextFlyout>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="20" />
                     <ColumnDefinition Width="1.4*" />
                     <ColumnDefinition Width="140" />
@@ -115,8 +116,17 @@
                     <ColumnDefinition Width="124" />
                 </Grid.ColumnDefinitions>
 
+                <CheckBox
+                    IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                    Click="RowCheckBox_Click"
+                    IsTabStop="False"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.Name="Seleccionar fila" />
+
                 <!-- ORC-236: icono de tipo único y dinámico (EndpointKindCatalog.IconKey). PathIcon < 20 px siempre dentro de un Viewbox. -->
                 <Viewbox
+                    Grid.Column="1"
                     Width="16"
                     Height="16"
                     HorizontalAlignment="Left"
@@ -126,7 +136,7 @@
                 </Viewbox>
 
                 <TextBlock
-                    Grid.Column="1"
+                    Grid.Column="2"
                     Style="{StaticResource RpMonoTextStyle}"
                     FontWeight="SemiBold"
                     VerticalAlignment="Center"
@@ -134,7 +144,7 @@
                     Text="{x:Bind Name}" />
 
                 <Border
-                    Grid.Column="2"
+                    Grid.Column="3"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
                     Padding="{StaticResource DsPaddingPill}"
@@ -148,32 +158,32 @@
                 </Border>
 
                 <TextBlock
-                    Grid.Column="3"
+                    Grid.Column="4"
                     Style="{StaticResource RpMonoTextStyle}"
                     VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind IpText}" />
                 <TextBlock
-                    Grid.Column="4"
+                    Grid.Column="5"
                     Style="{StaticResource RpMonoTextStyle}"
                     VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind MacText}" />
                 <TextBlock
-                    Grid.Column="5"
+                    Grid.Column="6"
                     Style="{StaticResource RpBodyTextStyle}"
                     VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind AssignedText}" />
                 <TextBlock
-                    Grid.Column="6"
+                    Grid.Column="7"
                     Style="{StaticResource RpMonoTextStyle}"
                     VerticalAlignment="Center"
                     TextTrimming="CharacterEllipsis"
                     Text="{x:Bind OutletText}" />
 
                 <!-- ORC-198: acciones reales (IOutletEndpointCommandService + IConnectionCommandService). -->
-                <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}" VerticalAlignment="Center">
+                <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXXS}" VerticalAlignment="Center">
                     <Button Style="{StaticResource DsIconButtonStyle}" Width="28" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="ConnectButton_Click"
                             ToolTipService.ToolTip="Conectar a roseta" AutomationProperties.Name="Conectar a roseta">
                         <FontIcon FontSize="{StaticResource DsCaptionFontSize}" Glyph="&#xE71B;" />
@@ -220,8 +230,9 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}">
+    <Grid Margin="{StaticResource DsPagePadding}" RowSpacing="{StaticResource DsSpacingM}" KeyDown="Page_KeyDown">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -272,8 +283,37 @@
 
         <InfoBar x:Name="StatusInfoBar" Grid.Row="1" IsOpen="False" IsClosable="True" />
 
+        <!-- ORC-270: barra de selección en lote -->
+        <Border
+            Grid.Row="2"
+            Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}"
+            Background="{ThemeResource RpElevatedBrush}"
+            BorderBrush="{ThemeResource RpBorderBrush}"
+            BorderThickness="{StaticResource RpBorderThickness}"
+            CornerRadius="{StaticResource RpCornerRadius}"
+            Padding="{StaticResource DsPaddingHorizontalM}">
+            <Grid Height="40" ColumnSpacing="{StaticResource DsSpacingS}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                    Style="{StaticResource RpBodyTextStyle}"
+                    VerticalAlignment="Center"
+                    Text="{x:Bind ViewModel.SelectionCountText, Mode=OneWay}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                    <Button x:Uid="BatchBar_SelectAll" Style="{StaticResource DsSubtleButtonStyle}" Click="BatchSelectAll_Click" />
+                    <Button x:Uid="BatchBar_Clear" Style="{StaticResource DsSubtleButtonStyle}" Click="BatchClear_Click" />
+                    <Button x:Uid="BatchBar_Delete" Style="{StaticResource RpPrimaryButtonStyle}" Click="BatchDelete_Click" />
+                    <Button x:Uid="BatchBar_Move" Style="{StaticResource DsSubtleButtonStyle}" Click="BatchMove_Click" />
+                    <Button x:Uid="BatchBar_Export" Style="{StaticResource DsSubtleButtonStyle}" Click="BatchExport_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <!-- Búsqueda con lupa + filtro por tipo -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="{StaticResource DsSpacingS}">
             <Grid Width="340">
                 <TextBox
                     Padding="{StaticResource DsPaddingSearchBox}"
@@ -304,7 +344,7 @@
 
         <!-- Tabla -->
         <Border
-            Grid.Row="3"
+            Grid.Row="4"
             Background="{ThemeResource RpSurfaceBrush}"
             BorderBrush="{ThemeResource RpBorderBrush}"
             BorderThickness="{StaticResource RpBorderThickness}"
@@ -318,6 +358,7 @@
                 <Border BorderBrush="{ThemeResource RpBorderBrush}" BorderThickness="{StaticResource DsBorderThicknessBottom}" Padding="{StaticResource DsPaddingHorizontalM}">
                     <Grid ColumnSpacing="{StaticResource DsSpacingM}">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="24" />
                             <ColumnDefinition Width="20" />
                             <ColumnDefinition Width="1.4*" />
                             <ColumnDefinition Width="140" />
@@ -327,20 +368,23 @@
                             <ColumnDefinition Width="90" />
                             <ColumnDefinition Width="124" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="1" Style="{StaticResource EndpointHeaderTextStyle}" Text="Nombre" />
-                        <TextBlock Grid.Column="2" Style="{StaticResource EndpointHeaderTextStyle}" Text="Tipo" />
-                        <TextBlock Grid.Column="3" Style="{StaticResource EndpointHeaderTextStyle}" Text="IP" />
-                        <TextBlock Grid.Column="4" Style="{StaticResource EndpointHeaderTextStyle}" Text="MAC" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource EndpointHeaderTextStyle}" Text="Usuario / Puesto" />
-                        <TextBlock Grid.Column="6" Style="{StaticResource EndpointHeaderTextStyle}" Text="Roseta" />
-                        <TextBlock Grid.Column="7" Style="{StaticResource EndpointHeaderTextStyle}" Text="Acciones" />
+                        <TextBlock Style="{StaticResource EndpointHeaderTextStyle}" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource EndpointHeaderTextStyle}" Text="Nombre" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource EndpointHeaderTextStyle}" Text="Tipo" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource EndpointHeaderTextStyle}" Text="IP" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource EndpointHeaderTextStyle}" Text="MAC" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource EndpointHeaderTextStyle}" Text="Usuario / Puesto" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource EndpointHeaderTextStyle}" Text="Roseta" />
+                        <TextBlock Grid.Column="8" Style="{StaticResource EndpointHeaderTextStyle}" Text="Acciones" />
                     </Grid>
                 </Border>
 
                 <ListView
+                    x:Name="EndpointsList"
                     Grid.Row="1"
                     SelectionMode="None"
-                    IsItemClickEnabled="False"
+                    IsItemClickEnabled="True"
+                    ItemClick="EndpointsList_ItemClick"
                     ItemsSource="{x:Bind ViewModel.Endpoints}"
                     ItemTemplate="{StaticResource EndpointRowTemplate}"
                     ItemContainerStyle="{StaticResource EndpointRowContainerStyle}"

@@ -3924,4 +3924,84 @@
     <value>Another room with that name already exists on this floor.</value>
     <comment>ORC-267</comment>
   </data>
+  <data name="Batch_SelectionCountSingle" xml:space="preserve">
+    <value>1 selected</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_SelectionCountMultiple" xml:space="preserve">
+    <value>{0} selected</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_SelectAll.Content" xml:space="preserve">
+    <value>Select all</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Clear.Content" xml:space="preserve">
+    <value>Clear selection</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Delete.Content" xml:space="preserve">
+    <value>Delete selected</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Move.Content" xml:space="preserve">
+    <value>Move selected</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Tag.Content" xml:space="preserve">
+    <value>Tag selected</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Export.Content" xml:space="preserve">
+    <value>Export selection</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteConfirmTitle" xml:space="preserve">
+    <value>Delete {0} items</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteOutletsBody" xml:space="preserve">
+    <value>This will delete {0} outlets and their cabling. This action cannot be undone.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteEndpointsBody" xml:space="preserve">
+    <value>This will delete {0} endpoints and their connections. This action cannot be undone.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteDevicesBody" xml:space="preserve">
+    <value>This will delete {0} devices with their ports and connections. This action cannot be undone.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeletePrimary" xml:space="preserve">
+    <value>Delete</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteN" xml:space="preserve">
+    <value>Delete {0} selected</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_MoveN" xml:space="preserve">
+    <value>Move {0} selected</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_TagN" xml:space="preserve">
+    <value>Tag {0} selected</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_ExportN" xml:space="preserve">
+    <value>Export selection</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_ClearSelectionAction" xml:space="preserve">
+    <value>Clear selection</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_MoveEndpointsInfo" xml:space="preserve">
+    <value>Move devices</value>
+    <comment>ORC-270 batch move info title</comment>
+  </data>
+  <data name="Batch_MoveEndpointsInfoBody" xml:space="preserve">
+    <value>To move endpoints, first move their outlet to the target room.</value>
+    <comment>ORC-270 batch move info body</comment>
+  </data>
 </root>

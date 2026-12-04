@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml;
@@ -6,6 +7,7 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using RackPulse.App.Services;
 using RackPulse.Core.Collections;
+using RackPulse.Core.Selection;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
@@ -66,6 +68,22 @@ public sealed class EndpointRowItem
     /// </summary>
     public Geometry? KindIcon => _kindIcon ??= EndpointsViewModel.CreateIconGeometry(KindIconKey);
 
+    private bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     /// <summary>Indica si la fila coincide con el texto de búsqueda (sin distinguir mayúsculas ni acentos).</summary>
     public bool Matches(string query) =>
         TextMatch.Contains(Name, query)
@@ -77,10 +95,11 @@ public sealed class EndpointRowItem
         || TextMatch.Contains(Endpoint.OutletCode, query);
 }
 
-/// <summary>Listado de equipos finales con filtro de texto y por tipo (solo lectura).</summary>
+/// <summary>Listado de equipos finales con filtro de texto, tipo y selección en lote (ORC-270).</summary>
 public sealed partial class EndpointsViewModel : ObservableObject
 {
     private readonly IRackQueryService _queryService;
+    private readonly SelectionModel<EndpointId> _selection = new();
     private List<EndpointRowItem> _all = new();
     private string _searchQuery = string.Empty;
     private EndpointKindOption _selectedKind;
@@ -96,10 +115,62 @@ public sealed partial class EndpointsViewModel : ObservableObject
             .Concat(EndpointKindCatalog.All.Select(i => new EndpointKindOption(i.Kind, GetKindLabel(i.Kind))))
             .ToArray();
         _selectedKind = KindOptions[0];
+        _selection.SelectionChanged += (_, _) => RaiseSelectionChanged();
     }
 
     /// <summary>Equipos visibles tras aplicar los filtros.</summary>
     public ObservableCollection<EndpointRowItem> Endpoints { get; } = new();
+
+    // -------------------------------------------------------------------------
+    // ORC-270: selección en lote
+    // -------------------------------------------------------------------------
+
+    public int SelectedCount => _selection.Count;
+    public bool HasSelection => _selection.HasSelection;
+
+    public string SelectionCountText => _selection.Count == 1
+        ? UiText.Get("Batch_SelectionCountSingle", "1 seleccionado")
+        : string.Format(UiText.Get("Batch_SelectionCountMultiple", "{0} seleccionados"), _selection.Count);
+
+    public IReadOnlyCollection<EndpointId> SelectedIds => _selection.SelectedIds;
+
+    public void ToggleSelection(EndpointRowItem row)
+    {
+        _selection.Toggle(row.Endpoint.Id);
+        SyncSelectionToItems();
+    }
+
+    public void RangeSelect(EndpointRowItem row)
+    {
+        var visible = Endpoints.Select(e => e.Endpoint.Id).ToList();
+        _selection.SelectRange(visible, row.Endpoint.Id);
+        SyncSelectionToItems();
+    }
+
+    public void SelectAll()
+    {
+        _selection.SelectAll(Endpoints.Select(e => e.Endpoint.Id).ToList());
+        SyncSelectionToItems();
+    }
+
+    public void ClearSelection()
+    {
+        _selection.Clear();
+        SyncSelectionToItems();
+    }
+
+    private void SyncSelectionToItems()
+    {
+        foreach (var item in _all)
+            item.IsSelected = _selection.SelectedIds.Contains(item.Endpoint.Id);
+    }
+
+    private void RaiseSelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionCountText));
+    }
 
     /// <summary>Opciones del filtro por tipo ("Todos" primero).</summary>
     public IReadOnlyList<EndpointKindOption> KindOptions { get; }
@@ -205,6 +276,7 @@ public sealed partial class EndpointsViewModel : ObservableObject
             }
 
             _all = endpoints.Select(e => new EndpointRowItem(e)).ToList();
+            _selection.Clear();
             Endpoints.Clear();
             ApplyFilter();
         }
@@ -228,7 +300,10 @@ public sealed partial class EndpointsViewModel : ObservableObject
             : _all.Where(e => (kind is null || e.Kind == kind) && (query.Length == 0 || e.Matches(query))).ToList();
 
         ObservableCollectionSync.Sync(Endpoints, desired);
+        _selection.Prune(desired.Select(e => e.Endpoint.Id).ToList());
+        SyncSelectionToItems();
         RaiseCountsChanged();
+        RaiseSelectionChanged();
     }
 
     private void RaiseCountsChanged()

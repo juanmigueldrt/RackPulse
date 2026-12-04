@@ -3924,4 +3924,84 @@
     <value>Ya existe otra sala con ese nombre en la planta.</value>
     <comment>ORC-267</comment>
   </data>
+  <data name="Batch_SelectionCountSingle" xml:space="preserve">
+    <value>1 seleccionado</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_SelectionCountMultiple" xml:space="preserve">
+    <value>{0} seleccionados</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_SelectAll.Content" xml:space="preserve">
+    <value>Seleccionar todo</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Clear.Content" xml:space="preserve">
+    <value>Limpiar selección</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Delete.Content" xml:space="preserve">
+    <value>Eliminar seleccionados</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Move.Content" xml:space="preserve">
+    <value>Mover seleccionados</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Tag.Content" xml:space="preserve">
+    <value>Etiquetar seleccionados</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Export.Content" xml:space="preserve">
+    <value>Exportar selección</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteConfirmTitle" xml:space="preserve">
+    <value>Eliminar {0} elementos</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteOutletsBody" xml:space="preserve">
+    <value>Se eliminarán {0} rosetas y su cableado. Esta acción no se puede deshacer.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteEndpointsBody" xml:space="preserve">
+    <value>Se eliminarán {0} equipos finales y sus conexiones. Esta acción no se puede deshacer.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteDevicesBody" xml:space="preserve">
+    <value>Se eliminarán {0} equipos con sus puertos y conexiones. Esta acción no se puede deshacer.</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeletePrimary" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="Batch_DeleteN" xml:space="preserve">
+    <value>Eliminar {0} seleccionados</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_MoveN" xml:space="preserve">
+    <value>Mover {0} seleccionados</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_TagN" xml:space="preserve">
+    <value>Etiquetar {0} seleccionados</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_ExportN" xml:space="preserve">
+    <value>Exportar selección</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_ClearSelectionAction" xml:space="preserve">
+    <value>Limpiar selección</value>
+    <comment>ORC-270 RowActionMenu</comment>
+  </data>
+  <data name="Batch_MoveEndpointsInfo" xml:space="preserve">
+    <value>Mover equipos</value>
+    <comment>ORC-270 batch move info title</comment>
+  </data>
+  <data name="Batch_MoveEndpointsInfoBody" xml:space="preserve">
+    <value>Para mover equipos finales, mueve primero su roseta a la sala de destino.</value>
+    <comment>ORC-270 batch move info body</comment>
+  </data>
 </root>

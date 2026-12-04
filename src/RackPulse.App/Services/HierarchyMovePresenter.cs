@@ -570,6 +570,42 @@ public sealed class HierarchyMovePresenter
     }
 
     // =================================================================================================
+    // ORC-270: movimientos en lote
+    // =================================================================================================
+
+    /// <summary>Abre el selector de sala y mueve en lote las rosetas seleccionadas (ORC-270).</summary>
+    public async Task<bool> MoveOutletsBatchAsync(XamlRoot xamlRoot, IReadOnlyList<OutletId> outletIds, InfoBar? infoBar = null)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        if (outletIds.Count == 0) return false;
+
+        var batch = App.Services.GetService<IBatchInfraCommandService>();
+        if (batch is null) { ShowUnavailable(infoBar); return false; }
+        if (App.Services.GetService<IResourceQueryService>() is not { } resources) { ShowUnavailable(infoBar); return false; }
+
+        IReadOnlyList<RoomRowDto> rooms;
+        try { rooms = await resources.GetRoomRowsAsync().ConfigureAwait(true); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { ShowError(infoBar, "No se pudieron cargar las salas", ex.Message); return false; }
+
+        var source = new MoveSourceOption(outletIds[0].Value, $"{outletIds.Count} rosetas seleccionadas", $"{outletIds.Count} rosetas", Guid.Empty, "");
+        var targets = rooms.OrderBy(r => r.SiteName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.FloorName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new MoveTargetOption(r.Id.Value, RoomLabel(r))).ToList();
+        var dialog = new MoveToParentDialog(HierarchyMoveKind.OutletToRoom, new[] { source }, targets,
+            (_, t, _, _) => Task.FromResult(CommandResult<HierarchyMoveResultDto>.Ok(DryRunPlaceholder(HierarchyMoveKind.OutletToRoom, outletIds[0].Value, t.Id))),
+            ThemeOf(xamlRoot)) { XamlRoot = xamlRoot };
+        await CommandFeedback.ShowSafeAsync(dialog).ConfigureAwait(true);
+
+        if (dialog.MovedTarget is not { } target) return false;
+
+        var result = await batch.MoveOutletsBatchAsync(outletIds, new RoomId(target.Id)).ConfigureAwait(true);
+        if (result.Succeeded)
+            ShowSuccess(infoBar, $"{result.Value?.MovedCount ?? 0} rosetas movidas", $"Sala destino: {target.Label}");
+        else
+            ShowError(infoBar, "No se pudieron mover las rosetas", CommandFeedback.FormatErrors(result));
+        return result.Succeeded;
+    }
+
+    // =================================================================================================
     // Utilidades
     // =================================================================================================
 

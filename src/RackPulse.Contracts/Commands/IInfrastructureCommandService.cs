@@ -173,7 +173,35 @@ public interface IConnectionCommandService
     Task<CommandResult<int>> FreePortAsync(PortId portId, RackFace? face = null, CancellationToken ct = default);
 }
 
+/// <summary>Operaciones en lote (ORC-270): eliminación y movimiento atómicos sobre múltiples elementos.</summary>
+public interface IBatchInfraCommandService
+{
+    /// <summary>Elimina N equipos en una sola transacción SQLite. Falla si algún ID no existe o pertenece a otra organización.</summary>
+    Task<CommandResult<BatchDeleteResult>> DeleteDevicesBatchAsync(IReadOnlyCollection<DeviceId> deviceIds, CancellationToken ct = default);
+
+    /// <summary>Elimina N rosetas en una sola transacción SQLite. Falla si algún ID no existe o pertenece a otra organización.</summary>
+    Task<CommandResult<BatchDeleteResult>> DeleteOutletsBatchAsync(IReadOnlyCollection<OutletId> outletIds, CancellationToken ct = default);
+
+    /// <summary>Elimina N equipos finales en una sola transacción SQLite. Falla si algún ID no existe o pertenece a otra organización.</summary>
+    Task<CommandResult<BatchDeleteResult>> DeleteEndpointsBatchAsync(IReadOnlyCollection<EndpointId> endpointIds, CancellationToken ct = default);
+
+    /// <summary>Mueve N equipos al rack destino asignando posiciones U consecutivas desde la primera libre.</summary>
+    Task<CommandResult<BatchMoveResult>> MoveDevicesToRackBatchAsync(IReadOnlyCollection<DeviceId> deviceIds, RackId targetRackId, CancellationToken ct = default);
+
+    /// <summary>Mueve N rosetas a la sala destino en una sola transacción.</summary>
+    Task<CommandResult<BatchMoveResult>> MoveOutletsBatchAsync(IReadOnlyCollection<OutletId> outletIds, RoomId targetRoomId, CancellationToken ct = default);
+}
+
+/// <summary>Resultado de una eliminación en lote.</summary>
+/// <param name="DeletedCount">Elementos eliminados.</param>
+/// <param name="ConnectionsRemoved">Conexiones eliminadas en cascada.</param>
+public sealed record BatchDeleteResult(int DeletedCount, int ConnectionsRemoved);
+
+/// <summary>Resultado de un movimiento en lote.</summary>
+/// <param name="MovedCount">Elementos movidos.</param>
+public sealed record BatchMoveResult(int MovedCount);
+
 /// <summary>Fachada con todos los comandos de infraestructura física (una sola instancia sirve las tres interfaces).</summary>
-public interface IInfrastructureCommandService : IRackCommandService, IOutletEndpointCommandService, IConnectionCommandService
+public interface IInfrastructureCommandService : IRackCommandService, IOutletEndpointCommandService, IConnectionCommandService, IBatchInfraCommandService
 {
 }

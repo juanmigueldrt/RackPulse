@@ -49,7 +49,8 @@ public enum CsvExportEntityKind
 /// <param name="IncludeUtf8Bom">Anteponer BOM UTF-8 (Excel en Windows reconoce así los acentos).</param>
 /// <param name="Delimiter">Separador de campos (<c>;</c> es el que espera Excel con configuración regional es-ES).</param>
 /// <param name="Culture">Idioma de textos y formatos (P3 · ORC-222, «es-ES»/«en-US»), o nulo para el del perfil activo / «es-ES».</param>
-public sealed record CsvExportOptions(int MaxRows = CsvExportOptions.DefaultMaxRows, bool IncludeUtf8Bom = true, char Delimiter = ';', string? Culture = null)
+/// <param name="EntityIds">Si no es nulo, solo se exportan las filas cuya clave primaria (<c>Guid</c>) esté en este conjunto (ORC-270).</param>
+public sealed record CsvExportOptions(int MaxRows = CsvExportOptions.DefaultMaxRows, bool IncludeUtf8Bom = true, char Delimiter = ';', string? Culture = null, IReadOnlySet<Guid>? EntityIds = null)
 {
     /// <summary>Límite por defecto de filas exportadas.</summary>
     public const int DefaultMaxRows = 10_000;

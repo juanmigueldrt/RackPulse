@@ -28,4 +28,7 @@ public interface ITagService
 
     /// <summary>Etiquetas de una entidad (de la organización activa).</summary>
     Task<CommandResult<IReadOnlyList<TagRefDto>>> GetTagsForAsync(TagTargetKind kind, Guid entityId, CancellationToken ct = default);
+
+    /// <summary>Asigna etiquetas en lote a N equipos. Reemplaza las etiquetas actuales de cada equipo (ORC-270).</summary>
+    Task<CommandResult<int>> SetDeviceTagsBatchAsync(IReadOnlyCollection<DeviceId> deviceIds, IReadOnlyCollection<TagId> tags, CancellationToken ct = default);
 }

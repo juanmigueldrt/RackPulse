@@ -100,8 +100,8 @@ public sealed class SqliteCsvExportService : ICsvExportService
             CsvExportEntityKind.Wlans => ("wlan", await WlanRowsAsync(language, ct).ConfigureAwait(false)),
             CsvExportEntityKind.Users => ("usuarios", await UserRowsAsync(language, ct).ConfigureAwait(false)),
             CsvExportEntityKind.ActivityLog => ("actividad", await ActivityRowsAsync(take, language, ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Endpoints => ("endpoints", await EndpointRowsAsync(language, ct).ConfigureAwait(false)),
-            CsvExportEntityKind.Outlets => ("rosetas", await OutletRowsAsync(ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Endpoints => ("endpoints", await EndpointRowsAsync(language, opts.EntityIds, ct).ConfigureAwait(false)),
+            CsvExportEntityKind.Outlets => ("rosetas", await OutletRowsAsync(opts.EntityIds, ct).ConfigureAwait(false)),
             CsvExportEntityKind.Projects => ("proyectos", await ProjectRowsAsync(ct).ConfigureAwait(false)),
             CsvExportEntityKind.Templates => ("plantillas", await TemplateRowsAsync(ct).ConfigureAwait(false)),
             CsvExportEntityKind.Organizations => ("organizaciones", await OrganizationRowsAsync(ct).ConfigureAwait(false)),
@@ -198,12 +198,15 @@ public sealed class SqliteCsvExportService : ICsvExportService
             .ToArray();
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> EndpointRowsAsync(string language, CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> EndpointRowsAsync(string language, IReadOnlySet<Guid>? entityIds, CancellationToken ct)
     {
         var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         return await _factory.ReadAsync(async (db, token) =>
         {
-            var endpoints = await db.Endpoints.ForOrganization(db, scope).OrderBy(e => e.Name).ToListAsync(token).ConfigureAwait(false);
+            var q = db.Endpoints.ForOrganization(db, scope).OrderBy(e => e.Name);
+            var endpoints = entityIds is null
+                ? await q.ToListAsync(token).ConfigureAwait(false)
+                : await q.Where(e => entityIds.Contains(e.Id)).ToListAsync(token).ConfigureAwait(false);
             var ids = endpoints.Select(e => (Guid?)e.Id).ToList();
             var drops = await db.Connections.Where(c => c.Kind == ConnectionKind.UserDrop && ids.Contains(c.ToEndpointId))
                 .Select(c => new { c.ToEndpointId, Outlet = c.FromOutlet!.Code }).ToListAsync(token).ConfigureAwait(false);
@@ -222,12 +225,13 @@ public sealed class SqliteCsvExportService : ICsvExportService
         }, ct).ConfigureAwait(false);
     }
 
-    private async Task<IReadOnlyList<IReadOnlyList<string?>>> OutletRowsAsync(CancellationToken ct)
+    private async Task<IReadOnlyList<IReadOnlyList<string?>>> OutletRowsAsync(IReadOnlySet<Guid>? entityIds, CancellationToken ct)
     {
         var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
         return await _factory.ReadAsync(async (db, token) =>
         {
-            var outlets = await db.Outlets.ForOrganization(scope).OrderBy(o => o.Code)
+            var q = db.Outlets.ForOrganization(scope).OrderBy(o => o.Code);
+            var outlets = await (entityIds is null ? q : q.Where(o => entityIds.Contains(o.Id)))
                 .Select(o => new
                 {
                     o.Code, o.Label, o.Location, o.Workstation,

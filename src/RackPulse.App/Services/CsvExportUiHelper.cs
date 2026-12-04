@@ -127,6 +127,64 @@ public sealed class CsvExportUiHelper
         }
     }
 
+    /// <summary>
+    /// Exporta solo las filas seleccionadas (ORC-270). Si <paramref name="selectedIds"/> está vacío, no hace nada.
+    /// </summary>
+    public static async Task ExportSelectionFromPageAsync(FrameworkElement page, Control? trigger, CsvExportEntityKind kind, IReadOnlyCollection<Guid> selectedIds)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (selectedIds.Count == 0) return;
+        if (page.XamlRoot is not { } xamlRoot) return;
+
+        var wasEnabled = trigger?.IsEnabled ?? false;
+        if (trigger is not null) trigger.IsEnabled = false;
+        try
+        {
+            var opts = CsvExportOptions.Default with
+            {
+                Culture = UiCulture.CurrentLanguage,
+                EntityIds = selectedIds as IReadOnlySet<Guid> ?? new HashSet<Guid>(selectedIds),
+            };
+            await FromAppServices().ExportEntityWithOptionsAsync(xamlRoot, kind, opts).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"CsvExportUiHelper.ExportSelectionFromPageAsync({kind}): {ex}");
+            await ShowFeedbackAsync(xamlRoot, CsvExportUiResult.Fail($"No se pudo exportar la selección de {KindTitle(kind)}: {ex.Message}")).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (trigger is not null) trigger.IsEnabled = wasEnabled;
+        }
+    }
+
+    /// <summary>Genera el CSV con opciones arbitrarias (p. ej. con <c>EntityIds</c> para ORC-270), pide destino, lo guarda e informa.</summary>
+    public async Task<CsvExportUiResult> ExportEntityWithOptionsAsync(XamlRoot xamlRoot, CsvExportEntityKind kind, CsvExportOptions opts, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+
+        CsvExportResult export;
+        try
+        {
+            export = await Task.Run(() => _exports.ExportAsync(kind, opts, ct), ct).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (UnauthorizedAccessException ex)
+        {
+            var denied = CsvExportUiResult.Fail(string.IsNullOrWhiteSpace(ex.Message) ? "No tienes permiso para exportar este listado." : ex.Message);
+            await ShowFeedbackAsync(xamlRoot, denied).ConfigureAwait(true);
+            return denied;
+        }
+        catch (Exception ex)
+        {
+            var failed = CsvExportUiResult.Fail($"Error al generar el CSV de {KindTitle(kind)}: {ex.Message}");
+            await ShowFeedbackAsync(xamlRoot, failed).ConfigureAwait(true);
+            return failed;
+        }
+
+        return await SaveCsvResultAsync(xamlRoot, export, ct).ConfigureAwait(true);
+    }
+
     /// <summary>Genera el CSV de un listado, pide destino, lo guarda e informa al usuario.</summary>
     /// <param name="xamlRoot">Raíz XAML de la página (para el diálogo de resultado).</param>
     /// <param name="kind">Listado.</param>

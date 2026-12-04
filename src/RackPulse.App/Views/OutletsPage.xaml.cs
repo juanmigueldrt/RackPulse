@@ -1,14 +1,19 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using RackPulse.App.Dialogs;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Commands;
+using RackPulse.Contracts.Export;
 using RackPulse.Contracts.Security;
 using RackPulse.Contracts.Services;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace RackPulse.App.Views;
 
@@ -21,6 +26,7 @@ public sealed partial class OutletsPage : Page
 {
     private readonly PageGate _gate;
     private readonly IInfrastructureCommandService _commands;
+    private readonly IBatchInfraCommandService _batch;
     private readonly IRackQueryService _query;
     private bool _dialogOpen;
 
@@ -28,6 +34,7 @@ public sealed partial class OutletsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<OutletsViewModel>();
         _commands = App.Services.GetRequiredService<IInfrastructureCommandService>();
+        _batch = App.Services.GetRequiredService<IBatchInfraCommandService>();
         _query = App.Services.GetRequiredService<IRackQueryService>();
         InitializeComponent();
         _gate = new PageGate(this).Add(NewOutletButton, Permission.EditCabling, null, "crear rosetas");
@@ -205,4 +212,102 @@ public sealed partial class OutletsPage : Page
             await JsonExportUiHelper.ExportAsync(this, StatusInfoBar, RackPulse.Contracts.Export.JsonExportKind.Outlets, row.Outlet.Id.Value);
         }
     }
+
+    // -------------------------------------------------------------------------
+    // ORC-270: selección en lote
+    // -------------------------------------------------------------------------
+
+    private static bool IsCtrlDown()
+        => InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+
+    private static bool IsShiftDown()
+        => InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+
+    private void OutletsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not OutletRowItem row) return;
+        if (IsShiftDown())
+            ViewModel.RangeSelect(row);
+        else if (IsCtrlDown())
+            ViewModel.ToggleSelection(row);
+        else
+            ViewModel.ToggleSelection(row);
+    }
+
+    private void RowCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is OutletRowItem row)
+        {
+            if (IsShiftDown())
+                ViewModel.RangeSelect(row);
+            else
+                ViewModel.ToggleSelection(row);
+        }
+    }
+
+    private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape && ViewModel.HasSelection)
+        {
+            ViewModel.ClearSelection();
+            e.Handled = true;
+        }
+    }
+
+    private void BatchSelectAll_Click(object sender, RoutedEventArgs e) => ViewModel.SelectAll();
+    private void BatchClear_Click(object sender, RoutedEventArgs e) => ViewModel.ClearSelection();
+
+    private async void BatchDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = ViewModel.SelectedIds;
+        if (ids.Count == 0 || XamlRoot is null) return;
+
+        bool accepted;
+        _dialogOpen = true;
+        try
+        {
+            var body = string.Format(UiText.Get("Batch_DeleteOutletsBody", "Se eliminarán {0} rosetas y su cableado. Esta acción no se puede deshacer."), ids.Count);
+            accepted = await CommandFeedback.ConfirmAsync(XamlRoot, ActualTheme,
+                string.Format(UiText.Get("Batch_DeleteConfirmTitle", "Eliminar {0} elementos"), ids.Count),
+                body,
+                UiText.Get("Batch_DeletePrimary", "Eliminar"));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            accepted = false;
+        }
+        finally { _dialogOpen = false; }
+
+        if (!accepted) return;
+
+        var outletIds = ids.ToList();
+        var result = await _batch.DeleteOutletsBatchAsync(outletIds);
+        CommandFeedback.ShowResult(StatusInfoBar, result, $"{result.Value?.DeletedCount ?? 0} rosetas eliminadas.");
+        if (result.Succeeded)
+        {
+            ViewModel.ClearSelection();
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void BatchMove_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null || ViewModel.SelectedIds.Count == 0) return;
+        if (HierarchyMovePresenter.TryResolve() is not { } presenter)
+        {
+            HierarchyMovePresenter.ShowUnavailable(StatusInfoBar);
+            return;
+        }
+
+        var outletIds = ViewModel.SelectedIds.ToList();
+        var result = await presenter.MoveOutletsBatchAsync(XamlRoot, outletIds, StatusInfoBar);
+        if (result)
+        {
+            ViewModel.ClearSelection();
+            await ViewModel.LoadCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void BatchExport_Click(object sender, RoutedEventArgs e)
+        => await CsvExportUiHelper.ExportSelectionFromPageAsync(this, null, CsvExportEntityKind.Outlets, ViewModel.SelectedIds.Select(id => id.Value).ToList());
 }

@@ -1,8 +1,12 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RackPulse.Contracts;
+using RackPulse.App.Services;
 using RackPulse.Core.Collections;
+using RackPulse.Core.Selection;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Services;
 
@@ -31,6 +35,22 @@ public sealed class OutletRowItem
     public bool HasEndpoint { get; }
     public bool HasNoEndpoint => !HasEndpoint;
 
+    private bool _isSelected;
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     /// <summary>Indica si la fila coincide con el texto de búsqueda (sin distinguir mayúsculas ni acentos).</summary>
     public bool Matches(string query) =>
         TextMatch.Contains(Code, query)
@@ -52,10 +72,11 @@ internal static class TextMatch
         && CultureInfo.CurrentCulture.CompareInfo.IndexOf(source, query, Options) >= 0;
 }
 
-/// <summary>Listado de rosetas de pared con filtro de texto local (solo lectura).</summary>
+/// <summary>Listado de rosetas de pared con filtro de texto local y selección en lote (ORC-270).</summary>
 public sealed partial class OutletsViewModel : ObservableObject
 {
     private readonly IRackQueryService _queryService;
+    private readonly SelectionModel<OutletId> _selection = new();
     private List<OutletRowItem> _all = new();
     private string _searchQuery = string.Empty;
     private bool _isLoading;
@@ -65,10 +86,62 @@ public sealed partial class OutletsViewModel : ObservableObject
     public OutletsViewModel(IRackQueryService queryService)
     {
         _queryService = queryService;
+        _selection.SelectionChanged += (_, _) => RaiseSelectionChanged();
     }
 
     /// <summary>Rosetas visibles tras aplicar el filtro.</summary>
     public ObservableCollection<OutletRowItem> Outlets { get; } = new();
+
+    // -------------------------------------------------------------------------
+    // ORC-270: selección en lote
+    // -------------------------------------------------------------------------
+
+    public int SelectedCount => _selection.Count;
+    public bool HasSelection => _selection.HasSelection;
+
+    public string SelectionCountText => _selection.Count == 1
+        ? UiText.Get("Batch_SelectionCountSingle", "1 seleccionado")
+        : string.Format(UiText.Get("Batch_SelectionCountMultiple", "{0} seleccionados"), _selection.Count);
+
+    public IReadOnlyCollection<OutletId> SelectedIds => _selection.SelectedIds;
+
+    public void ToggleSelection(OutletRowItem row)
+    {
+        _selection.Toggle(row.Outlet.Id);
+        SyncSelectionToItems();
+    }
+
+    public void RangeSelect(OutletRowItem row)
+    {
+        var visible = Outlets.Select(o => o.Outlet.Id).ToList();
+        _selection.SelectRange(visible, row.Outlet.Id);
+        SyncSelectionToItems();
+    }
+
+    public void SelectAll()
+    {
+        _selection.SelectAll(Outlets.Select(o => o.Outlet.Id).ToList());
+        SyncSelectionToItems();
+    }
+
+    public void ClearSelection()
+    {
+        _selection.Clear();
+        SyncSelectionToItems();
+    }
+
+    private void SyncSelectionToItems()
+    {
+        foreach (var item in _all)
+            item.IsSelected = _selection.SelectedIds.Contains(item.Outlet.Id);
+    }
+
+    private void RaiseSelectionChanged()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionCountText));
+    }
 
     /// <summary>Texto de búsqueda; filtra en tiempo real.</summary>
     public string SearchQuery
@@ -135,6 +208,7 @@ public sealed partial class OutletsViewModel : ObservableObject
             }
 
             _all = outlets.Select(o => new OutletRowItem(o)).ToList();
+            _selection.Clear();
             Outlets.Clear();
             ApplyFilter();
         }
@@ -157,7 +231,10 @@ public sealed partial class OutletsViewModel : ObservableObject
             : _all.Where(o => o.Matches(query)).ToList();
 
         ObservableCollectionSync.Sync(Outlets, desired);
+        _selection.Prune(desired.Select(o => o.Outlet.Id).ToList());
+        SyncSelectionToItems();
         RaiseCountsChanged();
+        RaiseSelectionChanged();
     }
 
     private void RaiseCountsChanged()

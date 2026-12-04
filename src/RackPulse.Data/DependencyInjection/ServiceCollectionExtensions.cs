@@ -130,6 +130,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IRackCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
         services.TryAddSingleton<IConnectionCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
         services.TryAddSingleton<IOutletEndpointCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
+        services.TryAddSingleton<IBatchInfraCommandService>(sp => sp.GetRequiredService<SqliteInfrastructureCommandService>());
 
         services.TryAddSingleton<SqliteWorkspaceCommandService>();
         services.TryAddSingleton<IWorkspaceCommandService>(sp => sp.GetRequiredService<SqliteWorkspaceCommandService>());

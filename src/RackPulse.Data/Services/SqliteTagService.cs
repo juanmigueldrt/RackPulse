@@ -208,6 +208,43 @@ public sealed class SqliteTagService : ITagService
         }, ct).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task<CommandResult<int>> SetDeviceTagsBatchAsync(
+        IReadOnlyCollection<DeviceId> deviceIds, IReadOnlyCollection<TagId> tags, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(deviceIds);
+        ArgumentNullException.ThrowIfNull(tags);
+        if (deviceIds.Count == 0) return CommandResult<int>.Ok(0);
+        if (await _gate.CheckAsync<int>(Permission.EditRacks, "etiquetar equipos en lote", ct, ResourceScopeTarget.Organization).ConfigureAwait(false) is { } denied)
+            return denied;
+        var scope = await OrganizationScope.ResolveAsync(_activeOrg, ct).ConfigureAwait(false);
+        return await _factory.WriteAsync(async (db, token) =>
+        {
+            if (await ValidateTagsAsync(db, scope, tags, token).ConfigureAwait(false) is { } invalid)
+                return CommandResult<int>.FromFailure(invalid);
+
+            var ids = deviceIds.Select(d => d.Value).ToList();
+            var deviceNames = await db.Devices.ForOrganization(scope)
+                .Where(d => ids.Contains(d.Id)).Select(d => new { d.Id, d.Name }).ToListAsync(token).ConfigureAwait(false);
+            if (deviceNames.Count != ids.Count)
+                return CommandResult<int>.NotFound("Uno o más equipos no existen en esta organización.");
+
+            var wanted = tags.Select(t => t.Value).ToHashSet();
+            var current = await db.DeviceTags.Where(x => ids.Contains(x.DeviceId)).ToListAsync(token).ConfigureAwait(false);
+            db.DeviceTags.RemoveRange(current.Where(x => !wanted.Contains(x.TagId)));
+            var existingByDevice = current.GroupBy(x => x.DeviceId).ToDictionary(g => g.Key, g => g.Select(x => x.TagId).ToHashSet());
+            foreach (var d in deviceNames)
+                foreach (var tagId in wanted.Except(existingByDevice.TryGetValue(d.Id, out var ex) ? ex : []))
+                    db.DeviceTags.Add(new DeviceTagEntity { TagId = tagId, DeviceId = d.Id });
+
+            await ActivityRecorder.Add(db, ActivitySeverity.Info, ActivityCategory.Rack,
+                $"Etiquetas actualizadas en lote ({deviceNames.Count} equipos)", string.Empty, ct: token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
+            WorkspaceDataVersion.Bump();
+            return CommandResult<int>.Ok(deviceNames.Count);
+        }, ct).ConfigureAwait(false);
+    }
+
     // El catálogo es de la organización: lo gestiona quien pueda editar racks/equipos o redes (basta uno de los dos).
     private async Task<CommandResult?> CheckCatalogAsync(string action, CancellationToken ct)
     {
