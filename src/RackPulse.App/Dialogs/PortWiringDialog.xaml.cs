@@ -1,4 +1,5 @@
 using RackPulse.App.Services;
+using RackPulse.App.Controls.Tooltip;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -100,7 +101,9 @@ public sealed partial class PortWiringDialog : ContentDialog
         StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Active", "Activo"), Tag = CableStatus.Active });
         StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Planned", "Planificado"), Tag = CableStatus.Planned });
         StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Faulty", "Averiado"), Tag = CableStatus.Faulty });
-        StatusCombo.SelectedIndex = 0;
+        // Preselecciona el estado del cable actual: re-cablear un puerto averiado o planificado no lo vuelve «Activo» sin querer.
+        var currentStatus = source.Port?.Cable?.Status ?? CableStatus.Active;
+        StatusCombo.SelectedItem = StatusCombo.Items.OfType<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, currentStatus)) ?? StatusCombo.Items[0];
 
         // ORC-220: migas «Sitio › Planta › Sala» encima del título; sin ruta, la fila no ocupa espacio.
         if (source.LocationPath is { } locationPath)
@@ -201,7 +204,7 @@ public sealed partial class PortWiringDialog : ContentDialog
         var text = string.Join("  →  ", lines);
         if (!string.IsNullOrWhiteSpace(trace.WarningMessage))
         {
-            text += Environment.NewLine + "⚠ " + trace.WarningMessage;
+            text += Environment.NewLine + "⚠ " + TraceHopPresenter.LocalizeWarning(trace.WarningMessage);
         }
 
         return text;

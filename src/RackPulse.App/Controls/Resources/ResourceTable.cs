@@ -53,6 +53,9 @@ public enum ResourceTone
 
     /// <summary><c>RpPortFreeBrush</c>.</summary>
     Muted,
+
+    /// <summary><c>DsFillSystemAttentionBrush</c> (puerto planificado, ORC-271).</summary>
+    Attention,
 }
 
 /// <summary>Columna de <see cref="ResourceTable"/>: cabecera, ancho y cómo sacar el valor de la fila.</summary>
@@ -847,7 +850,10 @@ public sealed partial class ResourceTable : Grid
             Negative = NetworkTokenBrushes.Resolve("RpLinkDownBrush", scope);
             Accent = NetworkTokenBrushes.Resolve("RpAccentBrush", scope);
             Muted = NetworkTokenBrushes.Resolve("RpPortFreeBrush", scope);
+            Attention = NetworkTokenBrushes.ResolveSystem("DsFillSystemAttentionBrush", scope);
         }
+
+        public Brush Attention { get; }
 
         public Brush Border { get; }
 
@@ -876,6 +882,7 @@ public sealed partial class ResourceTable : Grid
             ResourceTone.Negative => Negative,
             ResourceTone.Accent => Accent,
             ResourceTone.Muted => Muted,
+            ResourceTone.Attention => Attention,
             _ => Neutral,
         };
     }

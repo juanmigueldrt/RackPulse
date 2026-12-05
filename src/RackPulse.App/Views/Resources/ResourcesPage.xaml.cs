@@ -997,7 +997,7 @@ public sealed partial class ResourcesPage : Page
         PortLinkState.Up => ResourceTone.Positive,
         PortLinkState.Down => ResourceTone.Warning,
         PortLinkState.Faulty => ResourceTone.Negative,
-        PortLinkState.Planned => ResourceTone.Accent,
+        PortLinkState.Planned => ResourceTone.Attention,
         PortLinkState.Free => ResourceTone.Muted,
         _ => ResourceTone.Neutral,
     };

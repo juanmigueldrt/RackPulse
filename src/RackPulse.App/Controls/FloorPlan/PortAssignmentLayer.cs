@@ -77,6 +77,10 @@ public static class NetworkTokenBrushes
             ?? new SolidColorBrush(Microsoft.UI.Colors.Gray);
     }
 
+    /// <summary>Pincel de un token de sistema del tema (<c>Ds…Brush</c>, p. ej. atención) sin la validación de tokens de usuario; si falta, <c>RpPortFreeBrush</c>.</summary>
+    public static Brush ResolveSystem(string brushKey, FrameworkElement? scope) =>
+        TryResolve(brushKey, scope) ?? Resolve("RpPortFreeBrush", scope);
+
     /// <summary>Indica si la clave tiene forma de token de pincel del tema (<c>Rp…Brush</c>).</summary>
     public static bool IsTokenKey(string? tokenKey) =>
         tokenKey is not null

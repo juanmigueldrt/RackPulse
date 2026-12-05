@@ -134,6 +134,9 @@ public sealed class TraceResolutionResult
         Array.Empty<GraphEdge>(),
         Array.Empty<GraphEdge>());
 
+    /// <summary>Texto neutro de cable averiado; la UI lo sustituye por <c>Trace_FaultyCable</c> localizado (ORC-271).</summary>
+    public const string FaultyCableText = "Cable averiado";
+
     /// <summary>Mensajes de aviso; los tres estructurales coinciden literalmente con los del mock de la Fase 1.</summary>
     internal static string? BuildWarning(TraceChainStatus status, TraceCompleteness completeness, TraceDiagnostics diagnostics)
     {
@@ -151,12 +154,12 @@ public sealed class TraceResolutionResult
             TraceChainStatus.Broken => (diagnostics & TraceDiagnostics.DanglingEdge) != 0
                 ? "Cadena rota: conexión hacia un elemento inexistente"
                 : "Cadena rota: varios cables en la misma cara de un puerto",
-            TraceChainStatus.LinkDown => "Cable averiado",
+            TraceChainStatus.LinkDown => FaultyCableText,
             _ => null,
         };
 
         if (structural is null) return extra;
-        if (extra is null) return (diagnostics & TraceDiagnostics.LinkDown) != 0 ? $"{structural} · Cable averiado" : structural;
+        if (extra is null) return (diagnostics & TraceDiagnostics.LinkDown) != 0 ? $"{structural} · {FaultyCableText}" : structural;
         return $"{structural} · {extra}";
     }
 }

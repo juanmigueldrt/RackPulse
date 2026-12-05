@@ -1,6 +1,8 @@
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
 using RackPulse.Contracts.Validation;
+using RackPulse.App.Services;
+using RackPulse.Core.Traceability;
 
 namespace RackPulse.App.Controls.Tooltip;
 
@@ -346,18 +348,25 @@ public sealed class TraceHopPresenter
             case TraceCompleteness.Complete:
                 Badge = TraceBadgeKind.Complete;
                 BadgeText = "Completa";
+                WarningText = LocalizeWarning(trace.WarningMessage);
                 break;
             case TraceCompleteness.MissingPatchCord:
-                SetIncomplete("Sin latiguillo", trace.WarningMessage ?? MissingRackDeviceText);
+                SetIncomplete("Sin latiguillo", LocalizeWarning(trace.WarningMessage) ?? MissingRackDeviceText);
                 break;
             case TraceCompleteness.NoWallOutlet:
-                SetIncomplete("Sin roseta", trace.WarningMessage ?? MissingWallOutletText);
+                SetIncomplete("Sin roseta", LocalizeWarning(trace.WarningMessage) ?? MissingWallOutletText);
                 break;
             case TraceCompleteness.NoEndpoint:
-                SetIncomplete("Sin equipo", trace.WarningMessage ?? MissingEndpointText);
+                SetIncomplete("Sin equipo", LocalizeWarning(trace.WarningMessage) ?? MissingEndpointText);
                 break;
         }
     }
+
+    /// <summary>Sustituye el texto neutro de cable averiado por <c>Trace_FaultyCable</c> en la cultura de la UI (ORC-271).</summary>
+    public static string? LocalizeWarning(string? warning) => warning?.Replace(
+        TraceResolutionResult.FaultyCableText,
+        UiText.Get("Trace_FaultyCable", TraceResolutionResult.FaultyCableText),
+        StringComparison.Ordinal);
 
     private void SetIncomplete(string badgeText, string warningText)
     {

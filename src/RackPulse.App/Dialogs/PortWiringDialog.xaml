@@ -38,6 +38,7 @@
                     <TextBlock
                         Style="{StaticResource RpCaptionTextStyle}"
                         TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap"
                         Text="{x:Bind Subtitle}" />
                 </StackPanel>
                 <Border Grid.Column="1" Style="{StaticResource DsBadgeBorderStyle}" Background="{ThemeResource RpElevatedBrush}" BorderBrush="{ThemeResource RpBorderBrush}">
@@ -60,6 +61,7 @@
                         Style="{StaticResource RpCaptionTextStyle}"
                         VerticalAlignment="Center"
                         TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap"
                         Text="{x:Bind OccupancyText}" />
                 </StackPanel>
             </Grid>
