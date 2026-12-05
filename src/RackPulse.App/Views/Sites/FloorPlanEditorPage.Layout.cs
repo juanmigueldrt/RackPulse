@@ -224,6 +224,7 @@ public sealed partial class FloorPlanEditorPage
         PlanCanvasHost.ShowGrid = LayerGridItem.IsChecked;
         _cables.Visibility = LayerConnectionsItem.IsChecked ? Visibility.Visible : Visibility.Collapsed;
         ApplyFurnitureVisibility(); // ORC-268
+        ApplyWallVisibility();
     }
 
     private const double FloatingToolbarBottomReserve = 88;
@@ -498,6 +499,7 @@ public sealed partial class FloorPlanEditorPage
         }
 
         PlanCanvas.PlanImageOpacity = Math.Clamp(args.NewValue, 0, 100) / 100.0;
+        UpdatePlanInfoPill();
         ScheduleAppearanceSave();
     }
 
@@ -518,6 +520,7 @@ public sealed partial class FloorPlanEditorPage
         {
             ScheduleAppearanceSave();
             await PlanCanvas.SetPlanImageContrastAsync(Math.Clamp(args.NewValue, 0, 200) / 100.0);
+            UpdatePlanInfoPill();
         }
         catch (Exception ex)
         {

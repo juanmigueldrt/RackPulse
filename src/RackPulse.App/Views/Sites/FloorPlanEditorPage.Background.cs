@@ -89,6 +89,7 @@ public sealed partial class FloorPlanEditorPage
 
         _cables.Tool.Cancel();
         StopRoomTools();
+        StopWallTools();
         ExitPlacementMode();
         SetHandMode(false);
         _calibration.Start();

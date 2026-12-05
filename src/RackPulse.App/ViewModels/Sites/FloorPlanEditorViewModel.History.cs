@@ -96,6 +96,21 @@ public sealed partial class FloorPlanEditorViewModel
     /// <summary>Clave de historial: eliminar mobiliario.</summary>
     public const string HistoryDeleteFurniture = "FloorPlanEditor_History_DeleteFurniture";
 
+    /// <summary>Clave de historial: añadir pared.</summary>
+    public const string HistoryAddWall = "FloorPlanEditor_History_AddWall";
+
+    /// <summary>Clave de historial: editar pared.</summary>
+    public const string HistoryEditWall = "FloorPlanEditor_History_EditWall";
+
+    /// <summary>Clave de historial: mover pared.</summary>
+    public const string HistoryMoveWall = "FloorPlanEditor_History_MoveWall";
+
+    /// <summary>Clave de historial: dividir pared.</summary>
+    public const string HistorySplitWall = "FloorPlanEditor_History_SplitWall";
+
+    /// <summary>Clave de historial: eliminar pared(es).</summary>
+    public const string HistoryDeleteWall = "FloorPlanEditor_History_DeleteWall";
+
     private FloorId? _historyFloorId;
     private bool _historyBusy;
 
@@ -152,6 +167,11 @@ public sealed partial class FloorPlanEditorViewModel
         HistoryDuplicateFurniture => "Duplicar {0} mueble(s)",
         HistoryPasteFurniture => "Pegar {0} mueble(s)",
         HistoryDeleteFurniture => "Eliminar «{0}»",
+        HistoryAddWall => "Añadir pared {0}",
+        HistoryEditWall => "Editar pared {0}",
+        HistoryMoveWall => "Mover pared {0}",
+        HistorySplitWall => "Dividir pared {0}",
+        HistoryDeleteWall => "Eliminar {0} pared(es)",
         _ => "{0}",
     };
 

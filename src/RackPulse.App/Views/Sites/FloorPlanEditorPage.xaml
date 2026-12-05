@@ -167,6 +167,8 @@
                             <ToggleMenuFlyoutItem x:Name="LayerGridItem" x:Uid="FloorPlanEditor_LayerGrid" Click="LayerItem_Click" IsChecked="True" />
                             <ToggleMenuFlyoutItem x:Name="LayerConnectionsItem" x:Uid="FloorPlanEditor_LayerConnections" Click="LayerItem_Click" IsChecked="True" />
                             <ToggleMenuFlyoutItem x:Name="LayerFurnitureItem" x:Uid="FloorPlanEditor_LayerFurniture" Click="LayerItem_Click" IsChecked="True" />
+                            <ToggleMenuFlyoutItem x:Name="LayerWallsItem" x:Uid="FloorPlanEditor_LayerWalls" Click="LayerItem_Click" IsChecked="True" />
+                            <ToggleMenuFlyoutItem x:Name="LayerWallLegendItem" x:Uid="FloorPlanEditor_LayerWallLegend" Click="LayerItem_Click" IsChecked="True" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -427,6 +429,34 @@
                             HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
                                 <ToggleButton
+                                    x:Name="SelectToolButton"
+                                    x:Uid="FloorPlanEditor_SelectToolButton"
+                                    Click="SelectToolButton_Click"
+                                    Style="{StaticResource FloatToggleStyle}"
+                                    AutomationProperties.Name="Seleccionar o mover rack">
+                                    <Viewbox Width="16" Height="16">
+                                        <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7C9;" />
+                                    </Viewbox>
+                                </ToggleButton>
+                                <ToggleButton
+                                    x:Name="WallStraightToolButton"
+                                    x:Uid="FloorPlanEditor_WallStraightTool"
+                                    Click="WallStraightToolButton_Click"
+                                    Style="{StaticResource FloatToggleStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <PathIcon Data="M2,13 L13,2 L14,3 L3,14 Z" />
+                                    </Viewbox>
+                                </ToggleButton>
+                                <ToggleButton
+                                    x:Name="WallArcToolButton"
+                                    x:Uid="FloorPlanEditor_WallArcTool"
+                                    Click="WallArcToolButton_Click"
+                                    Style="{StaticResource FloatToggleStyle}">
+                                    <Viewbox Width="16" Height="16">
+                                        <PathIcon Data="M2,14 A12,12 0 0 1 14,2 L14.9,2.9 A13.3,13.3 0 0 0 2.9,14.9 Z" />
+                                    </Viewbox>
+                                </ToggleButton>
+                                <ToggleButton
                                     x:Name="RoomRectToolButton"
                                     x:Uid="FloorPlanEditor_DrawRectRoom"
                                     Click="RoomRectToolButton_Click"
@@ -485,16 +515,6 @@
                                     </Viewbox>
                                 </Button>
                                 <StackPanel x:Name="MoreToolsPanel" Spacing="{StaticResource DsSpacingXXXS}">
-                                    <ToggleButton
-                                        x:Name="SelectToolButton"
-                                        x:Uid="FloorPlanEditor_SelectToolButton"
-                                        Click="SelectToolButton_Click"
-                                        Style="{StaticResource FloatToggleStyle}"
-                                        AutomationProperties.Name="Seleccionar o mover rack">
-                                        <Viewbox Width="16" Height="16">
-                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE7C9;" />
-                                        </Viewbox>
-                                    </ToggleButton>
                                     <!--  ORC-230B: herramienta mano (pan del lienzo infinito).  -->
                                     <ToggleButton
                                         x:Name="HandToolButton"
@@ -609,6 +629,42 @@
                         </StackPanel>
                     </Border>
 
+                    <!--  Editor de planos v2: leyenda de grosores de pared (bajo la insignia «Guardado»).  -->
+                    <Border
+                        x:Name="WallLegendCard"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingCardS}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsControlCornerRadius}"
+                        IsHitTestVisible="False"
+                        Translation="0,48,0"
+                        Visibility="Collapsed">
+                        <StackPanel Spacing="{StaticResource DsSpacingXXS}">
+                            <TextBlock x:Uid="FloorPlanEditor_WallLegendTitle" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                            <StackPanel x:Name="WallLegendRows" Spacing="{StaticResource DsSpacingXXS}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!--  Editor de planos v2: píldora informativa del plano CAD de fondo (arriba, junto a la barra flotante).  -->
+                    <Border
+                        x:Name="PlanInfoPill"
+                        Margin="72,12,0,0"
+                        Padding="{StaticResource DsPaddingTag}"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource DsPillCornerRadius}"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                        <TextBlock x:Name="PlanInfoText" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                    </Border>
+
                     <!--  P1 · ORC-207: resultado de las altas de planta / sala, flotando sobre el lienzo.  -->
                     <InfoBar
                         x:Name="StructureInfoBar"
@@ -692,6 +748,40 @@
                         </StackPanel>
                     </Border>
 
+                    <!--  Editor de planos v2: pista de las herramientas de pared (recta / curva).  -->
+                    <Border
+                        x:Name="WallToolBanner"
+                        Margin="{StaticResource DsPaddingM}"
+                        Padding="{StaticResource DsPaddingButtonMedium}"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        BorderBrush="{ThemeResource DsFillAccentDefaultBrush}"
+                        BorderThickness="{StaticResource DsBorderThickness}"
+                        CornerRadius="{StaticResource RpCornerRadius}"
+                        Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                            <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                                <PathIcon Data="M2,14 A12,12 0 0 1 14,2 L14.9,2.9 A13.3,13.3 0 0 0 2.9,14.9 Z" Foreground="{ThemeResource DsFillAccentDefaultBrush}" />
+                            </Viewbox>
+                            <TextBlock
+                                x:Name="WallToolBannerText"
+                                MaxWidth="640"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource DsFillTextPrimaryBrush}"
+                                Style="{StaticResource DsCaptionTextStyle}"
+                                TextWrapping="WrapWholeWords" />
+                            <Button
+                                x:Name="CancelWallToolButton"
+                                x:Uid="FloorPlanEditor_WallToolExit"
+                                Padding="10,2"
+                                VerticalAlignment="Center"
+                                Click="CancelWallToolButton_Click"
+                                FontFamily="{StaticResource RpMonoFontFamily}"
+                                Style="{StaticResource DsSubtleButtonStyle}" />
+                        </StackPanel>
+                    </Border>
+
                     <!--  Escala, ajuste a la rejilla y zoom (abajo a la derecha).  -->
                     <StackPanel
                         Margin="{StaticResource DsPaddingM}"
@@ -760,13 +850,20 @@
                                     VerticalAlignment="Center"
                                     Style="{StaticResource DsBodyStrongTextStyle}"
                                     Text="DISPOSITIVOS Y CONEXIONES" />
-                                <TextBlock
-                                    Grid.Column="2"
-                                    VerticalAlignment="Center"
-                                    Foreground="{ThemeResource DsFillTextSecondaryBrush}"
-                                    Style="{StaticResource DsCaptionTextStyle}"
-                                    Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
-                                    TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                        Style="{StaticResource DsCaptionTextStyle}"
+                                        Text="{x:Bind ViewModel.SummaryText, Mode=OneWay}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        x:Name="DrawerWallSummaryText"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource DsFillTextSecondaryBrush}"
+                                        Style="{StaticResource DsCaptionTextStyle}"
+                                        Visibility="Collapsed" />
+                                </StackPanel>
                                 <Viewbox Grid.Column="3" Width="12" Height="12" VerticalAlignment="Center">
                                     <FontIcon x:Name="DrawerChevron" FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE70E;" />
                                 </Viewbox>
@@ -1029,6 +1126,166 @@
                                     Style="{StaticResource DsSubtleButtonStyle}">
                                     <TextBlock x:Uid="FloorPlanEditor_DeletePinText" Text="Eliminar definitivamente…" />
                                 </Button>
+                            </StackPanel>
+
+                            <!--  Editor de planos v2: propiedades de la pared seleccionada (o de la siguiente pared con una herramienta de pared activa).  -->
+                            <StackPanel
+                                x:Name="WallPropertiesPanel"
+                                Margin="{StaticResource DsPaddingBar}"
+                                Padding="{StaticResource DsPaddingCardS}"
+                                Background="{ThemeResource DsBgCardDefaultBrush}"
+                                BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
+                                BorderThickness="{StaticResource DsBorderThickness}"
+                                CornerRadius="{StaticResource DsControlCornerRadius}"
+                                Spacing="{StaticResource DsSpacingTight}"
+                                Visibility="Collapsed">
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock x:Uid="FloorPlanEditor_WallHeader" Style="{StaticResource DsBodyStrongTextStyle}" />
+                                        <TextBlock x:Name="WallCodeText" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Button
+                                        x:Name="WallPanelCloseButton"
+                                        x:Uid="FloorPlanEditor_WallClose"
+                                        Grid.Column="1"
+                                        Click="WallPanelCloseButton_Click"
+                                        Style="{StaticResource DsIconButtonStyle}">
+                                        <Viewbox Width="12" Height="12">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE711;" />
+                                        </Viewbox>
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock x:Uid="FloorPlanEditor_WallGeometry" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleButton x:Name="WallModeStraightButton" x:Uid="FloorPlanEditor_WallModeStraight" HorizontalAlignment="Stretch" Click="WallModeButton_Click" />
+                                    <ToggleButton x:Name="WallModeArcButton" x:Uid="FloorPlanEditor_WallModeArc" Grid.Column="1" HorizontalAlignment="Stretch" Click="WallModeButton_Click" />
+                                </Grid>
+                                <Slider
+                                    x:Name="WallSweepSlider"
+                                    x:Uid="FloorPlanEditor_WallSweep"
+                                    Maximum="180"
+                                    Minimum="-180"
+                                    StepFrequency="1"
+                                    TickFrequency="180"
+                                    TickPlacement="Outside"
+                                    ValueChanged="WallSweepSlider_ValueChanged" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox
+                                        x:Name="WallAngleBox"
+                                        x:Uid="FloorPlanEditor_WallAngle"
+                                        MinWidth="0"
+                                        Maximum="180"
+                                        Minimum="-180"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="WallAngleBox_ValueChanged" />
+                                    <NumberBox
+                                        x:Name="WallRadiusBox"
+                                        x:Uid="FloorPlanEditor_WallRadius"
+                                        Grid.Column="1"
+                                        MinWidth="0"
+                                        Minimum="0.01"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="WallRadiusBox_ValueChanged" />
+                                    <Button
+                                        x:Name="WallFlipButton"
+                                        x:Uid="FloorPlanEditor_WallFlip"
+                                        Grid.Column="2"
+                                        VerticalAlignment="Bottom"
+                                        Click="WallFlipButton_Click"
+                                        Style="{StaticResource DsSubtleButtonStyle}">
+                                        <Viewbox Width="16" Height="16">
+                                            <FontIcon FontFamily="Segoe Fluent Icons,Segoe MDL2 Assets" Glyph="&#xE8AB;" />
+                                        </Viewbox>
+                                    </Button>
+                                </Grid>
+                                <StackPanel x:Name="WallChipPanel" Orientation="Horizontal" Spacing="{StaticResource DsSpacingXXS}" />
+
+                                <TextBlock x:Uid="FloorPlanEditor_WallSize" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                                <NumberBox
+                                    x:Name="WallThicknessBox"
+                                    x:Uid="FloorPlanEditor_WallThickness"
+                                    MinWidth="0"
+                                    Maximum="200"
+                                    Minimum="1"
+                                    SpinButtonPlacementMode="Hidden"
+                                    ValueChanged="WallThicknessBox_ValueChanged" />
+                                <StackPanel x:Name="WallPresetPanel" Spacing="{StaticResource DsSpacingXXXS}" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <NumberBox
+                                        x:Name="WallLengthBox"
+                                        x:Uid="FloorPlanEditor_WallLength"
+                                        MinWidth="0"
+                                        Minimum="0.01"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="WallLengthBox_ValueChanged" />
+                                    <NumberBox
+                                        x:Name="WallHeightBox"
+                                        x:Uid="FloorPlanEditor_WallHeight"
+                                        Grid.Column="1"
+                                        MinWidth="0"
+                                        Maximum="20"
+                                        Minimum="0.1"
+                                        SpinButtonPlacementMode="Hidden"
+                                        ValueChanged="WallHeightBox_ValueChanged" />
+                                </Grid>
+                                <HyperlinkButton x:Name="WallScaleLinkButton" x:Uid="FloorPlanEditor_WallScaleLink" Padding="0" Click="WallScaleLinkButton_Click" />
+
+                                <TextBlock x:Uid="FloorPlanEditor_WallType" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                                <RadioButtons x:Name="WallKindRadios" SelectionChanged="WallKindRadios_SelectionChanged">
+                                    <RadioButton x:Name="WallKindSolidRadio" Tag="Solid">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <Rectangle Width="28" Height="6" VerticalAlignment="Center" Fill="{ThemeResource RpPlanWallSolidBrush}" />
+                                            <TextBlock x:Uid="FloorPlanEditor_WallKindSolid" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="WallKindLightRadio" Tag="Light">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <Rectangle Width="28" Height="4" VerticalAlignment="Center" Fill="{ThemeResource RpPlanWallLightBrush}" />
+                                            <TextBlock x:Uid="FloorPlanEditor_WallKindLight" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="WallKindGlassRadio" Tag="Glass">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                                            <Rectangle Width="28" Height="6" VerticalAlignment="Center" Fill="{ThemeResource RpPlanWallGlassBrush}" />
+                                            <TextBlock x:Uid="FloorPlanEditor_WallKindGlass" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                </RadioButtons>
+
+                                <TextBlock x:Uid="FloorPlanEditor_WallActions" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" />
+                                <Grid ColumnSpacing="{StaticResource DsSpacingXS}" RowSpacing="{StaticResource DsSpacingXS}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Button x:Name="WallConvertButton" x:Uid="FloorPlanEditor_WallConvert" HorizontalAlignment="Stretch" Click="WallConvertButton_Click" Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button x:Name="WallSplitButton" x:Uid="FloorPlanEditor_WallSplit" Grid.Column="1" HorizontalAlignment="Stretch" Click="WallSplitButton_Click" Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button x:Name="WallDuplicateStyleButton" x:Uid="FloorPlanEditor_WallDuplicateStyle" Grid.Row="1" HorizontalAlignment="Stretch" Click="WallDuplicateStyleButton_Click" Style="{StaticResource DsSubtleButtonStyle}" />
+                                    <Button x:Name="WallDeleteButton" x:Uid="FloorPlanEditor_WallDelete" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Click="WallDeleteButton_Click" Style="{StaticResource DsButtonStyle}" />
+                                </Grid>
+                                <TextBlock x:Uid="FloorPlanEditor_WallHelp" Foreground="{ThemeResource DsFillTextSecondaryBrush}" Style="{StaticResource DsCaptionTextStyle}" TextWrapping="WrapWholeWords" />
                             </StackPanel>
 
                             <!--  ORC-268: inspector del mobiliario seleccionado (etiqueta, medidas en metros, ángulo, volteo, orden, bloqueo).  -->

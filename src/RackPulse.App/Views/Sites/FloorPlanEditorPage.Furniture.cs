@@ -95,6 +95,7 @@ public sealed partial class FloorPlanEditorPage
             }
 
             ClearPinSelection();
+            _wallLayer.SelectedId = null; // selección exclusiva con las paredes.
             if (ViewModel.IsSelectTool)
             {
                 ViewModel.StatusText = string.Create(CultureInfo.CurrentCulture, $"{FurnitureDisplayName(furniture)} · ({furniture.Center.X:0}, {furniture.Center.Y:0}) — Supr lo elimina");

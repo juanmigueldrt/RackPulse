@@ -41,6 +41,8 @@ public sealed partial class FloorPlanEditorPage : Page
     private readonly RoomRotationLayer _roomRotation;                // ORC-234: asa de giro y vista previa.
     private readonly RoomResizeLayer _roomResize;                    // ORC-237: 8 asas de redimensionado.
     private readonly FurnitureLayer _furnitureLayer;                 // ORC-268: entrada y cromo del mobiliario.
+    private readonly WallLayer _wallLayer;                           // Editor de planos v2: selección y edición de paredes.
+    private readonly WallDrawingLayer _wallDrawing = new();          // Editor de planos v2: dibujo de paredes.
     private readonly SnapIndicatorLayer _snapIndicator = new();      // ORC-237: cruz + anillo del punto acoplado.
     private bool _syncingRoomSelection;
     private bool _canRotateRooms;
@@ -76,8 +78,10 @@ public sealed partial class FloorPlanEditorPage : Page
         _roomRotation = new RoomRotationLayer(_roomSelectionModel);
         _roomResize = new RoomResizeLayer(_roomSelectionModel);
         _furnitureLayer = new FurnitureLayer(_backdrop);
+        _wallLayer = new WallLayer(_backdrop);
         PlanCanvas.AddLayer(_backdrop);
         PlanCanvas.AddLayer(_roomSelection); // ORC-234: resaltado + marquee de salas, bajo cables y racks.
+        PlanCanvas.AddLayer(_wallLayer);     // Editor de planos v2: paredes entre la selección de salas y el mobiliario.
         PlanCanvas.AddLayer(_furnitureLayer); // ORC-268: mobiliario: gana a la selección de salas; chinchetas, cables y racks ganan al mueble.
         PlanCanvas.AddLayer(new OutletPinInputLayer(_backdrop)); // ORC-251: selección de rosetas antes que el marquee (solo clic sobre chincheta).
         _backdrop.IsSelectionEnabled = true;
@@ -88,6 +92,7 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvas.AddLayer(_roomRotation);  // ORC-234: asa de giro sobre los racks, bajo las herramientas modales.
         PlanCanvas.AddLayer(_roomEdit);    // P1 · ORC-212: edición de vértices; inactiva no consume eventos.
         PlanCanvas.AddLayer(_roomDrawing); // P1 · ORC-212: dibujo de salas; inactiva no consume eventos.
+        PlanCanvas.AddLayer(_wallDrawing); // Editor de planos v2: dibujo de paredes; inactiva no consume eventos.
         PlanCanvas.AddLayer(_calibration); // P1 · ORC-208: encima de todo; inactiva no consume eventos.
         PlanCanvas.AddLayer(_placement);   // P3 · ORC-224: colocación desde la paleta; inactiva no consume eventos.
         PlanCanvas.AddLayer(_snapIndicator); // ORC-237: indicador del punto acoplado (nunca consume eventos).
@@ -109,6 +114,7 @@ public sealed partial class FloorPlanEditorPage : Page
         PlanCanvasHost.DragOver += PlanCanvasHost_DragOver;
         PlanCanvasHost.DragLeave += PlanCanvasHost_DragLeave;
         PlanCanvasHost.Drop += PlanCanvasHost_Drop;
+        InitializeWallUi();
         ApplyTool(ViewModel.Tool);
 
         // P1 · ORC-210 / ORC-207: herramientas y altas gateadas por ámbito (local / planta activos).
@@ -123,6 +129,8 @@ public sealed partial class FloorPlanEditorPage : Page
             .Add(CalibrateScaleButton, Permission.EditRacks, FloorTarget, "calibrar la escala de esta planta")
             // P1 · ORC-212: dibujo/edición de salas y reasignación, en el ámbito de la planta activa.
             .Add(RoomRectToolButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
+            .Add(WallStraightToolButton, Permission.EditRacks, FloorTarget, "dibujar paredes en esta planta")
+            .Add(WallArcToolButton, Permission.EditRacks, FloorTarget, "dibujar paredes en esta planta")
             .Add(RoomPolygonToolButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
             .Add(RoomEditToolButton, Permission.EditRacks, FloorTarget, "editar las salas de esta planta")
             .Add(ClosePolygonButton, Permission.EditRacks, FloorTarget, "dibujar salas en esta planta")
@@ -256,6 +264,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _placement.Canceled += Placement_Canceled;
         _roomSelectionModel.Changed += RoomSelectionModel_Changed;
         AttachFurniture();
+        AttachWalls();
         _roomRotation.PreviewChanged += RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested += RoomRotation_RotationRequested;
         _roomResize.ResizeRequested += RoomResize_ResizeRequested;
@@ -303,6 +312,7 @@ public sealed partial class FloorPlanEditorPage : Page
         _placement.Canceled -= Placement_Canceled;
         _roomSelectionModel.Changed -= RoomSelectionModel_Changed;
         DetachFurniture();
+        DetachWalls();
         _roomRotation.PreviewChanged -= RoomRotation_PreviewChanged;
         _roomRotation.RotationRequested -= RoomRotation_RotationRequested;
         _roomResize.ResizeRequested -= RoomResize_ResizeRequested;
@@ -484,6 +494,7 @@ public sealed partial class FloorPlanEditorPage : Page
         UpdatePlanBackgroundUi(plan);
         UpdateFloorSettingsUi(plan); // ORC-252
         UpdateRoomPanel();
+        UpdateWallUi();
         if (!_keepViewOnReload)
         {
             FitToView(animate: false);

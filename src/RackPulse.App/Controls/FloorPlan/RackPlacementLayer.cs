@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using RackPulse.App.Controls.Ports;
 using RackPulse.Contracts;
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
 using Windows.Foundation;
 using Windows.System;
@@ -722,7 +723,10 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
 
     private readonly List<(RoomId Id, UIElement Element, double Opacity)> _roomVisuals = new();
     private readonly Dictionary<FurnitureId, FurnitureVisual> _furnitureVisuals = new();
+    private readonly Dictionary<FloorPlanWallId, WallVisual> _wallVisuals = new();
     private bool _showFurniture = true;
+    private bool _showWalls = true;
+    private double _zoom = 1;
     private IReadOnlyCollection<RoomId>? _dimmedRoomIds;
     private RoomId? _editingRoomId;
 
@@ -753,6 +757,58 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
     }
 
+    /// <summary>Editor de planos v2: capa «Paredes» visible. Se pintan tras las salas y antes del mobiliario.</summary>
+    public bool ShowWalls
+    {
+        get => _showWalls;
+        set
+        {
+            if (_showWalls != value)
+            {
+                _showWalls = value;
+                Render();
+            }
+        }
+    }
+
+    /// <summary>Zoom del visor: fija el grosor mínimo de pantalla (1 px) de las paredes.</summary>
+    public double Zoom
+    {
+        get => _zoom;
+        set
+        {
+            var z = double.IsFinite(value) && value > 0 ? value : 1;
+            if (Math.Abs(z - _zoom) <= 1e-9)
+            {
+                return;
+            }
+
+            _zoom = z;
+            foreach (var visual in _wallVisuals.Values)
+            {
+                visual.ApplyZoom(z);
+            }
+        }
+    }
+
+    /// <summary>Número de paredes pintadas (AutoVerify).</summary>
+    internal int WallVisualCount => _wallVisuals.Count;
+
+    /// <summary>Visual de una pared pintada, o nulo (AutoVerify).</summary>
+    internal WallVisual? GetWallVisual(FloorPlanWallId id) => _wallVisuals.GetValueOrDefault(id);
+
+    /// <summary>Vista previa incremental de una pared (arrastre, panel): actualiza solo su visual. No persiste nada.</summary>
+    /// <param name="wall">Estado provisional.</param>
+    internal void PreviewWall(FloorPlanWallDto wall)
+    {
+        if (_wallVisuals.TryGetValue(wall.Id, out var visual))
+        {
+            visual.Update(wall, WallScale, _zoom);
+        }
+    }
+
+    private double WallScale => _plan is { PxPerMeter: > 0 } p ? p.PxPerMeter : FurnitureCatalog.FallbackPxPerMeter;
+
     /// <summary>ORC-268: número de elementos de mobiliario pintados (AutoVerify).</summary>
     internal int FurnitureVisualCount => _furnitureVisuals.Count;
 
@@ -776,6 +832,7 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         Children.Clear();
         _roomVisuals.Clear();
         _furnitureVisuals.Clear();
+        _wallVisuals.Clear();
         if (_plan is null)
         {
             return;
@@ -794,6 +851,17 @@ public sealed partial class RackPlanBackdropLayer : FloorPlanLayer
         }
 
         ApplyDimming();
+
+        // Editor de planos v2: paredes tras las salas y antes del mobiliario (orden de SortOrder, Id).
+        if (_showWalls && _plan.Walls is { Count: > 0 } walls)
+        {
+            foreach (var wall in walls)
+            {
+                var visual = new WallVisual(wall, WallScale, _zoom, palette);
+                _wallVisuals[wall.Id] = visual;
+                Children.Add(visual.Root);
+            }
+        }
 
         // ORC-268: el mobiliario va por encima de salas y por debajo de rosetas/chinchetas (orden de ZOrder, Id).
         if (_showFurniture && _plan.Furniture is { Count: > 0 } furniture)

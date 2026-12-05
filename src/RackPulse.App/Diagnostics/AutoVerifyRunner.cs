@@ -563,6 +563,7 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc268ChecksAsync("dark", (object?)cpd?.Id);
         await RunOrc267ChecksAsync("dark", (object?)cpd?.Id);
         await RunOrc271ChecksAsync("dark", cpd);
+        await RunFloorPlanWallsChecksAsync("dark", (object?)cpd?.Id);
         await VisitAsync("dark-10-rack-on-plan", "Rack en plano", PageKeys.RackOnPlan, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-11-rack-editor", "Editor de rack Front/Back", PageKeys.RackEditor, (object?)cpd?.Id, 1500);
         await VisitAsync("dark-12-networks", "Redes LAN / VLAN", PageKeys.Networks, null, 1200);
@@ -603,6 +604,7 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc268ChecksAsync("light", (object?)cpd?.Id);
         await RunOrc267ChecksAsync("light", (object?)cpd?.Id);
         await RunOrc271ChecksAsync("light", cpd);
+        await RunFloorPlanWallsChecksAsync("light", (object?)cpd?.Id);
         await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
         await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
         // ORC-269: Organizaciones · Light.

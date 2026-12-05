@@ -33,6 +33,11 @@ public sealed partial class FloorPlanEditorPage
             StopRoomTools();
         }
 
+        if (WallToolActive)
+        {
+            StopWallTools();
+        }
+
         SetHandMode(false);
         ViewModel.Tool = tool;
         var cable = tool == FloorPlanEditorTool.Cable;

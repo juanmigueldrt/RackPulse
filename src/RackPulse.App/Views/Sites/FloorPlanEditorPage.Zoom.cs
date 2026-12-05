@@ -57,6 +57,8 @@ public sealed partial class FloorPlanEditorPage
             _roomDrawing.Zoom = zoom;     // ORC-237
             _snapIndicator.Zoom = zoom;   // ORC-237
             _furnitureLayer.Zoom = zoom;  // ORC-268
+            _wallLayer.Zoom = zoom;       // Editor de planos v2 (también el grosor mínimo del fondo)
+            _wallDrawing.Zoom = zoom;
         }
     }
 

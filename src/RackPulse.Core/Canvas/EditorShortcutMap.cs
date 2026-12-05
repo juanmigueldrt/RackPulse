@@ -12,6 +12,12 @@ public enum EditorShortcut
     /// <summary>Herramienta Seleccionar (A).</summary>
     SelectTool,
 
+    /// <summary>Herramienta Pared recta (W).</summary>
+    WallTool,
+
+    /// <summary>Herramienta Pared curva (C, sin Ctrl).</summary>
+    ArcWallTool,
+
     /// <summary>Deshacer (Ctrl+Z).</summary>
     Undo,
 
@@ -49,6 +55,9 @@ public static class EditorShortcutMap
     /// <summary>Tecla virtual «V».</summary>
     public const int VkV = 0x56;
 
+    /// <summary>Tecla virtual «W».</summary>
+    public const int VkW = 0x57;
+
     /// <summary>Tecla virtual «Y».</summary>
     public const int VkY = 0x59;
 
@@ -82,6 +91,8 @@ public static class EditorShortcutMap
         return virtualKey switch
         {
             VkA => EditorShortcut.SelectTool,
+            VkW => EditorShortcut.WallTool,
+            VkC => EditorShortcut.ArcWallTool,
             VkSpace => EditorShortcut.HandTool,
             _ => EditorShortcut.None,
         };

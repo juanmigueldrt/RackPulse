@@ -321,6 +321,15 @@
             <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
             <Color x:Key="RpPlanFurnitureLabelColor">#FF5C5648</Color>
             <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
+            <!-- Editor de planos v2: paredes -->
+            <Color x:Key="RpPlanWallSolidColor">#FF2B2F36</Color>
+            <SolidColorBrush x:Key="RpPlanWallSolidBrush" Color="{ThemeResource RpPlanWallSolidColor}" />
+            <Color x:Key="RpPlanWallLightColor">#FF8A8F98</Color>
+            <SolidColorBrush x:Key="RpPlanWallLightBrush" Color="{ThemeResource RpPlanWallLightColor}" />
+            <Color x:Key="RpPlanWallGlassColor">#FF3B8BC4</Color>
+            <SolidColorBrush x:Key="RpPlanWallGlassBrush" Color="{ThemeResource RpPlanWallGlassColor}" />
+            <Color x:Key="RpPlanWallGuideColor">#FF7A808A</Color>
+            <SolidColorBrush x:Key="RpPlanWallGuideBrush" Color="{ThemeResource RpPlanWallGuideColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4D6E747C</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FFFFF6D6</Color>
@@ -643,6 +652,15 @@
             <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
             <Color x:Key="RpPlanFurnitureLabelColor">#FFC9C2B1</Color>
             <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
+            <!-- Editor de planos v2: paredes -->
+            <Color x:Key="RpPlanWallSolidColor">#FFD9DCE1</Color>
+            <SolidColorBrush x:Key="RpPlanWallSolidBrush" Color="{ThemeResource RpPlanWallSolidColor}" />
+            <Color x:Key="RpPlanWallLightColor">#FF8D939C</Color>
+            <SolidColorBrush x:Key="RpPlanWallLightBrush" Color="{ThemeResource RpPlanWallLightColor}" />
+            <Color x:Key="RpPlanWallGlassColor">#FF6CB2E0</Color>
+            <SolidColorBrush x:Key="RpPlanWallGlassBrush" Color="{ThemeResource RpPlanWallGlassColor}" />
+            <Color x:Key="RpPlanWallGuideColor">#FFA0A6AF</Color>
+            <SolidColorBrush x:Key="RpPlanWallGuideBrush" Color="{ThemeResource RpPlanWallGuideColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
@@ -966,6 +984,15 @@
             <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource RpPlanFurnitureArchitectureColor}" />
             <Color x:Key="RpPlanFurnitureLabelColor">#FFC9C2B1</Color>
             <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource RpPlanFurnitureLabelColor}" />
+            <!-- Editor de planos v2: paredes -->
+            <Color x:Key="RpPlanWallSolidColor">#FFD9DCE1</Color>
+            <SolidColorBrush x:Key="RpPlanWallSolidBrush" Color="{ThemeResource RpPlanWallSolidColor}" />
+            <Color x:Key="RpPlanWallLightColor">#FF8D939C</Color>
+            <SolidColorBrush x:Key="RpPlanWallLightBrush" Color="{ThemeResource RpPlanWallLightColor}" />
+            <Color x:Key="RpPlanWallGlassColor">#FF6CB2E0</Color>
+            <SolidColorBrush x:Key="RpPlanWallGlassBrush" Color="{ThemeResource RpPlanWallGlassColor}" />
+            <Color x:Key="RpPlanWallGuideColor">#FFA0A6AF</Color>
+            <SolidColorBrush x:Key="RpPlanWallGuideBrush" Color="{ThemeResource RpPlanWallGuideColor}" />
             <Color x:Key="RpPlanRoomForeignFillColor">#4DA0A6AE</Color>
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource RpPlanRoomForeignFillColor}" />
             <Color x:Key="RpNoteBackgroundColor">#FF3A3322</Color>
@@ -1289,6 +1316,15 @@
             <SolidColorBrush x:Key="RpPlanFurnitureArchitectureBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <StaticResource x:Key="RpPlanFurnitureLabelColor" ResourceKey="SystemColorWindowTextColor" />
             <SolidColorBrush x:Key="RpPlanFurnitureLabelBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <!-- Editor de planos v2: paredes -->
+            <StaticResource x:Key="RpPlanWallSolidColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanWallSolidBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <StaticResource x:Key="RpPlanWallLightColor" ResourceKey="SystemColorGrayTextColor" />
+            <SolidColorBrush x:Key="RpPlanWallLightBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <StaticResource x:Key="RpPlanWallGlassColor" ResourceKey="SystemColorHighlightColor" />
+            <SolidColorBrush x:Key="RpPlanWallGlassBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <StaticResource x:Key="RpPlanWallGuideColor" ResourceKey="SystemColorWindowTextColor" />
+            <SolidColorBrush x:Key="RpPlanWallGuideBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <StaticResource x:Key="RpPlanRoomForeignFillColor" ResourceKey="SystemColorGrayTextColor" />
             <SolidColorBrush x:Key="RpPlanRoomForeignFillBrush" Color="{ThemeResource SystemColorGrayTextColor}" Opacity="0.3" />
             <StaticResource x:Key="RpNoteBackgroundColor" ResourceKey="SystemColorWindowColor" />

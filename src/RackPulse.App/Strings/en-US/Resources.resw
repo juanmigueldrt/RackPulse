@@ -1787,7 +1787,7 @@
     <comment>ORC-252</comment>
   </data>
   <data name="FloorPlanEditor_ShortcutsBody.Text" xml:space="preserve">
-    <value>A select · Space hand · R rotate · Del remove · Ctrl+Z / Ctrl+Shift+Z undo and redo · Ctrl+D / C / V duplicate, copy and paste rooms · Alt draws without snapping.</value>
+    <value>A select · W straight wall · C curved wall · Space hand · R rotate · Del remove · Ctrl+Z / Ctrl+Shift+Z undo and redo · Ctrl+D / C / V duplicate, copy and paste rooms · Alt draws without snapping.</value>
     <comment>ORC-252</comment>
   </data>
   <data name="FloorPlanEditor_HelpButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
@@ -4081,5 +4081,269 @@
   </data>
   <data name="CableStatus_Faulty" xml:space="preserve">
     <value>Faulty</value>
+  </data>
+  <data name="FloorPlanEditor_History_AddWall" xml:space="preserve">
+    <value>Add wall {0}</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_History_EditWall" xml:space="preserve">
+    <value>Edit wall {0}</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_History_MoveWall" xml:space="preserve">
+    <value>Move wall {0}</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_History_SplitWall" xml:space="preserve">
+    <value>Split wall {0}</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_History_DeleteWall" xml:space="preserve">
+    <value>Delete {0} wall(s)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerWalls.Text" xml:space="preserve">
+    <value>Walls</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_LayerWallLegend.Text" xml:space="preserve">
+    <value>Thickness legend</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallStraightTool.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Straight wall (W)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallStraightTool.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Straight wall (W)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallArcTool.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Curved wall (C)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallArcTool.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Curved wall (C)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallToolExit.Content" xml:space="preserve">
+    <value>Esc</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallBannerStraight" xml:space="preserve">
+    <value>Straight wall — click P1 · click P2 · Shift = 15° steps · Alt = no snap · Esc = finish</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallBannerArc" xml:space="preserve">
+    <value>Curved wall — click P1 · click P2 · drag the center handle to bend · Shift = 15° steps · Alt = no snap · Esc = finish</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallBannerCurve" xml:space="preserve">
+    <value>Curved wall — move the cursor to bend · click = confirm · Shift = 15° steps · Alt = no snap · Esc = finish</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallTipCurve" xml:space="preserve">
+    <value>Curvature {0} · R {1} m · Arc {2} m</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallTipHint" xml:space="preserve">
+    <value>Shift: 15° steps · Alt: no snap</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallTipLength" xml:space="preserve">
+    <value>{0} m · {1}</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallSnapVertex" xml:space="preserve">
+    <value>Snap · vertex</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallSnapWall" xml:space="preserve">
+    <value>Snap · wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallPillRadius" xml:space="preserve">
+    <value>R {0} m</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallPillArc" xml:space="preserve">
+    <value>Arc {0} m</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallPillLength" xml:space="preserve">
+    <value>{0} m</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallPillThickness" xml:space="preserve">
+    <value>{0} cm</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallUnavailableTitle" xml:space="preserve">
+    <value>Not available</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallUnavailableBody" xml:space="preserve">
+    <value>Drawing walls requires the database (not available with mock data).</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallFailedTitle" xml:space="preserve">
+    <value>Could not save the wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallHeader.Text" xml:space="preserve">
+    <value>WALL PROPERTIES</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallClose.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close wall properties</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallClose.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close wall properties</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallStraightName" xml:space="preserve">
+    <value>Straight wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallCurvedName" xml:space="preserve">
+    <value>Curved wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallNextName" xml:space="preserve">
+    <value>Next wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallGeometry.Text" xml:space="preserve">
+    <value>GEOMETRY</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallModeStraight.Content" xml:space="preserve">
+    <value>Straight</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallModeArc.Content" xml:space="preserve">
+    <value>Curve (Arc)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallSweep.Header" xml:space="preserve">
+    <value>Curvature (-180° to 180°)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallAngle.Header" xml:space="preserve">
+    <value>Angle (°)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallRadius.Header" xml:space="preserve">
+    <value>Radius R (m)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallFlip.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Flip concavity</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallFlip.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Flip concavity</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallSize.Text" xml:space="preserve">
+    <value>SIZE</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallThickness.Header" xml:space="preserve">
+    <value>Thickness (cm)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallLength.Header" xml:space="preserve">
+    <value>Length (m)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallHeight.Header" xml:space="preserve">
+    <value>Height (m)</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallScaleLink.Content" xml:space="preserve">
+    <value>Linked to the scale · Rescale plan</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallType.Text" xml:space="preserve">
+    <value>TYPE</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallKindSolid.Text" xml:space="preserve">
+    <value>Solid wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallKindLight.Text" xml:space="preserve">
+    <value>Light partition</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallKindGlass.Text" xml:space="preserve">
+    <value>Glazed</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallActions.Text" xml:space="preserve">
+    <value>ACTIONS</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallConvert.Content" xml:space="preserve">
+    <value>Convert straight/curve</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallSplit.Content" xml:space="preserve">
+    <value>Split wall</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallDuplicateStyle.Content" xml:space="preserve">
+    <value>Duplicate style</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallDelete.Content" xml:space="preserve">
+    <value>Delete segment</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallHelp.Text" xml:space="preserve">
+    <value>C curve · W straight · Shift 15° steps · Alt no snap</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallStyleCopied" xml:space="preserve">
+    <value>Style copied: it will apply to the next wall.</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallProfile35" xml:space="preserve">
+    <value>Exterior</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallProfile25" xml:space="preserve">
+    <value>Structural</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallProfile15" xml:space="preserve">
+    <value>Standard</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallProfile10" xml:space="preserve">
+    <value>Partition</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallProfile8" xml:space="preserve">
+    <value>Screen / glass</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallLegendTitle.Text" xml:space="preserve">
+    <value>WALL THICKNESSES</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_WallLegendScale" xml:space="preserve">
+    <value>1 m · scale</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_PlanInfoPill" xml:space="preserve">
+    <value>CAD plan · opacity {0} % · contrast {1} %</value>
+    <comment>Editor de planos v2</comment>
+  </data>
+  <data name="FloorPlanEditor_DrawerWallSelection" xml:space="preserve">
+    <value>· selection: wall {0}</value>
+    <comment>Editor de planos v2</comment>
   </data>
 </root>

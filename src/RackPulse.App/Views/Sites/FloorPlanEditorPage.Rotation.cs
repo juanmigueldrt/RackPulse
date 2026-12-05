@@ -34,6 +34,7 @@ public sealed partial class FloorPlanEditorPage
         var selectMode = !PlanCanvasHost.IsHandPanMode
             && ViewModel.Tool != FloorPlanEditorTool.Cable
             && !RoomToolActive
+            && !WallToolActive
             && !_calibration.IsActive
             && !_placement.IsActive;
         _roomSelection.IsSelectionActive = selectMode;
@@ -58,6 +59,7 @@ public sealed partial class FloorPlanEditorPage
         if (_roomSelectionModel.HasSelection)
         {
             _furnitureLayer.SelectedId = null; // ORC-268: selección exclusiva con el mobiliario.
+            _wallLayer.SelectedId = null;      // selección exclusiva con las paredes.
         }
 
         UpdateRotatePanel();

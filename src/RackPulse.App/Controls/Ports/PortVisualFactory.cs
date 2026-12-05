@@ -123,6 +123,18 @@ public sealed class PortBrushPalette
     /// <summary>Etiqueta del mobiliario (<c>RpPlanFurnitureLabelBrush</c>).</summary>
     public Brush FurnitureLabel { get; private set; } = null!;
 
+    /// <summary>Pared maciza (<c>RpPlanWallSolidBrush</c>).</summary>
+    public Brush WallSolid { get; private set; } = null!;
+
+    /// <summary>Tabique ligero (<c>RpPlanWallLightBrush</c>).</summary>
+    public Brush WallLight { get; private set; } = null!;
+
+    /// <summary>Pared acristalada (<c>RpPlanWallGlassBrush</c>).</summary>
+    public Brush WallGlass { get; private set; } = null!;
+
+    /// <summary>Cuerda y circunferencia guía de la pared (<c>RpPlanWallGuideBrush</c>).</summary>
+    public Brush WallGuide { get; private set; } = null!;
+
     /// <summary>Pincel transparente (mantiene el hit-test del puerto sin resaltar).</summary>
     public Brush Transparent { get; private set; } = null!;
 
@@ -234,6 +246,10 @@ public sealed class PortBrushPalette
             FurnitureDetail = ResolveBrush("RpPlanFurnitureDetail", themeKeys, scope) ?? portFree,
             FurnitureArchitecture = ResolveBrush("RpPlanFurnitureArchitecture", themeKeys, scope) ?? textPrimary,
             FurnitureLabel = ResolveBrush("RpPlanFurnitureLabel", themeKeys, scope) ?? textPrimary,
+            WallSolid = ResolveBrush("RpPlanWallSolid", themeKeys, scope) ?? textPrimary,
+            WallLight = ResolveBrush("RpPlanWallLight", themeKeys, scope) ?? border,
+            WallGlass = ResolveBrush("RpPlanWallGlass", themeKeys, scope) ?? portFree,
+            WallGuide = ResolveBrush("RpPlanWallGuide", themeKeys, scope) ?? border,
             Socket = ResolveBrush("RpSurface", darkKeys, scope) ?? surface,
             MonoFont = ResolveUntyped("RpMonoFontFamily", scope) as FontFamily ?? new FontFamily("Consolas"),
             UiFont = ResolveUntyped("RpFontFamily", scope) as FontFamily ?? new FontFamily("Segoe UI"),

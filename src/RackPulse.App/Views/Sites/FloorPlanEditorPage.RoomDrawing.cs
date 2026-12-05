@@ -51,6 +51,7 @@ public sealed partial class FloorPlanEditorPage
         _cables.Tool.Cancel();
         _calibration.Stop();
         _roomEdit.Stop();
+        StopWallTools();
         _roomDrawing.Start(mode);
         EnterRoomToolMode();
     }
@@ -72,6 +73,7 @@ public sealed partial class FloorPlanEditorPage
         _cables.Tool.Cancel();
         _calibration.Stop();
         _roomDrawing.Stop();
+        StopWallTools();
         _roomEdit.IsEditable = ViewModel.CanEditRooms && await _gate.CanAsync(Permission.EditRacks, FloorTarget());
         _roomEdit.Start();
         EnterRoomToolMode();

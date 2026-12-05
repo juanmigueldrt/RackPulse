@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using RackPulse.App.Controls.FloorPlan;
 using RackPulse.App.Services;
 using RackPulse.App.ViewModels.Sites;
 using RackPulse.Contracts;
@@ -30,6 +31,8 @@ public sealed partial class FloorPlanEditorPage
             ApplyTool(FloorPlanEditorTool.Select);
         }),
         EditorShortcut.HandTool => RunShortcut(isRepeat, ActivateHandTool),
+        EditorShortcut.WallTool => RunShortcut(isRepeat || IsPointerGestureInProgress, () => StartWallTool(WallDrawMode.Straight)),
+        EditorShortcut.ArcWallTool => RunShortcut(isRepeat || IsPointerGestureInProgress, () => StartWallTool(WallDrawMode.Arc)),
         EditorShortcut.Undo => HandleUndoShortcut(isRepeat),
         EditorShortcut.Redo => RunShortcut(isRepeat || IsStrokeActive, () => _ = RedoAsync()),
 
@@ -46,7 +49,7 @@ public sealed partial class FloorPlanEditorPage
     };
 
     /// <summary>Los atajos de portapapeles de salas no actúan con una herramienta de salas ni durante la calibración.</summary>
-    private bool CanUseRoomClipboardShortcuts => !RoomToolActive && !_calibration.IsActive;
+    private bool CanUseRoomClipboardShortcuts => !RoomToolActive && !WallToolActive && !_calibration.IsActive;
 
     /// <summary>Ejecuta <paramref name="action"/> salvo que <paramref name="skip"/>; el atajo se consume en ambos casos.</summary>
     private static bool RunShortcut(bool skip, Action action)
@@ -119,7 +122,7 @@ public sealed partial class FloorPlanEditorPage
     }
 
     /// <summary>Gesto de puntero en curso que A no debe interrumpir (trazo de polígono, arrastre de vértice o asa).</summary>
-    private bool IsPointerGestureInProgress => _roomDrawing.IsDrawingInProgress || _roomEdit.IsDragging || _roomResize.IsDragging;
+    private bool IsPointerGestureInProgress => _roomDrawing.IsDrawingInProgress || _roomEdit.IsDragging || _roomResize.IsDragging || _wallDrawing.IsDrawingInProgress || _wallLayer.IsDragging;
 
     /// <summary>Espacio pulsado (sin capa que lo consuma): paneo temporal con feedback en el botón Mano.</summary>
     /// <param name="isRepeat">Autorrepetición.</param>
@@ -175,9 +178,12 @@ public sealed partial class FloorPlanEditorPage
         }
 
         StopRoomTools();
+        StopWallTools();
         _cables.Tool.IsActive = false;
         _racks.IsInteractive = false;
         SelectToolButton.IsChecked = false;
+        WallStraightToolButton.IsChecked = false;
+        WallArcToolButton.IsChecked = false;
         CableToolButton.IsChecked = false;
         SetHandMode(true);
         ViewModel.StatusText = UiText.Get("FloorPlanEditor_HandStatus", "Mano: arrastra para desplazar el lienzo · A vuelve a Seleccionar");
@@ -394,7 +400,7 @@ public sealed partial class FloorPlanEditorPage
         PlanFocusHost.Focus(FocusState.Pointer);
 
     /// <summary>Hay un gesto de puntero en curso (dibujo, arrastre de vértice/sala o redimensionado).</summary>
-    private bool IsPointerGestureActive => _roomDrawing.IsActive || _roomEdit.IsDragging || _roomResize.IsDragging;
+    private bool IsPointerGestureActive => _roomDrawing.IsActive || _roomEdit.IsDragging || _roomResize.IsDragging || _wallDrawing.IsActive || _wallLayer.IsDragging;
 
     private static bool IsCtrlDown() =>
         Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)

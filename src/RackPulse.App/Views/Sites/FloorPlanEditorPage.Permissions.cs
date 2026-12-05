@@ -139,12 +139,20 @@ public sealed partial class FloorPlanEditorPage
             _roomDrawing.Stop();
         }
 
+        _wallCanEdit = canRacks && ViewModel.CanEditRooms; // paredes = EditRacks + base de datos.
+        _wallLayer.IsEditable = _wallCanEdit;
+        if (!_wallCanEdit && _wallDrawing.IsActive)
+        {
+            _wallDrawing.Stop();
+        }
+
         _roomEdit.IsEditable = canRacks && ViewModel.CanEditRooms;
         _canRotateRooms = canRacks && ViewModel.CanEditRooms;
         _canEditPlan = canRacks && ViewModel.CanTrackHistory; // ORC-238: Deshacer/Rehacer.
         _furnitureCanEdit = canRacks && ViewModel.CanEditRooms; // ORC-268: mobiliario = EditRacks + base de datos.
         _furnitureLayer.IsEditable = _furnitureCanEdit;
         UpdateFurnitureSelectionUi();
+        UpdateWallPanelUi();
     }
 
     private void ShowReadOnlyStatusIfNeeded(bool canCable, bool canRacks)

@@ -18,6 +18,8 @@ public sealed class UxShortcutsAndUndoRedoTests
     [Theory]
     [InlineData(0x20, false, false, false, EditorShortcut.HandTool)]
     [InlineData(0x41, false, false, false, EditorShortcut.SelectTool)]
+    [InlineData(0x57, false, false, false, EditorShortcut.WallTool)]
+    [InlineData(0x43, false, false, false, EditorShortcut.ArcWallTool)]
     [InlineData(0x5A, true, false, false, EditorShortcut.Undo)]
     [InlineData(0x5A, true, true, false, EditorShortcut.Redo)]
     [InlineData(0x59, true, false, false, EditorShortcut.Redo)]
@@ -30,6 +32,8 @@ public sealed class UxShortcutsAndUndoRedoTests
     [Theory]
     [InlineData(0x20, false, false)]
     [InlineData(0x41, false, false)]
+    [InlineData(0x57, false, false)]
+    [InlineData(0x43, false, false)]
     [InlineData(0x5A, true, false)]
     [InlineData(0x5A, true, true)]
     [InlineData(0x59, true, false)]
@@ -47,7 +51,8 @@ public sealed class UxShortcutsAndUndoRedoTests
     [InlineData(0x5A, false, false)]  // Z sola
     [InlineData(0x59, true, true)]    // Ctrl+Shift+Y
     [InlineData(0x44, true, true)]    // Ctrl+Shift+D
-    [InlineData(0x43, false, false)]  // C sola
+    [InlineData(0x43, false, true)]   // Shift+C
+    [InlineData(0x57, true, false)]   // Ctrl+W
     [InlineData(0x56, false, false)]  // V sola
     [InlineData(0x42, false, false)]  // B
     [InlineData(0x0D, false, false)]  // Intro
