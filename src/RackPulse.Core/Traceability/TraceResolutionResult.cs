@@ -151,12 +151,12 @@ public sealed class TraceResolutionResult
             TraceChainStatus.Broken => (diagnostics & TraceDiagnostics.DanglingEdge) != 0
                 ? "Cadena rota: conexión hacia un elemento inexistente"
                 : "Cadena rota: varios cables en la misma cara de un puerto",
-            TraceChainStatus.LinkDown => "Enlace caído",
+            TraceChainStatus.LinkDown => "Cable averiado",
             _ => null,
         };
 
         if (structural is null) return extra;
-        if (extra is null) return (diagnostics & TraceDiagnostics.LinkDown) != 0 ? $"{structural} · Enlace caído" : structural;
+        if (extra is null) return (diagnostics & TraceDiagnostics.LinkDown) != 0 ? $"{structural} · Cable averiado" : structural;
         return $"{structural} · {extra}";
     }
 }

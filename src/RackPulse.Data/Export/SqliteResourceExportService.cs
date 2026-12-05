@@ -816,8 +816,10 @@ internal sealed class ResourceExportTexts
 
     public string PortState(PortLinkState state) => state switch
     {
-        PortLinkState.Up => L("Conectado", "Up"),
-        PortLinkState.Down => L("Caído", "Down"),
+        PortLinkState.Up => L("Conectado", "Connected"),
+        PortLinkState.Down => L("Incompleto", "Incomplete"),
+        PortLinkState.Planned => L("Planificado", "Planned"),
+        PortLinkState.Faulty => L("Averiado", "Faulty"),
         PortLinkState.Free => L("Libre", "Free"),
         PortLinkState.Disabled => L("Deshabilitado", "Disabled"),
         _ => state.ToString(),

@@ -512,15 +512,11 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 var device = await db.Devices.Where(d => d.Id == port.DeviceId)
                     .Select(d => new { d.Name, RackName = d.Rack!.Name }).FirstAsync(token).ConfigureAwait(false);
 
-                if (command.State == PortLinkState.Free
-                    && await db.Connections.AnyAsync(c => c.FromPortId == port.Id || c.ToPortId == port.Id, token).ConfigureAwait(false))
-                {
-                    return CommandGuard.Invalid<PortDto>(
-                        $"{device.Name} p{port.Number} tiene un cable conectado: usa «Liberar puerto» antes de marcarlo como libre.", port.Id);
-                }
-
+                // ORC-271: el estado es documentado y se deriva del cableado; el puerto solo se deshabilita o se habilita.
+                var wasDisabled = port.State == PortLinkState.Disabled;
+                var disable = command.State is { } req ? req == PortLinkState.Disabled : wasDisabled;
                 var changes = new List<string>();
-                if (command.State is { } state && state != port.State) changes.Add($"estado {StateLabel(port.State)} → {StateLabel(state)}");
+                if (disable != wasDisabled) changes.Add(disable ? "puerto deshabilitado" : "puerto habilitado");
                 var vlan = CommandGuard.Clean(command.VlanLabel);
                 if (vlan != port.VlanLabel) changes.Add($"VLAN {port.VlanLabel ?? "—"} → {vlan ?? "—"}");
                 if (command.PoE != port.PoE) changes.Add(command.PoE ? "PoE activado" : "PoE desactivado");
@@ -533,12 +529,19 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
                 port.VlanLabel = vlan;
                 port.PoE = command.PoE;
                 port.SpeedLabel = speed;
-                if (command.State is { } s) port.State = s;
+                if (disable) port.State = PortLinkState.Disabled;
+                else if (wasDisabled) port.State = PortLinkState.Free; // se recalcula desde el cableado justo debajo
 
-                await ActivityRecorder.Add(db, command.State == PortLinkState.Disabled ? ActivitySeverity.Warning : ActivitySeverity.Info, ActivityCategory.Rack,
+                await ActivityRecorder.Add(db, disable ? ActivitySeverity.Warning : ActivitySeverity.Info, ActivityCategory.Rack,
                     $"{device.Name} p{port.Number} ({FaceLabel(port.Face)}): {(changes.Count == 0 ? "sin cambios" : string.Join(", ", changes))}",
                     device.RackName, ct: token).ConfigureAwait(false);
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
+                if (!disable && wasDisabled)
+                {
+                    await PortStateSynchronizer.RecomputeAsync(db, [port.Id], [], token).ConfigureAwait(false);
+                    await db.SaveChangesAsync(token).ConfigureAwait(false);
+                }
+
                 return CommandResult<PortDto>.Ok(SqliteRackQueryService.ToPortDto(port));
             }, ct).ConfigureAwait(false);
             if (result.Succeeded) InvalidateGraph();
@@ -596,8 +599,10 @@ public sealed partial class SqliteInfrastructureCommandService : IInfrastructure
 
     private static string StateLabel(PortLinkState s) => s switch
     {
-        PortLinkState.Up => "Up",
-        PortLinkState.Down => "Down",
+        PortLinkState.Up => "Conectado",
+        PortLinkState.Down => "Incompleto",
+        PortLinkState.Planned => "Planificado",
+        PortLinkState.Faulty => "Averiado",
         PortLinkState.Disabled => "Deshabilitado",
         _ => "Libre",
     };

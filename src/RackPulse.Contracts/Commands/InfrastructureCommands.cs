@@ -142,7 +142,7 @@ public sealed record UpdateDeviceCommand(
 /// <param name="VlanLabel">VLAN legible («VLAN 20»), o nulo.</param>
 /// <param name="PoE">Indica si suministra PoE.</param>
 /// <param name="SpeedLabel">Velocidad («1GbE», «10GbE SFP+»), o nulo.</param>
-/// <param name="State">Nuevo estado (Up/Down/Disabled; Free solo si no tiene conexión), o nulo para conservarlo.</param>
+/// <param name="State">Solo <c>Disabled</c> deshabilita el puerto y cualquier otro valor lo habilita (ORC-271: el resto del estado se deriva del cableado); nulo conserva el actual.</param>
 public sealed record UpdatePortCommand(
     PortId PortId,
     string? Label,
@@ -252,12 +252,13 @@ public sealed record CreateConnectionCommand(
 /// <summary>Edición de una conexión (atributos, estado de enlace y, opcionalmente, re-parcheo de extremos).</summary>
 /// <param name="ConnectionId">Conexión.</param>
 /// <param name="Attributes">Nuevos atributos (sustituyen a los actuales).</param>
-/// <param name="LinkState">Estado de enlace a forzar en los puertos del cable (Up/Down), o nulo para recalcularlo.</param>
+/// <param name="LinkState">Obsoleto (ORC-271): el estado del puerto ya no se fuerza, se deriva del cableado. <c>Down</c> se traduce a cable <c>Faulty</c>; el resto se ignora.</param>
 /// <param name="NewSource">Nuevo origen si se re-parchea, o nulo.</param>
 /// <param name="NewTarget">Nuevo destino si se re-parchea, o nulo.</param>
 public sealed record UpdateConnectionCommand(
     Guid ConnectionId,
     CableAttributes Attributes,
+    [property: Obsolete("ORC-271: el estado del puerto se deriva del cableado; use CableAttributes.Status (Planned/Faulty).")]
     PortLinkState? LinkState = null,
     TopologyNodeRef? NewSource = null,
     TopologyNodeRef? NewTarget = null);

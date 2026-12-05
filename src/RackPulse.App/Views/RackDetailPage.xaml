@@ -255,53 +255,58 @@
                         Padding="{StaticResource DsPaddingBar}"
                         BorderBrush="{ThemeResource RpBorderBrush}"
                         BorderThickness="{StaticResource DsBorderThicknessTop}">
-                        <VariableSizedWrapGrid
-                            Orientation="Horizontal"
-                            ItemWidth="166"
-                            ItemHeight="22">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
-                                <TextBlock x:Uid="RackDetail_ActiveLink" Style="{StaticResource LegendTextStyle}" Text="Enlace activo" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Grid Width="12" Height="9" VerticalAlignment="Center">
-                                    <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RpLinkUpBrush}" />
-                                    <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
-                                </Grid>
-                                <TextBlock Style="{StaticResource LegendTextStyle}" Text="PoE" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
-                                <TextBlock x:Uid="RackDetail_LinkDownWarning" Style="{StaticResource LegendTextStyle}" Text="Enlace caído / aviso" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
-                                <TextBlock x:Uid="RackDetail_FreePort" Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <!-- Viewbox solo para escalar el icono de 20 px de la leyenda (no es el zoom del rack). -->
-                                <Viewbox Width="12" Height="12" VerticalAlignment="Center">
-                                    <PathIcon
-                                        Data="{StaticResource RpIconWarning}"
-                                        Foreground="{ThemeResource RpPoeBrush}" />
-                                </Viewbox>
-                                <TextBlock x:Uid="RackDetail_IncompleteChain" Style="{StaticResource LegendTextStyle}" Text="Cadena incompleta" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Rectangle Width="12" Height="9" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Stroke="{ThemeResource RpAccentBrush}" StrokeThickness="2" />
-                                <TextBlock x:Uid="RackDetail_PinnedPort" Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
-                            </StackPanel>
-                            <!-- ORC-218: estilo del cable (el color es el de la conexión). -->
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Rectangle Width="12" Height="2" VerticalAlignment="Center" Fill="{ThemeResource RpTextSecondaryBrush}" />
-                                <TextBlock x:Uid="RackDetail_PatchCordSolid" Style="{StaticResource LegendTextStyle}" Text="Latiguillo (continuo)" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
-                                <Line X1="0" X2="12" Y1="1" Y2="1" Width="12" Height="2" VerticalAlignment="Center"
-                                      StrokeThickness="2" StrokeDashArray="2,1" Stroke="{ThemeResource RpTextSecondaryBrush}" />
-                                <TextBlock x:Uid="RackDetail_StructuredDashed" Style="{StaticResource LegendTextStyle}" Text="Estructurado (discontinuo)" />
-                            </StackPanel>
-                        </VariableSizedWrapGrid>
+                        <StackPanel Spacing="{StaticResource DsSpacingXXXS}">
+                            <VariableSizedWrapGrid
+                                Orientation="Horizontal"
+                                ItemWidth="166"
+                                ItemHeight="22">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Fill="{ThemeResource RpLinkUpBrush}" />
+                                    <TextBlock x:Uid="RackDetail_ActiveLink" Style="{StaticResource LegendTextStyle}" Text="Conectado" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Grid Width="12" Height="9" VerticalAlignment="Center">
+                                        <Rectangle RadiusX="1.5" RadiusY="1.5" Fill="{ThemeResource RpLinkUpBrush}" />
+                                        <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource LegendTextStyle}" Text="PoE" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Grid Width="12" Height="9" VerticalAlignment="Center">
+                                        <Rectangle RadiusX="1.5" RadiusY="1.5" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
+                                        <Rectangle Height="2" VerticalAlignment="Bottom" Fill="{ThemeResource RpPoeBrush}" />
+                                    </Grid>
+                                    <TextBlock x:Uid="RackDetail_IncompletePort" Style="{StaticResource LegendTextStyle}" Text="Incompleto" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource DsFillSystemAttentionBrush}" StrokeThickness="1" />
+                                    <TextBlock x:Uid="RackDetail_PlannedPort" Style="{StaticResource LegendTextStyle}" Text="Planificado" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpLinkDownBrush}" StrokeThickness="1" />
+                                    <TextBlock x:Uid="RackDetail_FaultyPort" Style="{StaticResource LegendTextStyle}" Text="Averiado (anotado)" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="9" RadiusX="1.5" RadiusY="1.5" VerticalAlignment="Center" Stroke="{ThemeResource RpPortFreeBrush}" StrokeThickness="1" />
+                                    <TextBlock x:Uid="RackDetail_FreePort" Style="{StaticResource LegendTextStyle}" Text="Puerto libre" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="9" RadiusX="2" RadiusY="2" VerticalAlignment="Center" Stroke="{ThemeResource RpAccentBrush}" StrokeThickness="2" />
+                                    <TextBlock x:Uid="RackDetail_PinnedPort" Style="{StaticResource LegendTextStyle}" Text="Puerto fijado" />
+                                </StackPanel>
+                                <!-- ORC-218: estilo del cable (el color es el de la conexión). -->
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Rectangle Width="12" Height="2" VerticalAlignment="Center" Fill="{ThemeResource RpTextSecondaryBrush}" />
+                                    <TextBlock x:Uid="RackDetail_PatchCordSolid" Style="{StaticResource LegendTextStyle}" Text="Latiguillo (continuo)" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingTight}">
+                                    <Line X1="0" X2="12" Y1="1" Y2="1" Width="12" Height="2" VerticalAlignment="Center"
+                                          StrokeThickness="2" StrokeDashArray="2,1" Stroke="{ThemeResource RpTextSecondaryBrush}" />
+                                    <TextBlock x:Uid="RackDetail_StructuredDashed" Style="{StaticResource LegendTextStyle}" Text="Estructurado (discontinuo)" />
+                                </StackPanel>
+                            </VariableSizedWrapGrid>
+                            <TextBlock x:Uid="RackDetail_DocumentedStateNote" Style="{StaticResource LegendTextStyle}" Foreground="{ThemeResource RpTextSecondaryBrush}" Text="Estado documentado · sin telemetría" />
+                        </StackPanel>
                     </Border>
                 </Grid>
             </Border>

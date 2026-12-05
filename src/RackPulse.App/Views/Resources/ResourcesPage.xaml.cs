@@ -995,7 +995,9 @@ public sealed partial class ResourcesPage : Page
     private static ResourceTone PortTone(PortRowDto port) => port.State switch
     {
         PortLinkState.Up => ResourceTone.Positive,
-        PortLinkState.Down => ResourceTone.Negative,
+        PortLinkState.Down => ResourceTone.Warning,
+        PortLinkState.Faulty => ResourceTone.Negative,
+        PortLinkState.Planned => ResourceTone.Accent,
         PortLinkState.Free => ResourceTone.Muted,
         _ => ResourceTone.Neutral,
     };

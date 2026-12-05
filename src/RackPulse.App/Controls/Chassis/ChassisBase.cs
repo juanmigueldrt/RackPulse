@@ -58,7 +58,7 @@ public abstract partial class ChassisBase : Canvas
     /// <summary>Opacidad de un puerto deshabilitado.</summary>
     public const double DisabledOpacity = 0.4;
 
-    /// <summary>Opacidad del contorno de un puerto con el enlace caído.</summary>
+    /// <summary>Opacidad del contorno de un puerto incompleto (Down).</summary>
     public const double DownOutlineOpacity = 0.5;
 
     /// <summary>Equipo representado.</summary>
@@ -426,7 +426,7 @@ public abstract partial class ChassisBase : Canvas
 
     /// <summary>
     /// Añade un puerto pasivo de panel de parcheo (sin LED): número, cuerpo de conector plano coloreado según
-    /// ocupación y marca ámbar (<c>RpPoeBrush</c>) visible solo en <see cref="PortLinkState.Down"/>.
+    /// estado documentado y marca ámbar (<c>RpPoeBrush</c>) visible solo en <see cref="PortLinkState.Down"/> (Incompleto).
     /// </summary>
     protected void AddPassivePort(PortLayer layer, PortDto port, double x, double y, PassivePortGeometry g)
     {
@@ -439,7 +439,7 @@ public abstract partial class ChassisBase : Canvas
         layer.VisualChildren.InsertAtTop(root);
         var children = root.Children;
 
-        var connector = Sprite(children, port.State == PortLinkState.Up ? b.TextSecondary : b.PortFree, (float)g.ConnectorLeft, (float)g.ConnectorTop, (float)g.ConnectorWidth, (float)g.ConnectorHeight);
+        var connector = Sprite(children, ConnectorBrush(port.State), (float)g.ConnectorLeft, (float)g.ConnectorTop, (float)g.ConnectorWidth, (float)g.ConnectorHeight);
         // OPT-B3 · ORC-240: la marca ámbar solo se crea si el puerto está (o pasa a estar) en Down; en el resto de puertos
         // no se crea un sprite oculto. Su rectángulo queda guardado en PortSpriteVisuals.MarkRect.
         var markRect = new Rect(g.ConnectorLeft, g.MarkTop, g.ConnectorWidth, g.MarkHeight);
@@ -740,10 +740,22 @@ public abstract partial class ChassisBase : Canvas
         ApplyState(cell, initial: true);
     }
 
+    // ORC-271: estado documentado. Incompleto (Down) = marca ámbar (sin LED rojo); Planificado = sin LED (contorno de atención);
+    // Averiado = rojo (cable anotado como averiado, no medido).
     private CompositionColorBrush LedBrush(PortLinkState state) => state switch
     {
         PortLinkState.Up => Brushes.LinkUp,
-        PortLinkState.Down => Brushes.LinkDown,
+        PortLinkState.Down => Brushes.Poe,
+        PortLinkState.Faulty => Brushes.LinkDown,
+        _ => Brushes.PortFree,
+    };
+
+    // Conector pasivo: ocupado/conectado = texto secundario; planificado = atención; averiado = rojo; resto = puerto libre.
+    private CompositionColorBrush ConnectorBrush(PortLinkState state) => state switch
+    {
+        PortLinkState.Up => Brushes.TextSecondary,
+        PortLinkState.Planned => Brushes.Attention,
+        PortLinkState.Faulty => Brushes.LinkDown,
         _ => Brushes.PortFree,
     };
 
@@ -767,12 +779,23 @@ public abstract partial class ChassisBase : Canvas
                 v.Led.Brush = LedBrush(state);
             }
 
-            if (!initial || state == PortLinkState.Down)
+            if (!initial || state is PortLinkState.Down or PortLinkState.Planned or PortLinkState.Faulty)
             {
                 var outlineOpacity = state == PortLinkState.Down ? (float)DownOutlineOpacity : 1f;
+                // Contorno: Planificado = atención, Averiado = rojo, resto = borde del tema.
+                var contour = state switch
+                {
+                    PortLinkState.Planned => Brushes.Attention,
+                    PortLinkState.Faulty => Brushes.LinkDown,
+                    _ => Brushes.Border,
+                };
                 foreach (var sprite in v.Outline)
                 {
                     sprite.Opacity = outlineOpacity;
+                    if (sprite.Brush == Brushes.Border || sprite.Brush == Brushes.Attention || sprite.Brush == Brushes.LinkDown)
+                    {
+                        sprite.Brush = contour;
+                    }
                 }
             }
         }
@@ -782,7 +805,7 @@ public abstract partial class ChassisBase : Canvas
             // Ocupado = texto secundario; libre, incompleto o deshabilitado = puerto libre.
             if (!initial)
             {
-                v.Connector.Brush = state == PortLinkState.Up ? Brushes.TextSecondary : Brushes.PortFree;
+                v.Connector.Brush = ConnectorBrush(state);
             }
 
             if (v.MarkRect is Rect markRect)

@@ -12,7 +12,7 @@ public static class PortVisualState
     /// <summary>Opacidad de un puerto deshabilitado.</summary>
     public const double DisabledOpacity = 0.4;
 
-    /// <summary>Opacidad del contorno de un puerto con el enlace caído (borde atenuado).</summary>
+    /// <summary>Opacidad del contorno de un puerto incompleto (<see cref="PortLinkState.Down"/>, borde atenuado).</summary>
     public const double DownOutlineOpacity = 0.5;
 
     /// <summary>Aplica el estado con la paleta que el puerto ya tenga asignada.</summary>
@@ -47,7 +47,14 @@ public static class PortVisualState
 
         // Cuerpo del conector.
         var outlineOpacity = state == PortLinkState.Down ? DownOutlineOpacity : 1.0;
-        parts.Outline.Stroke = p.Border;
+        // Contorno: Planificado = atención, Averiado = rojo, resto = borde del tema (ORC-271).
+        var contour = state switch
+        {
+            PortLinkState.Planned => p.Attention,
+            PortLinkState.Faulty => p.LinkDown,
+            _ => p.Border,
+        };
+        parts.Outline.Stroke = contour;
         parts.Outline.Opacity = outlineOpacity;
         if (parts.InnerCage is null)
         {
@@ -57,7 +64,7 @@ public static class PortVisualState
         {
             parts.Outline.Fill = p.Surface;
             parts.InnerCage.Fill = p.Socket;
-            parts.InnerCage.Stroke = p.Border;
+            parts.InnerCage.Stroke = contour;
             parts.InnerCage.Opacity = outlineOpacity;
         }
 
@@ -65,7 +72,8 @@ public static class PortVisualState
         parts.Led.Fill = state switch
         {
             PortLinkState.Up => p.LinkUp,
-            PortLinkState.Down => p.LinkDown,
+            PortLinkState.Down => p.Poe, // Incompleto: marca ámbar, sin LED rojo
+            PortLinkState.Faulty => p.LinkDown,
             _ => p.PortFree,
         };
 

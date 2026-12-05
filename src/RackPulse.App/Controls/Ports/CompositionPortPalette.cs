@@ -23,6 +23,7 @@ public sealed class CompositionPortPalette
         Border = compositor.CreateColorBrush();
         LinkUp = compositor.CreateColorBrush();
         LinkDown = compositor.CreateColorBrush();
+        Attention = compositor.CreateColorBrush();
         PortFree = compositor.CreateColorBrush();
         Poe = compositor.CreateColorBrush();
         Accent = compositor.CreateColorBrush();
@@ -44,8 +45,11 @@ public sealed class CompositionPortPalette
     /// <summary><c>RpLinkUpBrush</c>: LED con enlace.</summary>
     public CompositionColorBrush LinkUp { get; }
 
-    /// <summary><c>RpLinkDownBrush</c>: LED con enlace caído.</summary>
+    /// <summary><c>RpLinkDownBrush</c>: cable averiado (anotado, ORC-271).</summary>
     public CompositionColorBrush LinkDown { get; }
+
+    /// <summary><c>DsFillSystemAttentionBrush</c>: contorno de un puerto planificado (ORC-271).</summary>
+    public CompositionColorBrush Attention { get; }
 
     /// <summary><c>RpPortFreeBrush</c>: LED de puerto libre o deshabilitado, conector pasivo libre.</summary>
     public CompositionColorBrush PortFree { get; }
@@ -77,6 +81,7 @@ public sealed class CompositionPortPalette
         Set(Border, palette.Border);
         Set(LinkUp, palette.LinkUp);
         Set(LinkDown, palette.LinkDown);
+        Set(Attention, palette.Attention);
         Set(PortFree, palette.PortFree);
         Set(Poe, palette.Poe);
         Set(Accent, palette.Accent);

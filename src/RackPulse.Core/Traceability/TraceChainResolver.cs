@@ -172,11 +172,9 @@ internal static class TraceChainResolver
 
     /// <summary>
     /// Diagnósticos del estado físico: cables caídos y puertos deshabilitados/caídos.
-    /// Un puerto activo «Down» solo es una incidencia propia si la cadena está estructuralmente completa.
-    /// En una cadena incompleta (sin roseta, sin equipo final...) el puerto está caído precisamente porque
-    /// falta el otro extremo: es la consecuencia de lo que ya dice el aviso estructural, no un fallo añadido.
-    /// (El seed de la Fase 2 persiste esos puertos como Down, igual que los derivaba el mock; contarlos aquí
-    /// convertía «Roseta sin equipo conectado» en «Roseta sin equipo conectado · Enlace caído».)
+    /// Un puerto activo «Faulty» (cable averiado anotado, ORC-271) solo es una incidencia propia si la cadena está
+    /// estructuralmente completa. En una cadena incompleta el puerto «Down» (Incompleto) es consecuencia de lo que ya
+    /// dice el aviso estructural, no un fallo añadido (el seed persiste esos puertos como Down).
     /// </summary>
     private static TraceDiagnostics ComputePhysicalDiagnostics(
         List<GraphNode> nodes,
@@ -194,7 +192,7 @@ internal static class TraceChainResolver
         {
             if (n is not PortGraphNode p) continue;
             if (p.State == PortLinkState.Disabled) diagnostics |= TraceDiagnostics.PortDisabled;
-            else if (portDownCounts && p.State == PortLinkState.Down && !p.IsPatchPanel) diagnostics |= TraceDiagnostics.LinkDown;
+            else if (portDownCounts && p.State == PortLinkState.Faulty && !p.IsPatchPanel) diagnostics |= TraceDiagnostics.LinkDown;
         }
 
         return diagnostics;

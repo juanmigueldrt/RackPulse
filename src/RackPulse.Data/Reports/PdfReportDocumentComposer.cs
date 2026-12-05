@@ -763,20 +763,24 @@ internal sealed class PdfReportDocumentComposer
             }
 
             var up = _m.Traces.Count(t => t.State == PortLinkState.Up);
-            var down = _m.Traces.Count(t => t.State == PortLinkState.Down);
-            var incomplete = _m.Traces.Count(t => t.Completeness is { } c && c != TraceCompleteness.Complete);
+            var incomplete = _m.Traces.Count(t => t.State == PortLinkState.Down);
+            var planned = _m.Traces.Count(t => t.State == PortLinkState.Planned);
+            var faulty = _m.Traces.Count(t => t.State == PortLinkState.Faulty);
             col.Item().PaddingBottom(8).Row(row =>
             {
                 row.AutoItem().Element(c => Badge(c, TF("Pdf_TracesBadge", Number(_m.Traces.Count)), Accent, AccentSoft, 8));
                 row.ConstantItem(6);
-                row.AutoItem().Element(c => Badge(c, $"{Number(up)} Up", Ok, OkSoft, 8));
+                row.AutoItem().Element(c => Badge(c, TF("Pdf_ConnectedBadge", Number(up)), Ok, OkSoft, 8));
                 row.ConstantItem(6);
-                row.AutoItem().Element(c => Badge(c, $"{Number(down)} Down", Error, ErrorSoft, 8));
-                if (incomplete > 0)
+                row.AutoItem().Element(c => Badge(c, TF("Pdf_IncompleteBadge", Number(incomplete)), Warn, WarnSoft, 8));
+                if (planned > 0)
                 {
                     row.ConstantItem(6);
-                    row.AutoItem().Element(c => Badge(c, TF("Pdf_IncompleteBadge", Number(incomplete)), Warn, WarnSoft, 8));
+                    row.AutoItem().Element(c => Badge(c, TF("Pdf_PlannedBadge", Number(planned)), Accent, AccentSoft, 8));
                 }
+
+                row.ConstantItem(6);
+                row.AutoItem().Element(c => Badge(c, TF("Pdf_FaultyBadge", Number(faulty)), Error, ErrorSoft, 8));
             });
 
             col.Item().Table(table =>
@@ -838,10 +842,16 @@ internal sealed class PdfReportDocumentComposer
         switch (trace.State)
         {
             case PortLinkState.Up:
-                Badge(container, "Up", Ok, OkSoft, 6.5f);
+                Badge(container, T("Pdf_State_Connected"), Ok, OkSoft, 6.5f);
                 break;
             case PortLinkState.Down:
-                Badge(container, "Down", Error, ErrorSoft, 6.5f);
+                Badge(container, T("Pdf_State_Incomplete"), Warn, WarnSoft, 6.5f);
+                break;
+            case PortLinkState.Planned:
+                Badge(container, T("Pdf_State_Planned"), Accent, AccentSoft, 6.5f);
+                break;
+            case PortLinkState.Faulty:
+                Badge(container, T("Pdf_State_Faulty"), Error, ErrorSoft, 6.5f);
                 break;
             case PortLinkState.Disabled:
                 Badge(container, T("Pdf_Disabled"), Muted, Surface, 6.5f);

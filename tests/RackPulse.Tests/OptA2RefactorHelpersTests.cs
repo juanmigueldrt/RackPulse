@@ -170,7 +170,7 @@ public sealed class OptA2RefactorHelpersTests
     }
 
     [Fact]
-    public void ComputeStates_UplinkBetweenActives_IsUp_AndPlannedCableIsDown()
+    public void ComputeStates_UplinkBetweenActives_IsUp_AndPlannedCableIsPlanned()
     {
         Guid a = Guid.NewGuid(), b = Guid.NewGuid();
         var cabling = new PortStateSynchronizer.CablingSnapshot();
@@ -182,8 +182,8 @@ public sealed class OptA2RefactorHelpersTests
         var planned = new PortStateSynchronizer.CablingSnapshot();
         Patch(planned, a, b, ConnectionStatus.Planned);
         states = PortStateSynchronizer.ComputeStates(Info(Active(a), Active(b, device: Switch2Dev)), planned);
-        Assert.Equal(PortLinkState.Down, states[a]);
-        Assert.Equal(PortLinkState.Down, states[b]);
+        Assert.Equal(PortLinkState.Planned, states[a]);
+        Assert.Equal(PortLinkState.Planned, states[b]);
     }
 
     [Fact]
@@ -207,34 +207,43 @@ public sealed class OptA2RefactorHelpersTests
     }
 
     [Theory]
-    [InlineData(ConnectionStatus.Planned)]
-    [InlineData(ConnectionStatus.Faulty)]
-    public void ComputeStates_NonActiveDrop_BreaksChain(ConnectionStatus drop)
+    [InlineData(ConnectionStatus.Planned, PortLinkState.Planned)]
+    [InlineData(ConnectionStatus.Faulty, PortLinkState.Faulty)]
+    public void ComputeStates_NonActiveDrop_ReflectsDocumentedCableStatus(ConnectionStatus drop, PortLinkState expected)
     {
         var x = Chain(drop: drop);
         var states = PortStateSynchronizer.ComputeStates(x.Info, x.Cabling);
-        Assert.Equal(PortLinkState.Down, states[x.Sw]);
-        Assert.Equal(PortLinkState.Down, states[x.Front]);
+        Assert.Equal(expected, states[x.Sw]);
+        Assert.Equal(expected, states[x.Front]);
     }
 
+    [Theory]
+    [InlineData(true, new[] { ConnectionStatus.Active, ConnectionStatus.Faulty, ConnectionStatus.Planned }, PortLinkState.Faulty)]
+    [InlineData(false, new[] { ConnectionStatus.Planned, ConnectionStatus.Active }, PortLinkState.Planned)]
+    [InlineData(false, new[] { ConnectionStatus.Active, ConnectionStatus.Active }, PortLinkState.Down)]
+    [InlineData(true, new[] { ConnectionStatus.Active, ConnectionStatus.Active }, PortLinkState.Up)]
+    [InlineData(false, new[] { ConnectionStatus.Faulty }, PortLinkState.Faulty)]
+    public void Combine_Precedence_FaultyOverPlannedOverIncompleteOverUp(bool complete, ConnectionStatus[] statuses, PortLinkState expected)
+        => Assert.Equal(expected, PortStateSynchronizer.Combine(complete, statuses));
+
     [Fact]
-    public void ComputeStates_FaultyPatchOnCompleteChain_IsDown()
+    public void ComputeStates_FaultyPatchOnCompleteChain_IsFaulty()
     {
         var x = Chain(patch: ConnectionStatus.Faulty);
         var states = PortStateSynchronizer.ComputeStates(x.Info, x.Cabling);
-        Assert.Equal(PortLinkState.Down, states[x.Sw]);
-        Assert.Equal(PortLinkState.Down, states[x.Front]);
+        Assert.Equal(PortLinkState.Faulty, states[x.Sw]);
+        Assert.Equal(PortLinkState.Faulty, states[x.Front]);
         Assert.Equal(PortLinkState.Up, states[x.Back]);
     }
 
     [Fact]
-    public void ComputeStates_FaultyStructured_BackDown_ChainBroken()
+    public void ComputeStates_FaultyStructured_BackFaulty_ChainFaulty()
     {
         var x = Chain(structured: ConnectionStatus.Faulty);
         var states = PortStateSynchronizer.ComputeStates(x.Info, x.Cabling);
-        Assert.Equal(PortLinkState.Down, states[x.Back]);
-        Assert.Equal(PortLinkState.Down, states[x.Front]);
-        Assert.Equal(PortLinkState.Down, states[x.Sw]);
+        Assert.Equal(PortLinkState.Faulty, states[x.Back]);
+        Assert.Equal(PortLinkState.Faulty, states[x.Front]);
+        Assert.Equal(PortLinkState.Faulty, states[x.Sw]);
     }
 
     [Fact]

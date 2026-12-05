@@ -63,7 +63,7 @@ public enum TraceBadgeKind
     /// <summary>Uplink SFP+ entre equipos del rack (<c>RpAccentBrush</c>).</summary>
     Uplink,
 
-    /// <summary>Cadena incompleta (<c>RpLinkDownBrush</c>).</summary>
+    /// <summary>Cadena incompleta (<c>RpPoeBrush</c>, ámbar; <c>RpLinkDownBrush</c> queda para cable averiado).</summary>
     Incomplete,
 
     /// <summary>Puerto libre (<c>RpPortFreeBrush</c>).</summary>

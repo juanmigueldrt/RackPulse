@@ -385,7 +385,7 @@
     <value>Trabajando en </value>
   </data>
   <data name="RackDetail_ActiveLink.Text" xml:space="preserve">
-    <value>Enlace activo</value>
+    <value>Conectado</value>
   </data>
   <data name="RackDetail_AddADeviceTo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Añadir equipo</value>
@@ -453,8 +453,17 @@
   <data name="RackDetail_IncompleteChain.Text" xml:space="preserve">
     <value>Cadena incompleta</value>
   </data>
-  <data name="RackDetail_LinkDownWarning.Text" xml:space="preserve">
-    <value>Enlace caído / aviso</value>
+  <data name="RackDetail_IncompletePort.Text" xml:space="preserve">
+    <value>Incompleto</value>
+  </data>
+  <data name="RackDetail_PlannedPort.Text" xml:space="preserve">
+    <value>Planificado</value>
+  </data>
+  <data name="RackDetail_FaultyPort.Text" xml:space="preserve">
+    <value>Averiado (anotado)</value>
+  </data>
+  <data name="RackDetail_DocumentedStateNote.Text" xml:space="preserve">
+    <value>Estado documentado · sin telemetría</value>
   </data>
   <data name="RackDetail_Materials.Text" xml:space="preserve">
     <value>Materiales</value>
@@ -4027,5 +4036,50 @@
   <data name="Batch_MoveEndpointsInfoBody" xml:space="preserve">
     <value>Para mover equipos finales, mueve primero su roseta a la sala de destino.</value>
     <comment>ORC-270 batch move info body</comment>
+  </data>
+  <data name="PortState_Free" xml:space="preserve">
+    <value>Libre</value>
+  </data>
+  <data name="PortState_Connected" xml:space="preserve">
+    <value>Conectado</value>
+  </data>
+  <data name="PortState_Incomplete" xml:space="preserve">
+    <value>Incompleto</value>
+  </data>
+  <data name="PortState_Planned" xml:space="preserve">
+    <value>Planificado</value>
+  </data>
+  <data name="PortState_Faulty" xml:space="preserve">
+    <value>Averiado</value>
+  </data>
+  <data name="PortState_Disabled" xml:space="preserve">
+    <value>Deshabilitado</value>
+  </data>
+  <data name="PortState_OccupiedConnected" xml:space="preserve">
+    <value>Ocupado · conectado</value>
+  </data>
+  <data name="PortState_OccupiedIncomplete" xml:space="preserve">
+    <value>Ocupado · incompleto</value>
+  </data>
+  <data name="PortState_OccupiedPlanned" xml:space="preserve">
+    <value>Ocupado · planificado</value>
+  </data>
+  <data name="PortState_OccupiedFaulty" xml:space="preserve">
+    <value>Ocupado · averiado</value>
+  </data>
+  <data name="Trace_FaultyCable" xml:space="preserve">
+    <value>Cable averiado</value>
+  </data>
+  <data name="PortEdit_Enabled" xml:space="preserve">
+    <value>Habilitado</value>
+  </data>
+  <data name="CableStatus_Active" xml:space="preserve">
+    <value>Activo</value>
+  </data>
+  <data name="CableStatus_Planned" xml:space="preserve">
+    <value>Planificado</value>
+  </data>
+  <data name="CableStatus_Faulty" xml:space="preserve">
+    <value>Averiado</value>
   </data>
 </root>

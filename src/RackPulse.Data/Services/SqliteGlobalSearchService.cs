@@ -773,8 +773,10 @@ public sealed partial class SqliteGlobalSearchService : IGlobalSearchService
 
     private static string PortStateLabel(PortLinkState state) => state switch
     {
-        PortLinkState.Up => "Activo",
-        PortLinkState.Down => "Caído",
+        PortLinkState.Up => "Conectado",
+        PortLinkState.Down => "Incompleto",
+        PortLinkState.Planned => "Planificado",
+        PortLinkState.Faulty => "Averiado",
         PortLinkState.Disabled => "Deshabilitado",
         _ => "Libre",
     };

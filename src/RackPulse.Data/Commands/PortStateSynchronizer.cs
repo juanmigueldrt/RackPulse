@@ -14,7 +14,9 @@ namespace RackPulse.Data.Commands;
 /// <item>Panel, cara frontal: sin latiguillo → Down si su gemelo trasero tiene roseta, Free si no; con latiguillo → Up si la
 /// roseta tiene equipo final, si no Down.</item>
 /// <item>Panel, cara trasera (regleta): Up si tiene roseta, Free si no.</item>
-/// <item>Un cable <see cref="ConnectionStatus.Planned"/> o <see cref="ConnectionStatus.Faulty"/> nunca deja el puerto en Up (queda Down).</item>
+/// <item>Precedencia (ORC-271): algún cable <see cref="ConnectionStatus.Faulty"/> → Faulty; si no, algún cable
+/// <see cref="ConnectionStatus.Planned"/> → Planned; si no, cadena incompleta → Down («Incompleto»); si no, Up. Es estado
+/// documentado, no telemetría.</item>
 /// <item>Los puertos <see cref="PortLinkState.Disabled"/> no se tocan.</item>
 /// </list>
 /// Solo se recorre la cadena física de los puertos y rosetas semilla (gemelo del panel, otro extremo del latiguillo,
@@ -32,20 +34,27 @@ internal static class PortStateSynchronizer
     /// <returns>Número de puertos cuyo estado cambió.</returns>
     public static async Task<int> RecomputeAsync(RackPulseDbContext db, IEnumerable<Guid> seedPorts, IEnumerable<Guid> seedOutlets, CancellationToken ct)
     {
+        var (ports, states) = await ComputeAsync(db, seedPorts, seedOutlets, ct).ConfigureAwait(false);
+        return ports.Count == 0 ? 0 : await ApplyStatesAsync(db, ports, states, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Cierra la cadena física y calcula los estados sin aplicarlos (los puertos Disabled los filtra quien aplica).</summary>
+    internal static async Task<(HashSet<Guid> Ports, Dictionary<Guid, PortLinkState> States)> ComputeAsync(
+        RackPulseDbContext db, IEnumerable<Guid> seedPorts, IEnumerable<Guid> seedOutlets, CancellationToken ct)
+    {
         var ports = new HashSet<Guid>(seedPorts.Where(p => p != Guid.Empty));
         var outlets = new HashSet<Guid>(seedOutlets.Where(o => o != Guid.Empty));
-        if (ports.Count == 0 && outlets.Count == 0) return 0;
+        if (ports.Count == 0 && outlets.Count == 0) return (ports, new Dictionary<Guid, PortLinkState>());
 
         // 1) Cierre de la cadena física.
         var info = await CloseChainAsync(db, ports, outlets, ct).ConfigureAwait(false);
-        if (ports.Count == 0) return 0;
+        if (ports.Count == 0) return (ports, new Dictionary<Guid, PortLinkState>());
 
         // 2) Estado del cableado alrededor del cierre.
         var cabling = await LoadCablingAsync(db, ports, outlets, ct).ConfigureAwait(false);
 
-        // 3) Calcular (puro) y aplicar.
-        var states = ComputeStates(info, cabling);
-        return await ApplyStatesAsync(db, ports, states, ct).ConfigureAwait(false);
+        // 3) Calcular (puro).
+        return (ports, ComputeStates(info, cabling));
     }
 
     /// <summary>
@@ -213,8 +222,12 @@ internal static class PortStateSynchronizer
         }
 
         var outlet = OutletOfPanel(p, info, cabling);
-        if (!cabling.Patch.TryGetValue(p.Id, out var pc)) return outlet is null ? PortLinkState.Free : PortLinkState.Down;
-        return ChainComplete(outlet, cabling) ? Cap(pc.Status) : PortLinkState.Down;
+        if (!cabling.Patch.TryGetValue(p.Id, out var pc))
+        {
+            return outlet is null ? PortLinkState.Free : Combine(false, ChainStatuses(null, outlet, cabling));
+        }
+
+        return Combine(ChainComplete(outlet, cabling), ChainStatuses(pc.Status, outlet, cabling));
     }
 
     /// <summary>Puerto de equipo activo: directo a roseta, libre, uplink o parcheado a un panel.</summary>
@@ -223,12 +236,13 @@ internal static class PortStateSynchronizer
         if (cabling.Structured.TryGetValue(p.Id, out var direct))
         {
             // Equipo activo cableado directamente a una roseta (poco habitual, pero admitido por el modelo).
-            return ChainComplete(direct, cabling) ? PortLinkState.Up : PortLinkState.Down;
+            return Combine(ChainComplete(direct, cabling), ChainStatuses(null, direct, cabling));
         }
 
         if (!cabling.Patch.TryGetValue(p.Id, out var cord)) return PortLinkState.Free;
         if (!info.TryGetValue(cord.Partner, out var partner) || !partner.IsPanel) return Cap(cord.Status);
-        return ChainComplete(OutletOfPanel(partner, info, cabling), cabling) ? Cap(cord.Status) : PortLinkState.Down;
+        var outlet = OutletOfPanel(partner, info, cabling);
+        return Combine(ChainComplete(outlet, cabling), ChainStatuses(cord.Status, outlet, cabling));
     }
 
     private static PortRow? Twin(IReadOnlyDictionary<Guid, PortRow> info, PortRow p, RackFace face)
@@ -241,10 +255,34 @@ internal static class PortStateSynchronizer
         return cabling.Structured.TryGetValue(panelPort.Id, out var own) ? own : null;
     }
 
+    /// <summary>La cadena llega al final: roseta cableada y con equipo final (el estado de los cables se evalúa aparte).</summary>
     private static bool ChainComplete((Guid Outlet, ConnectionStatus Status)? outlet, CablingSnapshot cabling)
-        => outlet is { } o && o.Status == ConnectionStatus.Active && cabling.Drops.TryGetValue(o.Outlet, out var d) && d == ConnectionStatus.Active;
+        => outlet is { } o && cabling.Drops.ContainsKey(o.Outlet);
 
-    private static PortLinkState Cap(ConnectionStatus status) => status == ConnectionStatus.Active ? PortLinkState.Up : PortLinkState.Down;
+    /// <summary>Estados de todos los cables documentados de la cadena (latiguillo, cableado estructurado y conexión de usuario).</summary>
+    private static IEnumerable<ConnectionStatus> ChainStatuses(ConnectionStatus? cord, (Guid Outlet, ConnectionStatus Status)? outlet, CablingSnapshot cabling)
+    {
+        if (cord is { } c) yield return c;
+        if (outlet is not { } o) yield break;
+        yield return o.Status;
+        if (cabling.Drops.TryGetValue(o.Outlet, out var d)) yield return d;
+    }
+
+    /// <summary>Precedencia ORC-271: Faulty &gt; Planned &gt; Down (incompleto) &gt; Up.</summary>
+    internal static PortLinkState Combine(bool complete, IEnumerable<ConnectionStatus> statuses)
+    {
+        var list = statuses as IReadOnlyCollection<ConnectionStatus> ?? statuses.ToList();
+        if (list.Contains(ConnectionStatus.Faulty)) return PortLinkState.Faulty;
+        if (list.Contains(ConnectionStatus.Planned)) return PortLinkState.Planned;
+        return complete ? PortLinkState.Up : PortLinkState.Down;
+    }
+
+    private static PortLinkState Cap(ConnectionStatus status) => status switch
+    {
+        ConnectionStatus.Planned => PortLinkState.Planned,
+        ConnectionStatus.Faulty => PortLinkState.Faulty,
+        _ => PortLinkState.Up,
+    };
 
     /// <summary>Aplica los estados calculados a los puertos rastreados (salvo los deshabilitados).</summary>
     /// <returns>Número de puertos cuyo estado cambió.</returns>

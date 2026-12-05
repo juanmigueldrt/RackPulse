@@ -35,20 +35,32 @@ public enum PortMedium
     SfpPlus
 }
 
-/// <summary>Estado de enlace de un puerto.</summary>
+/// <summary>
+/// Estado <b>documentado</b> de un puerto (ORC-271): se deriva del cableado registrado, nunca es telemetría en vivo del
+/// switch ni de la red. Los identificadores y valores persistidos se conservan; solo cambia su significado.
+/// </summary>
 public enum PortLinkState
 {
-    /// <summary>Puerto libre, sin cable conectado.</summary>
+    /// <summary>Libre: sin cable documentado.</summary>
     Free,
 
-    /// <summary>Enlace activo.</summary>
+    /// <summary>Conectado: cadena completa hasta el equipo final y todos sus cables activos.</summary>
     Up,
 
-    /// <summary>Cable conectado sin enlace activo.</summary>
+    /// <summary>
+    /// Incompleto: hay cable, pero la cadena documentada no llega al final (falta latiguillo, roseta o equipo final).
+    /// Antes se mostraba como «Caído»; el identificador <c>Down</c> se conserva por compatibilidad con datos y JSON antiguos.
+    /// </summary>
     Down,
 
-    /// <summary>Puerto deshabilitado.</summary>
-    Disabled
+    /// <summary>Deshabilitado manualmente (<c>enabled=false</c>).</summary>
+    Disabled,
+
+    /// <summary>Planificado: algún cable de la cadena está en estado <see cref="ConnectionStatus.Planned"/>.</summary>
+    Planned,
+
+    /// <summary>Averiado: algún cable de la cadena está marcado <see cref="ConnectionStatus.Faulty"/> (anotado por un técnico, no medido).</summary>
+    Faulty
 }
 
 /// <summary>Tipo de equipo final conectado a la red.</summary>

@@ -1,3 +1,4 @@
+using RackPulse.App.Services;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -95,9 +96,10 @@ public sealed partial class PortWiringDialog : ContentDialog
         InitializeComponent();
         RequestedTheme = theme;
 
-        StatusCombo.Items.Add(new ComboBoxItem { Content = "Enlace activo (LinkUp)", Tag = "up" });
-        StatusCombo.Items.Add(new ComboBoxItem { Content = "Enlace caído (LinkDown)", Tag = "down" });
-        StatusCombo.Items.Add(new ComboBoxItem { Content = "Planificado", Tag = "planned" });
+        // ORC-271: estado del cable documentado (ConnectionStatus); el estado del puerto se deriva del cableado.
+        StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Active", "Activo"), Tag = CableStatus.Active });
+        StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Planned", "Planificado"), Tag = CableStatus.Planned });
+        StatusCombo.Items.Add(new ComboBoxItem { Content = UiText.Get("CableStatus_Faulty", "Averiado"), Tag = CableStatus.Faulty });
         StatusCombo.SelectedIndex = 0;
 
         // ORC-220: migas «Sitio › Planta › Sala» encima del título; sin ruta, la fila no ocupa espacio.
@@ -130,13 +132,7 @@ public sealed partial class PortWiringDialog : ContentDialog
                 var port = _source.Port!;
                 Title = HasConnection ? "Editar conexión" : "Cablear puerto";
                 MediumText.Text = port.Medium == PortMedium.SfpPlus ? "SFP+" : "RJ-45";
-                StateText.Text = port.State switch
-                {
-                    PortLinkState.Up => "Activo",
-                    PortLinkState.Down => "Caído",
-                    PortLinkState.Disabled => "Deshabilitado",
-                    _ => "Libre",
-                };
+                StateText.Text = ViewModels.Resources.ResourcesViewModel.PortStateText(port.State);
                 CurrentChainText.Text = DescribeTrace(_trace);
                 DisconnectPanel.Visibility = HasConnection ? Visibility.Visible : Visibility.Collapsed;
                 DisconnectBackButton.Visibility = _source.IsPatchPanelPort ? Visibility.Visible : Visibility.Collapsed;
@@ -300,7 +296,7 @@ public sealed partial class PortWiringDialog : ContentDialog
 
     private CableAttributes BuildAttributes()
     {
-        var status = (StatusCombo.SelectedItem as ComboBoxItem)?.Tag as string == "planned" ? CableStatus.Planned : CableStatus.Active;
+        var status = (StatusCombo.SelectedItem as ComboBoxItem)?.Tag as CableStatus? ?? CableStatus.Active;
         return new CableAttributes(
             string.IsNullOrWhiteSpace(CableLabelBox.Text) ? null : CableLabelBox.Text.Trim(),
             CategoryCombo.SelectedItem as string,
@@ -362,16 +358,6 @@ public sealed partial class PortWiringDialog : ContentDialog
                 args.Cancel = true;
                 CommandFeedback.ShowErrors(ErrorBar, result);
                 return;
-            }
-
-            // «LinkDown»: el cable existe pero el enlace se fuerza a caído.
-            if ((StatusCombo.SelectedItem as ComboBoxItem)?.Tag as string == "down" && result.Value is { } connection)
-            {
-                var update = await _connections.UpdateConnectionAsync(new UpdateConnectionCommand(connection.Id, attributes, PortLinkState.Down)).ConfigureAwait(true);
-                if (update.Failed)
-                {
-                    System.Diagnostics.Debug.WriteLine($"PortWiringDialog: no se pudo forzar LinkDown: {update.ErrorMessage}");
-                }
             }
 
             Result = result;

@@ -33,8 +33,11 @@ public sealed class PortBrushPalette
     /// <summary>LED de enlace activo (<c>RpLinkUpBrush</c>).</summary>
     public Brush LinkUp { get; private set; } = null!;
 
-    /// <summary>LED de enlace caído (<c>RpLinkDownBrush</c>).</summary>
+    /// <summary>Cable averiado anotado (<c>RpLinkDownBrush</c>, ORC-271).</summary>
     public Brush LinkDown { get; private set; } = null!;
+
+    /// <summary>Contorno de puerto planificado (<c>DsFillSystemAttentionBrush</c>, ORC-271).</summary>
+    public Brush Attention { get; private set; } = null!;
 
     /// <summary>LED de puerto libre o deshabilitado (<c>RpPortFreeBrush</c>).</summary>
     public Brush PortFree { get; private set; } = null!;
@@ -208,6 +211,7 @@ public sealed class PortBrushPalette
             TextPrimary = textPrimary,
             LinkUp = ResolveBrush("RpLinkUp", themeKeys, scope) ?? portFree,
             LinkDown = ResolveBrush("RpLinkDown", themeKeys, scope) ?? portFree,
+            Attention = ResolveBrush("DsFillSystemAttention", themeKeys, scope) ?? portFree,
             Poe = ResolveBrush("RpPoe", themeKeys, scope) ?? portFree,
             Accent = ResolveBrush("RpAccent", themeKeys, scope) ?? border,
             OnAccent = ResolveBrush("RpOnAccent", themeKeys, scope) ?? textPrimary,

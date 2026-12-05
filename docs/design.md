@@ -58,7 +58,7 @@ Histórico: `Themes/UniFiTheme.xaml` ya no existe (ver git, commit anterior a OR
 | `RpLinkUpColor` | `#00C853` | `#00A846` | Enlace activo |
 | `RpPoeColor` | `#FFAB00` | `#E09600` | PoE |
 | `RpPortFreeColor` | `#5C6470` | `#A0A7B2` | Puerto libre |
-| `RpLinkDownColor` | `#FF5C5C` | `#D93636` | Enlace caído, avisos |
+| `RpLinkDownColor` | `#FF5C5C` | `#D93636` | Cable averiado (anotado, ORC-271), avisos |
 | `RpTextPrimaryColor` | `#F2F4F7` | `#13151A` | Texto principal |
 | `RpTextSecondaryColor` | `#9AA2AF` | `#5C6470` | Texto secundario |
 
@@ -140,7 +140,7 @@ Todos en `src/RackPulse.App/Controls/`.
 |---|---|---|
 | `RackCanvas`, `RackFrame` | `Rack/` | Lienzo del rack: coloca chasis por U (1U = 44 px, frontal de 880 px), gestiona hover, resaltado de pareja y un único tooltip |
 | `ChassisBase` y `SwitchChassis`, `PatchPanelChassis`, `RouterChassis`, `ChassisFactory` | `Chassis/` | Chasis vectoriales 1U/2U. `ChassisBase` hereda de `Canvas`, hospeda la capa de composición y lanza `PortHoverStarted/Ended` y eventos de arrastre |
-| `PortVisualFactory`, `PortVisualState`, `CompositionPortPalette` | `Ports/` | Estados visuales de puerto (Up/Down/Free/Disabled, PoE, hover, pareja) y pinceles compartidos por chasis |
+| `PortVisualFactory`, `PortVisualState`, `CompositionPortPalette` | `Ports/` | Estados visuales de puerto documentados (ORC-271: Conectado, Incompleto —ámbar `RpPoe`, sin LED rojo—, Planificado —contorno `DsFillSystemAttention`—, Averiado —`RpLinkDown`—, Libre, Deshabilitado; PoE, hover, pareja). Leyenda de `RackDetailPage` con pie «Estado documentado · sin telemetría» y pinceles compartidos por chasis |
 | `PortTooltipHost`, `PortTraceTooltip`, `TraceHopPresenter`, `TooltipPlacement` | `Tooltip/` | Un solo `Popup` por rack; cuatro filas de salto y banda de aviso reutilizadas |
 | `RackFaceEditorCanvas`, `USlotDropTarget` | `RackEditor/` | Editor frontal/trasero con arrastrar plantillas y cablear puerto a puerto |
 | `InfiniteCanvasHost` y capas | `Canvas/` | Lienzo infinito con pan/zoom y rejilla mundial |

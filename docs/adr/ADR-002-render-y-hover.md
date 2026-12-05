@@ -49,8 +49,10 @@ Estado del código al redactar este ADR:
 
 | Estado / señal | Cuerpo / LED | Contorno |
 |---|---|---|
-| `PortLinkState.Up` | `RpLinkUpBrush` | `RpBorderBrush` |
-| `PortLinkState.Down` | `RpLinkDownBrush` | `RpBorderBrush` con opacidad 0,5 |
+| `PortLinkState.Up` (Conectado) | `RpLinkUpBrush` | `RpBorderBrush` |
+| `PortLinkState.Down` (**Incompleto**, ORC-271) | marca ámbar `RpPoeBrush`, sin LED rojo | `RpBorderBrush` con opacidad 0,5 |
+| `PortLinkState.Planned` (ORC-271) | sin LED | `DsFillSystemAttentionBrush` |
+| `PortLinkState.Faulty` (**Averiado** anotado, ORC-271) | `RpLinkDownBrush` | `RpLinkDownBrush` |
 | `PortLinkState.Free` | `RpPortFreeBrush` | `RpBorderBrush` |
 | `PortLinkState.Disabled` | `RpSurfaceBrush` y opacidad 0,4 en la raíz | `RpBorderBrush` |
 | `PoE = true` (se suma al estado) | punto `RpPoeBrush` | según estado |
@@ -66,7 +68,7 @@ Estado del código al redactar este ADR:
 | `RpLinkDownColor` | `#FF5C5C` | `#D93636` | sin `Color` propio |
 | `RpLinkDownBrush` | `SolidColorBrush` → `RpLinkDownColor` | ídem | `SolidColorBrush` → `SystemColorWindowTextColor` |
 
-  Se usa en puertos `Down` y en la banda de aviso de `PortTraceTooltip` cuando `Completeness != Complete && Completeness != Free`. Con esto, `RackPulse.variables.json` y el XAML quedan alineados en 15 colores. La marca `(PROPUESTO)` del archivo de diseño se retira en la siguiente exportación de diseño, que no forma parte de este ADR.
+  **ORC-271:** `PortLinkState` es estado *documentado* (derivado del cableado, salvo `Disabled`), no telemetría: `Down` se muestra como «Incompleto» (ámbar `RpPoeBrush`) y `RpLinkDownBrush` queda reservado al cable averiado (`Faulty`). Precedencia: `Faulty` > `Planned` > `Down` > `Up`. Texto original de este ADR: se usa en puertos `Down` y en la banda de aviso de `PortTraceTooltip` cuando `Completeness != Complete && Completeness != Free`. Con esto, `RackPulse.variables.json` y el XAML quedan alineados en 15 colores. La marca `(PROPUESTO)` del archivo de diseño se retira en la siguiente exportación de diseño, que no forma parte de este ADR.
 
 ### 3. Trazas precalculadas, hover en `O(1)`
 

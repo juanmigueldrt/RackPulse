@@ -57,7 +57,7 @@ def page_cover(ROWS,CODE,TT):
     tw=frame("Aviso token",X+lx,Y+ly+540,680,180,fill=t["down"],fop=0.12,r=10); tk=tw["children"]
     tk.append(icon("Warning",X+lx+20,Y+ly+560,20,t["down"]))
     tk.append(text("Token propuesto (pendiente GATE-00): RpLinkDownColor",X+lx+52,Y+ly+558,15,t["down"],700))
-    tk.append(text("Dark #FF5C5C · Light #D93636 — puertos Down, chips y avisos de traza,\nbadges «24x7 ACTIVO / SLA Crítico». Resto: tokens Rp* de M1.\nColores de VLAN y teselas de mapa son datos, no tokens.",X+lx+52,Y+ly+590,13,t["text"],lh=22))
+    tk.append(text("Dark #FF5C5C · Light #D93636 — cables averiados anotados (ORC-271), chips y avisos,\nbadges «24x7 ACTIVO / SLA Crítico». Resto: tokens Rp* de M1.\nColores de VLAN y teselas de mapa son datos, no tokens.",X+lx+52,Y+ly+590,13,t["text"],lh=22))
     kk.append(tw)
     idx=frame("Índice",X+lx,Y+ly+740,680,240,fill=t["surface"],stroke=t["border"],r=10); ik=idx["children"]
     ik.append(text("Páginas del archivo",X+lx+24,Y+ly+760,18,t["text"],600))
@@ -119,7 +119,7 @@ def page_components():
         y+=20
         # Estados de puerto
         kids.append(text("Estados de puerto (PortLinkState + PoE + medio)",X0,y,18,t["text"],600)); y+=40
-        sts=[("Up",dict(state="up",poe=False,medium="Rj45")),("Up + PoE",dict(state="up",poe=True,medium="Rj45")),("Down (traza incompleta)",dict(state="down",poe=False,medium="Rj45")),("Free",dict(state="free",poe=False,medium="Rj45")),("Disabled",dict(state="disabled",poe=False,medium="Rj45")),("SFP+ Up",dict(state="up",poe=False,medium="SfpPlus")),("SFP+ Free",dict(state="free",poe=False,medium="SfpPlus")),("Hover / foco",dict(state="up",poe=True,medium="Rj45"))]
+        sts=[("Up",dict(state="up",poe=False,medium="Rj45")),("Up + PoE",dict(state="up",poe=True,medium="Rj45")),("Incompleto (ámbar RpPoe, ORC-271)",dict(state="down",poe=False,medium="Rj45")),("Free",dict(state="free",poe=False,medium="Rj45")),("Disabled",dict(state="disabled",poe=False,medium="Rj45")),("SFP+ Up",dict(state="up",poe=False,medium="SfpPlus")),("SFP+ Free",dict(state="free",poe=False,medium="SfpPlus")),("Hover / foco",dict(state="up",poe=True,medium="Rj45"))]
         for j,(nm,p) in enumerate(sts):
             x=X0+j*250; p=dict(p,n=0)
             kids+=port_node(th,p,x,y,40 if p["medium"]=="SfpPlus" else 28,22,ring=nm.startswith("Hover"))

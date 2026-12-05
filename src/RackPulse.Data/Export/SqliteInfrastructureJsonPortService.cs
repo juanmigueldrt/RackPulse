@@ -136,6 +136,10 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
                     await MergeAsync(db, analysis.Incoming, analysis.Existing, token).ConfigureAwait(false);
                 }
 
+                // ORC-271: el estado del puerto es documentado; un JSON antiguo con «Down» se acepta tal cual y se recalcula.
+                db.ChangeTracker.Clear();
+                await PortStateSynchronizer.RecomputeAsync(db, analysis.Incoming.Ports.Select(x => x.Id), [], token).ConfigureAwait(false);
+
                 var created = summary.Changes.Sum(c => c.ToCreate);
                 var overwritten = summary.Changes.Sum(c => c.ToOverwrite);
                 var scope = summary.Scope == InfrastructureExportScope.SingleRack

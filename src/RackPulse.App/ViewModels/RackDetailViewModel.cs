@@ -22,13 +22,7 @@ public sealed class DevicePortItem
             PortMedium.SfpPlus => "SFP+",
             _ => "RJ-45",
         };
-        StateText = port.State switch
-        {
-            PortLinkState.Up => "Activo",
-            PortLinkState.Down => "Caído",
-            PortLinkState.Disabled => "Deshabilitado",
-            _ => "Libre",
-        };
+        StateText = Resources.ResourcesViewModel.PortStateText(port.State);
 
         var parts = new List<string>(2);
         if (!string.IsNullOrWhiteSpace(port.VlanLabel))
@@ -57,7 +51,14 @@ public sealed class DevicePortItem
 
     public bool IsUp => Port.State == PortLinkState.Up;
 
-    public bool IsDown => Port.State == PortLinkState.Down;
+    /// <summary>Incompleto (<see cref="PortLinkState.Down"/>): punto ámbar <c>RpPoeBrush</c>.</summary>
+    public bool IsIncomplete => Port.State == PortLinkState.Down;
+
+    /// <summary>Planificado: punto con contorno de atención.</summary>
+    public bool IsPlanned => Port.State == PortLinkState.Planned;
+
+    /// <summary>Averiado (anotado): punto <c>RpLinkDownBrush</c>.</summary>
+    public bool IsFaulty => Port.State == PortLinkState.Faulty;
 
     /// <summary>Libre o deshabilitado (punto <c>RpPortFreeBrush</c>).</summary>
     public bool IsIdle => Port.State is PortLinkState.Free or PortLinkState.Disabled;

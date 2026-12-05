@@ -22,6 +22,8 @@ public static class RackPulseDatabaseInitializer
         await P3DataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
         // UX · ORC-235: semilla demo MapLibre intacta → OpenStreetMap Raster (respeta configuraciones personalizadas).
         await UxDataUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
+        // ORC-271: estado de puerto documentado (Incompleto/Planificado/Averiado); recalculado único protegido por marca.
+        await Orc271PortStatesUpgrade.ApplyAsync(db, ct).ConfigureAwait(false);
         return seeded;
     }
 }

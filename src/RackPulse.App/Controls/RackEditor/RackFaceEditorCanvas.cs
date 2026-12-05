@@ -522,8 +522,14 @@ public sealed partial class RackFaceEditorCanvas : Canvas
                     Height = barHeight,
                     RadiusX = 1,
                     RadiusY = 1,
-                    Fill = port.State == PortLinkState.Up ? palette.LinkUp : palette.Accent,
-                    Opacity = port.State == PortLinkState.Up ? 1 : 0.45,
+                    Fill = port.State switch
+                    {
+                        PortLinkState.Up => palette.LinkUp,
+                        PortLinkState.Planned => palette.Attention,
+                        PortLinkState.Faulty => palette.LinkDown,
+                        _ => palette.Accent,
+                    },
+                    Opacity = port.State is PortLinkState.Up or PortLinkState.Planned or PortLinkState.Faulty ? 1 : 0.45,
                 };
                 Canvas.SetLeft(bar, x);
                 Canvas.SetTop(bar, (height - barHeight) / 2);
@@ -576,7 +582,9 @@ public sealed partial class RackFaceEditorCanvas : Canvas
                     Stroke = port.State switch
                     {
                         PortLinkState.Up => palette.LinkUp,
-                        PortLinkState.Down => palette.LinkDown,
+                        PortLinkState.Down => palette.Poe,
+                        PortLinkState.Planned => palette.Attention,
+                        PortLinkState.Faulty => palette.LinkDown,
                         _ => palette.PortFree,
                     },
                     StrokeThickness = 1.5,

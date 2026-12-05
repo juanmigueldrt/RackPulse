@@ -99,6 +99,11 @@ public sealed class SqliteDataExchangeService : IDataExchangeService
             db.ChangeTracker.DetectChanges();
             db.ChangeTracker.AutoDetectChangesEnabled = false;
             await db.SaveChangesAsync(token).ConfigureAwait(false);
+            // ORC-271: el estado del puerto es documentado; un JSON antiguo con «Down» se acepta tal cual y se recalcula.
+            db.ChangeTracker.Clear();
+            db.ChangeTracker.AutoDetectChangesEnabled = true;
+            await PortStateSynchronizer.RecomputeAsync(db, await db.Ports.AsNoTracking().Select(p => p.Id).ToListAsync(token).ConfigureAwait(false), [], token).ConfigureAwait(false);
+            await db.SaveChangesAsync(token).ConfigureAwait(false);
             await tx.CommitAsync(token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
 

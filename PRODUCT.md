@@ -104,7 +104,7 @@ Estado: **impl.** = lógica real con persistencia SQLite · **parcial** · **maq
 
 - Pasarela de pago, captura o almacenamiento de tarjetas (`ADR-002 §10`, comentarios de Billing).
 - Mapbox: descartado a propósito (`MapTileTemplateValidator`, `maplibre-host.js`). Solo teselas raster.
-- Telemetría de red en vivo: no existe (la importación SNMP/LLDP de ORC-258 es una lectura puntual bajo demanda, sin monitorización ni SNMPv3). El descubrimiento ICMP/ARP (ORC-257) solo propone altas y correcciones de IP/MAC; no monitoriza. El estado de enlace es un dato registrado a mano.
+- Telemetría de red en vivo: no existe (la importación SNMP/LLDP de ORC-258 es una lectura puntual bajo demanda, sin monitorización ni SNMPv3). El descubrimiento ICMP/ARP (ORC-257) solo propone altas y correcciones de IP/MAC; no monitoriza. El estado del puerto es *documentado* (ORC-271), no telemetría: Libre, Conectado, Incompleto (antes «Caído»; cable sin cadena completa), Planificado (cable planificado), Averiado (cable anotado como averiado por un técnico) y Deshabilitado (manual). Se deriva del cableado, con precedencia Averiado > Planificado > Incompleto > Conectado. La telemetría SNMP en vivo es ORC-272 y queda fuera de alcance.
 - Sincronización multiusuario, servidor o nube: no existe. Los «usuarios» son filas de una base local.
 - Empaquetado MSIX y distribución: pospuesto (`ADR-001 §5`).
 - Contraseña de la sesión por defecto: la demo siembra una contraseña por rol (`LocalPasswordHasher.DemoHashFor`). No es un modelo de seguridad para producción **[Suposición]**.
@@ -158,7 +158,7 @@ Además, `mailto:` (invitaciones) y los enlaces de atribución se abren con el s
 | Hover | `hover.frame` p95 < 16 ms | 14,74 ms Dark, 14,71 ms Light | ídem |
 | Un solo `Popup` de tooltip | Máx. 1 abierto | 1 en 6.464 hovers | `M2-11-medicion.md §6` |
 | Sin parpadeo entre puertos contiguos | Cierre diferido de 80 ms | 0 fotogramas sin tooltip | ADR-002 §5 |
-| Colores de enlace caído | `#FF5C5C` Dark, `#D93636` Light | Cumple | `M2-11-medicion.md §6` |
+| Colores de cable averiado (`RpLinkDown`) | `#FF5C5C` Dark, `#D93636` Light | Cumple | `M2-11-medicion.md §6` |
 | Cambio de tema con el rack abierto | Sin recarga | 2,56 ms para 34 chasis | ídem |
 | Esquema = modelo EF | 0 diferencias con el snapshot | Test `Schema_ModelMatchesLatestMigration_…` | `P2-0 §1`, `P3-0 §1` |
 | Migraciones sobre datos reales | `integrity_check = ok`, `foreign_key_check` vacío | Verificado en copia de la base | `P3-0 §1` |

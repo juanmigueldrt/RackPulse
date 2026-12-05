@@ -77,10 +77,10 @@
                                Foreground="{ThemeResource RpAccentBrush}" Text="Uplink SFP+" />
                 </Grid>
                 <Grid x:Name="BadgeIncomplete" Visibility="Collapsed">
-                    <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpLinkDownBrush}" />
+                    <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpPoeBrush}" />
                     <TextBlock x:Name="BadgeIncompleteText" Margin="{StaticResource DsMarginPill}" FontSize="{StaticResource DsCaptionFontSize}" FontWeight="SemiBold"
                                Style="{StaticResource RpCaptionTextStyle}"
-                               Foreground="{ThemeResource RpLinkDownBrush}" Text="" />
+                               Foreground="{ThemeResource RpPoeBrush}" Text="" />
                 </Grid>
                 <Grid x:Name="BadgeFree" Visibility="Collapsed">
                     <Border CornerRadius="9" Opacity="0.16" Background="{ThemeResource RpPortFreeBrush}" />
@@ -109,13 +109,13 @@
                     <PathIcon x:Name="S0Icon"
                               Foreground="{ThemeResource RpTextSecondaryBrush}" />
                 </Viewbox>
-                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpLinkDownBrush -->
+                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpPoeBrush -->
                 <Grid x:Name="S0MissingFrame" Width="20" Height="20" Visibility="Collapsed">
                     <Rectangle RadiusX="3" RadiusY="3" StrokeThickness="1" StrokeDashArray="3,2"
-                               Stroke="{ThemeResource RpLinkDownBrush}" />
+                               Stroke="{ThemeResource RpPoeBrush}" />
                     <Viewbox Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon Data="{StaticResource RpIconSwitch}"
-                                  Foreground="{ThemeResource RpLinkDownBrush}" />
+                                  Foreground="{ThemeResource RpPoeBrush}" />
                     </Viewbox>
                 </Grid>
 
@@ -139,7 +139,7 @@
                     <TextBlock x:Name="S0Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S0MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
-                               Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
+                               Foreground="{ThemeResource RpPoeBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S0Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
@@ -198,13 +198,13 @@
                     <PathIcon x:Name="S1Icon"
                               Foreground="{ThemeResource RpTextSecondaryBrush}" />
                 </Viewbox>
-                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpLinkDownBrush -->
+                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpPoeBrush -->
                 <Grid x:Name="S1MissingFrame" Width="20" Height="20" Visibility="Collapsed">
                     <Rectangle RadiusX="3" RadiusY="3" StrokeThickness="1" StrokeDashArray="3,2"
-                               Stroke="{ThemeResource RpLinkDownBrush}" />
+                               Stroke="{ThemeResource RpPoeBrush}" />
                     <Viewbox Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon Data="{StaticResource RpIconPatchPanel}"
-                                  Foreground="{ThemeResource RpLinkDownBrush}" />
+                                  Foreground="{ThemeResource RpPoeBrush}" />
                     </Viewbox>
                 </Grid>
 
@@ -228,7 +228,7 @@
                     <TextBlock x:Name="S1Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S1MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
-                               Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
+                               Foreground="{ThemeResource RpPoeBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S1Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
@@ -287,13 +287,13 @@
                     <PathIcon x:Name="S2Icon"
                               Foreground="{ThemeResource RpTextSecondaryBrush}" />
                 </Viewbox>
-                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpLinkDownBrush -->
+                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpPoeBrush -->
                 <Grid x:Name="S2MissingFrame" Width="20" Height="20" Visibility="Collapsed">
                     <Rectangle RadiusX="3" RadiusY="3" StrokeThickness="1" StrokeDashArray="3,2"
-                               Stroke="{ThemeResource RpLinkDownBrush}" />
+                               Stroke="{ThemeResource RpPoeBrush}" />
                     <Viewbox Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon Data="{StaticResource RpIconWallOutlet}"
-                                  Foreground="{ThemeResource RpLinkDownBrush}" />
+                                  Foreground="{ThemeResource RpPoeBrush}" />
                     </Viewbox>
                 </Grid>
 
@@ -317,7 +317,7 @@
                     <TextBlock x:Name="S2Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S2MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
-                               Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
+                               Foreground="{ThemeResource RpPoeBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S2Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
@@ -376,13 +376,13 @@
                     <PathIcon x:Name="S3Icon"
                               Foreground="{ThemeResource RpTextSecondaryBrush}" />
                 </Viewbox>
-                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpLinkDownBrush -->
+                <!-- Marcador vacío de salto ausente: marco discontinuo + icono en RpPoeBrush -->
                 <Grid x:Name="S3MissingFrame" Width="20" Height="20" Visibility="Collapsed">
                     <Rectangle RadiusX="3" RadiusY="3" StrokeThickness="1" StrokeDashArray="3,2"
-                               Stroke="{ThemeResource RpLinkDownBrush}" />
+                               Stroke="{ThemeResource RpPoeBrush}" />
                     <Viewbox Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <PathIcon Data="{StaticResource RpIconEndpointPc}"
-                                  Foreground="{ThemeResource RpLinkDownBrush}" />
+                                  Foreground="{ThemeResource RpPoeBrush}" />
                     </Viewbox>
                 </Grid>
 
@@ -406,7 +406,7 @@
                     <TextBlock x:Name="S3Title" Style="{StaticResource RpMonoTextStyle}" FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S3MissingText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
-                               Foreground="{ThemeResource RpLinkDownBrush}" Visibility="Collapsed"
+                               Foreground="{ThemeResource RpPoeBrush}" Visibility="Collapsed"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="S3Subtitle" Style="{StaticResource RpCaptionTextStyle}"
                                TextTrimming="CharacterEllipsis" />
@@ -455,15 +455,15 @@
 
             <!-- Banda de aviso: cadena incompleta (WarningMessage literal) -->
             <Grid x:Name="WarningBand" Margin="{StaticResource DsMarginTopXXS}" Visibility="Collapsed">
-                <Border CornerRadius="{StaticResource DsControlCornerRadius}" Opacity="0.16" Background="{ThemeResource RpLinkDownBrush}" />
-                <Border CornerRadius="{StaticResource DsControlCornerRadius}" BorderThickness="{StaticResource DsBorderThickness}" Opacity="0.45" BorderBrush="{ThemeResource RpLinkDownBrush}" />
+                <Border CornerRadius="{StaticResource DsControlCornerRadius}" Opacity="0.16" Background="{ThemeResource RpPoeBrush}" />
+                <Border CornerRadius="{StaticResource DsControlCornerRadius}" BorderThickness="{StaticResource DsBorderThickness}" Opacity="0.45" BorderBrush="{ThemeResource RpPoeBrush}" />
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}" Padding="10,7">
                     <Viewbox Width="14" Height="14" VerticalAlignment="Center">
-                        <PathIcon Data="{StaticResource RpIconWarning}" Foreground="{ThemeResource RpLinkDownBrush}" />
+                        <PathIcon Data="{StaticResource RpIconWarning}" Foreground="{ThemeResource RpPoeBrush}" />
                     </Viewbox>
                     <TextBlock x:Name="WarningText" Style="{StaticResource RpBodyTextStyle}" FontSize="{StaticResource DsCaptionFontSize}"
                                VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="260"
-                               Foreground="{ThemeResource RpLinkDownBrush}" />
+                               Foreground="{ThemeResource RpPoeBrush}" />
                 </StackPanel>
             </Grid>
 

@@ -37,7 +37,13 @@
                     VerticalAlignment="Center">
                     <Grid Width="8" Height="8" VerticalAlignment="Center">
                         <Ellipse Fill="{ThemeResource RpLinkUpBrush}" Visibility="{x:Bind IsUp}" />
-                        <Ellipse Fill="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsDown}" />
+                        <Ellipse Fill="{ThemeResource RpPoeBrush}" Visibility="{x:Bind IsIncomplete}" />
+                        <Ellipse Fill="{ThemeResource RpLinkDownBrush}" Visibility="{x:Bind IsFaulty}" />
+                        <Ellipse
+                            Fill="Transparent"
+                            Stroke="{ThemeResource DsFillSystemAttentionBrush}"
+                            StrokeThickness="1"
+                            Visibility="{x:Bind IsPlanned}" />
                         <Ellipse
                             Fill="Transparent"
                             Stroke="{ThemeResource RpPortFreeBrush}"

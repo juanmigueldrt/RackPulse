@@ -87,10 +87,9 @@ public sealed partial class SqliteInfrastructureCommandService
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(command.Attributes);
-        if (command.LinkState is PortLinkState.Free or PortLinkState.Disabled)
-        {
-            return Task.FromResult(CommandGuard.Invalid<ConnectionDto>("El estado de enlace de un cable solo puede forzarse a Up o Down.", command.ConnectionId));
-        }
+#pragma warning disable CS0618 // ORC-271: LinkState obsoleto; Down se traduce a cable Faulty.
+        var forcedLinkState = command.LinkState;
+#pragma warning restore CS0618
         return CommandGuard.RunAsync(async () =>
         {
             var existing = await _factory.ReadAsync((db, token) =>
@@ -128,11 +127,12 @@ public sealed partial class SqliteInfrastructureCommandService
                 }
                 var description = await DescribeAsync(db, entity, token).ConfigureAwait(false);
                 ApplyAttributes(entity, command.Attributes, rewired ? description.Label : entity.Label ?? description.Label, entity.Category);
+                // ORC-271: un enlace forzado a «caído» se conserva como cable averiado (anotado); el estado del puerto se deriva.
+                if (forcedLinkState == PortLinkState.Down) entity.Status = ConnectionStatus.Faulty;
 
                 var changes = new List<string>();
                 if (rewired) changes.Add($"re-parcheado ({oldLabel} → {description.Label})");
                 if (oldStatus != entity.Status) changes.Add($"estado {StatusLabel(oldStatus)} → {StatusLabel(entity.Status)}");
-                if (command.LinkState is { } ls) changes.Add($"enlace forzado a {ls}");
 
                 await using var tx = await db.Database.BeginTransactionAsync(token).ConfigureAwait(false);
                 await CommandGuard.AddActivityAsync(db, entity.Status == ConnectionStatus.Faulty ? ActivitySeverity.Warning : ActivitySeverity.Info,
@@ -143,14 +143,6 @@ public sealed partial class SqliteInfrastructureCommandService
                 if (rewired || oldStatus != entity.Status)
                 {
                     await PortStateSynchronizer.RecomputeAsync(db, oldPorts.Concat(PortsOf(entity)), oldOutlets.Concat(OutletsOf(entity)), token).ConfigureAwait(false);
-                }
-                if (command.LinkState is { } link)
-                {
-                    var ids = PortsOf(entity).ToList();
-                    foreach (var port in await db.Ports.Where(p => ids.Contains(p.Id) && p.State != PortLinkState.Disabled).ToListAsync(token).ConfigureAwait(false))
-                    {
-                        port.State = link;
-                    }
                 }
                 await db.SaveChangesAsync(token).ConfigureAwait(false);
                 await tx.CommitAsync(token).ConfigureAwait(false);

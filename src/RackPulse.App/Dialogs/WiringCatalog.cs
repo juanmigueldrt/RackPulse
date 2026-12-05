@@ -1,3 +1,4 @@
+using RackPulse.App.Services;
 using System.Globalization;
 using RackPulse.Contracts;
 using RackPulse.Contracts.Dtos;
@@ -209,9 +210,11 @@ public sealed class WiringCatalog
 
     public static string StateText(PortLinkState state) => state switch
     {
-        PortLinkState.Up => "Ocupado · activo",
-        PortLinkState.Down => "Ocupado · caído",
-        PortLinkState.Disabled => "Deshabilitado",
-        _ => "Libre",
+        PortLinkState.Up => UiText.Get("PortState_OccupiedConnected", "Ocupado · conectado"),
+        PortLinkState.Down => UiText.Get("PortState_OccupiedIncomplete", "Ocupado · incompleto"),
+        PortLinkState.Planned => UiText.Get("PortState_OccupiedPlanned", "Ocupado · planificado"),
+        PortLinkState.Faulty => UiText.Get("PortState_OccupiedFaulty", "Ocupado · averiado"),
+        PortLinkState.Disabled => UiText.Get("PortState_Disabled", "Deshabilitado"),
+        _ => UiText.Get("PortState_Free", "Libre"),
     };
 }

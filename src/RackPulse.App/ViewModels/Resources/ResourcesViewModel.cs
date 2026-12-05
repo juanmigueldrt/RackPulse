@@ -468,10 +468,12 @@ public sealed partial class ResourcesViewModel : ObservableObject
 
     public static string PortStateText(PortLinkState state) => state switch
     {
-        PortLinkState.Up => "Conectado",
-        PortLinkState.Down => "Caído",
-        PortLinkState.Free => "Libre",
-        PortLinkState.Disabled => "Deshabilitado",
+        PortLinkState.Up => UiText.Get("PortState_Connected", "Conectado"),
+        PortLinkState.Down => UiText.Get("PortState_Incomplete", "Incompleto"),
+        PortLinkState.Planned => UiText.Get("PortState_Planned", "Planificado"),
+        PortLinkState.Faulty => UiText.Get("PortState_Faulty", "Averiado"),
+        PortLinkState.Free => UiText.Get("PortState_Free", "Libre"),
+        PortLinkState.Disabled => UiText.Get("PortState_Disabled", "Deshabilitado"),
         _ => state.ToString(),
     };
 

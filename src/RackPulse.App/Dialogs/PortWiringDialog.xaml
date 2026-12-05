@@ -271,7 +271,7 @@
                 </StackPanel>
                 <StackPanel Grid.Row="1" Spacing="{StaticResource DsSpacingTight}">
                     <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Estado" />
-                    <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Estado del enlace" />
+                    <ComboBox x:Name="StatusCombo" HorizontalAlignment="Stretch" AutomationProperties.Name="Estado del cable" />
                 </StackPanel>
                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Spacing="{StaticResource DsSpacingTight}">
                     <TextBlock Style="{StaticResource DsFieldLabelTextStyle}" Text="Color" />

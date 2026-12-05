@@ -191,7 +191,7 @@ public sealed class TraceabilityGraphTests
         Assert.Equal(TraceChainStatus.LinkDown, result.Status);
         Assert.Equal(TraceCompleteness.Complete, result.Completeness);
         Assert.True(result.Diagnostics.HasFlag(TraceDiagnostics.LinkDown));
-        Assert.Equal("Enlace caído", result.WarningMessage);
+        Assert.Equal("Cable averiado", result.WarningMessage);
     }
 
     // =====================================================================================================

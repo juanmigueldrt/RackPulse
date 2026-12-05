@@ -237,7 +237,7 @@ internal sealed partial class AutoVerifyRunner
         var darkSweep = await PerfSweepButton.RunSweepAsync(page.Canvas, detail, Log, tracePanelPort: () => page.TracePanelPortId);
         Log($"Barrido Dark: {darkSweep}");
         var darkHover = PerfProbe.SnapshotSamples();
-        var darkLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Dark);
+        var darkLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Dark, detail);
         _results["hitTesting"] = CheckHitTesting(page.Canvas, detail);
         _results["realPointerHover"] = await CheckRealPointerHoverAsync(page, detail);
         await DelayAsync(300);
@@ -260,7 +260,7 @@ internal sealed partial class AutoVerifyRunner
         };
         Log($"Cambio de tema en chasis: {themeSamples.Count} chasis, total {themeTotal:0.000} ms, máx {themeMax:0.000} ms por chasis");
         var shellLabel = App.Services.GetRequiredService<ShellViewModel>().ThemeLabel;
-        var lightLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Light);
+        var lightLinkDown = CheckLinkDown(page.Canvas, ElementTheme.Light, detail);
         Log($"Light con rack abierto: misma página={samePage}, recargas={reloads}, canvas.ActualTheme={page.Canvas.ActualTheme}, etiqueta sidebar='{shellLabel}'");
 
         PerfProbe.Reset();
@@ -429,8 +429,10 @@ internal sealed partial class AutoVerifyRunner
         return merged;
     }
 
-    private Dictionary<string, object?> CheckLinkDown(RackCanvas canvas, ElementTheme theme)
+    private Dictionary<string, object?> CheckLinkDown(RackCanvas canvas, ElementTheme theme, RackDetailDto detail)
     {
+        // ORC-271: RpLinkDown solo se pinta en puertos Faulty (cable averiado anotado); Down (Incompleto) usa ámbar RpPoe.
+        var faulty = detail.Devices.SelectMany(d => d.Ports.Select(p => (Device: d, Port: p))).FirstOrDefault(x => x.Port.State == PortLinkState.Faulty);
         // Valores de ADR-002 §2 (RpLinkDownColor): Dark 255,92,92 · Light 217,54,54 (sin literales hex en C#).
         var expected = ToHex(theme == ElementTheme.Light
             ? Windows.UI.Color.FromArgb(255, 217, 54, 54)
@@ -445,6 +447,7 @@ internal sealed partial class AutoVerifyRunner
             ["resource"] = resource is { } c ? ToHex(c) : null,
             ["paletteResolved"] = paletteColor,
             ["paletteTheme"] = palette.Theme.ToString(),
+            ["faultyPort"] = faulty.Port is null ? null : $"{faulty.Device.Name} p{faulty.Port.Number}",
         };
         result["pass"] = Equals(result["resource"], expected) && Equals(paletteColor, expected);
         Log($"RpLinkDown {theme}: {string.Join(", ", result.Select(p => $"{p.Key}={p.Value}"))}");

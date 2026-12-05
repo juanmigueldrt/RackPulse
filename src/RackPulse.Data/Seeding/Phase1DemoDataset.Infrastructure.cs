@@ -340,15 +340,15 @@ internal sealed partial class Phase1DemoDataset
         var device = _deviceByPort[portId];
         if (!_cords.TryGetValue(portId, out var partnerId))
         {
-            return IsPanel(device) && _outletByPanelPort.ContainsKey(portId) ? PortLinkState.Down : PortLinkState.Free; // MissingPatchCord | Free
+            return IsPanel(device) && _outletByPanelPort.ContainsKey(portId) ? PortLinkState.Down : PortLinkState.Free; // MissingPatchCord (Incompleto) | Free
         }
 
         var partner = _deviceByPort[partnerId];
         if (!IsPanel(device) && !IsPanel(partner)) return PortLinkState.Up; // uplink
 
         var panelPortId = IsPanel(device) ? portId : partnerId;
-        if (!_outletByPanelPort.TryGetValue(panelPortId, out var outlet)) return PortLinkState.Down; // NoWallOutlet
-        return _endpointByOutlet.ContainsKey(outlet.Id) ? PortLinkState.Up : PortLinkState.Down; // Complete | NoEndpoint
+        if (!_outletByPanelPort.TryGetValue(panelPortId, out var outlet)) return PortLinkState.Down; // NoWallOutlet (Incompleto)
+        return _endpointByOutlet.ContainsKey(outlet.Id) ? PortLinkState.Up : PortLinkState.Down; // Complete | NoEndpoint (Incompleto)
     }
 
     private string? VlanLabelOf(PortEntity port)
