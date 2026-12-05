@@ -3933,26 +3933,50 @@
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_SelectAll.Content" xml:space="preserve">
+    <value>Todo</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_SelectAll.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Seleccionar todo</value>
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_Clear.Content" xml:space="preserve">
+    <value>Limpiar</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Clear.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Limpiar selección</value>
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_Delete.Content" xml:space="preserve">
+    <value>Eliminar</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Delete.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Eliminar seleccionados</value>
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_Move.Content" xml:space="preserve">
+    <value>Mover</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Move.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Mover seleccionados</value>
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_Tag.Content" xml:space="preserve">
+    <value>Etiquetar</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Tag.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Etiquetar seleccionados</value>
     <comment>ORC-270</comment>
   </data>
   <data name="BatchBar_Export.Content" xml:space="preserve">
+    <value>Exportar</value>
+    <comment>ORC-270</comment>
+  </data>
+  <data name="BatchBar_Export.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Exportar selección</value>
     <comment>ORC-270</comment>
   </data>

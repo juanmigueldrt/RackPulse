@@ -72,7 +72,7 @@
         </Style>
 
         <DataTemplate x:Key="OutletRowTemplate" x:DataType="vm:OutletRowItem">
-            <Grid ColumnSpacing="{StaticResource DsSpacingM}">
+            <Grid ColumnSpacing="{StaticResource DsSpacingM}" ContextRequested="Row_ContextRequested">
                 <Grid.ContextFlyout>
                     <MenuFlyout>
                         <MenuFlyoutItem x:Uid="Inventory_RowEdit" Tag="{x:Bind}" Loaded="GatedRow_Loaded" Click="EditButton_Click">
@@ -107,6 +107,8 @@
                     <ColumnDefinition Width="124" />
                 </Grid.ColumnDefinitions>
                 <CheckBox
+                    Grid.Column="0"
+                    MinWidth="0"
                     IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                     Click="RowCheckBox_Click"
                     IsTabStop="False"

@@ -312,4 +312,51 @@ public sealed partial class EndpointsPage : Page
 
     private async void BatchExport_Click(object sender, RoutedEventArgs e)
         => await CsvExportUiHelper.ExportSelectionFromPageAsync(this, null, CsvExportEntityKind.Endpoints, ViewModel.SelectedIds.Select(id => id.Value).ToList());
+
+    private void Row_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        if (sender is not FrameworkElement fe || fe.DataContext is not EndpointRowItem row)
+            return;
+        if (!ViewModel.HasSelection || ViewModel.SelectedIds.Count <= 1 || !row.IsSelected)
+            return;
+
+        args.Handled = true;
+        var menu = new MenuFlyout();
+        const string ns = "[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip";
+        var del = new MenuFlyoutItem
+        {
+            Text = UiText.Get($"BatchBar_Delete.{ns}", "Eliminar seleccionados"),
+            Icon = new FontIcon { Glyph = "" }
+        };
+        del.Click += BatchDelete_Click;
+        var move = new MenuFlyoutItem
+        {
+            Text = UiText.Get($"BatchBar_Move.{ns}", "Mover seleccionados"),
+            Icon = new FontIcon { Glyph = "" }
+        };
+        move.Click += BatchMove_Click;
+        var export = new MenuFlyoutItem
+        {
+            Text = UiText.Get($"BatchBar_Export.{ns}", "Exportar selección"),
+            Icon = new FontIcon { Glyph = "" }
+        };
+        export.Click += BatchExport_Click;
+        var clear = new MenuFlyoutItem
+        {
+            Text = UiText.Get($"BatchBar_Clear.{ns}", "Limpiar selección"),
+            Icon = new FontIcon { Glyph = "" }
+        };
+        clear.Click += BatchClear_Click;
+
+        menu.Items.Add(del);
+        menu.Items.Add(move);
+        menu.Items.Add(export);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(clear);
+
+        if (args.TryGetPosition(fe, out var pt))
+            menu.ShowAt(fe, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = pt });
+        else
+            menu.ShowAt(fe);
+    }
 }
