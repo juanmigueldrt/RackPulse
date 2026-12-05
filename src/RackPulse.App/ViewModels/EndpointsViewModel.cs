@@ -34,7 +34,7 @@ public sealed class EndpointKindOption
 }
 
 /// <summary>Fila de presentación de un equipo final: textos e icono ya resueltos.</summary>
-public sealed class EndpointRowItem
+public sealed class EndpointRowItem : INotifyPropertyChanged
 {
     private const string Missing = "—";
 

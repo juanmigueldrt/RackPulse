@@ -13,7 +13,7 @@ using RackPulse.Contracts.Services;
 namespace RackPulse.App.ViewModels;
 
 /// <summary>Fila de presentación de una roseta: textos ya formateados para la tabla.</summary>
-public sealed class OutletRowItem
+public sealed class OutletRowItem : INotifyPropertyChanged
 {
     public OutletRowItem(WallOutletDto outlet)
     {
