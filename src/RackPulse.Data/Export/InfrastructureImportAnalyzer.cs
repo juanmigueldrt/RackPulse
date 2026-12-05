@@ -13,6 +13,7 @@ internal sealed class InfrastructureExistingKeys
     public HashSet<Guid> Floors { get; init; } = new();
     public HashSet<Guid> Rooms { get; init; } = new();
     public HashSet<Guid> Furniture { get; init; } = new();
+    public HashSet<Guid> Walls { get; init; } = new();
     public HashSet<Guid> DeviceTemplates { get; init; } = new();
     public HashSet<(Guid TemplateId, RackFace Face, int Number)> TemplatePorts { get; init; } = new();
     public HashSet<Guid> Networks { get; init; } = new();
@@ -125,6 +126,7 @@ internal static class InfrastructureImportAnalyzer
             Ref(errors, s.Floors.ContainsKey(fu.FloorId), $"El mueble «{fu.Kind}» referencia una planta inexistente ({fu.FloorId}).");
             RefOpt(errors, fu.RoomId, s.Rooms, $"El mueble «{fu.Kind}» referencia una habitación inexistente");
         }
+        foreach (var wl in s.Walls.Values) Ref(errors, s.Floors.ContainsKey(wl.FloorId), $"Una pared referencia una planta inexistente ({wl.FloorId}).");
         foreach (var tp in s.TemplatePorts.Values) Ref(errors, s.Templates.ContainsKey(tp.TemplateId), $"Un puerto de plantilla referencia una plantilla inexistente ({tp.TemplateId}).");
         foreach (var w in s.Wlans.Values) Ref(errors, s.Networks.ContainsKey(w.NetworkId), $"La WLAN «{w.Ssid}» referencia una red inexistente ({w.NetworkId}).");
         foreach (var r in s.Racks.Values) RefOpt(errors, r.FloorId, s.Floors, $"El rack «{r.Name}» referencia una planta inexistente");
@@ -264,6 +266,7 @@ internal static class InfrastructureImportAnalyzer
         public required Dictionary<Guid, FloorExportDto> Floors { get; init; }
         public required Dictionary<Guid, RoomExportDto> Rooms { get; init; }
         public required Dictionary<Guid, FurnitureExportDto> Furniture { get; init; }
+        public required Dictionary<Guid, FloorPlanWallExportDto> Walls { get; init; }
         public required Dictionary<Guid, DeviceTemplateExportDto> Templates { get; init; }
         public required Dictionary<(Guid TemplateId, RackFace Face, int Number), TemplatePortExportDto> TemplatePorts { get; init; }
         public required Dictionary<Guid, NetworkExportDto> Networks { get; init; }
@@ -290,6 +293,7 @@ internal static class InfrastructureImportAnalyzer
             var floors = Project("Plantas", current.Floors, incoming.Floors, x => x.Id, replace, errors, changes, out var exFloors);
             var rooms = Project("Habitaciones", current.Rooms, incoming.Rooms, x => x.Id, replace, errors, changes, out var exRooms);
             var furniture = Project("Mobiliario", current.Furniture, incoming.Furniture, x => x.Id, replace, errors, changes, out var exFurniture);
+            var walls = Project("Paredes", current.Walls, incoming.Walls, x => x.Id, replace, errors, changes, out var exWalls);
             var templates = Project("Plantillas de librería", current.DeviceTemplates, incoming.DeviceTemplates, x => x.Id, replace, errors, changes, out var exTemplates);
             var templatePorts = Project("Puertos de plantilla", current.TemplatePorts, incoming.TemplatePorts, x => (x.TemplateId, x.Face, x.Number), replace, errors, changes, out var exTemplatePorts);
             var networks = Project("Redes", current.Networks, incoming.Networks, x => x.Id, replace, errors, changes, out var exNetworks);
@@ -305,12 +309,12 @@ internal static class InfrastructureImportAnalyzer
 
             return new ProjectedState
             {
-                Sites = sites, Floors = floors, Rooms = rooms, Furniture = furniture, Templates = templates, TemplatePorts = templatePorts,
+                Sites = sites, Floors = floors, Rooms = rooms, Furniture = furniture, Walls = walls, Templates = templates, TemplatePorts = templatePorts,
                 Networks = networks, Wlans = wlans, Racks = racks, Devices = devices, Ports = ports, Outlets = outlets,
                 Endpoints = endpoints, Connections = connections, Cables = cables, Assignments = assignments,
                 Existing = new InfrastructureExistingKeys
                 {
-                    Sites = exSites, Floors = exFloors, Rooms = exRooms, Furniture = exFurniture, DeviceTemplates = exTemplates, TemplatePorts = exTemplatePorts,
+                    Sites = exSites, Floors = exFloors, Rooms = exRooms, Furniture = exFurniture, Walls = exWalls, DeviceTemplates = exTemplates, TemplatePorts = exTemplatePorts,
                     Networks = exNetworks, Wlans = exWlans, Racks = exRacks, Devices = exDevices, Ports = exPorts, Outlets = exOutlets,
                     Endpoints = exEndpoints, Connections = exConnections, FloorPlanCables = exCables, PortAssignments = exAssignments,
                 },
@@ -392,6 +396,7 @@ internal static class InfrastructureImportAnalyzer
         Check("Plantas", p.Floors.Select(x => x.Id));
         Check("Habitaciones", p.Rooms.Select(x => x.Id));
         Check("Mobiliario", p.Furniture.Select(x => x.Id));
+        Check("Paredes", p.Walls.Select(x => x.Id));
         Check("Plantillas de librería", p.DeviceTemplates.Select(x => x.Id));
         Check("Redes", p.Networks.Select(x => x.Id));
         Check("WLAN", p.Wlans.Select(x => x.Id));

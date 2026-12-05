@@ -88,6 +88,21 @@ internal sealed class FurnitureConfiguration : IEntityTypeConfiguration<Furnitur
     }
 }
 
+internal sealed class FloorPlanWallConfiguration : IEntityTypeConfiguration<FloorPlanWallEntity>
+{
+    public void Configure(EntityTypeBuilder<FloorPlanWallEntity> b)
+    {
+        b.ToTable("FloorPlanWalls");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+        b.Property(x => x.Label).IsRequired().HasMaxLength(128).HasDefaultValue(string.Empty);
+        b.HasIndex(x => x.FloorId);
+        b.HasIndex(x => new { x.FloorId, x.SortOrder });
+        b.HasOne(x => x.Floor).WithMany().HasForeignKey(x => x.FloorId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class CableRunConfiguration : IEntityTypeConfiguration<CableRunEntity>
 {
     public void Configure(EntityTypeBuilder<CableRunEntity> b)

@@ -13,6 +13,7 @@ namespace RackPulse.Contracts.Dtos;
 /// <param name="Assignments">Asignaciones de red mostradas en el plano de la planta.</param>
 /// <param name="CableRuns">Tendidos de cable de la planta.</param>
 /// <param name="Furniture">Mobiliario de la planta (ORC-268), o nulo si no hay.</param>
+/// <param name="Walls">Paredes de la planta (editor de planos v2), o nulo si no hay.</param>
 public sealed record FloorPlanSnapshotDto(
     FloorId FloorId,
     IReadOnlyList<RoomSnapshotDto> Rooms,
@@ -20,7 +21,8 @@ public sealed record FloorPlanSnapshotDto(
     IReadOnlyList<OutletPlanSnapshotDto> Outlets,
     IReadOnlyList<AssignmentPlanSnapshotDto> Assignments,
     IReadOnlyList<CableRunSnapshotDto> CableRuns,
-    IReadOnlyList<FurniturePlanSnapshotDto>? Furniture = null);
+    IReadOnlyList<FurniturePlanSnapshotDto>? Furniture = null,
+    IReadOnlyList<WallPlanSnapshotDto>? Walls = null);
 
 /// <summary>Sala dentro de una instantánea del plano.</summary>
 /// <param name="Id">Sala.</param>
@@ -130,3 +132,28 @@ public sealed record FurniturePlanSnapshotDto(
     bool FlipY,
     int ZOrder,
     bool IsLocked);
+
+/// <summary>Pared dentro de una instantánea del plano.</summary>
+/// <param name="Id">Pared.</param>
+/// <param name="X1">Extremo P1, X (px).</param>
+/// <param name="Y1">Extremo P1, Y (px).</param>
+/// <param name="X2">Extremo P2, X (px).</param>
+/// <param name="Y2">Extremo P2, Y (px).</param>
+/// <param name="SweepDeg">Barrido del arco en grados.</param>
+/// <param name="ThicknessCm">Grosor en cm.</param>
+/// <param name="HeightM">Altura en metros.</param>
+/// <param name="Kind">Tipo.</param>
+/// <param name="SortOrder">Orden.</param>
+/// <param name="Label">Etiqueta.</param>
+public sealed record WallPlanSnapshotDto(
+    FloorPlanWallId Id,
+    double X1,
+    double Y1,
+    double X2,
+    double Y2,
+    double SweepDeg,
+    double ThicknessCm,
+    double HeightM,
+    RackPulse.Contracts.Catalogs.WallKind Kind,
+    int SortOrder,
+    string Label);

@@ -41,6 +41,9 @@ public sealed record InfrastructureExportPackage
     /// <summary>Mobiliario del plano (ORC-268; opcional: ausente en paquetes anteriores, sin subir <see cref="SchemaVersion"/>).</summary>
     public IReadOnlyList<FurnitureExportDto> Furniture { get; init; } = Array.Empty<FurnitureExportDto>();
 
+    /// <summary>Paredes del plano (editor de planos v2; opcional: ausente en paquetes anteriores, sin subir <see cref="SchemaVersion"/>).</summary>
+    public IReadOnlyList<FloorPlanWallExportDto> Walls { get; init; } = Array.Empty<FloorPlanWallExportDto>();
+
     /// <summary>Plantillas de la librería de equipos.</summary>
     public IReadOnlyList<DeviceTemplateExportDto> DeviceTemplates { get; init; } = Array.Empty<DeviceTemplateExportDto>();
 
@@ -206,6 +209,35 @@ public sealed record FurnitureExportDto
     public int ZOrder { get; init; }
     /// <summary>Bloqueado.</summary>
     public bool IsLocked { get; init; }
+}
+
+/// <summary>Pared del plano (editor de planos v2).</summary>
+public sealed record FloorPlanWallExportDto
+{
+    /// <summary>ID.</summary>
+    public Guid Id { get; init; }
+    /// <summary>Planta.</summary>
+    public Guid FloorId { get; init; }
+    /// <summary>Extremo P1, X (px).</summary>
+    public double X1 { get; init; }
+    /// <summary>Extremo P1, Y (px).</summary>
+    public double Y1 { get; init; }
+    /// <summary>Extremo P2, X (px).</summary>
+    public double X2 { get; init; }
+    /// <summary>Extremo P2, Y (px).</summary>
+    public double Y2 { get; init; }
+    /// <summary>Barrido del arco (grados).</summary>
+    public double SweepDeg { get; init; }
+    /// <summary>Grosor (cm).</summary>
+    public double ThicknessCm { get; init; }
+    /// <summary>Altura (m).</summary>
+    public double HeightM { get; init; }
+    /// <summary>Tipo.</summary>
+    public Catalogs.WallKind Kind { get; init; }
+    /// <summary>Orden.</summary>
+    public int SortOrder { get; init; }
+    /// <summary>Etiqueta.</summary>
+    public string Label { get; init; } = string.Empty;
 }
 
 /// <summary>Plantilla de la librería de equipos.</summary>

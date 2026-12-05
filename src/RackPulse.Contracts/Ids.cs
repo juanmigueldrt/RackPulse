@@ -95,3 +95,7 @@ public readonly record struct TagId(Guid Value);
 /// <summary>Identificador de un elemento de mobiliario o arquitectónico colocado en el plano de una planta (ORC-268).</summary>
 /// <param name="Value">Valor GUID del identificador.</param>
 public readonly record struct FurnitureId(Guid Value);
+
+/// <summary>Identificador de una pared del plano de una planta (editor de planos v2).</summary>
+/// <param name="Value">Valor GUID del identificador.</param>
+public readonly record struct FloorPlanWallId(Guid Value);

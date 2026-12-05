@@ -166,7 +166,7 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
     {
         var floor = await db.Floors.Where(f => f.Id == floorId)
             // ORC-268: el mobiliario viaja en la misma consulta (un solo comando SQL) para no superar el presupuesto de consultas del plano.
-            .Select(f => new { Floor = f, SiteName = f.Site!.Name, Furniture = db.Furniture.Where(x => x.FloorId == f.Id).ToList() })
+            .Select(f => new { Floor = f, SiteName = f.Site!.Name, Furniture = db.Furniture.Where(x => x.FloorId == f.Id).ToList(), Walls = db.FloorPlanWalls.Where(x => x.FloorId == f.Id).ToList() })
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
         if (floor is null) return null;
 
@@ -231,13 +231,19 @@ public sealed class SqliteSiteQueryService : ISiteQueryService
             PlanImageOf(f),
             rooms.FirstOrDefault(r => r.IsDefault) is { } defaultRoom ? new RoomId(defaultRoom.Id) : null,
             f.Code, f.Notes, f.PlanOpacity, f.PlanContrast,
-            furniture.OrderBy(x => x.ZOrder).ThenBy(x => x.Id).Select(ToDto).ToArray());
+            furniture.OrderBy(x => x.ZOrder).ThenBy(x => x.Id).Select(ToDto).ToArray(),
+            floor.Walls.OrderBy(x => x.SortOrder).ThenBy(x => x.Id).Select(ToDto).ToArray());
     }
 
     /// <summary>Mobiliario → DTO (ORC-268).</summary>
     internal static FurnitureDto ToDto(FurnitureEntity x)
         => new(new FurnitureId(x.Id), new FloorId(x.FloorId), x.RoomId is { } r ? new RoomId(r) : null, x.Kind, x.Label,
             new PlanPoint(x.X, x.Y), x.WidthPx, x.DepthPx, x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked);
+
+    /// <summary>Pared → DTO (editor de planos v2).</summary>
+    internal static FloorPlanWallDto ToDto(FloorPlanWallEntity x)
+        => new(new FloorPlanWallId(x.Id), new FloorId(x.FloorId), new PlanPoint(x.X1, x.Y1), new PlanPoint(x.X2, x.Y2),
+            x.SweepDeg, x.ThicknessCm, x.HeightM, x.Kind, x.SortOrder, x.Label);
 
     /// <summary>Planta → DTO.</summary>
     internal static FloorDto ToDto(FloorEntity f)

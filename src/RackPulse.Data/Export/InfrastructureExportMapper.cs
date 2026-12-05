@@ -50,6 +50,23 @@ internal static class InfrastructureExportMapper
         };
     }
 
+    public static FloorPlanWallExportDto ToDto(FloorPlanWallEntity e) => new()
+    {
+        Id = e.Id, FloorId = e.FloorId, X1 = e.X1, Y1 = e.Y1, X2 = e.X2, Y2 = e.Y2, SweepDeg = e.SweepDeg,
+        ThicknessCm = e.ThicknessCm, HeightM = e.HeightM, Kind = e.Kind, SortOrder = e.SortOrder, Label = e.Label,
+    };
+
+    public static FloorPlanWallEntity ToEntity(FloorPlanWallExportDto d)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new FloorPlanWallEntity
+        {
+            Id = d.Id, FloorId = d.FloorId, X1 = d.X1, Y1 = d.Y1, X2 = d.X2, Y2 = d.Y2, SweepDeg = d.SweepDeg,
+            ThicknessCm = d.ThicknessCm, HeightM = d.HeightM, Kind = d.Kind, SortOrder = d.SortOrder, Label = d.Label ?? string.Empty,
+            CreatedAtUtc = now, UpdatedAtUtc = now,
+        };
+    }
+
     public static DeviceTemplateExportDto ToDto(DeviceTemplateEntity e) => new()
     {
         Id = e.Id, Vendor = e.Vendor, Model = e.Model, Kind = e.Kind, HeightU = e.HeightU,

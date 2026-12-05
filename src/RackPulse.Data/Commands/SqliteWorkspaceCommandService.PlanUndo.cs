@@ -190,6 +190,35 @@ public sealed partial class SqliteWorkspaceCommandService
                 var furnitureToRemove = furniture.Where(x => !targetFurnitureIds.Contains(x.Id)).ToList();
                 if (furnitureToRemove.Count > 0) db.Furniture.RemoveRange(furnitureToRemove);
 
+                // 10c) Paredes: actualizar/recrear por Id y quitar sobrantes (no dependen de las salas).
+                var walls = await db.FloorPlanWalls.Where(x => x.FloorId == floor.Id).ToListAsync(token).ConfigureAwait(false);
+                var wallsById = walls.ToDictionary(x => x.Id);
+                var targetWalls = (target.Walls ?? Array.Empty<WallPlanSnapshotDto>()).ToList();
+                var targetWallIds = targetWalls.Select(x => x.Id.Value).ToHashSet();
+                foreach (var tw in targetWalls)
+                {
+                    if (!wallsById.TryGetValue(tw.Id.Value, out var wall))
+                    {
+                        if (await db.FloorPlanWalls.AnyAsync(x => x.Id == tw.Id.Value, token).ConfigureAwait(false))
+                            return CommandResult<FloorPlanSnapshotDto>.Fail(PlanUndoConflictCode, "La pared a recrear existe en otra planta.", tw.Id.Value);
+                        wall = new FloorPlanWallEntity { Id = tw.Id.Value, FloorId = floor.Id, CreatedAtUtc = DateTimeOffset.UtcNow };
+                        db.FloorPlanWalls.Add(wall);
+                    }
+                    wall.X1 = tw.X1;
+                    wall.Y1 = tw.Y1;
+                    wall.X2 = tw.X2;
+                    wall.Y2 = tw.Y2;
+                    wall.SweepDeg = tw.SweepDeg;
+                    wall.ThicknessCm = tw.ThicknessCm;
+                    wall.HeightM = tw.HeightM;
+                    wall.Kind = tw.Kind;
+                    wall.SortOrder = tw.SortOrder;
+                    wall.Label = tw.Label ?? string.Empty;
+                    wall.UpdatedAtUtc = DateTimeOffset.UtcNow;
+                }
+                var wallsToRemove = walls.Where(x => !targetWallIds.Contains(x.Id)).ToList();
+                if (wallsToRemove.Count > 0) db.FloorPlanWalls.RemoveRange(wallsToRemove);
+
                 // 11) Quitar las salas sobrantes después de recolocar racks y rosetas (evita que el SetNull de la FK pise valores).
                 if (roomsToRemove.Count > 0) db.Rooms.RemoveRange(roomsToRemove);
 
@@ -258,6 +287,7 @@ public sealed partial class SqliteWorkspaceCommandService
         var assignments = await db.PortAssignments.AsNoTracking().Where(a => a.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
         var runs = await db.CableRuns.AsNoTracking().Where(c => c.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
         var furniture = await db.Furniture.AsNoTracking().Where(x => x.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
+        var walls = await db.FloorPlanWalls.AsNoTracking().Where(x => x.FloorId == id).ToListAsync(ct).ConfigureAwait(false);
 
         return new FloorPlanSnapshotDto(
             floorId,
@@ -276,7 +306,9 @@ public sealed partial class SqliteWorkspaceCommandService
                 PlanGeometry.ToPoints(c.Vertices).ToArray(), c.FirstBend, c.Label, c.Category, c.ColorTokenKey, c.SortOrder)).ToArray(),
             furniture.OrderBy(x => x.Id).Select(x => new FurniturePlanSnapshotDto(
                 new FurnitureId(x.Id), x.RoomId is { } fr ? new RoomId(fr) : null, x.Kind, x.Label, x.X, x.Y, x.WidthPx, x.DepthPx,
-                x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked)).ToArray());
+                x.RotationDeg, x.FlipX, x.FlipY, x.ZOrder, x.IsLocked)).ToArray(),
+            walls.OrderBy(x => x.Id).Select(x => new WallPlanSnapshotDto(
+                new FloorPlanWallId(x.Id), x.X1, x.Y1, x.X2, x.Y2, x.SweepDeg, x.ThicknessCm, x.HeightM, x.Kind, x.SortOrder, x.Label)).ToArray());
     }
 
     private static void ApplyRoom(RoomEntity room, RoomSnapshotDto source)
@@ -317,5 +349,6 @@ public sealed partial class SqliteWorkspaceCommandService
             Rooms = Array.Empty<RoomSnapshotDto>(),
             Racks = Array.Empty<RackPlanSnapshotDto>(),
             Furniture = Array.Empty<FurniturePlanSnapshotDto>(),
+            Walls = Array.Empty<WallPlanSnapshotDto>(),
         });
 }

@@ -192,6 +192,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
         var connections = await db.Connections.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
         var cables = await db.CableRuns.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
         var furniture = await db.Furniture.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
+        var walls = await db.FloorPlanWalls.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
         var assignments = await db.PortAssignments.AsNoTracking().ToListAsync(ct).ConfigureAwait(false);
 
         return new InfrastructureExportPackage
@@ -201,6 +202,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
             Floors = floors.Select(InfrastructureExportMapper.ToDto).OrderBy(x => x.Id).ToList(),
             Rooms = rooms.Select(InfrastructureExportMapper.ToDto).OrderBy(x => x.Id).ToList(),
             Furniture = furniture.Select(InfrastructureExportMapper.ToDto).OrderBy(x => x.Id).ToList(),
+            Walls = walls.Select(InfrastructureExportMapper.ToDto).OrderBy(x => x.Id).ToList(),
             DeviceTemplates = templates.Select(InfrastructureExportMapper.ToDto).OrderBy(x => x.Id).ToList(),
             TemplatePorts = templatePorts.Select(InfrastructureExportMapper.ToDto)
                 .OrderBy(x => x.TemplateId).ThenBy(x => x.Face).ThenBy(x => x.Number).ToList(),
@@ -240,6 +242,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
         await db.Wlans.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Networks.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Furniture.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await db.FloorPlanWalls.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Rooms.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Floors.ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.ProjectSites.ExecuteDeleteAsync(ct).ConfigureAwait(false);
@@ -291,6 +294,7 @@ public sealed class SqliteInfrastructureJsonPortService : IInfrastructureJsonPor
         await Tier(p.Floors, InfrastructureExportMapper.ToEntity, x => existing.Floors.Contains(x.Id)).ConfigureAwait(false);
         await Tier(p.Rooms, InfrastructureExportMapper.ToEntity, x => existing.Rooms.Contains(x.Id)).ConfigureAwait(false);
         await Tier(p.Furniture, InfrastructureExportMapper.ToEntity, x => existing.Furniture.Contains(x.Id)).ConfigureAwait(false);
+        await Tier(p.Walls, InfrastructureExportMapper.ToEntity, x => existing.Walls.Contains(x.Id)).ConfigureAwait(false);
         await Tier(p.DeviceTemplates, InfrastructureExportMapper.ToEntity, x => existing.DeviceTemplates.Contains(x.Id)).ConfigureAwait(false);
         await Tier(p.TemplatePorts, InfrastructureExportMapper.ToEntity, x => existing.TemplatePorts.Contains((x.TemplateId, x.Face, x.Number))).ConfigureAwait(false);
         await Tier(p.Networks, InfrastructureExportMapper.ToEntity, x => existing.Networks.Contains(x.Id)).ConfigureAwait(false);

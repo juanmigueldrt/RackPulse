@@ -17,7 +17,7 @@ namespace RackPulse.Tests;
 /// <summary>Migraciones EF Core, persistencia en disco, idempotencia de la semilla, repositorios y servicios de lectura.</summary>
 public sealed class SqliteMigrationsAndRepositoriesTests
 {
-    private const int ExpectedTableCount = 38; // 27 hasta P1 + Organizations, UserInvitations, NamingSchemeRules (P3) + DiscoveryScanRuns, DiscoveryProposals (ORC-257) + SnmpProfiles (ORC-258) + Tags, DeviceTags, SiteTags, NetworkTags (ORC-259) + FloorFurniture (ORC-268)
+    private const int ExpectedTableCount = 39; // 27 hasta P1 + Organizations, UserInvitations, NamingSchemeRules (P3) + DiscoveryScanRuns, DiscoveryProposals (ORC-257) + SnmpProfiles (ORC-258) + Tags, DeviceTags, SiteTags, NetworkTags (ORC-259) + FloorFurniture (ORC-268) + FloorPlanWalls (editor de planos v2)
 
     // =====================================================================================================
     // Migraciones
@@ -33,7 +33,7 @@ public sealed class SqliteMigrationsAndRepositoriesTests
         var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
         // InitialCreate + migraciones incrementales (P1SchemaUpdate, P3SchemaUpdate, UxSiteCategory · ORC-236,
         // OutletPinAngle · giro manual de chinchetas, SiteLocationOptional · ORC-251), en orden.
-        Assert.Equal(11, applied.Length);
+        Assert.Equal(12, applied.Length);
         Assert.EndsWith("_InitialCreate", applied[0]);
         Assert.EndsWith("_P1SchemaUpdate", applied[1]);
         Assert.EndsWith("_P3SchemaUpdate", applied[2]);
@@ -45,6 +45,7 @@ public sealed class SqliteMigrationsAndRepositoriesTests
         Assert.EndsWith("_Orc258SnmpTopology", applied[8]); // ORC-258
         Assert.EndsWith("_Orc259Tags", applied[9]); // ORC-259
         Assert.EndsWith("_Orc268FloorPlanFurniture", applied[10]); // ORC-268
+        Assert.EndsWith("_FloorPlanWalls", applied[11]); // editor de planos v2
         Assert.Equal(db.Database.GetMigrations(), applied);
 
         var tables = await ListTablesAsync(fx.Connection);

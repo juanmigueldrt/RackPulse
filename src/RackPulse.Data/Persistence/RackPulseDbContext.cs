@@ -49,6 +49,7 @@ public class RackPulseDbContext : DbContext
 
     /// <summary>Mobiliario y elementos arquitectónicos del plano (ORC-268).</summary>
     public DbSet<FurnitureEntity> Furniture => Set<FurnitureEntity>();
+    public DbSet<FloorPlanWallEntity> FloorPlanWalls => Set<FloorPlanWallEntity>();
 
     // Redes
     /// <summary>Redes LAN/VLAN.</summary>

@@ -1,4 +1,6 @@
+using RackPulse.Contracts.Catalogs;
 using RackPulse.Contracts.Dtos;
+using RackPulse.Core.FloorPlan;
 
 namespace RackPulse.Core.Canvas;
 
@@ -61,6 +63,16 @@ public static class PlanWorldBounds
             {
                 if (run?.Vertices is null) continue;
                 foreach (var v in run.Vertices) acc.Add(v.X, v.Y, 0, 0);
+            }
+
+            var ppm = plan.PxPerMeter > 0 && double.IsFinite(plan.PxPerMeter) ? plan.PxPerMeter : FurnitureCatalog.FallbackPxPerMeter;
+            foreach (var wall in plan.Walls ?? [])
+            {
+                if (wall is null) continue;
+                var b = WallGeometry.Bounds(wall.P1, wall.P2, wall.SweepDeg, WallGeometry.CmToPx(wall.ThicknessCm, ppm) / 2);
+                if (!b.IsValid) continue;
+                acc.Add(b.X, b.Y, 0, 0);
+                acc.Add(b.X + b.Width, b.Y + b.Height, 0, 0);
             }
 
             if (plan.PlanImage is not null && IsPositiveFinite(plan.PlanWidthPx) && IsPositiveFinite(plan.PlanHeightPx))

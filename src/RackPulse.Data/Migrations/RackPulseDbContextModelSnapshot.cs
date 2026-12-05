@@ -669,6 +669,65 @@ namespace RackPulse.Data.Migrations
                     b.ToTable("Floors", (string)null);
                 });
 
+            modelBuilder.Entity("RackPulse.Data.Entities.FloorPlanWallEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FloorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("HeightM")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("SweepDeg")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("ThicknessCm")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("X1")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("X2")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Y1")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Y2")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FloorId");
+
+                    b.HasIndex("FloorId", "SortOrder");
+
+                    b.ToTable("FloorPlanWalls", (string)null);
+                });
+
             modelBuilder.Entity("RackPulse.Data.Entities.FurnitureEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1922,6 +1981,17 @@ namespace RackPulse.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("RackPulse.Data.Entities.FloorPlanWallEntity", b =>
+                {
+                    b.HasOne("RackPulse.Data.Entities.FloorEntity", "Floor")
+                        .WithMany()
+                        .HasForeignKey("FloorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Floor");
                 });
 
             modelBuilder.Entity("RackPulse.Data.Entities.FurnitureEntity", b =>

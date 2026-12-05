@@ -95,6 +95,19 @@ public static class FloorPlanSnapshotHasher
               .Append(f.ZOrder.ToString(CultureInfo.InvariantCulture)).Append('\n');
         }
 
+        // Editor de planos v2: solo si hay paredes, para que la huella de una planta sin paredes no cambie.
+        foreach (var w in (snapshot.Walls ?? Array.Empty<WallPlanSnapshotDto>()).OrderBy(w => Id(w.Id.Value), StringComparer.Ordinal))
+        {
+            sb.Append("wall:").Append(Id(w.Id.Value)).Append('|')
+              .Append(Num(w.X1)).Append('|').Append(Num(w.Y1)).Append('|')
+              .Append(Num(w.X2)).Append('|').Append(Num(w.Y2)).Append('|')
+              .Append(Num(w.SweepDeg)).Append('|').Append(Num(w.ThicknessCm)).Append('|').Append(Num(w.HeightM)).Append('|')
+              .Append(w.Kind).Append('|')
+              .Append(w.SortOrder.ToString(CultureInfo.InvariantCulture)).Append('|');
+            Str(sb, w.Label);
+            sb.Append('\n');
+        }
+
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }

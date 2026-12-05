@@ -494,7 +494,7 @@ public sealed class Orc268FurnitureTests
             await using (var db = new RackPulseDbContext(options))
             {
                 await db.GetService<IMigrator>().MigrateAsync(previous);
-                Assert.EndsWith("_Orc268FloorPlanFurniture", (await db.Database.GetPendingMigrationsAsync()).Single());
+                Assert.EndsWith("_Orc268FloorPlanFurniture", (await db.Database.GetPendingMigrationsAsync()).First());
                 var connection = db.Database.GetDbConnection();
                 await connection.OpenAsync();
                 await InsertAsync(connection, "Sites", ("Id", site), ("Name", "S-UP"));

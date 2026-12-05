@@ -189,6 +189,13 @@ public static class OrganizationScopeQueryExtensions
         return query.Where(f => f.Floor!.Site!.OrganizationId == id);
     }
 
+    /// <summary>Paredes de las plantas de la organización (editor de planos v2; se deriva de Planta → Local).</summary>
+    public static IQueryable<FloorPlanWallEntity> ForOrganization(this IQueryable<FloorPlanWallEntity> query, OrganizationScope scope)
+    {
+        var id = Check(query, scope).Id;
+        return query.Where(w => w.Floor!.Site!.OrganizationId == id);
+    }
+
     /// <summary>Asignaciones de red de las plantas de la organización.</summary>
     public static IQueryable<PortAssignmentEntity> ForOrganization(this IQueryable<PortAssignmentEntity> query, OrganizationScope scope)
     {

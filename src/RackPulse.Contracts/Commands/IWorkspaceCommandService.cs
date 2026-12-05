@@ -278,6 +278,33 @@ public interface ISiteCommandService
     /// <returns>El elemento con su nuevo orden.</returns>
     Task<CommandResult<FurnitureDto>> ReorderFurnitureAsync(FurnitureId id, FurnitureZMove move, CancellationToken ct = default);
 
+    /// <summary>Crea una pared (recta o arco) en la planta (editor de planos v2). Requiere <c>EditRacks</c>.</summary>
+    /// <param name="floorId">Planta.</param>
+    /// <param name="draft">Datos.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La pared creada.</returns>
+    Task<CommandResult<FloorPlanWallDto>> CreateWallAsync(FloorId floorId, FloorPlanWallDraft draft, CancellationToken ct = default);
+
+    /// <summary>Edita una pared (geometría, grosor, altura, tipo y etiqueta).</summary>
+    /// <param name="id">Pared.</param>
+    /// <param name="draft">Nuevos datos.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>La pared actualizada.</returns>
+    Task<CommandResult<FloorPlanWallDto>> UpdateWallAsync(FloorPlanWallId id, FloorPlanWallDraft draft, CancellationToken ct = default);
+
+    /// <summary>Divide una pared en dos en el parámetro <paramref name="t"/> (0,1), de forma atómica.</summary>
+    /// <param name="id">Pared.</param>
+    /// <param name="t">Fracción del recorrido donde se corta (por defecto 0,5).</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Las dos paredes resultantes (primera mitad, segunda mitad).</returns>
+    Task<CommandResult<IReadOnlyList<FloorPlanWallDto>>> SplitWallAsync(FloorPlanWallId id, double t = 0.5, CancellationToken ct = default);
+
+    /// <summary>Borra paredes del plano.</summary>
+    /// <param name="ids">Paredes.</param>
+    /// <param name="ct">Token de cancelación.</param>
+    /// <returns>Resultado.</returns>
+    Task<CommandResult> DeleteWallsAsync(IReadOnlyList<FloorPlanWallId> ids, CancellationToken ct = default);
+
     // ---------------------------------------------------------------- UX · ORC-238: Deshacer/Rehacer del editor de planos
 
     /// <summary>
