@@ -72,7 +72,7 @@ internal sealed class WallVisual
 
             _inner.Data = BuildGeometry(wall);
             _inner.Stroke = _palette.Surface;
-            _inner.StrokeThickness = Math.Max(0.1 / Math.Max(zoom, 1e-6), t - (2 * Math.Max(1.5, t * 0.2)));
+            _inner.StrokeThickness = GlassInnerThickness(t, zoom);
         }
         else
         {
@@ -92,6 +92,17 @@ internal sealed class WallVisual
     /// <summary>Grosor en px de plano: el físico, con un mínimo de 1 px de pantalla.</summary>
     internal static double Thickness(double thicknessCm, double pxPerMeter, double zoom)
         => Math.Max(WallGeometry.CmToPx(thicknessCm, pxPerMeter), 1.0 / Math.Max(zoom, 1e-6));
+
+    /// <summary>
+    /// Grosor del trazo interior de una acristalada (px de plano): deja dos bordes de al menos 1 px de pantalla (o el 25 % del
+    /// grosor). Si el hueco interior no llega a 1 px de pantalla, devuelve 0 y la pared se ve como un trazo único.
+    /// </summary>
+    internal static double GlassInnerThickness(double outerThickness, double zoom)
+    {
+        var onePx = 1.0 / Math.Max(zoom, 1e-6);
+        var inner = outerThickness - (2 * Math.Max(outerThickness * 0.25, onePx));
+        return inner >= onePx ? inner : 0;
+    }
 
     /// <summary>
     /// Geometría de la línea central. Un barrido de ≥ 179,9° se parte en dos arcos de 90° por el punto medio (un único

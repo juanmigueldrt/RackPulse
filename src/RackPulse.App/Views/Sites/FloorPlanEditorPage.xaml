@@ -636,7 +636,7 @@
                         Padding="{StaticResource DsPaddingCardS}"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Top"
-                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        Background="{ThemeResource DsBgSolidTertiaryBrush}"
                         BorderBrush="{ThemeResource DsStrokeCardDefaultBrush}"
                         BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource DsControlCornerRadius}"
@@ -748,24 +748,32 @@
                         </StackPanel>
                     </Border>
 
-                    <!--  Editor de planos v2: pista de las herramientas de pared (recta / curva).  -->
+                    <!--  Editor de planos v2: pista de las herramientas de pared (recta / curva). Margen izquierdo para librar la
+                          barra flotante y margen inferior para no pisar la fila de escala y zoom.  -->
                     <Border
                         x:Name="WallToolBanner"
-                        Margin="{StaticResource DsPaddingM}"
+                        Margin="72,16,16,56"
                         Padding="{StaticResource DsPaddingButtonMedium}"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Bottom"
-                        Background="{ThemeResource DsBgCardDefaultBrush}"
+                        Background="{ThemeResource DsBgSolidTertiaryBrush}"
                         BorderBrush="{ThemeResource DsFillAccentDefaultBrush}"
                         BorderThickness="{StaticResource DsBorderThickness}"
                         CornerRadius="{StaticResource RpCornerRadius}"
                         Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource DsSpacingXS}">
+                        <!--  Grid (no StackPanel) para que el texto se ajuste al ancho disponible y el botón Esc no se recorte.  -->
+                        <Grid ColumnSpacing="{StaticResource DsSpacingXS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <Viewbox Width="14" Height="14" VerticalAlignment="Center">
                                 <PathIcon Data="M2,14 A12,12 0 0 1 14,2 L14.9,2.9 A13.3,13.3 0 0 0 2.9,14.9 Z" Foreground="{ThemeResource DsFillAccentDefaultBrush}" />
                             </Viewbox>
                             <TextBlock
                                 x:Name="WallToolBannerText"
+                                Grid.Column="1"
                                 MaxWidth="640"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource DsFillTextPrimaryBrush}"
@@ -774,12 +782,13 @@
                             <Button
                                 x:Name="CancelWallToolButton"
                                 x:Uid="FloorPlanEditor_WallToolExit"
+                                Grid.Column="2"
                                 Padding="10,2"
                                 VerticalAlignment="Center"
                                 Click="CancelWallToolButton_Click"
                                 FontFamily="{StaticResource RpMonoFontFamily}"
                                 Style="{StaticResource DsSubtleButtonStyle}" />
-                        </StackPanel>
+                        </Grid>
                     </Border>
 
                     <!--  Escala, ajuste a la rejilla y zoom (abajo a la derecha).  -->

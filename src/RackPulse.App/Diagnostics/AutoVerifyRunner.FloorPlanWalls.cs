@@ -82,7 +82,8 @@ internal sealed partial class AutoVerifyRunner
     /// <summary>Crea las 4 paredes de prueba en un único paso de historial y recarga el plano.</summary>
     private async Task<IReadOnlyList<FloorPlanWallDto>?> SeedWallsAsync(WallsCtx c)
     {
-        var anchor = c.Plan.Rooms.FirstOrDefault(r => r.Outline.Count >= 3) is { } room
+        // La sala más grande: las paredes de prueba no se cruzan con el rack ni las rosetas de la sala técnica.
+        var anchor = c.Plan.Rooms.Where(r => r.Outline.Count >= 3).MaxBy(r => r.Bounds.Width * r.Bounds.Height) is { } room
             ? room.Bounds
             : new RackPulse.Contracts.Dtos.PlanRect(0, 0, c.Plan.PlanWidthPx, c.Plan.PlanHeightPx);
         var x = anchor.X + 30;
@@ -119,8 +120,28 @@ internal sealed partial class AutoVerifyRunner
         await c.Page.PerfReloadAsync();
         var baseline = c.Plan.Walls?.Count ?? 0;
         await WaitUntilAsync(() => c.Page.BackdropLayer.WallVisualCount == baseline + drafts.Length, 8000);
+        ZoomToWalls(c, x, y);
+        await PerfSweepButton.NextFrameAsync();
         await PerfSweepButton.NextFrameAsync();
         return created;
+    }
+
+    /// <summary>
+    /// Acerca las 4 paredes de prueba (≈3 × 5 m desde <paramref name="x"/>, <paramref name="y"/>) para la captura, centradas entre la
+    /// barra flotante (izquierda) y la leyenda de grosores (derecha) para que no se solapen.
+    /// </summary>
+    private static void ZoomToWalls(WallsCtx c, double x, double y)
+    {
+        const double LeftReserve = 72;
+        const double RightReserve = 300;
+        var w = Math.Max(160, c.Host.ActualWidth - LeftReserve - RightReserve);
+        var h = Math.Max(160, c.Host.ActualHeight - 120);
+        var zoom = Math.Min(w * 0.85 / (3.6 * c.Ppm), h * 0.85 / (5.4 * c.Ppm));
+        var cx = x + (1.5 * c.Ppm);
+        var cy = y + (2.4 * c.Ppm);
+        var sx = LeftReserve + (w / 2);
+        var sy = c.Host.ActualHeight / 2;
+        c.Host.SetViewport(new CanvasViewport(zoom, sx - (cx * zoom), sy - (cy * zoom)), applySoftClamp: false);
     }
 
     private async Task<bool> UndoWallsAsync(WallsCtx c)
@@ -162,6 +183,10 @@ internal sealed partial class AutoVerifyRunner
             result["wallVisualCount"] = backdrop.WallVisualCount;
 
             var glassPaths = visuals[3]?.Paths.Count() ?? 0;
+            // Doble trazo visible: el interior deja un hueco de al menos 1 px de pantalla al zoom de la captura.
+            var glassInner = visuals[3]?.Paths.Skip(1).FirstOrDefault()?.StrokeThickness ?? 0;
+            var glassDouble = glassInner * zoom >= 1;
+            result["glassInnerScreenPx"] = Math.Round(glassInner * zoom, 2);
             var arc90 = visuals[1]?.Paths.FirstOrDefault()?.Data is PathGeometry g1 && g1.Figures[0].Segments.OfType<ArcSegment>().Count() == 1;
             var arc180 = visuals[2]?.Paths.FirstOrDefault()?.Data is PathGeometry g2 && g2.Figures[0].Segments.OfType<ArcSegment>().Count() == 2;
             var straight = visuals[0]?.Paths.FirstOrDefault()?.Data is PathGeometry g0 && g0.Figures[0].Segments.OfType<LineSegment>().Count() == 1;
@@ -187,7 +212,7 @@ internal sealed partial class AutoVerifyRunner
             result["zOrderOk"] = zOk;
             await capture();
 
-            result["pass"] = backdrop.WallVisualCount == baseline + 4 && glassPaths == 2 && arc90 && arc180 && straight && thicknessOk && zOk;
+            result["pass"] = backdrop.WallVisualCount == baseline + 4 && glassPaths == 2 && glassDouble && arc90 && arc180 && straight && thicknessOk && zOk;
             restored = await UndoWallsAsync(c);
             result["demoDatabaseIntact"] = restored;
             result["pass"] = result["pass"] is true && restored && backdrop.WallVisualCount == baseline;
@@ -254,6 +279,10 @@ internal sealed partial class AutoVerifyRunner
             thickness.Value = 25;
             var persisted = await WaitUntilAsync(
                 () => c.Page.ViewModel.Plan?.Walls?.FirstOrDefault(w => w.Id == arc.Id) is { } w && Math.Abs(w.ThicknessCm - 25) < 0.01, 8000);
+            // Espera a que el panel salga del estado ocupado (controles habilitados) y a que acaben las transiciones visuales.
+            await WaitUntilAsync(
+                () => thickness.IsEnabled && c.Page.WallPanelToggles.Presets.Any(b => (double)b.Tag == 25 && b.IsChecked == true), 8000);
+            await DelayAsync(400);
             await PerfSweepButton.NextFrameAsync();
             var canUndo = c.Page.ViewModel.History.CanUndo && c.Page.ViewModel.History.UndoCount == undoBefore + 1;
             var preset25 = c.Page.WallPanelToggles.Presets.Any(b => (double)b.Tag == 25 && b.IsChecked == true);
@@ -324,6 +353,8 @@ internal sealed partial class AutoVerifyRunner
             var wActive = straightButton.IsChecked == true && banner.Visibility == Visibility.Visible
                 && c.Page.WallDrawing.Mode == WallDrawMode.Straight && c.Page.WallPanel.Visibility == Visibility.Visible;
             result["wActive"] = wActive;
+            await DelayAsync(400); // fin de las transiciones visuales de los botones antes de la captura
+            await PerfSweepButton.NextFrameAsync();
             await capture();
 
             canvas.RouteKeyDown(VirtualKey.Escape);

@@ -127,15 +127,27 @@ public sealed partial class FloorPlanEditorPage
         {
             Text = string.Format(CultureInfo.CurrentCulture, UiText.Get("FloorPlanEditor_WallPillThickness", "{0} cm"), cm.ToString("0.#", CultureInfo.CurrentCulture)),
             VerticalAlignment = VerticalAlignment.Center,
-            FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["RpMonoFontFamily"],
-            Style = (Style)Application.Current.Resources["DsCaptionTextStyle"],
         };
+        var name = new TextBlock { Text = profile, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        foreach (var text in new[] { cmText, name })
+        {
+            if (withCheck)
+            {
+                // Dentro de un ToggleButton el texto hereda su Foreground (blanco sobre el acento al marcarse): el estilo de
+                // leyenda fija el gris secundario y se perdía el contraste sobre el acento.
+                text.FontSize = (double)Application.Current.Resources["DsCaptionFontSize"];
+            }
+            else
+            {
+                text.Style = (Style)Application.Current.Resources["DsCaptionTextStyle"];
+            }
+        }
+
+        cmText.FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["RpMonoFontFamily"];
         Grid.SetColumn(cmText, 1);
         grid.Children.Add(cmText);
-        var name = new TextBlock { Text = profile, VerticalAlignment = VerticalAlignment.Center, Style = (Style)Application.Current.Resources["DsCaptionTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(name, 2);
         grid.Children.Add(name);
-        _ = withCheck;
         return grid;
     }
 
@@ -239,8 +251,10 @@ public sealed partial class FloorPlanEditorPage
             WallCodeText.Text = wall is not null
                 ? string.Format(CultureInfo.CurrentCulture, "{0} · {1}", WallCode(wall), UiText.Get(info.IsStraight ? "FloorPlanEditor_WallStraightName" : "FloorPlanEditor_WallCurvedName", info.IsStraight ? "Pared recta" : "Pared curva"))
                 : UiText.Get("FloorPlanEditor_WallNextName", "Siguiente pared");
-            WallModeStraightButton.IsChecked = info.IsStraight;
-            WallModeArcButton.IsChecked = !info.IsStraight;
+            // Sin pared seleccionada (siguiente pared) la geometría va deshabilitada: un ToggleButton marcado y deshabilitado
+            // pierde el texto en el tema claro, así que solo se marca con una pared real.
+            WallModeStraightButton.IsChecked = wall is not null && info.IsStraight;
+            WallModeArcButton.IsChecked = wall is not null && !info.IsStraight;
             WallSweepSlider.Value = draft.SweepDeg;
             WallAngleBox.Value = Math.Round(draft.SweepDeg, 2);
             WallRadiusBox.Value = wall is null || info.IsStraight ? double.NaN : Math.Round(WallGeometry.PxToM(info.Radius, ppm), 2);
@@ -250,9 +264,9 @@ public sealed partial class FloorPlanEditorPage
             foreach (var chip in _wallChipButtons)
             {
                 var deg = (double)chip.Tag;
-                chip.IsChecked = deg == 0
+                chip.IsChecked = wall is not null && (deg == 0
                     ? info.IsStraight
-                    : !info.IsStraight && Math.Abs(Math.Abs(draft.SweepDeg) - deg) < 0.5;
+                    : !info.IsStraight && Math.Abs(Math.Abs(draft.SweepDeg) - deg) < 0.5);
             }
 
             foreach (var preset in _wallPresetButtons)
