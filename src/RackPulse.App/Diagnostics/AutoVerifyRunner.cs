@@ -502,6 +502,25 @@ internal sealed partial class AutoVerifyRunner
         await VisitAsync("dark-04-tooltip-gallery", "Galería de tooltips: 8 casos del mock", PageKeys.TooltipGallery, null, 800, CheckGalleryAsync);
         await VisitAsync("dark-05-outlets", "Rosetas", PageKeys.Outlets, null, 1200);
         await VisitAsync("dark-06-endpoints", "Equipos finales", PageKeys.Endpoints, null, 1200);
+        // ORC-270: barra de selección en lote (selecciona todo → captura → limpia).
+        await UiCheckAsync("ui-orc270-batch-bar", "ORC-270 · Barra de selección en lote (Rosetas)", PageKeys.Outlets, null, 800,
+            async capture =>
+            {
+                var page = await CurrentPageAsync<OutletsPage>();
+                await WaitUntilAsync(() => !page.ViewModel.IsLoading, 5000);
+                page.ViewModel.SelectAll();
+                await DelayAsync(300);
+                var has = page.ViewModel.HasSelection;
+                var text = page.ViewModel.SelectionCountText;
+                await capture();
+                page.ViewModel.ClearSelection();
+                return new Dictionary<string, object?>
+                {
+                    ["pass"] = has && !string.IsNullOrEmpty(text),
+                    ["hasSelection"] = has,
+                    ["selectionText"] = text,
+                };
+            });
         await VisitAsync("dark-07-sites-map", "Locales · mapa (WebView2)", PageKeys.Sites, null, 6000);
         // UX · ORC-235: OSM Raster por defecto, «Conectar otro mapa» y ajuste del pin (sin persistir).
         await RunOrc235ChecksAsync();
@@ -554,6 +573,8 @@ internal sealed partial class AutoVerifyRunner
             CheckAddUserDialogAsync);
         await VisitAsync("dark-20-settings", "Configuración", PageKeys.Settings, null, 1200);
         await VisitAsync("dark-21-billing", "Pagos y suscripciones", PageKeys.Billing, null, 1200);
+        // ORC-269: Organizaciones.
+        await VisitAsync("dark-22-organizations", "Organizaciones (ORC-269)", PageKeys.Organizations, null, 1200);
         // ORC-256: Ayuda y versiones (Oscuro) + pie del panel sin «v0.2 · M2».
         await RunOrc256ChecksAsync("ui-orc256-help-dark");
 
@@ -579,6 +600,8 @@ internal sealed partial class AutoVerifyRunner
         await RunOrc267ChecksAsync("light", (object?)cpd?.Id);
         await VisitAsync("light-04-racks", "Racks · Light", PageKeys.Racks, null, 1200);
         await VisitAsync("light-05-settings", "Configuración · Light", PageKeys.Settings, null, 1200);
+        // ORC-269: Organizaciones · Light.
+        await VisitAsync("light-06-organizations", "Organizaciones · Light (ORC-269)", PageKeys.Organizations, null, 1200);
     }
 
     private async Task VisitAsync(string file, string title, string pageKey, object? parameter, int settleMs, Func<Task<Dictionary<string, object?>?>>? check = null)

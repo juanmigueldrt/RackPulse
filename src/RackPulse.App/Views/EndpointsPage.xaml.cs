@@ -248,7 +248,12 @@ public sealed partial class EndpointsPage : Page
     private void RowCheckBox_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is EndpointRowItem row)
-            ViewModel.ToggleSelection(row);
+        {
+            if (IsShiftDown())
+                ViewModel.RangeSelect(row);
+            else
+                ViewModel.ToggleSelection(row);
+        }
     }
 
     private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
